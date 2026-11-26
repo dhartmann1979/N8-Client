@@ -2,6 +2,70 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.1.0] – 2026-11-26
+
+### 📻 Funkgerät-Anzeige wie beim N8-HotSpot, schnelle Pegel, Bluetooth im Blick, PoC-Funkgeräte und jede Bildschirmgröße
+
+**Funkgerät-Anzeige (neu)**
+- Die Mitte der Funk-Ansicht ist jetzt ein **Funkgerät im Stil der Live-Ansicht des N8-HotSpot**: Gehäuse mit Plakette
+  „N8 · CLIENT · FRN“ und **LED-Leiste** – *RX* (grün, pulsiert beim Empfang), *TX* (rot; gelb blinkend, solange die Freigabe
+  fehlt), *NET* (Verbindung; blinkt beim Verbinden), *MIC*, *BT* (Bluetooth-PTT-Taste) und *HEADSET* (Bluetooth-Audio).
+- **LCD** mit Rasterzeilen: eigenes Rufzeichen, Server, Raum, Status-Plakette, Uhr; darunter der **Sprecher** mit Richtung
+  (▼ RX / ▲ TX), Avatar, Rufzeichen in Display-Schrift, Name · Ort, Band und Typ, Pegel-Balken, **Verlust** (beim Senden:
+  Übersteuerung) und Laufzeit; Fußzeile mit Codec (GSM 06.10 · 13 kbit/s), Zugang, Serverversion und Stationen.
+  Im Ruhezustand „Bereit · Ruhe im Raum“ mit dem letzten Durchgang.
+- **Pegel live**: Verlauf des laufenden bzw. letzten Durchgangs mit Zonen (zu leise / gut / zu laut) und Ø-Pegel.
+- **Instrumente**: *Jitter (Netz)* je Durchgang, *Sprachqualität heute* (Anteil grün/gelb/rot, Ø und max. Verlust, Ø Jitter,
+  Ø Pegel RX/TX, Pakete empfangen/gesendet, im Netz verloren) und *Letzte Durchgänge · Verlust* als Balken.
+- **Tageswerte**: Durchgänge, Sprechzeit, empfangen, gesendet, Ø Verlust.
+- **Qualitätsstatistik je Durchgang** (`lib/core/stats.dart`): Paketverlust aus Lücken zwischen den 200-ms-Paketen
+  (gebündelt ankommende Pakete gleichen Lücken aus), Jitter der Ankunftszeiten, Ø- und Spitzenpegel, Übersteuerung beim Senden.
+  Bewertung: grün unter 2 % Verlust und 90 ms Jitter, gelb bis 8 % / 220 ms, rot darüber.
+
+**Pegelanzeigen schneller**
+- Pegel werden jetzt **alle 20 ms** gemessen (vorher einmal je 200-ms-Paket) und mit **60 Bildern/s** gezeichnet:
+  sofortiger Anstieg, ruhiger Abfall (28 dB/s), **Spitzenwert hält 1,2 s**, Segmente grün/gelb/rot.
+- Der Empfangspegel ist **zeitlich an die Wiedergabe gekoppelt** (Puffer 250 ms) – die Anzeige läuft synchron zum Ton.
+
+**Bluetooth**
+- **BLE-PTT-Taste überwacht**: Name (auch aus gekoppelten Geräten und dem GAP-Gerätenamen), Modell (Geräteinformation),
+  **Akkustand** (Battery Service, mit Meldungen und Abfrage alle 5 min), **Signalstärke** alle 15 s, Anzahl der Tastendrücke,
+  letzter Tastendruck, verbunden seit; Anzeige in der neuen Karte **Geräte**, in der Statusleiste (Akku %) und als LED.
+- Beim Suchen erscheinen **schon gekoppelte Tasten** zuerst („gekoppelt“) – auch wenn sie nicht mehr werben.
+- Beim Anlernen werden Akku-, Namens- und Info-Dienste ausgeklammert – Akkumeldungen können nicht mehr als Tastendruck gelten.
+- **Bluetooth-Audio**: verbundene Headsets/Lautsprecher mit **Akkustand** (Android), Profil und aktueller Ein-/Ausgabe;
+  Aktualisierung bei jedem Verbinden/Trennen und jede Minute. Schalter **„Mikrofon und Ton über das Bluetooth-Headset“**
+  (Freisprechprofil; Android `setCommunicationDevice`/SCO, iOS bevorzugter Eingang). Am Rechner werden Bluetooth-Geräte in
+  den Gerätelisten erkannt.
+
+**Hintergrundbetrieb verbessert**
+- Android: Der Vordergrunddienst startet **beim Verbinden** (solange die App im Vordergrund ist – nur so darf er das Mikrofon
+  nutzen) und bleibt auch während eines **Verbindungsneuaufbaus**; vorher startete er erst nach erfolgreicher Anmeldung und
+  konnte nach einem Abbruch im Hintergrund nicht mehr starten. Die Benachrichtigung zeigt, **wer gerade spricht**.
+- Android: **„Zurück“ schickt die App in den Hintergrund**, statt sie zu beenden (vorher wurde die Verbindung dabei getrennt);
+  aus anderen Reitern führt „Zurück“ zuerst zum Funk-Reiter.
+- iOS: Audio-Sitzung *Wiedergabe + Aufnahme* mit Bluetooth, Lautsprecher und Mischbetrieb wird beim Start und nach dem
+  Einrichten des Mikrofons gesetzt – Voraussetzung für Hintergrund-Audio und Bluetooth-Headsets.
+
+**PoC-Funkgeräte und jede Bildschirmgröße**
+- **PTT-Taste von PoC-Geräten**: Der Client hört auf die üblichen PTT-Nachrichten (Inrico, Sonim, Runbo, Hytera, Caltta,
+  Zello-kompatible u. a.) – **auch im Hintergrund**; eigene Nachrichtennamen unter *PTT & Tasten → Tastatur & Medientasten*,
+  zuletzt empfangene Nachricht wird angezeigt.
+- **Vier Ansichten** je nach Fenstergröße: groß (drei gleich hohe Spalten mit allen Instrumenten), Tablet (Funkgerät + Chat),
+  Handy (Reiter, PTT unten als kompakte Leiste) und **PoC/kleine Displays ab 240×320** (einzeilige Kopfzeile, kompaktes
+  Display mit LEDs, Raum, Uhr, Akku der BT-Taste, Sprecher, Pegel und Zeit, PTT füllt den Rest; Querformat nebeneinander).
+- **Effekte reduzieren** (Glas-Unschärfe aus) für schwache Geräte; bei sehr kleinen Displays automatisch.
+- Sichtbarer **Fokus** für Bedienung per Steuerkreuz/Tastatur.
+
+**Optik**
+- Neue Geräte-Karte mit Akkusymbol (Farbe nach Füllstand) und Signalbalken.
+- PTT-Bereich auf dem Handy als Leiste (Taste links, Hinweise rechts) – mehr Platz für die Anzeige.
+- Statusleiste zeigt Akku der BT-Taste und das Bluetooth-Audiogerät.
+
+**Doku**
+- Anleitung um „Funkgerät-Anzeige lesen“, „Bluetooth-Audio“ und „PoC-Funkgeräte und kleine Displays“ erweitert, neue Bilder
+  (großer Bildschirm, Tablet, Handy quer, PoC 240×320 / 320×480 / quer); README mit neuen Funktionen und Bildern.
+
 ## [1.0.0] – 2026-11-26
 
 ### 🎉 Erste Version: FRN-Client für Windows, macOS, Linux, Android und iOS im Die-N8schicht-Design

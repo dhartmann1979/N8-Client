@@ -28,8 +28,11 @@ Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und lä
 
 | | |
 |---|---|
+| 📻 **Funkgerät-Anzeige** | Wie beim N8-HotSpot: LED-Leiste (RX, TX, NET, MIC, BT, HEADSET), LCD mit Sprecher, Pegel und Verlust, **Pegel live**, Instrumente **Jitter**, **Sprachqualität heute**, **letzte Durchgänge** und Tageswerte |
 | 🎙️ **Sprechen** | Große PTT-Taste (halten oder umschalten), Tastatur-PTT mit frei anlernbarer Taste, **Bluetooth-PTT-Tasten** (BLE anlernen; Tasten, die als Tastatur/Medientaste melden, über „Tastatur & Medientasten“) |
-| 🔊 **Audio** | Mikrofon und Lautsprecher **wählbar**, Verstärkung, automatische Pegelregelung (AGC), Rauschsperre, Lautstärke, Pegelanzeigen, Mikrofon-Test, Freigabeton und Roger-Piep |
+| 🔊 **Audio** | Mikrofon und Lautsprecher **wählbar**, Verstärkung, automatische Pegelregelung (AGC), Rauschsperre, Lautstärke, schnelle Pegelanzeigen (20 ms, Spitzenwert), Mikrofon-Test, Freigabeton und Roger-Piep |
+| 🎧 **Bluetooth** | **Überwachte BT-PTT-Taste** mit Name, Modell, **Akku**, Signalstärke und Tastendrücken; **Bluetooth-Headsets** mit Akku (Android) und Route, Mikrofon wahlweise über das Headset |
+| 📟 **PoC & jede Bildschirmgröße** | Eigene Ansichten für Desktop, Tablet, Handy und **PoC-Funkgeräte** ab 240×320; PTT-Taste von PoC-Geräten (Hersteller-Nachrichten, auch im Hintergrund), Bedienung per Steuerkreuz, Effekte reduzierbar |
 | 💬 **Chat** | Raum-Chat und **private Nachrichten** an einzelne Stationen, Zähler für ungelesene Nachrichten, Server-Meldungen |
 | 🏠 **Räume** | Alle Räume des Servers, Wechsel mit einem Klick, Stationszahl je Raum (bei Servern mit ADN-FRN-Dashboard) |
 | 👥 **Stationen** | Rufzeichen, Name, Ort, Band, Typ (PC/Gateway/Crosslink), Status, stumm geschaltet, wer gerade spricht |
@@ -52,6 +55,15 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 | <img src="docs/screenshots/desktop-konto.png" width="440" alt="FRN-Konto"><br>Einstellungen → Benutzer & Zugang → FRN-Konto | <img src="docs/screenshots/desktop-server.png" width="440" alt="Server"><br>Netz, Ports & Domains → FRN-Server |
 | <img src="docs/screenshots/desktop-audio.png" width="440" alt="Mikrofon"><br>Audio → Mikrofon mit Test | <img src="docs/screenshots/desktop-bluetooth.png" width="440" alt="Bluetooth"><br>PTT & Tasten → Bluetooth-Taste |
 | <img src="docs/screenshots/desktop-darstellung.png" width="440" alt="Darstellung"><br>Darstellung – Farbprofile & Schriften | <img src="docs/screenshots/desktop-daylight.png" width="440" alt="Daylight"><br>Farbprofil „Daylight“ |
+
+| PoC-Funkgeräte & kleine Displays | | | |
+|---|---|---|---|
+| <img src="docs/screenshots/poc-240x320.png" width="150" alt="240×320"> | <img src="docs/screenshots/poc-320x480.png" width="170" alt="320×480"> | <img src="docs/screenshots/poc-senden-320x480.png" width="170" alt="Senden"> | <img src="docs/screenshots/poc-quer-480x320.png" width="250" alt="Querformat"> |
+| 240×320 | 320×480 | Senden | Querformat |
+
+| Großer Bildschirm (1920×1080) mit allen Instrumenten | Tablet (1024×768) |
+|---|---|
+| <img src="docs/screenshots/desktop-gross.png" width="520" alt="1920×1080"> | <img src="docs/screenshots/tablet.png" width="360" alt="Tablet"> |
 
 | Handy | | | | |
 |---|---|---|---|---|
@@ -122,10 +134,15 @@ lib/
 ├─ frn/        gsm610.dart (Codec), frn_client.dart (Protokoll), sysman.dart (Passwort anfordern),
 │              dashboard.dart (Stationszahlen je Raum), models.dart, byte_reader.dart
 ├─ audio/      audio_engine.dart – Mikrofon 8 kHz, Wiedergabe-Strom, AGC, Rauschsperre, Töne
+│              level.dart (Pegel je 20 ms), bt_audio.dart (Bluetooth-Audio, PoC-Nachrichten)
 ├─ ptt/        ble_ptt.dart – Bluetooth-Tasten suchen, anlernen, verbinden
-├─ core/       app_controller.dart (Steuerung), settings.dart, log.dart (Absturzerkennung), updater.dart
+├─ core/       app_controller.dart (Steuerung), settings.dart, stats.dart (Verlust/Jitter/Qualität),
+│              background.dart (Hintergrunddienst), log.dart (Absturzerkennung), updater.dart
 ├─ theme/      n8_theme.dart – Farbprofile und Schriften der N8-Portale
-└─ ui/         widgets/n8_widgets.dart (Glas, Kopfzeile, Statusleiste, Baum-Menü …), pages/
+└─ ui/         widgets/n8_widgets.dart (Glas, Kopfzeile, Statusleiste, Baum-Menü …), widgets/radio_panel.dart
+               (Funkgerät-Anzeige), pages/
+android/…/MainActivity.kt   Bluetooth-Audio mit Akku, Audio-Route, PoC-PTT-Nachrichten, Zurück = Hintergrund
+ios/Runner/AppDelegate.swift  Audio-Sitzung (Hintergrund, Bluetooth-Headset), Route
 test/          gsm610_test.dart, frn_client_test.dart (+ Referenzdaten aus tool/make_gsm_fixtures.py)
 ```
 
@@ -139,9 +156,11 @@ Kommentierte Beschreibung im Kopf von [`lib/frn/frn_client.dart`](lib/frn/frn_cl
 
 ## Bekannte Einschränkungen
 
-- **Hintergrund auf dem Handy**: Unter Android hält ein Vordergrunddienst die Verbindung (Akku-Optimierung für den Client
-  abschalten, fragt der Client nach). Unter iOS bleibt die App über Hintergrund-Audio aktiv; wird sie in der App-Übersicht
+- **Hintergrund auf dem Handy**: Unter Android hält ein Vordergrunddienst die Verbindung ab dem Verbinden (auch während eines
+  Neuaufbaus), „Zurück“ schickt die App in den Hintergrund; Akku-Optimierung für den Client abschalten (fragt der Client nach).
+  Wird die App in der Übersicht weggewischt, endet sie – wie jede Android-App. Unter iOS bleibt die App über Hintergrund-Audio aktiv; wird sie in der App-Übersicht
   weggewischt, endet die Verbindung. Medientasten kommen im Hintergrund nicht an – dafür eine BLE-PTT-Taste verwenden.
+- **Akku von Bluetooth-Headsets** zeigt nur Android (iOS gibt ihn Apps nicht weiter, am Rechner fehlt eine einheitliche Schnittstelle).
 - **Bluetooth-Tasten** melden sich je nach Hersteller unterschiedlich; Tasten mit eigener Hersteller-App, die nur verschlüsselt
   funken, lassen sich nicht anlernen. Tastendrücke als Medientaste kommen auf dem Handy nur an, wenn der Client im Vordergrund ist.
 - **macOS/iOS** sind nicht signiert bzw. notarisiert (siehe Installation).

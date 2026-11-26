@@ -6,7 +6,9 @@ Schritt für Schritt vom Download bis zum ersten Durchgang. Gelbe Rahmen mit Zif
 **Inhalt:** [1 Installieren](#1-installieren) · [2 FRN-Konto](#2-frn-konto-eintragen) · [3 Passwort anfordern](#3-noch-kein-konto-passwort-anfordern) ·
 [4 Server](#4-server-und-raum) · [5 Verbinden & Funken](#5-verbinden-und-funken) · [6 Audio](#6-mikrofon-und-lautsprecher) ·
 [7 Tastatur & Medientasten](#7-tastatur-und-medientasten) · [8 Bluetooth-Taste](#8-bluetooth-ptt-taste-anlernen) ·
-[9 Verwalten](#9-verwalten-nur-admins) · [10 System & Updates](#10-system-berechtigungen-und-updates) · [Handy](#auf-dem-handy) ·
+[9 Verwalten](#9-verwalten-nur-admins) · [10 System & Updates](#10-system-berechtigungen-und-updates) ·
+[11 Funkgerät-Anzeige](#11-die-funkgerät-anzeige-lesen) · [12 Bluetooth-Audio](#12-bluetooth-audio-headsets) ·
+[13 PoC-Funkgeräte](#13-poc-funkgeräte-und-kleine-displays) · [Handy & Tablet](#auf-dem-handy) ·
 [Fehlerbehebung](#fehlerbehebung)
 
 ---
@@ -146,12 +148,70 @@ Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System �
 - **Protokoll:** Verbindungen, Abbrüche, Moderation, Fehler – mit „Kopieren“ für Fehlermeldungen.
 - **Über:** Version, Lizenzen.
 
-- **Hintergrundbetrieb:** „Im Hintergrund verbunden bleiben“ (Standard: an). Android zeigt dann die Benachrichtigung
-  *N8 Client verbunden · Raum …*; antippen öffnet die App. Beim Einschalten fragt Android, ob die Akku-Optimierung für den
+- **Hintergrundbetrieb:** „Im Hintergrund verbunden bleiben“ (Standard: an). Android startet beim Verbinden einen Dienst mit der
+  Benachrichtigung *N8 Client verbunden · Raum …* (beim Empfang: *DL2XYZ spricht*); antippen öffnet die App. Er bleibt auch
+  während eines Verbindungsneuaufbaus bestehen. Die **Zurück-Taste** schickt den Client in den Hintergrund, statt ihn zu beenden. Beim Einschalten fragt Android, ob die Akku-Optimierung für den
   N8 Client abgeschaltet werden darf – bitte erlauben. iOS hält die App über Hintergrund-Audio aktiv. Am Rechner läuft der
   Client minimiert einfach weiter (Tastatur-PTT nur mit Fokus, im Hintergrund die Bluetooth-Taste nutzen).
 
 Stürzt der Client einmal ab, wird der Fehler festgehalten und beim nächsten Start in einem Fenster gezeigt.
+
+## 11. Die Funkgerät-Anzeige lesen
+
+![Funkgerät-Anzeige](bilder/11-funkgeraet.webp)
+
+Die Mitte sieht aus wie ein Funkgerät – genau wie die Live-Ansicht des N8-HotSpot:
+
+- **① LEDs:** *RX* leuchtet grün und pulsiert beim Empfang, *TX* rot beim Senden (gelb blinkend, solange der Server die
+  Freigabe noch nicht erteilt hat), *NET* zeigt die Verbindung zum FRN-Server, *MIC* das Mikrofon, *BT* die Bluetooth-PTT-Taste
+  und *HEADSET* ein verbundenes Bluetooth-Audiogerät.
+- **② Display (LCD):** oben eigenes Rufzeichen, Server, Raum, Verbindungsstatus und Uhr. In der Mitte, wer gerade spricht – mit
+  Richtung (▼ RX / ▲ TX), Rufzeichen, Name und Ort, Band und Typ, **Pegel** (20-ms-Takt, Spitzenwert hält kurz) und
+  **Verlust** (beim Senden: Übersteuerung) sowie der Laufzeit. Unten Codec, Zugang, Serverversion und Stationen.
+- **③ Pegel live:** Verlauf der Lautstärke des laufenden bzw. letzten Durchgangs. Grün ist der gute Bereich
+  (−30 bis −9 dB), darüber zu laut, darunter zu leise.
+- **④ Instrumente:** *Jitter (Netz)* – wie gleichmäßig die Pakete ankommen, je Durchgang. *Sprachqualität heute* – Anteil
+  sauberer (grün), hörbarer (gelb) und gestörter (rot) Durchgänge mit Ø/max. Verlust, Ø Jitter, Ø Pegel und Paketzahlen.
+  *Letzte Durchgänge* – Verlust je Durchgang als Balken (Empfang farbig nach Qualität, eigene Durchgänge blau).
+- **⑤ Heute:** Durchgänge, Sprechzeit, empfangen, gesendet, Ø Verlust.
+- **⑥ Geräte:** die überwachte Bluetooth-PTT-Taste mit Signalstärke, Akkustand und Tastendrücken sowie verbundene
+  Bluetooth-Headsets mit Akkustand und ob das Mikrofon über Bluetooth läuft.
+
+So wird die Qualität bewertet: **grün** unter 2 % Verlust und unter 90 ms Jitter, **gelb** bis 8 % bzw. 220 ms, **rot** darüber.
+Der Verlust ergibt sich aus Lücken zwischen den 200-ms-Sprachpaketen des Servers.
+
+## 12. Bluetooth-Audio (Headsets)
+
+Unter **Audio → Wiedergabe** zeigt der Block *Bluetooth-Audio* alle verbundenen Bluetooth-Headsets und -Lautsprecher mit
+**Akkustand** (Android; iOS gibt den Akku an Apps nicht weiter) sowie die aktuelle Ein- und Ausgabe. Der Schalter
+**Mikrofon und Ton über das Bluetooth-Headset** schaltet auf das Freisprechprofil um, damit auch das Mikrofon des Headsets
+benutzt wird. Ohne den Schalter läuft der Ton in voller Qualität (A2DP) übers Headset, gesprochen wird ins Gerät.
+Am Rechner erscheinen Bluetooth-Headsets einfach in den Gerätelisten von Mikrofon und Wiedergabe.
+
+Bei **Bluetooth-PTT-Tasten** (Schritt 8) liest der Client zusätzlich den Gerätenamen, das Modell und den **Akkustand**
+(Battery Service), misst alle 15 s die Signalstärke und zählt die Tastendrücke. Schon gekoppelte Tasten stehen beim Suchen oben
+mit „gekoppelt“ – auch wenn sie nicht mehr werben.
+
+## 13. PoC-Funkgeräte und kleine Displays
+
+![PoC-Displays](bilder/12-poc.webp)
+
+Der N8 Client passt sich an jede Bildschirmgröße an:
+
+| Bildschirm | Ansicht |
+|---|---|
+| ab ca. 1180 px Breite | drei gleich hohe Spalten: Räume & Stationen · Funkgerät mit Instrumenten, PTT, Geräte · Chat |
+| Tablet (ab 760 px) | Funkgerät und PTT links, Chat rechts; Stationen als eigener Reiter |
+| Handy | Reiter Funk, Chat, Stationen; große PTT-Taste immer unten |
+| PoC-Funkgeräte, sehr kleine Displays (unter 380 px Breite oder 560 px Höhe, z. B. 240×320, 320×480) | einzeilige Kopfzeile, kompaktes Display mit LEDs, Raum, Uhr, Akku der BT-Taste, Sprecher, Pegel und Zeit – der Rest des Bildschirms ist die PTT-Taste; im Querformat nebeneinander |
+
+Auf kleinen Displays schaltet der Client die Glas-Unschärfe automatisch ab (*Darstellung → Anzeige → Effekte reduzieren*, auch
+manuell für schwache Geräte). Mit Steuerkreuz bzw. Tastatur lässt sich die Oberfläche über den hervorgehobenen Fokus bedienen.
+
+**PTT-Taste am PoC-Gerät:** Viele PoC-Geräte (Inrico, Sonim, Runbo, Hytera, Caltta, Zello-kompatible …) melden die seitliche PTT-Taste
+als Systemnachricht. Der N8 Client kennt die üblichen Nachrichten und reagiert darauf **auch im Hintergrund**. Meldet ein Gerät
+andere Namen: *PTT & Tasten → Tastatur & Medientasten → PoC-Funkgeräte* eintragen und *Übernehmen*; der zuletzt empfangene Name
+steht darunter. Geräte, deren PTT-Taste als normale Taste meldet, lernt man oben mit *Anlernen* an.
 
 ## Auf dem Handy
 
@@ -161,8 +221,11 @@ Stürzt der Client einmal ab, wird der Fehler festgehalten und beim nächsten St
 <img src="bilder/handy-stationen.webp" width="200" alt="Stationen">
 </p>
 
-Auf schmalen Bildschirmen gibt es eigene Reiter für **Funk** (Aktiv, zuletzt gehört, große PTT-Taste unten), **Chat** und
-**Stationen** (Räume und Stationen). Das Baum-Menü der Einstellungen klappt oben über „Menü“ auf.
+Auf schmalen Bildschirmen gibt es eigene Reiter für **Funk** (Funkgerät-Anzeige, Geräte, zuletzt gehört, große PTT-Taste unten),
+**Chat** und **Stationen** (Räume und Stationen). Auf dem Tablet stehen Funkgerät und Chat nebeneinander:
+
+![Tablet](bilder/13-tablet.webp)
+ Das Baum-Menü der Einstellungen klappt oben über „Menü“ auf.
 Der Client darf in den Hintergrund: unter Android bleibt er über die Benachrichtigung *N8 Client verbunden* aktiv,
 unter iOS über Hintergrund-Audio (siehe [System](#10-system-berechtigungen-und-updates)). Zum Senden im Hintergrund eine
 Bluetooth-PTT-Taste verwenden.

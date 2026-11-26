@@ -85,7 +85,9 @@ class MainActivity : FlutterActivity() {
         registerBt()
     }
 
-    private fun emit(m: Map<String, Any?>) = main.post { events?.success(m) }
+    private fun emit(m: Map<String, Any?>) {
+        main.post { events?.success(m) }
+    }
 
     // ------------------------------------------------------------ PoC-PTT
     private fun registerPtt() {
@@ -121,8 +123,12 @@ class MainActivity : FlutterActivity() {
         btReceiver = r
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val cb = object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) = emit(mapOf("type" to "audio"))
-            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) = emit(mapOf("type" to "audio"))
+            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) {
+                emit(mapOf("type" to "audio"))
+            }
+            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) {
+                emit(mapOf("type" to "audio"))
+            }
         }
         am.registerAudioDeviceCallback(cb, main)
         audioCallback = cb
