@@ -167,22 +167,59 @@ jobs:
 
   release:
     name: Release veröffentlichen
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Tag „v1.2.3“ ODER Push auf main mit einer Version (pubspec.yaml), die noch kein Release hat
+    if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main')
     needs: [linux, windows, macos, android, ios]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Version und vorhandenes Release prüfen
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v$V gibt es schon – nichts zu tun."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/download-artifact@v4
+        if: steps.ver.outputs.skip == 'false'
         with:
           path: dist
           merge-multiple: true
       - name: Release-Text aus dem CHANGELOG
+        if: steps.ver.outputs.skip == 'false'
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${{ steps.ver.outputs.version }}"
           awk -v v="$V" '$0 ~ "^## \\[?"v {f=1; next} f && /^## / {exit} f' CHANGELOG.md > release-notes.md
           test -s release-notes.md || echo "N8 Client $V" > release-notes.md
+          cat >> release-notes.md <<EOT
+
+          ---
+
+          ### Downloads
+
+          | System | Datei |
+          |---|---|
+          | Windows 10/11 (x64) | \`N8-Client-$V-windows-x64.zip\` – entpacken, \`n8_client.exe\` starten |
+          | macOS 12+ | \`N8-Client-$V-macos.zip\` – nach *Programme* ziehen, beim ersten Start Rechtsklick → Öffnen |
+          | Linux x64 | \`N8-Client-$V-linux-x64.tar.gz\` – entpacken, \`./install.sh\` |
+          | Android 7+ | \`N8-Client-$V-android.apk\` |
+          | iOS 15+ | \`N8-Client-$V-ios-unsigned.ipa\` – mit eigenem Apple-Konto signieren |
+
+          Anleitung: https://github.com/${{ github.repository }}/blob/main/docs/anleitung/de/README.md
+          EOT
+          sed -i 's/^          //' release-notes.md
       - uses: softprops/action-gh-release@v2
+        if: steps.ver.outputs.skip == 'false'
         with:
-          name: N8 Client ${{ github.ref_name }}
+          tag_name: v${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: N8 Client v${{ steps.ver.outputs.version }}
           body_path: release-notes.md
+          make_latest: 'true'
           files: dist/*

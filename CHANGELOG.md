@@ -89,8 +89,9 @@ Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/la
 - FRN-Protokoll nach SvxLink QsoFrn, N8 Crosslink und dem Java-FRN-Server 4.x (Befehlsformat der Moderation aus dessen
   Anfrage-Klassen), getestet gegen einen Test-Server (`test/frn_client_test.dart`).
 - **Ausführbare Pakete im Release**: Windows-ZIP, macOS-ZIP, Linux-tar.gz mit Installer, Android-APK, iOS-IPA (unsigniert).
-- **GitHub Actions** baut bei jedem Push Windows, macOS, Linux, Android und iOS (unsigniert) und veröffentlicht bei einem
-  Tag `v*` ein Release mit allen Paketen und diesem Changelog-Abschnitt. Optional eigener Android-Signierschlüssel über Secrets.
+- **GitHub Actions** baut bei jedem Push Windows, macOS, Linux, Android und iOS (unsigniert) und veröffentlicht automatisch
+  ein Release, sobald eine neue Version aus `pubspec.yaml` auf `main` landet (oder per Tag `v*`) – mit allen Paketen und
+  diesem Changelog-Abschnitt. Optional eigener Android-Signierschlüssel über Secrets.
 - Linux-Paket mit `install.sh` (Benutzer oder systemweit), der die **Berechtigungen prüft und korrigiert** und fehlenden
   Audiozugriff meldet, plus Startmenü-Eintrag und Symbol.
 

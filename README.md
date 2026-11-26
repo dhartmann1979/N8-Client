@@ -111,8 +111,9 @@ Linux braucht zusätzlich: `sudo apt install libasound2-dev libgtk-3-dev ninja-b
 **Eigener Android-Signierschlüssel** (damit Updates sich über die alte Version installieren lassen): in den Repository-Secrets
 `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` hinterlegen.
 
-**Release veröffentlichen**: Version in `pubspec.yaml` und `CHANGELOG.md` eintragen, Tag `vX.Y.Z` pushen – GitHub Actions baut
-alle fünf Plattformen und hängt die Pakete samt Changelog-Abschnitt an das Release.
+**Release veröffentlichen**: Version in `pubspec.yaml` erhöhen und im `CHANGELOG.md` beschreiben, auf `main` pushen.
+GitHub Actions baut alle fünf Plattformen und legt – wenn es für diese Version noch kein Release gibt – automatisch das Release
+`vX.Y.Z` mit allen ausführbaren Paketen und dem Changelog-Abschnitt an (ein Tag `vX.Y.Z` funktioniert ebenso).
 
 ## Aufbau
 
