@@ -24,13 +24,29 @@ static void my_application_activate(GApplication* application) {
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   gtk_window_set_default_size(window, 1440, 900);
 
-  // Fenstersymbol aus dem Flutter-Bundle (N8-Client-Logo)
-  g_autofree gchar* exe_path = g_file_read_link("/proc/self/exe", nullptr);
-  if (exe_path != nullptr) {
-    g_autofree gchar* exe_dir = g_path_get_dirname(exe_path);
-    g_autofree gchar* icon_path = g_build_filename(exe_dir, "data", "flutter_assets", "assets", "brand",
-                                                   "n8-client-256.png", nullptr);
-    gtk_window_set_icon_from_file(window, icon_path, nullptr);
+  // Fenstersymbol: zuerst das installierte Theme-Icon (hicolor, auch symbolisch), sonst alle Größen aus dem Paket
+  gtk_window_set_default_icon_name(APPLICATION_ID);
+  gtk_window_set_icon_name(window, APPLICATION_ID);
+  if (!gtk_icon_theme_has_icon(gtk_icon_theme_get_default(), APPLICATION_ID)) {
+    g_autofree gchar* exe_path = g_file_read_link("/proc/self/exe", nullptr);
+    if (exe_path != nullptr) {
+      g_autofree gchar* exe_dir = g_path_get_dirname(exe_path);
+      GList* icons = nullptr;
+      static const char* const sizes[] = {"16", "32", "48", "64", "128", "256", "512"};
+      for (const char* s : sizes) {
+        g_autofree gchar* sz = g_strdup_printf("%sx%s", s, s);
+        g_autofree gchar* p = g_build_filename(exe_dir, "icons", "hicolor", sz, "apps", APPLICATION_ID ".png", nullptr);
+        GdkPixbuf* pb = gdk_pixbuf_new_from_file(p, nullptr);
+        if (pb != nullptr) icons = g_list_append(icons, pb);
+      }
+      if (icons == nullptr) {
+        g_autofree gchar* p = g_build_filename(exe_dir, "data", "flutter_assets", "assets", "brand", "n8-client-256.png", nullptr);
+        GdkPixbuf* pb = gdk_pixbuf_new_from_file(p, nullptr);
+        if (pb != nullptr) icons = g_list_append(icons, pb);
+      }
+      gtk_window_set_icon_list(window, icons);
+      g_list_free_full(icons, g_object_unref);
+    }
   }
 
   // If you want to use a header bar, uncomment the following lines.

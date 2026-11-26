@@ -2,6 +2,55 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.4.0] – 2026-11-26
+
+### 🐧 Icons und Startmenü für GNOME und KDE Plasma
+
+**Vollständiges Icon-Set (freedesktop „hicolor“)**
+- PNG in **16, 22, 24, 32, 48, 64, 96, 128, 192, 256 und 512 px**, dazu **HiDPI-Varianten** (`@2`) für 16 bis 256 px.
+- **Skalierbares SVG**: die Schrift des Logos ist in Pfade umgewandelt, damit das Icon auch ohne installierte Schriften gleich
+  aussieht.
+- **Symbolisches Icon** (`…-symbolic.svg`, einfarbig: Mond mit Funkwellen) für die GNOME-Oberleiste, Benachrichtigungen und
+  den KDE-Systemabschnitt. Die Arbeitsumgebung färbt es passend zum Hell- oder Dunkelmodus um.
+- Erzeugt mit dem neuen `tool/linux-icons.sh` aus dem SVG-Logo; liegt im Repo unter `packaging/linux/icons/` und im Linux-Paket.
+
+**Richtiges Icon in Dock, Taskleiste und Alt+Tab – unter X11 und Wayland**
+- Die App-ID `de.dien8schicht.n8_client` ist jetzt überall gleich:
+  - Name der Desktop-Datei und des Icons,
+  - Fensterklasse unter X11 (`WM_CLASS`, gesetzt über `g_set_prgname`),
+  - `app_id` unter Wayland.
+- So ordnen GNOME Shell und KWin das laufende Fenster dem Startmenü-Eintrag zu, statt ein Zahnrad- oder Standardsymbol zu zeigen.
+- Das Fenster holt sein Symbol aus dem installierten Icon-Theme. Ohne Installation, also direkt aus dem entpackten Ordner, setzt es alle Größen aus dem Paket.
+- Geprüft unter X11: `WM_CLASS = de.dien8schicht.n8_client`, `_NET_WM_ICON` in 24 bis 128 px.
+
+**Desktop-Datei und AppStream**
+- Neu: `de.dien8schicht.n8_client.desktop` (ersetzt `n8-client.desktop`).
+  - Inhalt: englische Übersetzung, `TryExec`, `SingleMainWindow`, `StartupNotify`, Kategorien *Network/HamRadio* und Stichwörter.
+  - `desktop-file-validate` meldet keine Fehler.
+- Neu: AppStream-Beschreibung `de.dien8schicht.n8_client.metainfo.xml`.
+  - Damit erscheint der Client in **GNOME Software** und **KDE Discover** mit Icon, Beschreibung und Screenshots.
+  - `appstreamcli validate` meldet keine Fehler.
+
+**install.sh**
+- Installiert das komplette Icon-Set, die Desktop-Datei und AppStream.
+  - Für den eigenen Benutzer unter `~/.local/share`, mit `sudo` unter `/usr/share`.
+  - Entfernt dabei den alten Eintrag `n8-client.desktop`.
+- Frischt danach die Caches auf: `gtk-update-icon-cache`, `update-desktop-database`, `xdg-desktop-menu`, bei KDE `kbuildsycoca6`/`kbuildsycoca5`.
+- **Prüft und korrigiert die Berechtigungen** auch für Menü- und Icon-Dateien (644, Ordner 755, systemweit `root:root`).
+- Neue Optionen:
+  - `--integrate` erneuert nur Menü-Eintrag und Icons.
+  - `--uninstall` entfernt Programm, Menü-Eintrag und Icons; die Einstellungen bleiben erhalten.
+- Hinweis, wenn `~/.local/bin` nicht im `PATH` liegt.
+- Behoben: Fehlten die KDE-Werkzeuge, brach das Skript am Ende ohne Meldung ab.
+
+**Selbst-Update**
+- Übernimmt Icons, Desktop-Datei und AppStream aus dem neuen Paket und ruft `install.sh --integrate` auf. Bestehende
+  Installationen bekommen die neuen Icons und den neuen Menü-Eintrag damit automatisch.
+
+**Doku**
+- Anleitung (Installation unter Linux) und README (Download-Tabelle, Selbst bauen) beschreiben Icon-Set, Menü-Eintrag,
+  `--uninstall` und `tool/linux-icons.sh`. Screenshots mit neuer Versionsnummer.
+
 ## [1.3.0] – 2026-11-26
 
 ### 📈 Festes Funkdisplay mit Wellenform, neuer Reiter „Statistik“, Bluetooth-Audio in den Gerätelisten

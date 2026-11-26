@@ -55,8 +55,10 @@ jobs:
           V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
           mkdir -p dist/n8-client
           cp -r build/linux/x64/release/bundle/* dist/n8-client/
-          cp packaging/linux/n8-client.desktop packaging/linux/install.sh dist/n8-client/
+          cp packaging/linux/install.sh packaging/linux/de.dien8schicht.n8_client.desktop packaging/linux/de.dien8schicht.n8_client.metainfo.xml dist/n8-client/
+          cp -r packaging/linux/icons dist/n8-client/
           cp assets/brand/icons/n8-client-256.png dist/n8-client/n8-client.png
+          chmod 755 dist/n8-client/install.sh dist/n8-client/n8_client
           tar -C dist -czf "N8-Client-$V-linux-x64.tar.gz" n8-client
       - uses: actions/upload-artifact@v4
         with:

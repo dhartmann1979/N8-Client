@@ -24,7 +24,12 @@ Das passende Paket unter **[Releases](https://github.com/dhartmann1979/N8-Client
 - **Linux:** `tar xzf N8-Client-…-linux-x64.tar.gz && cd n8-client && ./install.sh` – installiert für den eigenen Benutzer
   (mit `sudo ./install.sh` systemweit nach `/opt/n8-client`). Das Skript prüft und korrigiert dabei die Dateirechte und
   meldet, falls der Zugriff aufs Audio fehlt. Danach im Startmenü „N8 Client“ oder `n8-client` im Terminal.
-  Ein Update ist dasselbe: neues Paket entpacken, `./install.sh` – die Einstellungen bleiben erhalten.
+  Für **GNOME, KDE Plasma**, XFCE, Cinnamon und MATE legt das Skript den Startmenü-Eintrag und das komplette **Icon-Set** an
+  (16 bis 512 px, HiDPI, skalierbares SVG und ein einfarbiges *symbolisches* Icon für die GNOME-Oberleiste) und frischt die
+  Menü- und Icon-Caches auf (bei KDE auch `kbuildsycoca`). Dock, Taskleiste und Alt+Tab zeigen so das N8-Logo – unter X11
+  und Wayland. GNOME Software und KDE Discover finden zusätzlich eine Beschreibung (AppStream).
+  Ein Update ist dasselbe: neues Paket entpacken, `./install.sh` – die Einstellungen bleiben erhalten. Das Selbst-Update in
+  der App erneuert Menü-Eintrag und Icons automatisch. Entfernen: `./install.sh --uninstall`.
 - **Android:** Die APK auf dem Handy öffnen und die Installation aus dieser Quelle erlauben. Beim ersten Start nach
   Mikrofon (und für Bluetooth-Tasten nach „Geräte in der Nähe“) fragen lassen.
 - **iOS:** Die IPA ist unsigniert und muss mit einem eigenen Apple-Konto signiert werden (z. B. Sideloadly, AltStore oder Xcode).

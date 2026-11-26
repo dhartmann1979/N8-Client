@@ -1,42 +1,108 @@
 #!/usr/bin/env bash
-# N8 Client – Installation bzw. Update unter Linux.
-#   ./install.sh            für den aktuellen Benutzer nach ~/.local (ohne sudo)
-#   sudo ./install.sh       systemweit nach /opt/n8-client
+# N8 Client – Installation bzw. Update unter Linux (GNOME, KDE Plasma, XFCE, Cinnamon, MATE …).
+#   ./install.sh               für den aktuellen Benutzer nach ~/.local (ohne sudo)
+#   sudo ./install.sh          systemweit nach /opt/n8-client
+#   ./install.sh --integrate   nur Startmenü-Eintrag, Icons und AppStream erneuern (ruft das Selbst-Update auf)
+#   ./install.sh --uninstall   entfernen (Einstellungen bleiben erhalten)
 # Prüft und korrigiert dabei immer die Berechtigungen (wie alle N8-Installer).
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
 ME="${SUDO_USER:-${USER:-$(id -un)}}"
+ID=de.dien8schicht.n8_client
+MODE="${1:-install}"
 
 if [ "$(id -u)" -eq 0 ]; then
-  DEST=/opt/n8-client; BIN=/usr/local/bin; APPS=/usr/share/applications; ICONS=/usr/share/icons/hicolor/256x256/apps
+  DEST=/opt/n8-client; BIN=/usr/local/bin; SHARE=/usr/share
 else
-  DEST="$HOME/.local/share/n8-client"; BIN="$HOME/.local/bin"; APPS="$HOME/.local/share/applications"; ICONS="$HOME/.local/share/icons/hicolor/256x256/apps"
+  DEST="$HOME/.local/share/n8-client"; BIN="$HOME/.local/bin"; SHARE="${XDG_DATA_HOME:-$HOME/.local/share}"
 fi
+APPS="$SHARE/applications"; ICONS="$SHARE/icons/hicolor"; META="$SHARE/metainfo"
+
+refresh() {
+  # Caches der Arbeitsumgebungen auffrischen, damit Menü, Dock und Taskleiste das Icon sofort zeigen
+  command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -t -f "$ICONS" 2>/dev/null || true
+  command -v update-desktop-database >/dev/null && update-desktop-database -q "$APPS" 2>/dev/null || true
+  command -v xdg-desktop-menu >/dev/null && xdg-desktop-menu forceupdate 2>/dev/null || true
+  if [ "$(id -u)" -ne 0 ]; then           # KDE Plasma 5/6: Menü-Datenbank neu aufbauen
+    for k in kbuildsycoca6 kbuildsycoca5; do
+      if command -v $k >/dev/null; then $k --noincremental >/dev/null 2>&1 || true; break; fi
+    done
+  fi
+  return 0
+}
+
+remove_integration() {
+  rm -f "$APPS/$ID.desktop" "$APPS/n8-client.desktop" "$META/$ID.metainfo.xml"
+  find "$ICONS" \( -name "$ID.png" -o -name "$ID.svg" -o -name "$ID-symbolic.svg" -o -name "n8-client.png" \) -delete 2>/dev/null || true
+}
+
+integrate() {
+  local exe="$1"
+  echo "Startmenü, Icons (GNOME/KDE) und AppStream …"
+  mkdir -p "$APPS" "$ICONS" "$META"
+  remove_integration                       # auch den alten Eintrag n8-client.desktop (bis 1.3) entfernen
+  if [ -d "$SRC/icons/hicolor" ]; then
+    cp -r "$SRC/icons/hicolor/." "$ICONS/"
+  else                                     # Fallback für ältere Pakete
+    mkdir -p "$ICONS/256x256/apps"; cp "$SRC/n8-client.png" "$ICONS/256x256/apps/$ID.png"
+  fi
+  [ -f "$ICONS/index.theme" ] || [ "$(id -u)" -eq 0 ] || \
+    { [ -f /usr/share/icons/hicolor/index.theme ] && cp /usr/share/icons/hicolor/index.theme "$ICONS/" || true; }
+  sed -e "s#^Exec=.*#Exec=\"$exe\"#" -e "s#^TryExec=.*#TryExec=$exe#" "$SRC/$ID.desktop" > "$APPS/$ID.desktop"
+  [ -f "$SRC/$ID.metainfo.xml" ] && cp "$SRC/$ID.metainfo.xml" "$META/"
+
+  echo "Berechtigungen der Menü- und Icon-Dateien prüfen …"
+  find "$ICONS" \( -name "$ID*" \) -type f -exec chmod 644 {} +
+  find "$ICONS" -type d -exec chmod 755 {} + 2>/dev/null || true
+  chmod 644 "$APPS/$ID.desktop"; [ -f "$META/$ID.metainfo.xml" ] && chmod 644 "$META/$ID.metainfo.xml"
+  if [ "$(id -u)" -eq 0 ]; then
+    chown root:root "$APPS/$ID.desktop"; find "$ICONS" -name "$ID*" -exec chown root:root {} +
+  fi
+  if command -v desktop-file-validate >/dev/null; then
+    desktop-file-validate "$APPS/$ID.desktop" || echo "  Hinweis: desktop-file-validate meldet Auffälligkeiten (s. o.)"
+  fi
+  refresh
+  echo "  Icons: $(find "$ICONS" -name "$ID*" -type f | wc -l) Dateien (PNG 16–512 px, HiDPI, SVG, symbolisch)"
+}
+
+case "$MODE" in
+  --uninstall)
+    echo "N8 Client entfernen aus $DEST"
+    remove_integration; rm -rf "$DEST"; rm -f "$BIN/n8-client"; refresh
+    echo "Fertig. Einstellungen liegen weiter unter ~/.local/share/$ID (bei Bedarf selbst löschen)."
+    exit 0 ;;
+  --integrate)
+    # vom Selbst-Update aus dem Installationsordner heraus aufgerufen
+    integrate "$SRC/n8_client"; echo "Fertig."; exit 0 ;;
+esac
 
 echo "N8 Client → $DEST"
-mkdir -p "$DEST" "$BIN" "$APPS" "$ICONS"
+mkdir -p "$DEST" "$BIN"
 # alte Version ersetzen, Einstellungen liegen getrennt in ~/.local/share/de.dien8schicht.n8_client
-rm -rf "$DEST/lib" "$DEST/data"
+rm -rf "$DEST/lib" "$DEST/data" "$DEST/icons"
 cp -r "$SRC/lib" "$SRC/data" "$SRC/n8_client" "$DEST/"
-cp "$SRC/n8-client.png" "$ICONS/n8-client.png"
-sed "s#^Exec=.*#Exec=$DEST/n8_client#" "$SRC/n8-client.desktop" > "$APPS/n8-client.desktop"
+[ -d "$SRC/icons" ] && cp -r "$SRC/icons" "$DEST/"
+cp "$SRC/install.sh" "$SRC/$ID.desktop" "$DEST/"
+[ -f "$SRC/$ID.metainfo.xml" ] && cp "$SRC/$ID.metainfo.xml" "$DEST/"
 ln -sf "$DEST/n8_client" "$BIN/n8-client"
 
 echo "Berechtigungen prüfen und korrigieren …"
 find "$DEST" -type d -exec chmod 755 {} +
 find "$DEST" -type f -exec chmod 644 {} +
-chmod 755 "$DEST/n8_client"
+chmod 755 "$DEST/n8_client" "$DEST/install.sh"
 find "$DEST/lib" -name '*.so*' -exec chmod 755 {} +
-chmod 644 "$APPS/n8-client.desktop" "$ICONS/n8-client.png"
 if [ "$(id -u)" -eq 0 ]; then chown -R root:root "$DEST"; fi
 fix=0
 for f in "$DEST/n8_client" $(find "$DEST/lib" -name '*.so*'); do [ -x "$f" ] || { echo "  nicht ausführbar: $f"; fix=1; }; done
 [ "$fix" -eq 0 ] && echo "  Berechtigungen in Ordnung."
+
+SRC="$DEST"
+integrate "$DEST/n8_client"
 
 # Audiogruppe: ohne Zugriff auf ALSA/PipeWire gibt es kein Mikrofon
 if ! id -nG "$ME" | grep -qw audio && [ ! -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/pipewire-0" ] && [ ! -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/pulse/native" ]; then
   echo "Hinweis: kein PipeWire/PulseAudio gefunden und Benutzer nicht in der Gruppe „audio“."
   echo "         Bei Mikrofonproblemen: sudo usermod -aG audio $ME  (danach neu anmelden)"
 fi
-command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" >/dev/null 2>&1 || true
-echo "Fertig. Start über das Menü oder mit: n8-client"
+case ":$PATH:" in *":$BIN:"*) ;; *) echo "Hinweis: $BIN ist nicht im PATH – Start über das Menü oder mit $DEST/n8_client";; esac
+echo "Fertig. Start über das Menü (GNOME: Aktivitäten, KDE: Anwendungsstarter) oder mit: n8-client"

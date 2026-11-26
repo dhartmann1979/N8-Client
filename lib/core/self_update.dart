@@ -148,13 +148,21 @@ open "$dst"
 # N8 Client – Update: Dateien ersetzen, Berechtigungen prüfen und korrigieren, neu starten
 while kill -0 $pid 2>/dev/null; do sleep 0.5; done
 sleep 0.5
-rm -rf "$dst/lib" "$dst/data"
+rm -rf "$dst/lib" "$dst/data" "$dst/icons"
 cp -r "$src/lib" "$src/data" "$src/n8_client" "$dst/"
-[ -f "$src/install.sh" ] && cp "$src/install.sh" "$src/n8-client.desktop" "$dst/" 2>/dev/null
+[ -d "$src/icons" ] && cp -r "$src/icons" "$dst/"
+for f in install.sh de.dien8schicht.n8_client.desktop de.dien8schicht.n8_client.metainfo.xml; do
+  [ -f "$src/\$f" ] && cp "$src/\$f" "$dst/"
+done
+rm -f "$dst/n8-client.desktop"
 find "$dst" -type d -exec chmod 755 {} +
 find "$dst" -type f -exec chmod 644 {} +
 chmod 755 "$dst/n8_client" "$dst/install.sh" 2>/dev/null
 find "$dst/lib" -name '*.so*' -exec chmod 755 {} +
+# Startmenü-Eintrag und Icons für GNOME/KDE erneuern (nur bei Installation über install.sh)
+if [ -x "$dst/install.sh" ] && { [ -f "\$HOME/.local/share/applications/n8-client.desktop" ] || [ -f "\$HOME/.local/share/applications/de.dien8schicht.n8_client.desktop" ]; }; then
+  "$dst/install.sh" --integrate >/dev/null 2>&1
+fi
 nohup "$dst/n8_client" >/dev/null 2>&1 &
 ''');
     }
