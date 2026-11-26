@@ -1,17 +1,149 @@
-# n8_client
+<p align="center">
+  <img src="assets/brand/icons/n8-client-256.png" width="150" alt="N8 Client Logo">
+</p>
 
-N8 Client – FRN-Client im Die-N8schicht-Design
+<h1 align="center">N8 Client</h1>
+<p align="center"><b>FreeRadioNetwork (FRN) zum Sprechen, Chatten und Verwalten – im Die-N8schicht-Design.</b><br>
+Ein Programm für <b>Windows · macOS · Linux · Android · iOS</b>.</p>
 
-## Getting Started
+<p align="center">
+  <a href="https://github.com/dhartmann1979/N8-Client/releases/latest">⬇️ Download</a> ·
+  <a href="docs/anleitung/de/README.md">📘 Anleitung</a> ·
+  <a href="CHANGELOG.md">📝 Änderungen</a> ·
+  <a href="#selbst-bauen">🛠️ Selbst bauen</a>
+</p>
 
-This project is a starting point for a Flutter application.
+<p align="center">
+  <img src="docs/screenshots/desktop-funk.png" width="900" alt="N8 Client – Funk-Ansicht am Desktop: Räume und Stationen, aktiver Sprecher, PTT-Taste, Chat">
+</p>
 
-A few resources to get you started if this is your first Flutter project:
+Der N8 Client ist der FRN-Client der N8schicht-Familie ([DMR Die N8schicht](https://dmr.die-n8schicht.de),
+[ADN FRN Server](https://github.com/dhartmann1979/adn-frn-server), [N8 Crosslink](https://github.com/dhartmann1979/N8Crosslink),
+[N8-HotSpot](https://github.com/dhartmann1979/N8-HotSpot)). Er sieht aus wie die Portale – Glas-Optik, Kopfzeile mit Statusleiste,
+Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und läuft auf dem Rechner genauso wie auf dem Handy.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+---
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Funktionen
+
+| | |
+|---|---|
+| 🎙️ **Sprechen** | Große PTT-Taste (halten oder umschalten), Tastatur-PTT mit frei anlernbarer Taste, **Bluetooth-PTT-Tasten** (BLE anlernen; Tasten, die als Tastatur/Medientaste melden, über „Tastatur & Medientasten“) |
+| 🔊 **Audio** | Mikrofon und Lautsprecher **wählbar**, Verstärkung, automatische Pegelregelung (AGC), Rauschsperre, Lautstärke, Pegelanzeigen, Mikrofon-Test, Freigabeton und Roger-Piep |
+| 💬 **Chat** | Raum-Chat und **private Nachrichten** an einzelne Stationen, Zähler für ungelesene Nachrichten, Server-Meldungen |
+| 🏠 **Räume** | Alle Räume des Servers, Wechsel mit einem Klick, Stationszahl je Raum (bei Servern mit ADN-FRN-Dashboard) |
+| 👥 **Stationen** | Rufzeichen, Name, Ort, Band, Typ (PC/Gateway/Crosslink), Status, stumm geschaltet, wer gerade spricht |
+| 🛡️ **Verwalten** | Für Admins/Owner: Stationen **stumm schalten / aufheben, sperren / entsperren, Admins vergeben / entfernen**, Zugangsliste pflegen |
+| 🔑 **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort (im Schlüsselbund), Ort, Land, Band – und **Passwort anfordern** direkt beim FRN System Manager |
+| 🌐 **Netz, Ports & Domains** | Mehrere Server-Profile, Port, **Backup-Server** mit automatischem Ausweichen, automatischer Neuaufbau der Verbindung |
+| 🎨 **Darstellung** | Die 7 Farbprofile der N8-Portale (N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight), 6 Schriften, Größe der Oberfläche |
+| ⚙️ **System** | Update-Prüfung stündlich zur vollen Stunde mit „Jetzt aktualisieren“, **Berechtigungen prüfen und korrigieren**, Protokoll, Absturzerkennung mit Hinweis beim nächsten Start |
+
+**Technik:** Flutter (Dart) – eine Codebasis für alle fünf Systeme. Der FRN-Sprachcodec **GSM 06.10** ist in reinem Dart
+umgesetzt und **bit-genau identisch mit libgsm** (Test gegen Referenzdaten), daher braucht der Client keine native Codec-Bibliothek.
+Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth über universal_ble.
+
+## Bilder
+
+| Desktop | |
+|---|---|
+| <img src="docs/screenshots/desktop-senden.png" width="440" alt="Senden"><br>Senden – Karte wird rot, Pegel und Zeit | <img src="docs/screenshots/desktop-verwalten.png" width="440" alt="Verwalten"><br>Verwalten – stumm, sperren, Admin |
+| <img src="docs/screenshots/desktop-konto.png" width="440" alt="FRN-Konto"><br>Einstellungen → Benutzer & Zugang → FRN-Konto | <img src="docs/screenshots/desktop-server.png" width="440" alt="Server"><br>Netz, Ports & Domains → FRN-Server |
+| <img src="docs/screenshots/desktop-audio.png" width="440" alt="Mikrofon"><br>Audio → Mikrofon mit Test | <img src="docs/screenshots/desktop-bluetooth.png" width="440" alt="Bluetooth"><br>PTT & Tasten → Bluetooth-Taste |
+| <img src="docs/screenshots/desktop-darstellung.png" width="440" alt="Darstellung"><br>Darstellung – Farbprofile & Schriften | <img src="docs/screenshots/desktop-daylight.png" width="440" alt="Daylight"><br>Farbprofil „Daylight“ |
+
+| Handy | | | | |
+|---|---|---|---|---|
+| <img src="docs/screenshots/handy-funk.png" width="170" alt="Funk"> | <img src="docs/screenshots/handy-senden.png" width="170" alt="Senden"> | <img src="docs/screenshots/handy-chat.png" width="170" alt="Chat"> | <img src="docs/screenshots/handy-stationen.png" width="170" alt="Stationen"> | <img src="docs/screenshots/handy-einstellungen.png" width="170" alt="Einstellungen"> |
+| Funk | Senden | Chat | Räume & Stationen | Einstellungen |
+
+## Download & Installation
+
+Fertige Pakete stehen bei jedem Release unter **[Releases](https://github.com/dhartmann1979/N8-Client/releases/latest)**
+(gebaut von GitHub Actions, siehe `.github/workflows/build.yml`):
+
+| System | Datei | Installation |
+|---|---|---|
+| Windows 10/11 (x64) | `N8-Client-…-windows-x64.zip` | Entpacken (ganzen Ordner behalten), `n8_client.exe` starten. Falls eine DLL fehlt: [Microsoft Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) installieren. |
+| macOS 12+ | `N8-Client-…-macos.zip` | Entpacken, „N8 Client“ in *Programme* ziehen. Da nicht notarisiert: beim ersten Start **Rechtsklick → Öffnen**. Mikrofon-Freigabe bestätigen. |
+| Linux x64 | `N8-Client-…-linux-x64.tar.gz` | Entpacken, `./install.sh` (für den eigenen Benutzer) oder `sudo ./install.sh` (systemweit). Der Installer prüft und korrigiert die Berechtigungen. |
+| Android 7+ | `N8-Client-…-android.apk` | APK öffnen, „Installation aus unbekannten Quellen“ für den Browser/Dateimanager erlauben. |
+| iOS 15+ | `N8-Client-…-ios-unsigned.ipa` | Unsigniert: mit eigenem Apple-Konto signieren (z. B. Sideloadly, AltStore oder Xcode). Für TestFlight/App Store braucht es ein Apple-Entwicklerkonto. |
+
+Details und Bilder zu jedem Schritt: **[Anleitung](docs/anleitung/de/README.md)**.
+
+## Schnellstart
+
+1. **Einstellungen → Benutzer & Zugang → FRN-Konto**: Rufzeichen, Name, E-Mail, Passwort, Ort („Ort - Ortsteil“), Land eintragen.
+   Noch kein Konto? **Passwort anfordern** – das Passwort kommt per E-Mail.
+2. **Netz, Ports & Domains → FRN-Server**: Server und Port (vorbelegt: `frn.auf-der-nachtschicht.de:10024` mit Backup), Standard-Raum.
+3. Oben **Verbinden**. Links erscheinen die Räume, darunter die Stationen.
+4. **PTT** halten (Maus, Finger, Leertaste oder Bluetooth-Taste) und sprechen – loslassen zum Hören.
+
+## Bedienung in Kürze
+
+- **Kopfzeile**: Logo, Menü (Funk · Verwalten · Einstellungen; auf dem Handy zusätzlich Chat und Stationen), eigener Status und Verbinden/Trennen.
+- **Statusleiste** darunter: FRN-Verbindung, Raum, Stationszahl, Zugang (OK/ADMIN/OWNER), Server, Mikrofon, Bluetooth-Taste, Version und Update.
+- **Station antippen**: private Nachricht – als Admin zusätzlich stumm schalten, sperren, Admin-Rechte vergeben.
+- **Raum wechseln**: Raum in der Liste antippen (FRN kennt pro Verbindung einen Raum; der Client meldet sich kurz ab und im neuen Raum wieder an).
+
+## Selbst bauen
+
+Voraussetzung: [Flutter](https://docs.flutter.dev/get-started/install) **3.50** (stable) und die Werkzeuge der Zielplattform
+(Visual Studio mit „Desktop development with C++“ für Windows, Xcode für macOS/iOS, Android Studio/SDK für Android).
+
+```bash
+git clone https://github.com/dhartmann1979/N8-Client.git
+cd N8-Client
+flutter pub get
+flutter test                      # GSM-Codec (bit-genau gegen libgsm) und FRN-Protokoll
+flutter run                       # im Debug-Modus starten
+
+flutter build windows --release   # bzw. macos | linux | apk | ios --no-codesign
+```
+
+Linux braucht zusätzlich: `sudo apt install libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config libsecret-1-dev`
+
+**Vorführmodus** ohne Server (für Schulungen und Screenshots): `N8_DEMO=1 ./n8_client` – optional `N8_TAB=admin|settings|chat`,
+`N8_SETTINGS=<Abschnitt>`, `N8_PRESET=daylight`, `N8_DEMO_TX=1`. Die Bilder in `docs/screenshots` erzeugt `tool/screenshots.sh`.
+
+**Eigener Android-Signierschlüssel** (damit Updates sich über die alte Version installieren lassen): in den Repository-Secrets
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` hinterlegen.
+
+**Release veröffentlichen**: Version in `pubspec.yaml` und `CHANGELOG.md` eintragen, Tag `vX.Y.Z` pushen – GitHub Actions baut
+alle fünf Plattformen und hängt die Pakete samt Changelog-Abschnitt an das Release.
+
+## Aufbau
+
+```
+lib/
+├─ frn/        gsm610.dart (Codec), frn_client.dart (Protokoll), sysman.dart (Passwort anfordern),
+│              dashboard.dart (Stationszahlen je Raum), models.dart, byte_reader.dart
+├─ audio/      audio_engine.dart – Mikrofon 8 kHz, Wiedergabe-Strom, AGC, Rauschsperre, Töne
+├─ ptt/        ble_ptt.dart – Bluetooth-Tasten suchen, anlernen, verbinden
+├─ core/       app_controller.dart (Steuerung), settings.dart, log.dart (Absturzerkennung), updater.dart
+├─ theme/      n8_theme.dart – Farbprofile und Schriften der N8-Portale
+└─ ui/         widgets/n8_widgets.dart (Glas, Kopfzeile, Statusleiste, Baum-Menü …), pages/
+test/          gsm610_test.dart, frn_client_test.dart (+ Referenzdaten aus tool/make_gsm_fixtures.py)
+```
+
+### FRN-Protokoll (Kurzfassung)
+
+Anmeldung mit `CT:<VX>2014003</VX><EA>…</EA><PW>…</PW><ON>Rufzeichen, Name</ON><CL>2</CL><BC>PC Only</BC>…<NT>Raum</NT>`.
+Danach fragt der Client mit `P` ab; der Server antwortet mit einem Typ-Byte (0 nichts, 1 Sendefreigabe, 2 Sprache mit 325 Byte
+GSM, 3 Stationsliste, 4 Text, 5 Räume, 6–10 Moderationslisten). Senden: `TX0` → Freigabe → je 200 ms `TX1` + 325 Byte → `RX0`.
+Text: `TM:<ID>…</ID><MS>…</MS>`. Moderation: `MC`/`UM`, `BC`/`UC`, `AA`/`DA` mit `<IP>…</IP>`, Zugangsliste `AT`/`DT`.
+Kommentierte Beschreibung im Kopf von [`lib/frn/frn_client.dart`](lib/frn/frn_client.dart).
+
+## Bekannte Einschränkungen
+
+- **Hintergrund auf dem Handy**: Android und iOS können die Verbindung beenden, wenn der Client länger im Hintergrund ist.
+  Für den Funkbetrieb den Client im Vordergrund lassen („Bildschirm anlassen“ ist standardmäßig an).
+- **Bluetooth-Tasten** melden sich je nach Hersteller unterschiedlich; Tasten mit eigener Hersteller-App, die nur verschlüsselt
+  funken, lassen sich nicht anlernen. Tastendrücke als Medientaste kommen auf dem Handy nur an, wenn der Client im Vordergrund ist.
+- **macOS/iOS** sind nicht signiert bzw. notarisiert (siehe Installation).
+- Moderationsbefehle richten sich nach dem Java-FRN-Server von freeradionetwork.de (4.x); ältere Server kennen evtl. nicht alle Listen.
+
+## Lizenz
+
+GNU GPL v3 – siehe [LICENSE](LICENSE). Fremde Bestandteile (libgsm, Schriften, Pakete): [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

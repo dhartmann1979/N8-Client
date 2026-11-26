@@ -2,8 +2,9 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_controller.dart';
@@ -22,6 +23,12 @@ void main() {
       AppLog.instance.crash(e, s);
       return true;
     };
+    LicenseRegistry.addLicense(() async* {
+      yield LicenseEntryWithLineBreaks(['libgsm (GSM 06.10)'], _libgsmNotice);
+      for (final f in ['IBMPlexSans', 'Inter', 'Barlow', 'Exo2', 'Rajdhani', 'JetBrainsMono']) {
+        yield LicenseEntryWithLineBreaks([f], await rootBundle.loadString('assets/fonts/$f-LICENSE.txt'));
+      }
+    });
     final app = AppController();
     await app.init();
     // Vorführmodus ohne Server (für Screenshots und Schulungen): N8_DEMO=1
@@ -63,3 +70,11 @@ class N8ClientApp extends StatelessWidget {
     );
   }
 }
+
+const _libgsmNotice = '''Copyright 1992, 1993, 1994 by Jutta Degener and Carsten Bormann, Technische Universitaet Berlin
+
+Permission to use, copy, modify, and distribute this software for any purpose with or without fee is hereby granted, provided that this notice is not removed and that neither the authors nor the Technische Universitaet Berlin are deemed to have made any representations as to the suitability of this software for any purpose nor are held responsible for any defects of this software. THERE IS ABSOLUTELY NO WARRANTY FOR THIS SOFTWARE.
+
+Berkeley/Bremen, 05.04.2009 – Jutta Degener, Carsten Bormann
+
+Dart-Portierung (bit-genau, WAV49) im N8 Client.''';

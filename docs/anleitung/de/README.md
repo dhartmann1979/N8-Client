@@ -1,0 +1,175 @@
+# N8 Client – Anleitung
+
+Schritt für Schritt vom Download bis zum ersten Durchgang. Gelbe Rahmen mit Ziffern zeigen, wo man klickt:
+**①** ist meistens der Punkt im Menübaum links, **②** der Bereich, um den es geht. Die Ziffern im Text gehören dazu.
+
+**Inhalt:** [1 Installieren](#1-installieren) · [2 FRN-Konto](#2-frn-konto-eintragen) · [3 Passwort anfordern](#3-noch-kein-konto-passwort-anfordern) ·
+[4 Server](#4-server-und-raum) · [5 Verbinden & Funken](#5-verbinden-und-funken) · [6 Audio](#6-mikrofon-und-lautsprecher) ·
+[7 Tastatur & Medientasten](#7-tastatur-und-medientasten) · [8 Bluetooth-Taste](#8-bluetooth-ptt-taste-anlernen) ·
+[9 Verwalten](#9-verwalten-nur-admins) · [10 System & Updates](#10-system-berechtigungen-und-updates) · [Handy](#auf-dem-handy) ·
+[Fehlerbehebung](#fehlerbehebung)
+
+---
+
+## 1. Installieren
+
+Das passende Paket unter **[Releases](https://github.com/dhartmann1979/N8-Client/releases/latest)** laden:
+
+- **Windows:** ZIP entpacken (den ganzen Ordner behalten) und `n8_client.exe` starten. Fehlt eine DLL, das
+  [Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) installieren.
+- **macOS:** ZIP entpacken, *N8 Client* in den Ordner *Programme* ziehen. Beim ersten Start **Rechtsklick → Öffnen**
+  (die App ist nicht notarisiert) und den Zugriff aufs Mikrofon erlauben.
+- **Linux:** `tar xzf N8-Client-…-linux-x64.tar.gz && cd n8-client && ./install.sh` – installiert für den eigenen Benutzer
+  (mit `sudo ./install.sh` systemweit nach `/opt/n8-client`). Das Skript prüft und korrigiert dabei die Dateirechte und
+  meldet, falls der Zugriff aufs Audio fehlt. Danach im Startmenü „N8 Client“ oder `n8-client` im Terminal.
+  Ein Update ist dasselbe: neues Paket entpacken, `./install.sh` – die Einstellungen bleiben erhalten.
+- **Android:** Die APK auf dem Handy öffnen und die Installation aus dieser Quelle erlauben. Beim ersten Start nach
+  Mikrofon (und für Bluetooth-Tasten nach „Geräte in der Nähe“) fragen lassen.
+- **iOS:** Die IPA ist unsigniert und muss mit einem eigenen Apple-Konto signiert werden (z. B. Sideloadly, AltStore oder Xcode).
+
+## 2. FRN-Konto eintragen
+
+![FRN-Konto](bilder/01-konto.webp)
+
+Beim ersten Start öffnet sich die Seite automatisch. Sonst: **Einstellungen → Benutzer & Zugang → FRN-Konto ①**.
+
+In **②** eintragen:
+
+| Feld | Beispiel | Hinweis |
+|---|---|---|
+| Rufzeichen | `DO1ABC` | wird automatisch großgeschrieben |
+| Name | `Daniel` | FRN zeigt „Rufzeichen, Name“ |
+| E-Mail | `daniel@example.org` | die E-Mail des FRN-Kontos |
+| FRN-Passwort | aus der FRN-E-Mail | liegt im Schlüsselbund (Windows, macOS, Android, iOS) |
+| Ort - Ortsteil | `Minden - JO42` | Form „Ort - Ortsteil“ mit Bindestrich und Leerzeichen |
+| Land | `Germany` | |
+| Band / Kanal | `PC Only` | so bleiben lassen |
+
+Alles wird sofort gespeichert. Mit **③ Verbinden** geht es gleich los – oder erst den Server prüfen (Schritt 4).
+
+## 3. Noch kein Konto? Passwort anfordern
+
+![Passwort anfordern](bilder/02-passwort.webp)
+
+**Benutzer & Zugang → Passwort anfordern ①**. Die Felder **②** sind dieselben wie beim Konto. „Passwort per E-Mail anfordern“
+schickt die Registrierung an den FRN System Manager; das Passwort kommt per E-Mail (auch im Spam-Ordner nachsehen).
+Meldet der System Manager „Bereits registriert“, gibt es das Konto schon – dann das alte Passwort verwenden.
+
+## 4. Server und Raum
+
+![FRN-Server](bilder/04-server.webp)
+
+**Netz, Ports & Domains → FRN-Server ①**. Vorbelegt ist der Server der NachtSchicht mit Backup:
+
+- **Server** `frn.auf-der-nachtschicht.de`, **Port** `10024`
+- **Backup-Server** `frn-backup.auf-der-nachtschicht.de` – wird genommen, wenn der Hauptserver nicht antwortet.
+  Meldet der Server selbst einen Backup-Server, hat dieser Vorrang.
+- **Standard-Raum** – in diesen Raum geht es beim Verbinden; danach lassen sich alle Räume links wählen.
+
+Über **Neu** legt man weitere Server-Profile an und wechselt oben zwischen ihnen. Schalter darunter: automatisch verbinden beim
+Start, auf Backup ausweichen, Stationszahl je Raum vom Dashboard holen (für Server mit ADN-FRN-Dashboard).
+
+## 5. Verbinden und Funken
+
+![Funk-Ansicht](bilder/03-verbinden.webp)
+
+Oben rechts **Verbinden ①**. Die Statusleiste **②** zeigt dann *FRN Verbunden*, den Raum, die Zahl der Stationen, den eigenen
+Zugang (OK, ADMIN, OWNER …), den Server und ob das Mikrofon bereit ist. Daneben wählt man den eigenen Status
+(verfügbar, nicht verfügbar, abwesend).
+
+![Räume, PTT und Chat](bilder/05-funk.webp)
+
+- **① Räume und Stationen:** Raum antippen zum Wechseln. Station antippen für eine private Nachricht (Admins: Moderation).
+  Ein grüner Rahmen zeigt, wer gerade spricht; das Mikrofon-Symbol mit Strich: stumm geschaltet.
+- **② PTT:** gedrückt halten und sprechen, loslassen zum Hören. Die Karte „Aktiv“ wird beim Senden rot und zeigt Pegel und
+  Zeit; „Warte auf Freigabe“ heißt, der Server hat noch nicht freigegeben (z. B. weil gerade jemand spricht).
+  Statt der Maus geht auch die **Leertaste** (nicht beim Tippen im Chat) oder eine Bluetooth-Taste.
+- **③ Chat:** Nachricht an den Raum; private Unterhaltungen erscheinen als eigene Reiter mit Zähler.
+- In der Mitte: **Zuletzt gehört** mit Uhrzeit und Dauer.
+
+## 6. Mikrofon und Lautsprecher
+
+![Mikrofon](bilder/06-audio.webp)
+
+**Audio → Mikrofon ①** bzw. **Audio → Wiedergabe**. In **②**:
+
+- Gerät wählen (oder „Standard des Systems“). „Geräte neu einlesen“, wenn ein Headset später angesteckt wurde.
+- **Mikrofon-Test** starten und normal sprechen: gut sind −24 bis −12 dBFS. Mit der **Verstärkung** nachhelfen;
+  die **AGC** gleicht unterschiedliche Lautstärken aus, die **Rauschsperre** blendet Lüfter- und Raumrauschen aus.
+- Unter *Wiedergabe*: Lautstärke (bis 200 %), **Freigabeton** (kurzer Ton bei Sendefreigabe), **Roger-Piep** (nur lokal), Testton.
+
+## 7. Tastatur und Medientasten
+
+![Tastatur & Medientasten](bilder/07-tasten.webp)
+
+**PTT & Tasten → Tastatur & Medientasten ①**. In **②** „Anlernen“ wählen und die gewünschte Taste drücken – das kann
+eine Taste der Tastatur sein, ein Fußschalter, eine Headset-Taste oder eine Bluetooth-Fernbedienung, die sich als Tastatur bzw.
+Medientaste meldet. Unter **Sendetaste** stellt man ein, ob gehalten oder umgeschaltet wird, und die Sendezeitbegrenzung
+(Standard 180 s).
+
+## 8. Bluetooth-PTT-Taste anlernen
+
+![Bluetooth-Taste](bilder/08-bluetooth.webp)
+
+**PTT & Tasten → Bluetooth-Taste ①**. Für BLE-Tasten (Zello-kompatible Tasten, Lenkrad-PTT, Handmikrofone mit BLE):
+
+1. Taste einschalten, **Geräte suchen**.
+2. Beim richtigen Gerät **Anlernen** wählen.
+3. Wenn „PTT-Taste jetzt drücken …“ erscheint: Taste drücken, halten, loslassen.
+4. Der Client merkt sich, welche Meldung „gedrückt“ und welche „losgelassen“ bedeutet, und verbindet sich ab jetzt
+   automatisch (auch nach einem Verbindungsabbruch). Schalter „Bluetooth-Taste verwenden“ ein/aus.
+
+Verhalten der Taste: halten oder umschalten – getrennt von der Bildschirm-Taste einstellbar.
+
+## 9. Verwalten (nur Admins)
+
+![Verwalten](bilder/09-verwalten.webp)
+
+Wer auf dem FRN-Server als **ADMIN, OWNER oder NETOWNER** eingetragen ist, sieht im Menü **Verwalten ①**. In **②**:
+
+- **Stationen:** stumm schalten / aufheben, sperren, Admin-Rechte vergeben.
+- **Stumm, Gesperrt, Admins:** Listen des Servers mit Aufheben, Entsperren bzw. Entfernen.
+- **Zugangsliste:** E-Mail-Adressen für den aktuellen Raum eintragen oder entfernen (wirkt, wenn die Zugangsliste für den Raum aktiv ist).
+
+Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System → Protokoll).
+
+## 10. System, Berechtigungen und Updates
+
+![Berechtigungen](bilder/10-system.webp)
+
+**System ①**:
+
+- **Berechtigungen ②:** zeigt Mikrofon, Bluetooth, Benachrichtigungen und Audioausgabe. **Prüfen und korrigieren** fragt
+  fehlende Freigaben erneut an (oder öffnet die System-Einstellungen) und startet das Audio neu.
+- **Update & Version:** prüft stündlich zur vollen Stunde, ob es eine neue Version gibt. **Jetzt aktualisieren** lädt das Paket
+  für das eigene System. Die Änderungen der neuen Version stehen darunter.
+- **Protokoll:** Verbindungen, Abbrüche, Moderation, Fehler – mit „Kopieren“ für Fehlermeldungen.
+- **Über:** Version, Lizenzen.
+
+Stürzt der Client einmal ab, wird der Fehler festgehalten und beim nächsten Start in einem Fenster gezeigt.
+
+## Auf dem Handy
+
+<p>
+<img src="bilder/handy-funk.webp" width="200" alt="Funk">
+<img src="bilder/handy-chat.webp" width="200" alt="Chat">
+<img src="bilder/handy-stationen.webp" width="200" alt="Stationen">
+</p>
+
+Auf schmalen Bildschirmen gibt es eigene Reiter für **Funk** (Aktiv, zuletzt gehört, große PTT-Taste unten), **Chat** und
+**Stationen** (Räume und Stationen). Das Baum-Menü der Einstellungen klappt oben über „Menü“ auf.
+Den Client zum Funken im Vordergrund lassen – Android und iOS können Verbindungen im Hintergrund beenden.
+
+## Fehlerbehebung
+
+| Meldung / Problem | Lösung |
+|---|---|
+| „FRN-Anmeldung abgelehnt: E-Mail oder Passwort falsch“ | E-Mail und Passwort genau wie in der FRN-E-Mail eintragen; Rufzeichen und Name müssen zum Konto passen. |
+| „Konto ist auf dem Server gesperrt“ | Den Betreiber des Servers ansprechen. |
+| Verbindet und trennt ständig | Läuft das Konto schon auf einem anderen Gerät? FRN erlaubt jedes Konto nur einmal. |
+| „Keine Sendefreigabe vom Server“ | Raum belegt, man ist stumm geschaltet oder der Raum ist nur lesend. |
+| Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |
+| Bluetooth-Taste wird nicht gefunden | Taste einschalten und ggf. aus der Kopplung einer anderen App lösen; unter Android „Geräte in der Nähe“ erlauben. |
+| Medientaste reagiert auf dem Handy nicht | Funktioniert nur, solange der N8 Client im Vordergrund ist. |
+
+Ausführliche Technik und das Bauen aus den Quellen: [README](../../../README.md).

@@ -35,6 +35,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/
+    - assets/fonts/
   fonts:
     - family: IBMPlexSans
       fonts:

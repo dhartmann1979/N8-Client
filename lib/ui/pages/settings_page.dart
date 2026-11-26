@@ -911,7 +911,10 @@ class _About extends StatelessWidget {
         style: TextStyle(color: l.text, height: 1.5),
       ),
       const SizedBox(height: 14),
-      N8Button('Projekt auf GitHub', icon: Icons.open_in_new, onPressed: () => launchUrl(Uri.parse(repoUrl), mode: LaunchMode.externalApplication)),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        N8Button('Projekt auf GitHub', icon: Icons.open_in_new, onPressed: () => launchUrl(Uri.parse(repoUrl), mode: LaunchMode.externalApplication)),
+        N8Button('Lizenzen', icon: Icons.gavel_outlined, onPressed: () => showLicensePage(context: context, applicationName: 'N8 Client', applicationVersion: app.version)),
+      ]),
     ]);
   }
 }
