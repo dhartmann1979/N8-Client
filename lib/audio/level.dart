@@ -63,18 +63,39 @@ class LevelSource {
     }
   }
 
-  /// Aktueller Pegel (dBFS) – fällt auf −90, wenn 120 ms nichts kam.
-  double current() {
+  /// Bereits hörbare Rahmen der letzten Sekunden (für die Wellenform): (Zeitpunkt µs, dB).
+  final List<(int, double)> history = [];
+
+  void _advance() {
     final now = _now;
     while (_due.isNotEmpty && _due.first.$1 <= now) {
       final f = _due.removeFirst();
       _instant = f.$2;
       _instantAt = f.$1;
+      history.add(f);
     }
-    if (now - _instantAt > 120000) return -90;
+    if (history.length > 1200) history.removeRange(0, history.length - 1000);
+  }
+
+  /// Aktueller Pegel (dBFS) – fällt auf −90, wenn 120 ms nichts kam.
+  double current() {
+    _advance();
+    if (_now - _instantAt > 120000) return -90;
     return _instant;
   }
 
+  /// Rahmen seit [window] (älteste zuerst).
+  List<(int, double)> recent(Duration window) {
+    _advance();
+    final cut = _now - window.inMicroseconds;
+    var i = history.length;
+    while (i > 0 && history[i - 1].$1 >= cut) {
+      i--;
+    }
+    return history.sublist(i);
+  }
+
+  /// Neuer Durchgang: Warteschlange leeren, die Wellenform läuft weiter aus.
   void reset() {
     _due.clear();
     _instant = -90;

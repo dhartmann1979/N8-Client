@@ -132,6 +132,15 @@ class FrnClient {
   final Map<String, List<FrnListEntry>> lists = {};
   int talkerFromList = 0;
 
+  // Netzwerk-Messwerte
+  DateTime? connectedAt;
+  int connects = 0; // erfolgreiche Anmeldungen seit Programmstart (>1 = Neuverbindungen)
+  double rttMs = 0; // geglättete Antwortzeit auf „P“
+  final List<double> rttHistory = []; // je Messung (max. 300)
+  int bytesIn = 0, bytesOut = 0;
+  int _pSent = 0;
+  int get bytesReceived => bytesIn + (_reader?.received ?? 0);
+
   // Empfang
   GsmDecoder? _rxDec;
   int rxIndex = 0;
@@ -252,6 +261,8 @@ class FrnClient {
       throw _LoginRejected('Unerwartete Antwort des Servers: ${resp.length > 80 ? resp.substring(0, 80) : resp}', true);
     }
     _reachedOnline = true;
+    connectedAt = DateTime.now();
+    connects++;
     _setState(FrnState.online, '${l.room} · $access');
     _info('info', 'Verbunden mit ${l.room} auf $connectedHost:$connectedPort ($access, Server $serverVersion)');
     _cmd('RX0');
@@ -280,6 +291,13 @@ class FrnClient {
     while (session == _session) {
       final dt = await r.readByte(timeout: const Duration(seconds: 30));
       _lastRx = DateTime.now();
+      if (_pSent != 0) {
+        final ms = (DateTime.now().microsecondsSinceEpoch - _pSent) / 1000;
+        _pSent = 0;
+        rttMs = rttMs == 0 ? ms : rttMs * .9 + ms * .1;
+        rttHistory.add(ms);
+        if (rttHistory.length > 300) rttHistory.removeAt(0);
+      }
       switch (dt) {
         case 0:
           // nichts – kurz darauf wieder abfragen
@@ -341,10 +359,12 @@ class FrnClient {
     if (s == null) return;
     try {
       s.add(data);
+      bytesOut += data.length;
     } catch (_) {}
   }
 
   void _cmd(String text) {
+    if (text == 'P' && _pSent == 0) _pSent = DateTime.now().microsecondsSinceEpoch;
     _send(latin1.encode(text.replaceAll(RegExp(r'[^\x00-\xff]'), '?')) + const [13, 10]);
   }
 
@@ -359,6 +379,7 @@ class FrnClient {
     final s = _sock;
     _sock = null;
     try {
+      bytesIn += _reader?.received ?? 0;
       await _reader?.cancel();
     } catch (_) {}
     _reader = null;
@@ -366,6 +387,8 @@ class FrnClient {
       s?.destroy();
     } catch (_) {}
     stations = [];
+    connectedAt = null;
+    _pSent = 0;
     _emit(FrnClientsEvent(stations));
   }
 

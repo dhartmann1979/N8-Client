@@ -537,9 +537,13 @@ class _AudioOutState extends State<_AudioOut> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       N8Select<int>(
         label: 'Ausgabegerät',
-        value: s.outputDevice,
-        items: [(-1, 'Standard des Systems'), for (final d in devs) (d.id, d.name + (d.isDefault ? ' (Standard)' : ''))],
-        onChanged: (v) => widget.app.setOutputDevice(v == null || v < 0 ? null : devs.firstWhere((d) => d.id == v)),
+        value: s.btAudioRoute && btDevItems(widget.app, output: true).isNotEmpty ? -2 : s.outputDevice,
+        items: [
+          (-1, 'Standard des Systems'),
+          ...btDevItems(widget.app, output: true),
+          for (final d in devs) (d.id, devLabel(d)),
+        ],
+        onChanged: (v) => selectAudio(widget.app, v, devs, output: true),
         help: a.outputReady ? null : 'Ausgabe nicht bereit: ${a.outputError}',
       ),
       const SizedBox(height: 16),
@@ -608,9 +612,13 @@ class _AudioInState extends State<_AudioIn> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       N8Select<int>(
         label: 'Mikrofon',
-        value: s.inputDevice,
-        items: [(-1, 'Standard des Systems'), for (final d in devs) (d.id, d.name + (d.isDefault ? ' (Standard)' : ''))],
-        onChanged: (v) => widget.app.setInputDevice(v == null || v < 0 ? null : devs.firstWhere((d) => d.id == v)),
+        value: s.btAudioRoute && btDevItems(widget.app, output: false).isNotEmpty ? -2 : s.inputDevice,
+        items: [
+          (-1, 'Standard des Systems'),
+          ...btDevItems(widget.app, output: false),
+          for (final d in devs) (d.id, devLabel(d)),
+        ],
+        onChanged: (v) => selectAudio(widget.app, v, devs, output: false),
         help: a.inputReady ? 'Aufnahme mit 8 kHz mono – passend zum GSM-Codec von FRN.' : 'Mikrofon nicht bereit: ${a.inputError}',
       ),
       const SizedBox(height: 16),
@@ -1078,4 +1086,35 @@ class _BtAudioBlock extends StatelessWidget {
       ]),
     );
   }
+}
+
+
+/// Gerätename mit Kennzeichnung für Bluetooth und Standard.
+String devLabel(AudioDevice d) =>
+    '${d.name}${looksBluetooth(d.name) ? ' · Bluetooth' : ''}${d.isDefault ? ' (Standard)' : ''}';
+
+/// Android/iOS: verbundene Bluetooth-Audiogeräte als eigener Eintrag (−2) – Auswahl schaltet Mikrofon/Ton aufs Headset.
+List<(int, String)> btDevItems(AppController app, {required bool output}) {
+  if (!nativeBridge && !app.demo) return const [];
+  final bt = app.btAudio;
+  final names = <String>{
+    for (final d in bt.devices) d.name,
+    for (final p in (output ? bt.outputs : bt.inputs).where((p) => p.bt)) p.name.isEmpty ? p.type : p.name,
+    if (app.demo) 'Jabra Talk 65',
+  };
+  if (names.isEmpty) return const [];
+  final bat = {for (final d in bt.devices) d.name: d.battery};
+  final n = names.first;
+  final b = bat[n] ?? (app.demo ? 64 : -1);
+  return [(-2, 'Bluetooth: $n${b >= 0 ? ' · Akku $b %' : ''}${names.length > 1 ? ' (+${names.length - 1})' : ''}')];
+}
+
+Future<void> selectAudio(AppController app, int? v, List<AudioDevice> devs, {required bool output}) async {
+  if (v == -2) {
+    await app.setBtAudioRoute(true);
+    return;
+  }
+  if (app.settings.btAudioRoute) await app.setBtAudioRoute(false);
+  final d = v == null || v < 0 ? null : devs.firstWhere((d) => d.id == v);
+  output ? await app.setOutputDevice(d) : await app.setInputDevice(d);
 }

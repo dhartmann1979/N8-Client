@@ -83,11 +83,12 @@ Zugang (OK, ADMIN, OWNER …), den Server und ob das Mikrofon bereit ist. Danebe
 
 - **① Räume und Stationen:** Raum antippen zum Wechseln. Station antippen für eine private Nachricht (Admins: Moderation).
   Ein grüner Rahmen zeigt, wer gerade spricht; das Mikrofon-Symbol mit Strich: stumm geschaltet.
-- **② PTT:** gedrückt halten und sprechen, loslassen zum Hören. Die Karte „Aktiv“ wird beim Senden rot und zeigt Pegel und
-  Zeit; „Warte auf Freigabe“ heißt, der Server hat noch nicht freigegeben (z. B. weil gerade jemand spricht).
+- **② PTT:** gedrückt halten und sprechen, loslassen zum Hören. Die Taste füllt den Platz unter dem Funkdisplay und wird beim
+  Senden **magenta**; „Warte auf Freigabe“ heißt, der Server hat noch nicht freigegeben (z. B. weil gerade jemand spricht).
   Statt der Maus geht auch die **Leertaste** (nicht beim Tippen im Chat) oder eine Bluetooth-Taste.
 - **③ Chat:** Nachricht an den Raum; private Unterhaltungen erscheinen als eigene Reiter mit Zähler.
-- In der Mitte: **Zuletzt gehört** mit Uhrzeit und Dauer.
+- Die Funk-Ansicht blättert nicht: Funkdisplay oben, PTT darunter. Die letzten Sprecher stehen direkt im Display (Zeile
+  *ZULETZT*), die vollständige Liste aller Durchgänge im Reiter **Statistik** (Abschnitt 14).
 
 ## 6. Mikrofon und Lautsprecher
 
@@ -167,24 +168,21 @@ Stürzt der Client einmal ab, wird der Fehler festgehalten und beim nächsten St
 
 ![Funkgerät-Anzeige](bilder/11-funkgeraet.webp)
 
-Die Mitte sieht aus wie ein Funkgerät – genau wie die Live-Ansicht des N8-HotSpot:
+Die Mitte sieht aus wie ein Funkgerät – wie die Live-Ansicht des N8-HotSpot. **Farben:** Empfang (RX) ist immer **blau**,
+Senden (TX) immer **magenta**; Grün, Gelb und Rot stehen nur für Zustände (verbunden, Qualität, Warnungen).
 
-- **① LEDs:** *RX* leuchtet grün und pulsiert beim Empfang, *TX* rot beim Senden (gelb blinkend, solange der Server die
-  Freigabe noch nicht erteilt hat), *NET* zeigt die Verbindung zum FRN-Server, *MIC* das Mikrofon, *BT* die Bluetooth-PTT-Taste
-  und *HEADSET* ein verbundenes Bluetooth-Audiogerät.
-- **② Display (LCD):** eine Zeile mit eigenem Rufzeichen, Raum, Stationen, Verbindungsstatus und Uhr (Server, Codec und Zugang
-  beim Darüberfahren). Darunter, wer gerade spricht – mit Richtung (▼ RX / ▲ TX), Rufzeichen, Name und Ort, Band und Typ,
-  **Pegel** (20-ms-Takt, Spitzenwert hält kurz), **Verlust** (beim Senden: Übersteuerung) und Laufzeit.
-- **③ Pegel live:** Verlauf der Lautstärke des laufenden bzw. letzten Durchgangs. Grün ist der gute Bereich
-  (−30 bis −9 dB), darüber zu laut, darunter zu leise.
-- **④ Statistik:** zugeklappt nur eine schmale Zeile mit Durchgängen, Sprechzeit, Ø Verlust, Ø Jitter und der Zahl grüner,
-  gelber und roter Durchgänge. Ein Klick klappt die Instrumente auf (bleibt gespeichert).
-- **⑤ Instrumente:** *Jitter (Netz)* – wie gleichmäßig die Pakete ankommen, je Durchgang. *Sprachqualität heute* – Anteil
-  sauberer (grün), hörbarer (gelb) und gestörter (rot) Durchgänge mit Ø/max. Verlust, Ø Jitter, Ø Pegel und Paketzahlen.
-  *Letzte Durchgänge* – Verlust je Durchgang als Balken (Empfang farbig nach Qualität, eigene Durchgänge blau).
-- **⑥ Heute:** Durchgänge, Sprechzeit, empfangen, gesendet, Ø Verlust.
-- **⑦ Geräte:** die überwachte Bluetooth-PTT-Taste mit Signalstärke, Akkustand und Tastendrücken sowie verbundene
-  Bluetooth-Headsets mit Akkustand und ob das Mikrofon über Bluetooth läuft.
+- **① LEDs:** *RX* leuchtet blau und pulsiert beim Empfang, *TX* magenta beim Senden (gelb blinkend, solange der Server die
+  Freigabe noch nicht erteilt hat), *NET* zeigt die Verbindung zum FRN-Server, *MIC* das Mikrofon, *BT* die Bluetooth-PTT-Taste.
+- **② Display (LCD):** eigenes Rufzeichen, Raum, Verbindungsstatus und Uhr (Server, Codec und Zugang beim Darüberfahren).
+  Darunter, wer gerade spricht – mit Richtung (▼ RX / ▲ TX), Rufzeichen, Name und Ort, Band und Typ, **Pegel**,
+  **Verlust** (beim Senden: Übersteuerung) und Laufzeit.
+- **③ Pegel live:** saubere **Wellenform** im 20-ms-Takt – genauso schnell wie die Pegelanzeige, Empfang blau, Senden magenta.
+  Oben rechts der Ø-Pegel des Durchgangs.
+- **④ ZULETZT:** die letzten Sprecher mit Uhrzeit, Rufzeichen und Dauer.
+- **⑤ Bluetooth (klein, ohne Knöpfe):** PTT-Taste mit Verbindungspunkt, Signalstärke und Akku sowie verbundene
+  Bluetooth-Audiogeräte mit Akku. Eingestellt wird das alles unter *Einstellungen*.
+- **⑥ Statistik-Zeile:** Durchgänge, Sprechzeit, Ø Verlust, Ø Jitter und die Zahl grüner, gelber und roter Durchgänge.
+  Ein Tipp darauf öffnet den Reiter **Statistik**.
 
 So wird die Qualität bewertet: **grün** unter 2 % Verlust und unter 90 ms Jitter, **gelb** bis 8 % bzw. 220 ms, **rot** darüber.
 Der Verlust ergibt sich aus Lücken zwischen den 200-ms-Sprachpaketen des Servers.
@@ -195,7 +193,10 @@ Unter **Audio → Wiedergabe** zeigt der Block *Bluetooth-Audio* alle verbundene
 **Akkustand** (Android; iOS gibt den Akku an Apps nicht weiter) sowie die aktuelle Ein- und Ausgabe. Der Schalter
 **Mikrofon und Ton über das Bluetooth-Headset** schaltet auf das Freisprechprofil um, damit auch das Mikrofon des Headsets
 benutzt wird. Ohne den Schalter läuft der Ton in voller Qualität (A2DP) übers Headset, gesprochen wird ins Gerät.
-Am Rechner erscheinen Bluetooth-Headsets einfach in den Gerätelisten von Mikrofon und Wiedergabe.
+In den Gerätelisten **Ausgabegerät** und **Mikrofon** stehen verbundene Bluetooth-Geräte als eigener Eintrag
+(„Bluetooth: Name · Akku …“); die Auswahl schaltet die Wiedergabe bzw. das Mikrofon auf das Headset. Am Rechner erscheinen
+Bluetooth-Headsets ohnehin als normale Audiogeräte in beiden Listen. Auf dem Hauptbildschirm steht nur noch die kleine
+Info-Zeile im Funkdisplay.
 
 Bei **Bluetooth-PTT-Tasten** (Schritt 8) liest der Client zusätzlich den Gerätenamen, das Modell und den **Akkustand**
 (Battery Service), misst alle 15 s die Signalstärke und zählt die Tastendrücke. Schon gekoppelte Tasten stehen beim Suchen oben
@@ -209,9 +210,9 @@ Der N8 Client passt sich an jede Bildschirmgröße an:
 
 | Bildschirm | Ansicht |
 |---|---|
-| ab ca. 1180 px Breite | drei gleich hohe Spalten: Räume & Stationen · Funkgerät mit Instrumenten, PTT, Geräte · Chat |
+| ab ca. 1180 px Breite | drei gleich hohe Spalten: Räume & Stationen · Funkdisplay und PTT · Chat; Statistik als eigener Reiter |
 | Tablet (ab 760 px) | Funkgerät und PTT links, Chat rechts; Stationen als eigener Reiter |
-| Handy | Reiter Funk, Chat, Stationen; große PTT-Taste immer unten |
+| Handy | Reiter Funk, Chat, Stationen, Statistik; große PTT-Taste füllt den Platz unter dem Display |
 | PoC-Funkgeräte, sehr kleine Displays (unter 380 px Breite oder 560 px Höhe, z. B. 240×320, 320×480) | einzeilige Kopfzeile, kompaktes Display mit LEDs, Raum, Uhr, Akku der BT-Taste, Sprecher, Pegel und Zeit – der Rest des Bildschirms ist die PTT-Taste; im Querformat nebeneinander |
 
 Auf kleinen Displays schaltet der Client die Glas-Unschärfe automatisch ab (*Darstellung → Anzeige → Effekte reduzieren*, auch
@@ -222,16 +223,34 @@ als Systemnachricht. Der N8 Client kennt die üblichen Nachrichten und reagiert 
 andere Namen: *PTT & Tasten → Tastatur & Medientasten → PoC-Funkgeräte* eintragen und *Übernehmen*; der zuletzt empfangene Name
 steht darunter. Geräte, deren PTT-Taste als normale Taste meldet, lernt man oben mit *Anlernen* an.
 
+## 14. Statistik
+
+![Statistik](bilder/14-statistik.webp)
+
+Der Reiter **Statistik** (Kopfzeile bzw. Symbol mit Kurve) sammelt alles, was früher unter dem Funkdisplay stand:
+
+- **① Heute:** Durchgänge, Sprechzeit, empfangen, gesendet, Ø Verlust.
+- **② Audio:** *Pegel live* als Wellenform, *Pegel je Durchgang* (Punkt = Ø-Pegel, Strich bis zur Spitze; RX blau, TX magenta,
+  gestrichelt −9 und −30 dB als guter Bereich) und die Kachel *Audio* mit Live-Pegel von Mikrofon und Empfang, Ø-Pegeln,
+  höchster Spitze, Übersteuerung, Codec sowie AGC/Rauschsperre.
+- **③ Netzwerk:** *Antwortzeit des Servers* (Zeit von der Abfrage bis zur ersten Antwort, letzte 60 Messungen), *Jitter* je
+  Durchgang und *Verbindung* mit Server, Raum und Zugang, verbunden seit, Neuverbindungen, empfangenen und gesendeten Daten,
+  verlorenen Paketen, Server-Version und Backup-Server.
+- **④ Qualität:** Anteil sauberer, hörbarer und gestörter Durchgänge, Verlust der letzten Durchgänge und die Bewertungsregeln.
+- **Durchgänge heute:** darunter die komplette Liste mit Uhrzeit, RX/TX, Rufzeichen und Name, Dauer, Ø-Pegel, Jitter, Verlust
+  (beim Senden: Übersteuerung) und Qualität – filterbar nach *Alle*, *Empfangen* und *Gesendet*.
+
 ## Auf dem Handy
 
 <p>
 <img src="bilder/handy-funk.webp" width="200" alt="Funk">
 <img src="bilder/handy-chat.webp" width="200" alt="Chat">
 <img src="bilder/handy-stationen.webp" width="200" alt="Stationen">
+<img src="bilder/handy-statistik.webp" width="200" alt="Statistik">
 </p>
 
-Auf schmalen Bildschirmen gibt es eigene Reiter für **Funk** (Funkgerät-Anzeige, Geräte, zuletzt gehört, große PTT-Taste unten),
-**Chat** und **Stationen** (Räume und Stationen). Auf dem Tablet stehen Funkgerät und Chat nebeneinander:
+Auf schmalen Bildschirmen gibt es eigene Reiter für **Funk** (Funkdisplay und große PTT-Taste, ohne Blättern),
+**Chat**, **Stationen** (Räume und Stationen) und **Statistik**. Auf dem Tablet stehen Funkgerät und Chat nebeneinander:
 
 ![Tablet](bilder/13-tablet.webp)
  Das Baum-Menü der Einstellungen klappt oben über „Menü“ auf.

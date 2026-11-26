@@ -7,6 +7,7 @@ import 'dart:typed_data';
 class ByteReader {
   final List<int> _buf = [];
   int _pos = 0;
+  int received = 0;
   Completer<void>? _waiter;
   bool _closed = false;
   Object? _error;
@@ -15,6 +16,7 @@ class ByteReader {
   ByteReader(Stream<Uint8List> stream) {
     _sub = stream.listen(
       (d) {
+        received += d.length;
         _buf.addAll(d);
         _wake();
       },

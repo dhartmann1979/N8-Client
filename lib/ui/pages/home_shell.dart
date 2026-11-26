@@ -15,6 +15,7 @@ import '../widgets/radio_panel.dart';
 import 'admin_page.dart';
 import 'live_panels.dart';
 import 'settings_page.dart';
+import 'stats_page.dart';
 
 class HomeShell extends StatefulWidget {
   final AppController app;
@@ -34,6 +35,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    onOpenStats = () => setState(() => tab = 'stats');
     onOpenChat = () => setState(() => tab = MediaQuery.sizeOf(context).width >= 760 ? 'funk' : 'chat');
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeCrash());
   }
@@ -70,7 +72,8 @@ class _HomeShellState extends State<HomeShell> {
     final items = <N8MenuItem>[
       const N8MenuItem('funk', 'Funk', Icons.podcasts_rounded),
       if (!wide && !medium) N8MenuItem('chat', 'Chat', Icons.forum_outlined, badge: app.unreadTotal),
-      if (!wide) N8MenuItem('stations', 'Stationen', Icons.people_alt_outlined, badge: 0),
+      if (!wide) const N8MenuItem('stations', 'Stationen', Icons.people_alt_outlined),
+      const N8MenuItem('stats', 'Statistik', Icons.insights_outlined),
       if (admin) const N8MenuItem('admin', 'Verwalten', Icons.admin_panel_settings_outlined, admin: true),
       const N8MenuItem('settings', 'Einstellungen', Icons.settings_outlined),
     ];
@@ -150,6 +153,8 @@ class _HomeShellState extends State<HomeShell> {
         body = SettingsPage(app, initial: app.settings.account.complete ? widget.initialSettings : 'account');
       case 'admin':
         body = AdminPage(app);
+      case 'stats':
+        body = StatsPage(app);
       case 'chat':
         body = Glass(child: ChatPanel(app));
       case 'stations':
@@ -259,9 +264,9 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  /// Breite Ansicht: drei gleich hohe Spalten – Räume & Stationen | Funkgerät, PTT, Geräte & zuletzt gehört | Chat.
+  /// Breite Ansicht: drei gleich hohe Spalten – Räume & Stationen | Funkgerät, PTT, zuletzt gehört | Chat. Nichts blättert;
+  /// die Instrumente klappen nur auf, wenn genug Höhe da ist (sonst als Fenster).
   Widget _funkWide(Size size) {
-    final pttSize = size.height < 860 ? 112.0 : 138.0;
     final centerFlex = size.width >= 1500 ? 8 : (size.width >= 1280 ? 7 : 6);
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
@@ -278,25 +283,12 @@ class _HomeShellState extends State<HomeShell> {
       Expanded(
         flex: centerFlex,
         child: LayoutBuilder(builder: (_, c) {
-          final full = c.maxWidth >= 700;
-          final bottom = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(width: pttSize + 90, child: PttCard(app, size: pttSize)),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Glass(
-                child: SingleChildScrollView(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    if (DevicesCard.hasContent(app)) ...[DevicesCard(app), const SizedBox(height: 10)],
-                    HeardPanel(app, max: 8),
-                  ]),
-                ),
-              ),
-            ),
-          ]);
-          return CustomScrollView(slivers: [
-            SliverToBoxAdapter(child: RadioPanel(app, size: full ? RadioSize.full : RadioSize.medium)),
-            const SliverToBoxAdapter(child: SizedBox(height: 16)),
-            SliverFillRemaining(hasScrollBody: false, child: ConstrainedBox(constraints: BoxConstraints(minHeight: pttSize + 90), child: bottom)),
+          // festes Display oben, darunter füllt die PTT-Taste den Rest – nichts blättert
+          final ptt = ((c.maxHeight - 260) * .55).clamp(96.0, 190.0);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            RadioPanel(app, statsInline: false),
+            const SizedBox(height: 16),
+            Expanded(child: PttCard(app, size: ptt)),
           ]);
         }),
       ),
@@ -314,20 +306,16 @@ class _HomeShellState extends State<HomeShell> {
     ]);
   }
 
-  /// Schmale Ansicht (Handy): Funkgerät und Geräte zum Blättern, große PTT-Taste immer unten.
+  /// Schmale Ansicht (Handy): festes Display oben, zuletzt gehört dazwischen, PTT unten – nichts blättert außer der Liste.
   Widget _funkNarrow(Size size) {
-    final ptt = (size.shortestSide * .36).clamp(104.0, 170.0);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(
-        child: ListView(padding: EdgeInsets.zero, children: [
-          RadioPanel(app, size: RadioSize.medium),
-          if (DevicesCard.hasContent(app)) ...[const SizedBox(height: 12), Glass(child: DevicesCard(app))],
-          const SizedBox(height: 12),
-          Glass(child: HeardPanel(app, max: 10)),
-        ]),
-      ),
+      RadioPanel(app, statsInline: false),
       const SizedBox(height: 10),
-      PttCard(app, size: ptt, compact: true),
+      Expanded(
+        child: LayoutBuilder(
+          builder: (_, c) => PttCard(app, size: math.min(c.maxWidth * .5, c.maxHeight - 90).clamp(90.0, 200.0)),
+        ),
+      ),
     ]);
   }
 

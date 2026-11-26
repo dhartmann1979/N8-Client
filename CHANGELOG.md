@@ -2,6 +2,52 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.3.0] – 2026-11-26
+
+### 📈 Festes Funkdisplay mit Wellenform, neuer Reiter „Statistik“, Bluetooth-Audio in den Gerätelisten
+
+**Hauptbildschirm fest und aufgeräumt**
+- Die Funk-Ansicht **blättert nicht mehr**: oben das Funkdisplay, darunter füllt die **PTT-Taste** den restlichen Platz. Höhen
+  und Abstände richten sich nach der Fenstergröße (Desktop, Tablet, Handy, PoC).
+- Die Liste „Zuletzt gehört“ und die aufklappbaren Instrumente sind vom Hauptbildschirm verschwunden – die letzten Sprecher
+  stehen jetzt **im Funkdisplay** (Zeile *ZULETZT* mit Uhrzeit, Rufzeichen, Dauer), alles Weitere im Reiter Statistik.
+- Die Geräte-Karte (BT-Taste, Headset) mit Knöpfen ist vom Hauptbildschirm entfernt. Stattdessen zeigt das Display eine
+  **kleine Bluetooth-Zeile ohne Knöpfe**: PTT-Taste mit Verbindungspunkt, Signalstärke und Akku sowie verbundene
+  Bluetooth-Audiogeräte mit Akku.
+
+**Pegel live als Wellenform**
+- *Pegel live* zeichnet jetzt eine **saubere, gespiegelte Wellenform** – ein Balken je 20-ms-Rahmen, im Takt des Bildschirms
+  (Ticker) und damit **so schnell wie die Pegelanzeige**. Grundlage ist ein neuer Verlaufspuffer der Pegelquellen
+  (`LevelSource.history`/`recent()`), der beim Empfang die Wiedergabeverzögerung berücksichtigt.
+
+**Einheitliche Farben**
+- **RX blau** (#3D9BFF), **TX magenta** (#FF2DD1) – überall: LEDs, Sprecherkarte, Wellenform, PTT-Taste beim Senden,
+  „spricht gerade“ in der Stationsliste, Grafen und Tabellen.
+- **Grün/Gelb/Rot** nur noch für Zustände: NET, MIC, BT, Verbindungsstatus und Qualitätsbewertung. Die LED *HEADSET* entfällt
+  (die Info steht in der Bluetooth-Zeile).
+
+**Neuer Reiter „Statistik“**
+- **Heute:** Durchgänge, Sprechzeit, empfangen, gesendet, Ø Verlust.
+- **Audio:** Pegel live, **Pegel je Durchgang** (Ø-Pegel als Punkt, Spanne bis zur Spitze, RX/TX farbig, Bereich −30…−9 dB)
+  und Kachel mit Live-Pegeln von Mikrofon und Empfang, Ø-Pegeln, höchster Spitze, Ø-Übersteuerung, Codec, AGC/Rauschsperre.
+- **Netzwerk:** **Antwortzeit des Servers** als Kurve (neu gemessen: Zeit von der `P`-Abfrage bis zum ersten Antwortbyte,
+  letzte 60 Werte), Jitter je Durchgang, **Verbindung** mit Server, Raum/Zugang, verbunden seit, **Neuverbindungen**,
+  **empfangenen/gesendeten Daten**, verlorenen Paketen, Server-Version und Backup-Server.
+- **Qualität:** Sprachqualität heute, Verlust der letzten Durchgänge und eine Erklärung der Bewertung.
+- **Durchgänge heute:** vollständige Tabelle mit Uhrzeit, RX/TX, Rufzeichen und Name, Dauer, Ø-Pegel, Jitter, Verlust bzw.
+  Übersteuerung und Qualität – Filter *Alle / Empfangen / Gesendet*. Auf schmalen Bildschirmen ohne Pegel- und Jitter-Spalte.
+- Der Reiter ist auf allen Größen im Menü; ein Tipp auf die Statistik-Zeile im Funkdisplay öffnet ihn direkt.
+
+**Bluetooth-Audio in den Gerätelisten**
+- In *Audio → Wiedergabe → Ausgabegerät* und *Audio → Mikrofon* stehen verbundene **Bluetooth-Audiogeräte als eigener
+  Eintrag** („Bluetooth: Name · Akku x %“). Die Auswahl schaltet die Wiedergabe bzw. das Mikrofon auf das Headset
+  (Android: Kommunikationsgerät/SCO, iOS: Audio-Sitzung); am Rechner erscheinen Headsets wie gewohnt als Systemgeräte.
+
+**Doku**
+- Anleitung: Abschnitt 11 (Funkdisplay) neu mit Farben, Wellenform, ZULETZT- und Bluetooth-Zeile; neuer Abschnitt 14
+  „Statistik“; Bluetooth-Audio in den Gerätelisten; Tabelle der Bildschirmgrößen aktualisiert. Alle Screenshots und
+  Anleitungsbilder neu, dazu Handy- und Desktop-Bilder des Statistik-Reiters.
+
 ## [1.2.0] – 2026-11-26
 
 ### 🔄 Selbst-Update, läuft bei ausgeschaltetem Display weiter, schlankeres Funkdisplay

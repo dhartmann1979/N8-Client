@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_controller.dart';
@@ -18,8 +19,13 @@ enum RadioSize { full, medium, mini }
 const _lcdText = Color(0xFFCFEFFF);
 const _lcdBright = Color(0xFFF4FBFF);
 const _lcdAccent = Color(0xFF8FDCFF);
-const _rxCol = N8Colors.green;
-const _txCol = Color(0xFFFF453A);
+/// Farben im Funkdisplay: Empfang blau, Senden magenta; Grün/Rot/Gelb nur für Status und Betriebsart.
+const rxColor = Color(0xFF3D9BFF);
+const txColor = Color(0xFFFF2DD1);
+const _rxCol = rxColor;
+const _txCol = txColor;
+const _okCol = N8Colors.green;
+const _badCol = N8Colors.red;
 
 String _clock(Duration d) {
   final m = d.inMinutes, s = d.inSeconds % 60;
@@ -39,7 +45,8 @@ Color qualityColor(Quality q) => switch (q) {
 class RadioPanel extends StatelessWidget {
   final AppController app;
   final RadioSize size;
-  const RadioPanel(this.app, {super.key, this.size = RadioSize.full});
+  final bool statsInline; // Instrumente im Display aufklappen – sonst als eigenes Fenster
+  const RadioPanel(this.app, {super.key, this.size = RadioSize.full, this.statsInline = true});
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +87,7 @@ class RadioPanel extends StatelessWidget {
             SizedBox(height: 74, child: _LevelLcd(app, slim: true)),
           ],
           const SizedBox(height: 6),
-          _StatsToggle(app, wide: w >= 720),
+          _StatsToggle(app, wide: w >= 720, inline: statsInline),
         ];
         return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
       }),
@@ -88,14 +95,18 @@ class RadioPanel extends StatelessWidget {
   }
 }
 
+/// Wird von der Oberfläche gesetzt: Klick auf die Statistik-Zeile öffnet den Reiter „Statistik“.
+VoidCallback? onOpenStats;
+
 /// Statistik einklappbar: zugeklappt nur eine Zeile mit den wichtigsten Werten.
 class _StatsToggle extends StatelessWidget {
   final AppController app;
   final bool wide;
-  const _StatsToggle(this.app, {required this.wide});
+  final bool inline;
+  const _StatsToggle(this.app, {required this.wide, this.inline = true});
   @override
   Widget build(BuildContext context) {
-    final open = app.settings.radioStats;
+    final open = inline && onOpenStats == null && app.settings.radioStats;
     final t = app.today;
     final g = t.qualityCount(Quality.good), m = t.qualityCount(Quality.mid), b = t.qualityCount(Quality.bad);
     Widget chip(String k, String v, [Color? c]) => Padding(
@@ -108,14 +119,21 @@ class _StatsToggle extends StatelessWidget {
     final head = InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: () {
+        if (onOpenStats != null) {
+          onOpenStats!();
+          return;
+        }
+        if (!inline) {
+          _showStats(context);
+          return;
+        }
         app.settings.radioStats = !open;
         unawaited(app.saveSettings());
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         child: Row(children: [
-          AnimatedRotation(turns: open ? .25 : 0, duration: const Duration(milliseconds: 150),
-              child: Icon(Icons.chevron_right, size: 16, color: Colors.white.withValues(alpha: .6))),
+          Icon(onOpenStats != null ? Icons.insights : Icons.chevron_right, size: 15, color: Colors.white.withValues(alpha: .6)),
           const SizedBox(width: 4),
           Text('STATISTIK', style: TextStyle(fontSize: 10.5, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: .6))),
           const SizedBox(width: 12),
@@ -139,10 +157,59 @@ class _StatsToggle extends StatelessWidget {
       ),
     );
     if (!open) return head;
-    final inst = [_JitterInst(app), _QualityInst(app), _RecentInst(app)];
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       head,
       const SizedBox(height: 6),
+      _StatsBody(app, wide: wide),
+    ]);
+  }
+
+  /// Wenig Platz: Statistik als Fenster über der Funk-Ansicht.
+  void _showStats(BuildContext context) {
+    final l = N8Scope.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => N8Scope(
+        look: l,
+        child: ListenableBuilder(
+          listenable: app,
+          builder: (ctx, _) => Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .85),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xF22A3042), Color(0xFA141824)]),
+              border: Border.all(color: Colors.white.withValues(alpha: .1)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)))),
+                  const SizedBox(height: 10),
+                  Text('STATISTIK', style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: .7))),
+                  const SizedBox(height: 10),
+                  _StatsBody(app, wide: MediaQuery.sizeOf(ctx).width >= 720),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatsBody extends StatelessWidget {
+  final AppController app;
+  final bool wide;
+  const _StatsBody(this.app, {required this.wide});
+  @override
+  Widget build(BuildContext context) {
+    final inst = [JitterInst(app), QualityInst(app), RecentInst(app)];
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (wide)
         SizedBox(
           height: 186,
@@ -153,7 +220,7 @@ class _StatsToggle extends StatelessWidget {
       else
         for (final x in inst) Padding(padding: const EdgeInsets.only(bottom: 8), child: SizedBox(height: 186, child: x)),
       const SizedBox(height: 8),
-      _Today(app, cols: wide ? 5 : 3),
+      TodayStats(app, cols: wide ? 5 : 3),
     ]);
   }
 }
@@ -175,13 +242,12 @@ class _RadioBar extends StatelessWidget {
     final leds = <Widget>[
       Led('RX', app.talker != null ? LedState.pulse : LedState.off, _rxCol, tip: 'Empfang aus dem Raum'),
       Led('TX', app.pttActive ? (waiting ? LedState.blink : LedState.on) : LedState.off, waiting ? N8Colors.amber : _txCol, tip: 'Senden'),
-      Led('NET', net, f.state == FrnState.error ? _txCol : (online ? _rxCol : N8Colors.amber), tip: 'Verbindung zum FRN-Server'),
-      Led('MIC', app.audio.inputReady || app.demo ? LedState.on : LedState.off, app.audio.inputReady || app.demo ? _rxCol : _txCol,
+      Led('NET', net, f.state == FrnState.error ? _badCol : (online ? _okCol : N8Colors.amber), tip: 'Verbindung zum FRN-Server'),
+      Led('MIC', app.audio.inputReady || app.demo ? LedState.on : LedState.off, app.audio.inputReady || app.demo ? _okCol : _badCol,
           tip: 'Mikrofon bereit'),
       if (app.settings.blePtt || app.demo)
-        Led('BT', app.ble.connected || app.demo ? LedState.on : LedState.blink, const Color(0xFF5AC8FA),
+        Led('BT', app.ble.connected || app.demo ? LedState.on : LedState.blink, app.ble.connected || app.demo ? _okCol : N8Colors.amber,
             tip: 'Bluetooth-PTT-Taste: ${app.demo ? 'verbunden' : app.ble.status}'),
-      if (app.btAudio.active || app.demo) Led('HEADSET', LedState.on, const Color(0xFF5AC8FA), tip: 'Bluetooth-Audio: ${app.btAudio.summary}'),
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -297,10 +363,10 @@ BoxDecoration _lcdBox() => BoxDecoration(
       ],
     );
 
-class _LcdFrame extends StatelessWidget {
+class LcdFrame extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
-  const _LcdFrame({required this.child, this.padding = const EdgeInsets.fromLTRB(14, 10, 14, 9)});
+  const LcdFrame({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(14, 10, 14, 9)});
   @override
   Widget build(BuildContext context) => Container(
         decoration: _lcdBox(),
@@ -398,12 +464,14 @@ class _LcdState extends State<_Lcd> {
         Text(clock, style: const TextStyle(color: Color(0xFFEAF8FF), fontWeight: FontWeight.w700)),
       ]),
     );
-    return _LcdFrame(
+    return LcdFrame(
       padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         top,
         const SizedBox(height: 6),
         _Slot(app, compact: widget.compact),
+        if (app.heard.isNotEmpty) ...[const SizedBox(height: 5), _LastLine(app)],
+        if (_BtLine.has(app)) ...[const SizedBox(height: 4), _BtLine(app)],
       ]),
     );
   }
@@ -426,7 +494,7 @@ class _Slot extends StatelessWidget {
       Text('FRN', style: _mono.copyWith(fontWeight: FontWeight.w800, fontSize: compact ? 13 : 15, color: _lcdAccent, letterSpacing: .6)),
       if (active)
         Text(tx ? (waiting ? '… WARTE' : '▲ TX') : '▼ RX',
-            style: _mono.copyWith(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: tx ? const Color(0xFFFF8A80) : const Color(0xFF6FF0A0))),
+            style: _mono.copyWith(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: tx ? const Color(0xFFFF7AE4) : const Color(0xFF8CC4FF))),
     ]);
     if (!active) {
       final last = app.lastCall;
@@ -462,7 +530,7 @@ class _Slot extends StatelessWidget {
     final dur = DateTime.now().difference(start);
     final who = Row(children: [
       N8Avatar(callsign.length >= 2 ? callsign.substring(0, 2).toUpperCase() : callsign, size: compact ? 30 : 36,
-          colors: tx ? const [Color(0xFFFF6961), N8Colors.orange] : null),
+          colors: tx ? const [Color(0xFFFF5FDF), Color(0xFFB0189A)] : const [Color(0xFF5AB0FF), Color(0xFF1F5FD6)]),
       const SizedBox(width: 10),
       Expanded(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -573,131 +641,147 @@ class _LossMeter extends StatelessWidget {
   }
 }
 
-// ------------------------------------------------------------------ Pegel live
-class _LevelLcd extends StatefulWidget {
+// ------------------------------------------------------------------ Pegel live (Wellenform im 20-ms-Takt)
+class _LevelLcd extends StatelessWidget {
   final AppController app;
   final bool slim;
   const _LevelLcd(this.app, {this.slim = false});
-  @override
-  State<_LevelLcd> createState() => _LevelLcdState();
-}
-
-class _LevelLcdState extends State<_LevelLcd> {
-  Timer? _t;
-  @override
-  void initState() {
-    super.initState();
-    _t = Timer.periodic(const Duration(milliseconds: 200), (_) {
-      if (widget.app.talker != null || widget.app.pttActive) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.app.currentCall;
-    final live = widget.app.talker != null || widget.app.pttActive;
+    final c = app.currentCall;
     final avg = c == null || c.avgDb < -89 ? null : c.avgDb;
     final pillCol = avg == null ? N8Colors.grey : (avg > -9 ? N8Colors.red : (avg > -30 ? N8Colors.green : N8Colors.amber));
-    return _LcdFrame(
+    Widget legend(Color col, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(width: 4),
+          Text(t, style: _mono.copyWith(fontSize: 10, color: _lcdText.withValues(alpha: .6), fontWeight: FontWeight.w700)),
+        ]);
+    return LcdFrame(
       padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Text('PEGEL LIVE', style: _mono.copyWith(fontSize: 12.5, fontWeight: FontWeight.w800, color: const Color(0xFFEAF8FF), letterSpacing: 1)),
+          Text('PEGEL LIVE', style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w800, color: const Color(0xFFEAF8FF), letterSpacing: 1)),
+          const SizedBox(width: 10),
+          if (!slim) ...[legend(rxColor, 'RX'), const SizedBox(width: 8), legend(txColor, 'TX')],
           const Spacer(),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(999),
               color: pillCol.withValues(alpha: .16),
               border: Border.all(color: pillCol.withValues(alpha: .6)),
             ),
             child: Text(avg == null ? '– dB' : 'Ø ${avg.toStringAsFixed(1)} dB',
-                style: _mono.copyWith(fontSize: 11.5, fontWeight: FontWeight.w800, color: pillCol)),
+                style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: pillCol)),
           ),
         ]),
-        SizedBox(height: widget.slim ? 3 : 5),
-        Expanded(
-          child: c == null || c.curve.isEmpty
-              ? Center(child: Text('Noch kein Durchgang', style: TextStyle(fontSize: 12.5, color: _lcdText.withValues(alpha: .45))))
-              : CustomPaint(
-                  painter: _CurvePainter(c.curve, c.tx ? const Color(0xFFFF8A80) : const Color(0xFF5AC8FA),
-                      caption: widget.slim ? '' : '${c.callsign} · ${live ? 'jetzt' : _ago(c.start.add(c.duration))}'),
-                ),
-        ),
+        const SizedBox(height: 5),
+        Expanded(child: LiveWave(app)),
       ]),
     );
   }
 }
 
-TextPainter _tp(String t, double size, Color c) =>
-    TextPainter(text: TextSpan(text: t, style: _mono.copyWith(fontSize: size, color: c)), textDirection: TextDirection.ltr)..layout();
+/// Wellenform von Empfang (blau) und Senden (magenta) – ein Balken je 20 ms, läuft mit 60 Bildern/s von rechts nach links,
+/// synchron zum hörbaren Ton (Empfang) bzw. zum Mikrofon (Senden).
+class LiveWave extends StatefulWidget {
+  final AppController app;
+  const LiveWave(this.app, {super.key});
+  @override
+  State<LiveWave> createState() => _LiveWaveState();
+}
 
-class _CurvePainter extends CustomPainter {
-  final List<double> v;
-  final Color color;
-  final String caption;
-  _CurvePainter(this.v, this.color, {this.caption = ''});
+class _LiveWaveState extends State<LiveWave> with SingleTickerProviderStateMixin {
+  late final Ticker _t = createTicker((_) => setState(() {}))..start();
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _WavePainter(widget.app), size: Size.infinite);
+}
+
+class _WavePainter extends CustomPainter {
+  final AppController app;
+  _WavePainter(this.app);
+
+  static List<(int, double)> _demo(int now, Duration win, bool tx) {
+    // Vorführung: sprachähnliche Hüllkurve
+    final out = <(int, double)>[];
+    final start = now - win.inMicroseconds;
+    for (var t = start - start % 20000; t <= now; t += 20000) {
+      final x = t / 1e6;
+      final syll = (math.sin(x * 9.3) * .5 + .5) * (math.sin(x * 2.1 + 1) * .5 + .5);
+      final pause = math.sin(x * .9) > -.55 ? 1.0 : .05;
+      final noise = math.sin(x * 97.0) * .5 + math.sin(x * 61.3) * .5;
+      out.add((t, -52 + 42 * syll * pause + 4 * noise));
+    }
+    return out;
+  }
+
   @override
   void paint(Canvas c, Size s) {
-    const lo = -60.0, hi = 0.0;
-    double y(double db) => s.height - (db.clamp(lo, hi) - lo) / (hi - lo) * s.height;
-    // Zonen: zu leise (unter −30), gut, zu laut (über −9)
-    c.drawRect(Rect.fromLTRB(0, y(-9), s.width, 0), Paint()..color = N8Colors.red.withValues(alpha: .07));
-    c.drawRect(Rect.fromLTRB(0, y(-30), s.width, y(-9)), Paint()..color = N8Colors.green.withValues(alpha: .07));
-    c.drawRect(Rect.fromLTRB(0, s.height, s.width, y(-30)), Paint()..color = N8Colors.amber.withValues(alpha: .05));
-    final grid = Paint()
-      ..color = Colors.white.withValues(alpha: .10)
+    final now = DateTime.now().microsecondsSinceEpoch;
+    const barPx = 3.0; // Breite je 20-ms-Rahmen
+    final win = Duration(microseconds: (s.width / barPx * 20000).round());
+    final mid = s.height / 2;
+    // Hilfslinien: −9 dB (zu laut) und −30 dB (zu leise)
+    double amp(double db) => ((db + 60) / 60).clamp(0.0, 1.0);
+    final guide = Paint()
+      ..color = Colors.white.withValues(alpha: .09)
       ..strokeWidth = 1;
     for (final g in [-9.0, -30.0]) {
+      final dy = amp(g) * (mid - 2);
       for (var x = 0.0; x < s.width; x += 7) {
-        c.drawLine(Offset(x, y(g)), Offset(x + 3, y(g)), grid);
+        c.drawLine(Offset(x, mid - dy), Offset(x + 3, mid - dy), guide);
+        c.drawLine(Offset(x, mid + dy), Offset(x + 3, mid + dy), guide);
       }
-      _tp('${g.toInt()}', 9.5, Colors.white.withValues(alpha: .4)).paint(c, Offset(2, y(g) - 12));
     }
-    final pts = v.length > 150 ? v.sublist(v.length - 150) : v;
-    final n = math.max(pts.length, 30);
-    final dx = s.width / (n - 1);
-    final path = Path();
-    for (var i = 0; i < pts.length; i++) {
-      final p = Offset(i * dx, y(pts[i]));
-      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    c.drawLine(Offset(0, mid), Offset(s.width, mid), Paint()..color = const Color(0xFF5AC8FA).withValues(alpha: .25));
+    void draw(List<(int, double)> frames, Color col) {
+      final p = Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [col.withValues(alpha: .55), col, col.withValues(alpha: .55)],
+        ).createShader(Offset.zero & s);
+      final glow = Paint()
+        ..color = col.withValues(alpha: .35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
+      for (final (t, db) in frames) {
+        final x = s.width - (now - t) / win.inMicroseconds * s.width;
+        if (x < -barPx) continue;
+        final h = math.max(1.0, amp(db) * (mid - 2));
+        final r = RRect.fromRectAndRadius(Rect.fromLTWH(x - barPx + .6, mid - h, barPx - 1.2, h * 2), const Radius.circular(1.2));
+        if (db > -30) c.drawRRect(r, glow);
+        c.drawRRect(r, p);
+      }
     }
-    final area = Path.from(path)
-      ..lineTo((pts.length - 1) * dx, s.height)
-      ..lineTo(0, s.height)
-      ..close();
-    c.drawPath(area,
-        Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color.withValues(alpha: .35), color.withValues(alpha: .02)]).createShader(Offset.zero & s));
-    c.drawPath(path,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..strokeJoin = StrokeJoin.round);
-    final last = Offset((pts.length - 1) * dx, y(pts.last));
-    c.drawCircle(last, 4, Paint()..color = const Color(0xFFFFD60A));
-    if (caption.isNotEmpty) {
-      final tp = _tp(caption, 10.5, Colors.white.withValues(alpha: .55));
-      tp.paint(c, Offset(s.width - tp.width - 4, 0));
+
+    if (app.demo) {
+      draw(_demo(now, win, app.pttActive), app.pttActive ? txColor : rxColor);
+    } else {
+      draw(app.audio.rx.recent(win), rxColor);
+      draw(app.audio.mic.recent(win), txColor);
     }
   }
 
   @override
-  bool shouldRepaint(_CurvePainter o) => true;
+  bool shouldRepaint(_WavePainter o) => true;
 }
 
+TextPainter _tp(String t, double size, Color c) =>
+    TextPainter(text: TextSpan(text: t, style: _mono.copyWith(fontSize: size, color: c)), textDirection: TextDirection.ltr)..layout();
+
 // ------------------------------------------------------------------ Instrumente
-class _Inst extends StatelessWidget {
+class Inst extends StatelessWidget {
   final String title;
   final Widget? trailing;
   final Widget child;
-  const _Inst(this.title, {this.trailing, required this.child});
+  const Inst(this.title, {super.key, this.trailing, required this.child});
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
@@ -724,30 +808,30 @@ class _Inst extends StatelessWidget {
   }
 }
 
-class _JitterInst extends StatelessWidget {
+class JitterInst extends StatelessWidget {
   final AppController app;
-  const _JitterInst(this.app);
+  const JitterInst(this.app, {super.key});
   @override
   Widget build(BuildContext context) {
     final rx = app.today.rx.where((c) => c.packets > 1).toList();
     final pts = rx.length > 24 ? rx.sublist(rx.length - 24) : rx;
     final avg = app.today.jitterAvg;
-    return _Inst('Jitter (Netz)',
+    return Inst('Jitter (Netz)',
         trailing: Text(avg == null ? '–' : 'Ø ${avg.toStringAsFixed(0)} ms',
             style: _mono.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
         child: pts.isEmpty
             ? Center(child: Text('noch keine Messung', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: .4))))
-            : CustomPaint(painter: _LinePainter(pts.map((c) => c.jitterMs).toList(), const Color(0xFFBF5AF2), max: 250, marks: const [90, 220], unit: 'ms')));
+            : CustomPaint(painter: LinePainter(pts.map((c) => c.jitterMs).toList(), const Color(0xFFBF5AF2), max: 250, marks: const [90, 220], unit: 'ms')));
   }
 }
 
-class _LinePainter extends CustomPainter {
+class LinePainter extends CustomPainter {
   final List<double> v;
   final Color color;
   final double max;
   final List<double> marks;
   final String unit;
-  _LinePainter(this.v, this.color, {required this.max, this.marks = const [], this.unit = ''});
+  LinePainter(this.v, this.color, {required this.max, this.marks = const [], this.unit = ''});
   @override
   void paint(Canvas c, Size s) {
     double y(double x) => s.height - 4 - (x.clamp(0, max) / max) * (s.height - 8);
@@ -776,12 +860,12 @@ class _LinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LinePainter o) => true;
+  bool shouldRepaint(LinePainter o) => true;
 }
 
-class _QualityInst extends StatelessWidget {
+class QualityInst extends StatelessWidget {
   final AppController app;
-  const _QualityInst(this.app);
+  const QualityInst(this.app, {super.key});
   @override
   Widget build(BuildContext context) {
     final t = app.today;
@@ -802,7 +886,7 @@ class _QualityInst extends StatelessWidget {
           Text(k, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: Colors.white.withValues(alpha: .42))),
           Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: _mono.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
         ]);
-    return _Inst('Sprachqualität heute',
+    return Inst('Sprachqualität heute',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
@@ -829,9 +913,9 @@ class _QualityInst extends StatelessWidget {
   }
 }
 
-class _RecentInst extends StatelessWidget {
+class RecentInst extends StatelessWidget {
   final AppController app;
-  const _RecentInst(this.app);
+  const RecentInst(this.app, {super.key});
   @override
   Widget build(BuildContext context) {
     final calls = app.today.calls;
@@ -841,17 +925,17 @@ class _RecentInst extends StatelessWidget {
           const SizedBox(width: 4),
           Text(t, style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: .7), fontWeight: FontWeight.w600)),
         ]);
-    return _Inst('Letzte Durchgänge · Verlust',
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [lg(N8Colors.green, 'RX'), const SizedBox(width: 8), lg(const Color(0xB35AC8FA), 'TX')]),
+    return Inst('Letzte Durchgänge · Verlust',
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [lg(N8Colors.green, 'RX gut'), const SizedBox(width: 8), lg(txColor, 'TX')]),
         child: list.isEmpty
             ? Center(child: Text('noch keine Durchgänge', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: .4))))
-            : CustomPaint(painter: _BarsPainter(list)));
+            : CustomPaint(painter: BarsPainter(list)));
   }
 }
 
-class _BarsPainter extends CustomPainter {
+class BarsPainter extends CustomPainter {
   final List<CallRecord> calls;
-  _BarsPainter(this.calls);
+  BarsPainter(this.calls);
   @override
   void paint(Canvas c, Size s) {
     const max = 10.0; // % Verlust für volle Höhe
@@ -868,19 +952,19 @@ class _BarsPainter extends CustomPainter {
     for (var i = 0; i < calls.length; i++) {
       final r = calls[i];
       final h = r.tx ? 0.18 * s.height + (r.duration.inSeconds.clamp(0, 60) / 60) * .3 * s.height : math.max(3.0, s.height - y(r.lossPct));
-      final col = r.tx ? const Color(0x8C5AC8FA) : qualityColor(r.quality);
+      final col = r.tx ? txColor.withValues(alpha: .75) : qualityColor(r.quality);
       c.drawRect(Rect.fromLTWH(x0 + i * w + w * .12, s.height - h, w * .76, h), Paint()..color = col);
     }
   }
 
   @override
-  bool shouldRepaint(_BarsPainter o) => true;
+  bool shouldRepaint(BarsPainter o) => true;
 }
 
-class _Today extends StatelessWidget {
+class TodayStats extends StatelessWidget {
   final AppController app;
   final int cols;
-  const _Today(this.app, {this.cols = 5});
+  const TodayStats(this.app, {super.key, this.cols = 5});
   @override
   Widget build(BuildContext context) {
     final t = app.today;
@@ -963,11 +1047,12 @@ class _MiniRadioState extends State<MiniRadio> {
       Led('RX', t != null ? LedState.pulse : LedState.off, _rxCol),
       Led('TX', tx ? (waiting ? LedState.blink : LedState.on) : LedState.off, waiting ? N8Colors.amber : _txCol),
       Led('NET', online ? LedState.on : (f.state == FrnState.connecting || f.state == FrnState.loggingIn ? LedState.blink : LedState.off),
-          online ? _rxCol : N8Colors.amber),
-      if (app.settings.blePtt || app.demo) Led('BT', app.ble.connected || app.demo ? LedState.on : LedState.blink, const Color(0xFF5AC8FA)),
+          online ? _okCol : N8Colors.amber),
+      if (app.settings.blePtt || app.demo)
+        Led('BT', app.ble.connected || app.demo ? LedState.on : LedState.blink, app.ble.connected || app.demo ? _okCol : N8Colors.amber),
     ]);
     final bat = app.demo ? 82 : (app.ble.connected ? app.ble.battery : -1);
-    return _LcdFrame(
+    return LcdFrame(
       padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [Expanded(child: leds), Text(clock, style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: _lcdBright))]),
@@ -996,7 +1081,7 @@ class _MiniRadioState extends State<MiniRadio> {
           child: active
               ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(children: [
-                    Text(tx ? '▲' : '▼', style: TextStyle(fontSize: 12, color: tx ? const Color(0xFFFF8A80) : const Color(0xFF6FF0A0))),
+                    Text(tx ? '▲' : '▼', style: TextStyle(fontSize: 12, color: tx ? const Color(0xFFFF7AE4) : const Color(0xFF8CC4FF))),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(callsign,
@@ -1017,6 +1102,109 @@ class _MiniRadioState extends State<MiniRadio> {
                   style: _mono.copyWith(fontSize: 15, letterSpacing: 3, fontWeight: FontWeight.w800, color: _lcdText.withValues(alpha: .8))),
         ),
       ]),
+    );
+  }
+}
+
+
+/// Kleine Bluetooth-Zeile im Display (ohne Knöpfe): PTT-Taste und Audiogerät mit Akku und Signal.
+class _BtLine extends StatelessWidget {
+  final AppController app;
+  const _BtLine(this.app);
+
+  static bool has(AppController app) =>
+      app.demo || app.settings.blePtt || app.btAudio.devices.isNotEmpty || app.btAudio.outputs.any((o) => o.bt);
+
+  @override
+  Widget build(BuildContext context) {
+    final ble = app.ble;
+    final parts = <Widget>[];
+    Widget item(IconData ic, String name, {int battery = -1, int rssi = 0, Color? dot}) => Padding(
+          padding: const EdgeInsets.only(right: 14),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (dot != null) ...[
+              Container(width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+              const SizedBox(width: 5),
+            ],
+            Icon(ic, size: 12, color: _lcdText.withValues(alpha: .65)),
+            const SizedBox(width: 4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 130),
+              child: Text(name, overflow: TextOverflow.ellipsis, style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .75))),
+            ),
+            if (rssi != 0) ...[const SizedBox(width: 5), Text('$rssi dBm', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .5)))],
+            if (battery >= 0) ...[
+              const SizedBox(width: 5),
+              Icon(battery <= 15 ? Icons.battery_alert : Icons.battery_std, size: 12,
+                  color: battery <= 15 ? N8Colors.red : (battery <= 35 ? N8Colors.amber : N8Colors.green)),
+              Text('$battery%', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .75))),
+            ],
+          ]),
+        );
+    if (app.demo) {
+      parts.add(item(Icons.radio_button_checked, 'PTT-Z', battery: 82, rssi: -58, dot: N8Colors.green));
+      parts.add(item(Icons.headset_mic_outlined, 'Jabra Talk 65', battery: 64));
+    } else {
+      if (app.settings.blePtt) {
+        final n = ble.name.isNotEmpty ? ble.name : (app.settings.bleDeviceName.isNotEmpty ? app.settings.bleDeviceName : 'PTT-Taste');
+        parts.add(item(Icons.radio_button_checked, n,
+            battery: ble.connected ? ble.battery : -1, rssi: ble.connected ? ble.rssi : 0, dot: ble.connected ? N8Colors.green : N8Colors.amber));
+      }
+      for (final d in app.btAudio.devices) {
+        parts.add(item(Icons.headset_mic_outlined, d.name, battery: d.battery));
+      }
+      if (app.btAudio.devices.isEmpty) {
+        for (final o in app.btAudio.outputs.where((o) => o.bt).take(1)) {
+          parts.add(item(Icons.headphones_outlined, o.name.isEmpty ? o.type : o.name));
+        }
+      }
+    }
+    final dash = BorderSide(color: const Color(0xFF5AC8FA).withValues(alpha: .18));
+    return Container(
+      padding: const EdgeInsets.only(top: 5),
+      decoration: BoxDecoration(border: Border(top: dash)),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          Icon(Icons.bluetooth, size: 12, color: const Color(0xFF8FDCFF).withValues(alpha: .8)),
+          const SizedBox(width: 6),
+          ...parts,
+        ]),
+      ),
+    );
+  }
+}
+
+
+/// Letzte Sprecher im Display: Rufzeichen und Dauer, neueste zuerst.
+class _LastLine extends StatelessWidget {
+  final AppController app;
+  const _LastLine(this.app);
+  @override
+  Widget build(BuildContext context) {
+    final list = app.heard.where((h) => h.duration > Duration.zero).take(6).toList();
+    if (list.isEmpty) return const SizedBox.shrink();
+    String hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    final dash = BorderSide(color: const Color(0xFF5AC8FA).withValues(alpha: .18));
+    return Container(
+      padding: const EdgeInsets.only(top: 5),
+      decoration: BoxDecoration(border: Border(top: dash)),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          Text('ZULETZT', style: _mono.copyWith(fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: const Color(0xFF8FDCFF).withValues(alpha: .8))),
+          const SizedBox(width: 8),
+          for (final h in list)
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: '${hm(h.start)} ', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .45))),
+                TextSpan(text: h.callsign, style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: const Color(0xFFEAF8FF))),
+                TextSpan(text: ' ${_clock(h.duration)}', style: _mono.copyWith(fontSize: 10.5, color: const Color(0xFF8CC4FF))),
+              ])),
+            ),
+        ]),
+      ),
     );
   }
 }

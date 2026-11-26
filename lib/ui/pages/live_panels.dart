@@ -38,7 +38,7 @@ class PttButton extends StatelessWidget {
     final can = app.frn.online || app.demo;
     final toggle = app.settings.pttMode == PttMode.toggle;
     final colors = on
-        ? (waiting ? [N8Colors.amber, N8Colors.orange] : [const Color(0xFFFF6961), N8Colors.red])
+        ? (waiting ? [N8Colors.amber, N8Colors.orange] : [const Color(0xFFFF5FDF), const Color(0xFFC0129F)])
         : [l.accent, Color.lerp(l.accent, N8Colors.indigo, .55)!];
     final btn = AnimatedContainer(
       duration: const Duration(milliseconds: 140),
@@ -109,7 +109,7 @@ class PttCard extends StatelessWidget {
     }
     return Glass(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         PttButton(app, size: size),
         const SizedBox(height: 14),
         chips,
@@ -186,8 +186,8 @@ class StationsPanel extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 4),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          color: active ? N8Colors.green.withValues(alpha: .16) : Colors.transparent,
-          border: Border.all(color: active ? N8Colors.green.withValues(alpha: .5) : Colors.transparent),
+          color: active ? const Color(0xFF3D9BFF).withValues(alpha: .16) : Colors.transparent,
+          border: Border.all(color: active ? const Color(0xFF3D9BFF).withValues(alpha: .55) : Colors.transparent),
         ),
         child: Material(
           color: Colors.transparent,
@@ -219,7 +219,7 @@ class StationsPanel extends StatelessWidget {
                         overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: l.textDim)),
                   ]),
                 ),
-                if (active) const Icon(Icons.graphic_eq_rounded, color: N8Colors.green, size: 18),
+                if (active) const Icon(Icons.graphic_eq_rounded, color: Color(0xFF3D9BFF), size: 18),
                 if (s.muted) Tooltip(message: 'stumm geschaltet', child: Icon(Icons.mic_off_rounded, size: 16, color: N8Colors.red.withValues(alpha: .9))),
                 if (s.type == 'Gateway' || s.type == 'Crosslink')
                   Padding(
@@ -328,16 +328,13 @@ Future<bool> confirmN8(BuildContext context, String title, String text, {String 
 class HeardPanel extends StatelessWidget {
   final AppController app;
   final int max;
-  const HeardPanel(this.app, {super.key, this.max = 8});
+  final bool expand; // füllt den Platz, Liste blättert innen
+  const HeardPanel(this.app, {super.key, this.max = 8, this.expand = false});
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
-    final list = app.heard.take(max).toList();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      SectionHeader('Zuletzt gehört', icon: Icons.history, count: app.heard.isEmpty ? null : '${app.heard.length}'),
-      if (list.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text('Noch niemand gehört.', style: TextStyle(color: l.textDim, fontSize: 12.5))),
-      for (final h in list)
-        Padding(
+    final list = app.heard.take(expand ? 50 : max).toList();
+    Widget row(HeardEntry h) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
           child: Row(children: [
             SizedBox(width: 44, child: Text(hhmm(h.start), style: TextStyle(fontFamily: n8Mono, fontSize: 12, color: l.textDim))),
@@ -352,9 +349,21 @@ class HeardPanel extends StatelessWidget {
               ),
             ),
             Text(h.duration == Duration.zero ? 'läuft' : fmtDur(h.duration),
-                style: TextStyle(fontFamily: n8Mono, fontSize: 12, color: h.duration == Duration.zero ? N8Colors.green : l.accent)),
+                style: TextStyle(fontFamily: n8Mono, fontSize: 12, color: h.duration == Duration.zero ? const Color(0xFF3D9BFF) : l.accent)),
           ]),
-        ),
+        );
+    final head = SectionHeader('Zuletzt gehört', icon: Icons.history, count: app.heard.isEmpty ? null : '${app.heard.length}');
+    final empty = Padding(padding: const EdgeInsets.all(8), child: Text('Noch niemand gehört.', style: TextStyle(color: l.textDim, fontSize: 12.5)));
+    if (expand) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        head,
+        Expanded(child: list.isEmpty ? Align(alignment: Alignment.topLeft, child: empty) : ListView(padding: EdgeInsets.zero, children: list.map(row).toList())),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      head,
+      if (list.isEmpty) empty,
+      ...list.map(row),
     ]);
   }
 }

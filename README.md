@@ -28,10 +28,11 @@ Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und lä
 
 | | |
 |---|---|
-| 📻 **Funkgerät-Anzeige** | Wie beim N8-HotSpot: LED-Leiste (RX, TX, NET, MIC, BT, HEADSET), LCD mit Sprecher, Pegel und Verlust, **Pegel live**, Instrumente **Jitter**, **Sprachqualität heute**, **letzte Durchgänge** und Tageswerte |
+| 📻 **Funkgerät-Anzeige** | Wie beim N8-HotSpot, fest und ohne Blättern: LED-Leiste (RX, TX, NET, MIC, BT), LCD mit Sprecher, Pegel und Verlust, **Pegel live als Wellenform** im 20-ms-Takt, **letzte Sprecher**, kleine **Bluetooth-Info** mit Akku. RX blau, TX magenta |
+| 📈 **Statistik** | Eigener Reiter mit Grafen zu **Audio** (Wellenform, Pegel je Durchgang), **Netzwerk** (Antwortzeit, Jitter, Neuverbindungen, Datenmenge) und **Qualität** sowie allen Durchgängen des Tages mit Messwerten |
 | 🎙️ **Sprechen** | Große PTT-Taste (halten oder umschalten), Tastatur-PTT mit frei anlernbarer Taste, **Bluetooth-PTT-Tasten** (BLE anlernen; Tasten, die als Tastatur/Medientaste melden, über „Tastatur & Medientasten“) |
 | 🔊 **Audio** | Mikrofon und Lautsprecher **wählbar**, Verstärkung, automatische Pegelregelung (AGC), Rauschsperre, Lautstärke, schnelle Pegelanzeigen (20 ms, Spitzenwert), Mikrofon-Test, Freigabeton und Roger-Piep |
-| 🎧 **Bluetooth** | **Überwachte BT-PTT-Taste** mit Name, Modell, **Akku**, Signalstärke und Tastendrücken; **Bluetooth-Headsets** mit Akku (Android) und Route, Mikrofon wahlweise über das Headset |
+| 🎧 **Bluetooth** | **Überwachte BT-PTT-Taste** mit Name, Modell, **Akku**, Signalstärke und Tastendrücken; **Bluetooth-Headsets** mit Akku (Android) direkt in den Gerätelisten für Mikrofon und Wiedergabe, Mikrofon wahlweise über das Headset |
 | 📟 **PoC & jede Bildschirmgröße** | Eigene Ansichten für Desktop, Tablet, Handy und **PoC-Funkgeräte** ab 240×320; PTT-Taste von PoC-Geräten (Hersteller-Nachrichten, auch im Hintergrund), Bedienung per Steuerkreuz, Effekte reduzierbar |
 | 💬 **Chat** | Raum-Chat und **private Nachrichten** an einzelne Stationen, Zähler für ungelesene Nachrichten, Server-Meldungen |
 | 🏠 **Räume** | Alle Räume des Servers, Wechsel mit einem Klick, Stationszahl je Raum (bei Servern mit ADN-FRN-Dashboard) |
@@ -53,7 +54,7 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 
 | Desktop | |
 |---|---|
-| <img src="docs/screenshots/desktop-senden.png" width="440" alt="Senden"><br>Senden – Karte wird rot, Pegel und Zeit | <img src="docs/screenshots/desktop-verwalten.png" width="440" alt="Verwalten"><br>Verwalten – stumm, sperren, Admin |
+| <img src="docs/screenshots/desktop-senden.png" width="440" alt="Senden"><br>Senden – TX magenta, Wellenform und Zeit | <img src="docs/screenshots/desktop-verwalten.png" width="440" alt="Verwalten"><br>Verwalten – stumm, sperren, Admin |
 | <img src="docs/screenshots/desktop-konto.png" width="440" alt="FRN-Konto"><br>Einstellungen → Benutzer & Zugang → FRN-Konto | <img src="docs/screenshots/desktop-server.png" width="440" alt="Server"><br>Netz, Ports & Domains → FRN-Server |
 | <img src="docs/screenshots/desktop-audio.png" width="440" alt="Mikrofon"><br>Audio → Mikrofon mit Test | <img src="docs/screenshots/desktop-bluetooth.png" width="440" alt="Bluetooth"><br>PTT & Tasten → Bluetooth-Taste |
 | <img src="docs/screenshots/desktop-darstellung.png" width="440" alt="Darstellung"><br>Darstellung – Farbprofile & Schriften | <img src="docs/screenshots/desktop-daylight.png" width="440" alt="Daylight"><br>Farbprofil „Daylight“ |
@@ -63,14 +64,14 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 | <img src="docs/screenshots/poc-240x320.png" width="150" alt="240×320"> | <img src="docs/screenshots/poc-320x480.png" width="170" alt="320×480"> | <img src="docs/screenshots/poc-senden-320x480.png" width="170" alt="Senden"> | <img src="docs/screenshots/poc-quer-480x320.png" width="250" alt="Querformat"> |
 | 240×320 | 320×480 | Senden | Querformat |
 
-| Großer Bildschirm (1920×1080) mit allen Instrumenten | Tablet (1024×768) |
+| Reiter Statistik – Audio, Netzwerk, Qualität | Tablet (1024×768) |
 |---|---|
-| <img src="docs/screenshots/desktop-statistik.png" width="520" alt="1920×1080 mit aufgeklappter Statistik"> | <img src="docs/screenshots/tablet.png" width="360" alt="Tablet"> |
+| <img src="docs/screenshots/desktop-statistik.png" width="520" alt="Statistik-Reiter mit Grafen zu Audio, Netzwerk und Qualität"> | <img src="docs/screenshots/tablet.png" width="360" alt="Tablet"> |
 
 | Handy | | | | |
 |---|---|---|---|---|
-| <img src="docs/screenshots/handy-funk.png" width="170" alt="Funk"> | <img src="docs/screenshots/handy-senden.png" width="170" alt="Senden"> | <img src="docs/screenshots/handy-chat.png" width="170" alt="Chat"> | <img src="docs/screenshots/handy-stationen.png" width="170" alt="Stationen"> | <img src="docs/screenshots/handy-einstellungen.png" width="170" alt="Einstellungen"> |
-| Funk | Senden | Chat | Räume & Stationen | Einstellungen |
+| <img src="docs/screenshots/handy-funk.png" width="170" alt="Funk"> | <img src="docs/screenshots/handy-senden.png" width="170" alt="Senden"> | <img src="docs/screenshots/handy-chat.png" width="170" alt="Chat"> | <img src="docs/screenshots/handy-stationen.png" width="170" alt="Stationen"> | <img src="docs/screenshots/handy-statistik.png" width="170" alt="Statistik"> |
+| Funk | Senden | Chat | Räume & Stationen | Statistik |
 
 ## Download & Installation
 

@@ -976,6 +976,14 @@ class AppController extends ChangeNotifier {
       ));
     }
     lastCall = today.calls.last;
+    frn.rttHistory
+      ..clear()
+      ..addAll([for (var i = 0; i < 60; i++) 38 + 14 * math.sin(i / 4) + rnd.nextDouble() * 18 + (i % 17 == 0 ? 60 : 0)]);
+    frn.rttMs = 46;
+    frn.connectedAt = now.subtract(const Duration(hours: 2, minutes: 14));
+    frn.connects = 2;
+    frn.bytesOut = 3 * 1048576 + 400000;
+    frn.bytesIn = 41 * 1048576;
     if (transmitting) {
       txCall = LiveCall(CallRecord(callsign: 'DO1ADN', name: 'Daniel', city: 'Minden - JO42', band: 'PC Only', tx: true,
           start: txStart!, duration: const Duration(seconds: 7), packets: 35, expected: 35, avgDb: -16, peakDb: -3.2, curve: curve(35, -17)));
