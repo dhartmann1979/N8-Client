@@ -183,6 +183,14 @@ class _HomeShellState extends State<HomeShell> {
                 const SizedBox(height: 12),
                 _banner(l, 'Willkommen! Trage zuerst dein FRN-Konto ein – oder fordere ein Passwort an.', 'Zum FRN-Konto', () => setState(() => this.tab = 'settings')),
               ],
+              if (app.updater.readyPath != null && app.updateProgress?.phase == 'bereit' && !app.demo) ...[
+                SizedBox(height: tiny ? 6 : 12),
+                _banner(l, 'Version ${app.updater.readyVersion} ist geladen und wird in einer ruhigen Minute installiert.', 'Jetzt installieren',
+                    app.installUpdate),
+              ] else if (app.updater.busy && app.updateProgress != null && !app.demo) ...[
+                SizedBox(height: tiny ? 6 : 12),
+                _banner(l, app.updateProgress!.text, 'Details', () => setState(() => this.tab = 'settings')),
+              ],
               if (frn.state == FrnState.error && !app.demo) ...[
                 const SizedBox(height: 12),
                 _banner(l, frn.stateDetail, 'Konto prüfen', () => setState(() => this.tab = 'settings'), warn: true),

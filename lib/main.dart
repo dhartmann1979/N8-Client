@@ -33,7 +33,18 @@ void main() {
     await app.init();
     // Vorführmodus ohne Server (für Screenshots und Schulungen): N8_DEMO=1
     final env = Platform.environment;
-    if (env['N8_DEMO'] == '1') app.loadDemo(transmitting: env['N8_DEMO_TX'] == '1', preset: env['N8_PRESET']);
+    if (env['N8_DEMO'] == '1') {
+      app.loadDemo(transmitting: env['N8_DEMO_TX'] == '1', preset: env['N8_PRESET']);
+      if (env['N8_STATS'] == '1') app.settings.radioStats = true;
+    }
+    // Prüfung des Selbst-Updates (Entwicklung/CI): N8_UPDATE_TEST=<URL eines Pakets>
+    final ut = env['N8_UPDATE_TEST'];
+    if (ut != null && ut.isNotEmpty) {
+      Future<void>.delayed(const Duration(seconds: 2), () async {
+        await app.updater.download(ut, 'test', (p) => AppLog.instance.info(p.text));
+        await app.installUpdate();
+      });
+    }
     runApp(N8ClientApp(app, initialTab: env['N8_TAB'] ?? 'funk', initialSettings: env['N8_SETTINGS'] ?? 'account'));
   }, (e, s) => AppLog.instance.crash(e, s));
 }

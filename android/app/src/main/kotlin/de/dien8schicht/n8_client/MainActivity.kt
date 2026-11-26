@@ -56,6 +56,7 @@ class MainActivity : FlutterActivity() {
             try {
                 when (call.method) {
                     "moveToBack" -> result.success(moveTaskToBack(true))
+                    "installApk" -> result.success(installApk(call.argument<String>("path") ?: ""))
                     "audioRoute" -> result.success(audioRoute())
                     "setBluetoothRoute" -> result.success(setBluetoothRoute(call.argument<Boolean>("on") ?: false))
                     "setPttActions" -> {
@@ -209,6 +210,26 @@ class MainActivity : FlutterActivity() {
         }
         am.startBluetoothSco()
         am.isBluetoothScoOn = true
+        return true
+    }
+
+    /** Selbst-Update: APK an den System-Installer geben (Android fragt einmal nach Bestätigung). */
+    private fun installApk(path: String): Boolean {
+        val f = java.io.File(path)
+        if (!f.exists()) return false
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            startActivity(
+                Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            return false
+        }
+        val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.updates", f)
+        val i = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(i)
         return true
     }
 

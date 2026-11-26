@@ -41,7 +41,9 @@ Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und lä
 | 🌐 **Netz, Ports & Domains** | Mehrere Server-Profile, Port, **Backup-Server** mit automatischem Ausweichen, automatischer Neuaufbau der Verbindung |
 | 🎨 **Darstellung** | Die 7 Farbprofile der N8-Portale (N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight), 6 Schriften, Größe der Oberfläche |
 | 🌙 **Hintergrund** | Bleibt verbunden, gibt Durchgänge wieder und reagiert auf die Bluetooth-Taste, auch wenn die App nicht im Vordergrund ist – Android über einen Vordergrunddienst mit Benachrichtigung, iOS über Hintergrund-Audio, am Desktop minimiert |
-| ⚙️ **System** | Update-Prüfung stündlich zur vollen Stunde mit „Jetzt aktualisieren“, **Berechtigungen prüfen und korrigieren**, Protokoll, Absturzerkennung mit Hinweis beim nächsten Start |
+| 🔄 **Selbst-Update** | Lädt neue Versionen selbst und installiert sie in einer ruhigen Minute, startet neu und verbindet sich wieder – Windows, macOS, Linux ohne Zutun, Android mit einer Bestätigung |
+| 🌙 **Display aus** | Läuft weiter, wenn Bildschirm/Monitor ausgehen: Android-Vordergrunddienst, iOS-Hintergrund-Audio, am Rechner wird der Ruhezustand verhindert (Monitor darf aus) |
+| ⚙️ **System** | Update-Prüfung stündlich zur vollen Stunde, **Berechtigungen prüfen und korrigieren**, Protokoll, Absturzerkennung mit Hinweis beim nächsten Start |
 
 **Technik:** Flutter (Dart) – eine Codebasis für alle fünf Systeme. Der FRN-Sprachcodec **GSM 06.10** ist in reinem Dart
 umgesetzt und **bit-genau identisch mit libgsm** (Test gegen Referenzdaten), daher braucht der Client keine native Codec-Bibliothek.
@@ -63,7 +65,7 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 
 | Großer Bildschirm (1920×1080) mit allen Instrumenten | Tablet (1024×768) |
 |---|---|
-| <img src="docs/screenshots/desktop-gross.png" width="520" alt="1920×1080"> | <img src="docs/screenshots/tablet.png" width="360" alt="Tablet"> |
+| <img src="docs/screenshots/desktop-statistik.png" width="520" alt="1920×1080 mit aufgeklappter Statistik"> | <img src="docs/screenshots/tablet.png" width="360" alt="Tablet"> |
 
 | Handy | | | | |
 |---|---|---|---|---|
@@ -118,10 +120,15 @@ flutter build windows --release   # bzw. macos | linux | apk | ios --no-codesign
 Linux braucht zusätzlich: `sudo apt install libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config libsecret-1-dev`
 
 **Vorführmodus** ohne Server (für Schulungen und Screenshots): `N8_DEMO=1 ./n8_client` – optional `N8_TAB=admin|settings|chat`,
-`N8_SETTINGS=<Abschnitt>`, `N8_PRESET=daylight`, `N8_DEMO_TX=1`. Die Bilder in `docs/screenshots` erzeugt `tool/screenshots.sh`.
+`N8_SETTINGS=<Abschnitt>`, `N8_PRESET=daylight`, `N8_DEMO_TX=1`. Die Bilder in `docs/screenshots` erzeugt `tool/screenshots.sh`, die markierten Bilder der Anleitung danach `tool/guide-images.sh`.
 
-**Eigener Android-Signierschlüssel** (damit Updates sich über die alte Version installieren lassen): in den Repository-Secrets
-`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` hinterlegen.
+**Fester Android-Signierschlüssel** (Pflicht, damit sich Android-Updates – auch das Selbst-Update – über die vorhandene Version
+installieren): einmal `tool/android-signing.sh` auf dem eigenen Rechner ausführen. Das Skript erzeugt den Schlüssel und legt die
+Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` im Repository an.
+Ohne die Secrets signiert GitHub Actions jede Version mit einem anderen Test-Schlüssel – dann muss die App vor jedem Update
+deinstalliert werden.
+
+**Selbst-Update prüfen**: `N8_UPDATE_TEST=<URL eines Pakets> ./n8_client` lädt das Paket sofort und installiert es.
 
 **Release veröffentlichen**: Version in `pubspec.yaml` erhöhen und im `CHANGELOG.md` beschreiben, auf `main` pushen.
 GitHub Actions baut alle fünf Plattformen und legt – wenn es für diese Version noch kein Release gibt – automatisch das Release

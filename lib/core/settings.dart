@@ -111,7 +111,12 @@ class AppSettings {
   String preset = 'n8';
   String font = 'plex';
   double uiScale = 1.0;
-  bool keepScreenOn = true;
+  bool keepScreenOn = false; // Bildschirm darf ausgehen – der Client läuft im Hintergrund weiter
+  bool preventSleep = true; // Rechner: kein Ruhezustand, solange verbunden
+  bool batteryAsked = false;
+  bool autoUpdate = true; // Updates selbst laden und installieren
+  bool radioStats = false; // Instrumente der Funkgerät-Anzeige aufgeklappt
+  bool resumeAfterUpdate = false;
   bool chatNotify = true;
   bool backgroundMode = true;
   bool reduceEffects = false; // Glas-Unschärfe aus (schwache Geräte, PoC)
@@ -216,7 +221,12 @@ class AppSettings {
         'preset': preset,
         'font': font,
         'uiScale': uiScale,
-        'keepScreenOn': keepScreenOn,
+        'screenOn': keepScreenOn,
+        'preventSleep': preventSleep,
+        'batteryAsked': batteryAsked,
+        'autoUpdate': autoUpdate,
+        'radioStats': radioStats,
+        'resumeAfterUpdate': resumeAfterUpdate,
         'chatNotify': chatNotify,
         'backgroundMode': backgroundMode,
         'reduceEffects': reduceEffects,
@@ -277,7 +287,12 @@ class AppSettings {
     preset = v('preset', 'n8');
     font = v('font', 'plex');
     uiScale = (j['uiScale'] ?? 1.0).toDouble();
-    keepScreenOn = v('keepScreenOn', true);
+    keepScreenOn = v('screenOn', false);
+    preventSleep = v('preventSleep', true);
+    batteryAsked = v('batteryAsked', false);
+    autoUpdate = v('autoUpdate', true);
+    radioStats = v('radioStats', false);
+    resumeAfterUpdate = v('resumeAfterUpdate', false);
     chatNotify = v('chatNotify', true);
     backgroundMode = v('backgroundMode', true);
     reduceEffects = v('reduceEffects', false);

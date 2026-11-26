@@ -46,4 +46,6 @@ shot poc-senden-320x480   320 480 N8_DEMO_TX=1
 shot handy-quer           892 412
 shot tablet               1024 768
 shot desktop-gross        1920 1080
+shot desktop-statistik    1920 1080 N8_STATS=1
+shot handy-statistik       412 892 N8_STATS=1
 rm -rf "$HOME_DIR"

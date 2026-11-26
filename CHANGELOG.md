@@ -2,6 +2,53 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.2.0] – 2026-11-26
+
+### 🔄 Selbst-Update, läuft bei ausgeschaltetem Display weiter, schlankeres Funkdisplay
+
+**Selbst-Update in der App**
+- Neue Versionen werden **automatisch geladen und installiert** – ohne Handarbeit. Der Client wartet dafür auf einen ruhigen
+  Moment (niemand spricht, nicht senden, zwei Minuten Pause bzw. nicht verbunden), startet danach neu und **verbindet sich
+  wieder**, wenn er vorher verbunden war.
+- **Windows:** ZIP wird entpackt, ein Hilfsskript wartet auf das Programmende, ersetzt die Dateien (mit Wiederholung, falls
+  noch eine Datei gesperrt ist) und startet den Client neu.
+- **Linux:** tar.gz wird entpackt, das Hilfsskript ersetzt die Dateien, **prüft und korrigiert die Berechtigungen**
+  (Ordner 755, Dateien 644, Programm und Bibliotheken 755) und startet neu. Ist der Installationsordner nicht beschreibbar
+  (z. B. systemweit unter /opt), meldet der Client das und bietet den Download an.
+- **macOS:** ZIP wird mit `ditto` entpackt, das App-Bundle sicher ersetzt (mit Rückfall auf die alte Version), das
+  Quarantäne-Kennzeichen entfernt und die App neu gestartet. Dafür ist die App-Sandbox aus (Verteilung außerhalb des App Store).
+- **Android:** APK wird geladen und an den System-Installer übergeben (FileProvider, `REQUEST_INSTALL_PACKAGES`) – Android
+  verlangt immer eine Bestätigung; beim ersten Mal führt der Client zur Freigabe „Apps aus dieser Quelle zulassen“.
+  Installiert wird nur, wenn die App im Vordergrund ist.
+- **iOS:** Apple erlaubt keine Selbst-Updates – dort bleibt der Link zum Release.
+- Fortschritt (MB, Balken) unter *System → Update & Version*, Hinweis oben im Fenster, Knopf **„Jetzt installieren und neu
+  starten“**; Schalter **„Updates automatisch laden und installieren“** (Standard: an).
+- Getestet unter Linux mit einem echten Paket über HTTP: Download, Beenden, Austausch inklusive Rechten, Neustart.
+- Neu: `tool/android-signing.sh` erzeugt einmalig einen festen Android-Signierschlüssel und legt die GitHub-Secrets an –
+  Voraussetzung dafür, dass sich Android-Updates über die installierte Version installieren lassen.
+
+**Läuft weiter, wenn Display bzw. Monitor ausgehen**
+- **Bildschirm anlassen** ist jetzt standardmäßig **aus** – der Bildschirm darf ausgehen, der Client bleibt aktiv.
+- **Rechner:** neuer Schalter **„Ruhezustand verhindern, solange verbunden“** (Standard: an). Windows über
+  `SetThreadExecutionState`, macOS über eine IOKit-Energiezusicherung, Linux über `systemd-inhibit` – jeweils so, dass der
+  **Monitor ausgehen darf**, das System aber nicht einschläft. Endet automatisch beim Trennen.
+- **Android:** Vordergrunddienst mit Wake-Lock und WLAN-Sperre ab dem Verbinden (seit 1.1.0); zusätzlich fragt der Client beim
+  ersten Verbinden **einmal** nach der Ausnahme von der Akku-Optimierung – ohne sie drosselt Android bei ausgeschaltetem Display.
+- **iOS:** Hintergrund-Audio hält den Client bei gesperrtem Bildschirm aktiv.
+
+**Schlankeres Funkdisplay**
+- LED-Leiste flacher, ohne Zusatztext; Display mit **einer** Kopfzeile (Rufzeichen, Raum, Stationen, Status, Uhr) – Server,
+  Codec und Zugang stehen im Tooltip statt in einer eigenen Zeile.
+- Sprecherzeile niedriger (Avatar 36 px, Rufzeichen 20 px), weniger Innenabstand, kleinere Rundungen und Schatten.
+- **Pegel live** neben dem Display so hoch wie das Display; auf schmalen Bildschirmen als flacher Streifen (74 px).
+- **Statistik einklappbar** (Standard: zu): zugeklappt eine Zeile mit Durchgängen, Sprechzeit, Ø Verlust, Ø Jitter und
+  Qualitätszählern; aufgeklappt die Instrumente und Tageswerte. Der Zustand wird gespeichert.
+- Das Display ist damit auf dem Desktop rund halb so hoch wie in 1.1.0.
+
+**Doku**
+- Anleitung: Selbst-Update, „Bildschirm aus“, neue Bedeutung der Markierungen im Funkdisplay; alle Bilder neu.
+- README: neue Funktionen, Android-Signierschlüssel mit Skript, Prüfung des Selbst-Updates.
+
 ## [1.1.0] – 2026-11-26
 
 ### 📻 Funkgerät-Anzeige wie beim N8-HotSpot, schnelle Pegel, Bluetooth im Blick, PoC-Funkgeräte und jede Bildschirmgröße

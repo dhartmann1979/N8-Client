@@ -143,11 +143,18 @@ Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System �
 
 - **Berechtigungen ②:** zeigt Mikrofon, Bluetooth, Benachrichtigungen und Audioausgabe. **Prüfen und korrigieren** fragt
   fehlende Freigaben erneut an (oder öffnet die System-Einstellungen) und startet das Audio neu.
-- **Update & Version:** prüft stündlich zur vollen Stunde, ob es eine neue Version gibt. **Jetzt aktualisieren** lädt das Paket
-  für das eigene System. Die Änderungen der neuen Version stehen darunter.
+- **Update & Version:** prüft stündlich zur vollen Stunde, ob es eine neue Version gibt. Mit **„Updates automatisch laden und
+  installieren“** (Standard: an) lädt der Client die neue Version selbst und installiert sie in einem ruhigen Moment – niemand
+  spricht, zwei Minuten Pause. Danach startet er neu und verbindet sich wieder; man muss nichts tun.
+  Windows, macOS und Linux tauschen die Dateien selbst aus (Linux prüft und korrigiert dabei die Berechtigungen).
+  Android zeigt einmal den System-Dialog „Installieren“ (beim ersten Mal „Apps aus dieser Quelle zulassen“ erlauben).
+  iOS erlaubt keine Selbst-Updates – dort bleibt der Link. **Jetzt installieren** erzwingt das Update sofort.
 - **Protokoll:** Verbindungen, Abbrüche, Moderation, Fehler – mit „Kopieren“ für Fehlermeldungen.
 - **Über:** Version, Lizenzen.
 
+- **Bildschirm aus:** Der Client läuft weiter, wenn Display oder Monitor ausgehen. *Bildschirm anlassen* ist standardmäßig aus.
+  Am Rechner verhindert *Ruhezustand verhindern, solange verbunden* (Standard: an), dass Windows, macOS oder Linux einschlafen –
+  der Monitor darf trotzdem ausgehen. Android fragt beim ersten Verbinden einmal nach der Ausnahme von der Akku-Optimierung.
 - **Hintergrundbetrieb:** „Im Hintergrund verbunden bleiben“ (Standard: an). Android startet beim Verbinden einen Dienst mit der
   Benachrichtigung *N8 Client verbunden · Raum …* (beim Empfang: *DL2XYZ spricht*); antippen öffnet die App. Er bleibt auch
   während eines Verbindungsneuaufbaus bestehen. Die **Zurück-Taste** schickt den Client in den Hintergrund, statt ihn zu beenden. Beim Einschalten fragt Android, ob die Akku-Optimierung für den
@@ -165,16 +172,18 @@ Die Mitte sieht aus wie ein Funkgerät – genau wie die Live-Ansicht des N8-Hot
 - **① LEDs:** *RX* leuchtet grün und pulsiert beim Empfang, *TX* rot beim Senden (gelb blinkend, solange der Server die
   Freigabe noch nicht erteilt hat), *NET* zeigt die Verbindung zum FRN-Server, *MIC* das Mikrofon, *BT* die Bluetooth-PTT-Taste
   und *HEADSET* ein verbundenes Bluetooth-Audiogerät.
-- **② Display (LCD):** oben eigenes Rufzeichen, Server, Raum, Verbindungsstatus und Uhr. In der Mitte, wer gerade spricht – mit
-  Richtung (▼ RX / ▲ TX), Rufzeichen, Name und Ort, Band und Typ, **Pegel** (20-ms-Takt, Spitzenwert hält kurz) und
-  **Verlust** (beim Senden: Übersteuerung) sowie der Laufzeit. Unten Codec, Zugang, Serverversion und Stationen.
+- **② Display (LCD):** eine Zeile mit eigenem Rufzeichen, Raum, Stationen, Verbindungsstatus und Uhr (Server, Codec und Zugang
+  beim Darüberfahren). Darunter, wer gerade spricht – mit Richtung (▼ RX / ▲ TX), Rufzeichen, Name und Ort, Band und Typ,
+  **Pegel** (20-ms-Takt, Spitzenwert hält kurz), **Verlust** (beim Senden: Übersteuerung) und Laufzeit.
 - **③ Pegel live:** Verlauf der Lautstärke des laufenden bzw. letzten Durchgangs. Grün ist der gute Bereich
   (−30 bis −9 dB), darüber zu laut, darunter zu leise.
-- **④ Instrumente:** *Jitter (Netz)* – wie gleichmäßig die Pakete ankommen, je Durchgang. *Sprachqualität heute* – Anteil
+- **④ Statistik:** zugeklappt nur eine schmale Zeile mit Durchgängen, Sprechzeit, Ø Verlust, Ø Jitter und der Zahl grüner,
+  gelber und roter Durchgänge. Ein Klick klappt die Instrumente auf (bleibt gespeichert).
+- **⑤ Instrumente:** *Jitter (Netz)* – wie gleichmäßig die Pakete ankommen, je Durchgang. *Sprachqualität heute* – Anteil
   sauberer (grün), hörbarer (gelb) und gestörter (rot) Durchgänge mit Ø/max. Verlust, Ø Jitter, Ø Pegel und Paketzahlen.
   *Letzte Durchgänge* – Verlust je Durchgang als Balken (Empfang farbig nach Qualität, eigene Durchgänge blau).
-- **⑤ Heute:** Durchgänge, Sprechzeit, empfangen, gesendet, Ø Verlust.
-- **⑥ Geräte:** die überwachte Bluetooth-PTT-Taste mit Signalstärke, Akkustand und Tastendrücken sowie verbundene
+- **⑥ Heute:** Durchgänge, Sprechzeit, empfangen, gesendet, Ø Verlust.
+- **⑦ Geräte:** die überwachte Bluetooth-PTT-Taste mit Signalstärke, Akkustand und Tastendrücken sowie verbundene
   Bluetooth-Headsets mit Akkustand und ob das Mikrofon über Bluetooth läuft.
 
 So wird die Qualität bewertet: **grün** unter 2 % Verlust und unter 90 ms Jitter, **gelb** bis 8 % bzw. 220 ms, **rot** darüber.

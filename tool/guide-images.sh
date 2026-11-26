@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Bilder der Anleitung (gelbe, nummerierte Rahmen) aus den Screenshots erzeugen – nach tool/screenshots.sh ausführen.
+set -euo pipefail
+cd "$(dirname "$0")/../docs"
+B=anleitung/de/bilder; S=screenshots; mkdir -p "$B"
+ann() { local in=$1 out=$2; shift 2; local args=()
+  for r in "$@"; do IFS=, read -r x1 y1 x2 y2 lab <<< "$r"
+    args+=(-stroke '#ffd60a' -strokewidth 4 -fill none -draw "roundrectangle $x1,$y1 $x2,$y2 12,12"
+           -stroke none -fill '#ffd60a' -draw "circle $((x1-2)),$((y1-2)) $((x1+20)),$((y1-2))"
+           -fill '#0c1230' -font DejaVu-Sans-Bold -pointsize 24 -annotate +$((x1-10))+$((y1+7)) "$lab"); done
+  convert "$in" "${args[@]}" -quality 82 "$out"; }
+ann $S/desktop-konto.png $B/01-konto.webp "48,165,262,210,1" "295,265,1410,560,2" "295,560,640,600,3"
+ann $S/desktop-passwort.png $B/02-passwort.webp "24,130,262,330,1" "290,250,1415,640,2"
+ann $S/desktop-funk.png $B/03-verbinden.webp "1290,25,1415,70,1" "40,85,800,105,2"
+ann $S/desktop-server.png $B/04-server.webp "24,130,262,420,1" "290,190,1415,800,2"
+ann $S/desktop-funk.png $B/05-funk.webp "24,160,300,860,1" "330,350,555,880,2" "1045,826,1420,872,3"
+ann $S/desktop-audio.png $B/06-audio.webp "24,130,262,500,1" "290,190,1415,860,2"
+ann $S/desktop-tasten.png $B/07-tasten.webp "24,130,262,560,1" "290,190,1415,500,2"
+ann $S/desktop-bluetooth.png $B/08-bluetooth.webp "24,130,262,560,1" "290,190,1415,620,2"
+ann $S/desktop-verwalten.png $B/09-verwalten.webp "395,25,525,70,1" "20,180,1415,520,2"
+ann $S/desktop-system.png $B/10-system.webp "24,130,262,730,1" "290,190,1415,560,2"
+ann $S/desktop-statistik.png $B/11-funkgeraet.webp "1060,126,1385,152,1" "412,160,1035,256,2" "1042,160,1380,256,3" "412,262,1035,286,4" "412,296,1380,482,5" "412,490,1380,546,6" "655,582,1380,735,7"
+montage $S/poc-240x320.png $S/poc-320x480.png $S/poc-senden-320x480.png $S/poc-quer-480x320.png -tile 4x1 -geometry +8+0 -background none $B/12-poc.webp
+convert $S/tablet.png -resize 70% -quality 82 $B/13-tablet.webp
+for f in handy-funk handy-chat handy-stationen; do convert $S/$f.png -quality 82 $B/$f.webp; done
+echo "Anleitungsbilder erzeugt."

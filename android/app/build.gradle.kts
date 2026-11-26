@@ -64,3 +64,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // FileProvider für das Selbst-Update
+    implementation("androidx.core:core:1.15.0")
+}

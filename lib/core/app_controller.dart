@@ -21,6 +21,8 @@ import '../ptt/ble_ptt.dart';
 import '../theme/n8_theme.dart';
 import 'background.dart';
 import 'log.dart';
+import 'power.dart';
+import 'self_update.dart';
 import 'settings.dart';
 import 'stats.dart';
 import 'updater.dart';
@@ -40,6 +42,13 @@ class AppController extends ChangeNotifier {
   final AppLog log = AppLog.instance;
   final BackgroundService background = BackgroundService();
   final BtAudioMonitor btAudio = BtAudioMonitor();
+  final SleepGuard sleepGuard = SleepGuard();
+  final SelfUpdater updater = SelfUpdater();
+  UpdateProgress? updateProgress;
+  bool _foreground = true;
+  DateTime _lastActivity = DateTime.now();
+  Timer? _installWait;
+  AppLifecycleListener? _life;
   String lastPocAction = '';
 
   String version = '1.0.0';
@@ -121,7 +130,17 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     unawaited(_initAudio());
     if (settings.blePtt) unawaited(_startBle());
-    if (settings.autoConnect && settings.account.complete) unawaited(connect());
+    _life = AppLifecycleListener(onStateChange: (st) {
+      _foreground = st == AppLifecycleState.resumed;
+      if (_foreground) _maybeInstall();
+    });
+    final resume = settings.resumeAfterUpdate;
+    if (resume) {
+      settings.resumeAfterUpdate = false;
+      unawaited(settings.save());
+      log.info('Update auf Version $version installiert');
+    }
+    if ((settings.autoConnect || resume) && settings.account.complete) unawaited(connect());
     _scheduleUpdateCheck();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (talker != null || pttActive) notifyListeners();
@@ -230,6 +249,7 @@ class AppController extends ChangeNotifier {
       fallbackPort: s.backupPort,
     ));
     _startRoomInfo();
+    unawaited(_keepAwake(true));
     unawaited(_updateBackground()); // Dienst jetzt starten (App im Vordergrund) – Android erlaubt Mikrofon-Dienste nur so
     notifyListeners();
   }
@@ -238,6 +258,7 @@ class AppController extends ChangeNotifier {
     if (pttActive) pttUp(pttSource, force: true);
     await frn.disconnect();
     await background.stop();
+    await _keepAwake(false);
     _roomInfoTimer?.cancel();
     talker = null;
     _applyWakelock();
@@ -299,6 +320,7 @@ class AppController extends ChangeNotifier {
         if (e.state == FrnState.offline) {
           _applyWakelock();
           unawaited(background.stop());
+          unawaited(_keepAwake(false));
         } else if (e.state != FrnState.online) {
           unawaited(_updateBackground());
         }
@@ -320,9 +342,11 @@ class AppController extends ChangeNotifier {
         audio.rxStart();
         unawaited(_updateBackground());
       case FrnRxAudioEvent():
+        _lastActivity = DateTime.now();
         audio.rxAudio(e.pcm);
         rxCall?.addPcm(e.pcm);
       case FrnRxEndEvent():
+        _lastActivity = DateTime.now();
         audio.rxStop();
         final c = rxCall;
         rxCall = null;
@@ -458,6 +482,7 @@ class AppController extends ChangeNotifier {
     pttActive = true;
     pttSource = source;
     txStart = DateTime.now();
+    _lastActivity = txStart!;
     _beginTxStats();
     frn.txBegin();
     audio.startCapture((Int16List pcm) {
@@ -510,6 +535,7 @@ class AppController extends ChangeNotifier {
   }
 
   void _stopTxLocal() {
+    _lastActivity = DateTime.now();
     _endTxStats();
     pttActive = false;
     pttSource = '';
@@ -622,6 +648,18 @@ class AppController extends ChangeNotifier {
       micTestRunning = false;
     }
     notifyListeners();
+  }
+
+  // ------------------------------------------------------------ Bildschirm aus, Client läuft weiter
+  Future<void> _keepAwake(bool on) async {
+    if (demo) return;
+    await sleepGuard.set(on && settings.preventSleep);
+    if (on && Platform.isAndroid && settings.backgroundMode && !settings.batteryAsked) {
+      // einmalig fragen: ohne Ausnahme von der Akku-Optimierung kann Android bei ausgeschaltetem Display die Verbindung drosseln
+      settings.batteryAsked = true;
+      unawaited(settings.save());
+      await background.requestBatteryExemption();
+    }
   }
 
   // ------------------------------------------------------------ Hintergrundbetrieb
@@ -742,6 +780,7 @@ class AppController extends ChangeNotifier {
       } else if (compareVersions(r.version, version) > 0) {
         updateStatus = 'Version ${r.version} verfügbar';
         if (!manual) log.info('Update verfügbar: N8 Client ${r.version}');
+        if (settings.autoUpdate) unawaited(downloadUpdate(auto: true));
       } else {
         updateStatus = 'Aktuell (Version $version)';
       }
@@ -749,6 +788,80 @@ class AppController extends ChangeNotifier {
       updateStatus = 'Prüfung fehlgeschlagen ($e)';
     }
     notifyListeners();
+  }
+
+  /// Update laden (und bei auto=true in einem ruhigen Moment selbst installieren).
+  Future<void> downloadUpdate({bool auto = false}) async {
+    final r = latest;
+    if (r == null || updater.busy || !SelfUpdater.supported) return;
+    if (updater.readyPath != null && updater.readyVersion == r.version) {
+      if (auto) _maybeInstall();
+      return;
+    }
+    final url = r.assetForPlatform();
+    if (url == null) return;
+    if (!await SelfUpdater.installWritable()) {
+      updateStatus = 'Version ${r.version} verfügbar – Installationsordner nicht beschreibbar, bitte manuell aktualisieren';
+      notifyListeners();
+      return;
+    }
+    try {
+      await updater.download(url, r.version, (p) {
+        updateProgress = p;
+        notifyListeners();
+      });
+      log.info('Update ${r.version} heruntergeladen – wird in einem ruhigen Moment installiert');
+      if (auto) _maybeInstall();
+    } catch (e) {
+      updateProgress = UpdateProgress('fehler', 0, 'Update fehlgeschlagen: $e');
+      log.warn('Update: $e');
+    }
+    notifyListeners();
+  }
+
+  /// Ruhiger Moment: nicht senden, niemand spricht, 2 Minuten keine Aktivität (oder gar nicht verbunden).
+  bool get _quiet =>
+      !pttActive && talker == null && (!frn.online || DateTime.now().difference(_lastActivity) > const Duration(minutes: 2));
+
+  void _maybeInstall() {
+    if (updater.readyPath == null || !settings.autoUpdate) return;
+    if (Platform.isAndroid && !_foreground) return; // Installer darf nur aus dem Vordergrund starten
+    if (_quiet) {
+      unawaited(installUpdate());
+      return;
+    }
+    _installWait ??= Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_quiet && (!Platform.isAndroid || _foreground)) {
+        _installWait?.cancel();
+        _installWait = null;
+        unawaited(installUpdate());
+      }
+    });
+  }
+
+  /// Installiert das geladene Update; am Rechner startet der Client danach neu und verbindet sich wieder.
+  Future<void> installUpdate() async {
+    if (updater.readyPath == null) return;
+    try {
+      updateProgress = UpdateProgress('installieren', 1, 'Installiere Version ${updater.readyVersion} …');
+      notifyListeners();
+      if (!Platform.isAndroid) {
+        settings.resumeAfterUpdate = frn.state != FrnState.offline;
+        await settings.save();
+      }
+      final quit = await updater.install();
+      if (quit) {
+        log.info('Update wird installiert – Neustart');
+        await frn.disconnect(silent: true);
+        await sleepGuard.set(false);
+        await background.stop();
+        exit(0);
+      }
+    } catch (e) {
+      updateProgress = UpdateProgress('fehler', 0, '$e');
+      log.warn('Update: $e');
+      notifyListeners();
+    }
   }
 
   bool get updateAvailable => latest != null && compareVersions(latest!.version, version) > 0;
@@ -761,10 +874,13 @@ class AppController extends ChangeNotifier {
     _txTimeout?.cancel();
     _updateTimer?.cancel();
     _tick?.cancel();
+    _installWait?.cancel();
+    _life?.dispose();
     unawaited(frn.dispose());
     unawaited(audio.dispose());
     unawaited(ble.stop());
     unawaited(background.stop());
+    unawaited(sleepGuard.set(false));
     btAudio.dispose();
     super.dispose();
   }

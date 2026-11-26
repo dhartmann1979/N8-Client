@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../audio/audio_engine.dart';
 import '../../core/app_controller.dart';
 import '../../core/settings.dart';
+import '../../core/self_update.dart';
 import '../../core/updater.dart';
 import '../../ptt/ble_ptt.dart';
 import '../../theme/n8_theme.dart';
@@ -314,7 +315,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 8),
           N8Switch(label: 'Effekte reduzieren', help: 'Glas-Unschärfe aus – schneller auf schwachen Geräten und PoC-Funkgeräten (bei sehr kleinen Displays automatisch).',
               value: s.reduceEffects, onChanged: (v) => setState(() { s.reduceEffects = v; _save(); })),
-          N8Switch(label: 'Bildschirm anlassen, solange verbunden', help: 'Nur Android/iOS.',
+          N8Switch(label: 'Bildschirm anlassen, solange verbunden', help: 'Nur Android/iOS. Aus (Standard): der Bildschirm darf ausgehen – der Client bleibt im Hintergrund aktiv.',
               value: s.keepScreenOn, onChanged: (v) => setState(() { s.keepScreenOn = v; _save(); })),
           N8Switch(label: 'Hinweis bei neuen Chat-Nachrichten', value: s.chatNotify,
               onChanged: (v) => setState(() { s.chatNotify = v; _save(); })),
@@ -326,7 +327,7 @@ class _SettingsPageState extends State<SettingsPage> {
       case 'background':
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _note(l, 'Der N8 Client bleibt verbunden, gibt Durchgänge wieder und reagiert auf die Bluetooth-PTT-Taste, auch wenn '
-              'er nicht im Vordergrund ist.\n\n'
+              'er nicht im Vordergrund ist – auch wenn Bildschirm oder Monitor ausgeschaltet sind.\n\n'
               '• Android: Vordergrunddienst mit Benachrichtigung „N8 Client verbunden“ (antippen öffnet die App). Für einen '
               'stabilen Betrieb die Akku-Optimierung für den N8 Client abschalten – das fragt der Client beim Einschalten nach.\n'
               '• iOS: Hintergrund-Audio – die App bleibt aktiv, solange sie verbunden ist und die Audioausgabe läuft. '
@@ -342,6 +343,13 @@ class _SettingsPageState extends State<SettingsPage> {
               await app.setBackgroundMode(v);
               if (mounted) setState(() {});
             },
+          ),
+          N8Switch(
+            label: 'Ruhezustand verhindern, solange verbunden',
+            help: 'Bildschirm bzw. Monitor darf ausgehen, der Rechner schläft aber nicht ein (Windows, macOS, Linux). '
+                '${app.sleepGuard.detail.isNotEmpty ? 'Aktiv: ${app.sleepGuard.detail}' : ''}',
+            value: s.preventSleep,
+            onChanged: (v) => setState(() { s.preventSleep = v; _save(); }),
           ),
           const SizedBox(height: 10),
           Row(children: [
@@ -877,11 +885,40 @@ class _UpdateSettings extends StatelessWidget {
             app.settings.updateCheck = v;
             unawaited(app.saveSettings());
           }),
+      N8Switch(
+          label: 'Updates automatisch laden und installieren',
+          help: 'Lädt neue Versionen selbst und installiert sie in einem ruhigen Moment (niemand spricht, 2 Minuten Pause). '
+              'Danach startet der Client neu und verbindet sich wieder. Android fragt einmal zur Bestätigung; iOS nur über den Link.',
+          value: app.settings.autoUpdate,
+          onChanged: (v) {
+            app.settings.autoUpdate = v;
+            unawaited(app.saveSettings());
+          }),
+      if (app.updateProgress != null) ...[
+        const SizedBox(height: 10),
+        Text(app.updateProgress!.text,
+            style: TextStyle(fontSize: 12.5, color: app.updateProgress!.phase == 'fehler' ? N8Colors.orange : l.text, fontWeight: FontWeight.w600)),
+        if (app.updateProgress!.phase == 'laden') ...[
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(value: app.updateProgress!.fraction, minHeight: 7, color: l.accent, backgroundColor: l.inputBg),
+          ),
+        ],
+      ],
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
         N8Button('Jetzt prüfen', icon: Icons.refresh, onPressed: () => app.checkUpdate(manual: true)),
-        if (app.updateAvailable)
-          N8Button('Jetzt aktualisieren', icon: Icons.download, kind: N8BtnKind.primary,
+        if (app.updateAvailable && app.updater.readyPath != null)
+          N8Button('Jetzt installieren und neu starten', icon: Icons.system_update_alt, kind: N8BtnKind.primary, onPressed: app.installUpdate)
+        else if (app.updateAvailable && SelfUpdater.supported && asset != null)
+          N8Button(app.updater.busy ? 'Lädt …' : 'Jetzt aktualisieren', icon: Icons.download, kind: N8BtnKind.primary,
+              onPressed: app.updater.busy ? null : () async {
+                await app.downloadUpdate();
+                await app.installUpdate();
+              })
+        else if (app.updateAvailable)
+          N8Button('Herunterladen', icon: Icons.download, kind: N8BtnKind.primary,
               onPressed: () => launchUrl(Uri.parse(asset ?? r!.htmlUrl), mode: LaunchMode.externalApplication)),
         N8Button('Alle Versionen', icon: Icons.open_in_new, onPressed: () => launchUrl(Uri.parse('$repoUrl/releases'), mode: LaunchMode.externalApplication)),
       ]),
