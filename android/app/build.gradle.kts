@@ -15,7 +15,7 @@ val keyProps = Properties().apply {
 
 android {
     namespace = "de.dien8schicht.n8_client"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

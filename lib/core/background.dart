@@ -1,0 +1,128 @@
+// Hintergrundbetrieb: Der N8 Client bleibt verbunden, hört mit und lässt sich per PTT-Taste (Bluetooth) bedienen,
+// auch wenn er nicht im Vordergrund ist.
+//
+// • Android: Vordergrunddienst mit Dauer-Benachrichtigung („N8 Client verbunden – Raum …“). Er hält den Prozess,
+//   die Netzwerkverbindung (WLAN-Sperre) und die CPU (Wake-Lock) wach; Diensttypen mediaPlayback, microphone und
+//   connectedDevice (Android 14+ verlangt sie). Die eigentliche Arbeit (FRN, Audio) läuft weiter im Haupt-Isolate.
+// • iOS: Hintergrundmodus „audio“ (Info.plist) – solange die Audioausgabe läuft, bleibt die App aktiv.
+// • Windows, macOS, Linux: läuft ohnehin weiter, wenn das Fenster minimiert oder verdeckt ist.
+
+import 'dart:io';
+
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+@pragma('vm:entry-point')
+void n8ForegroundStart() {
+  FlutterForegroundTask.setTaskHandler(_N8TaskHandler());
+}
+
+class _N8TaskHandler extends TaskHandler {
+  @override
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) async {}
+  @override
+  void onRepeatEvent(DateTime timestamp) {}
+  @override
+  Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {}
+  @override
+  void onNotificationPressed() => FlutterForegroundTask.launchApp();
+}
+
+class BackgroundService {
+  bool _inited = false;
+  bool running = false;
+  String error = '';
+
+  static bool get supported => Platform.isAndroid;
+
+  void _init() {
+    if (_inited) return;
+    FlutterForegroundTask.init(
+      androidNotificationOptions: AndroidNotificationOptions(
+        channelId: 'n8_client_verbindung',
+        channelName: 'FRN-Verbindung',
+        channelDescription: 'Hält die Verbindung zum FRN-Server, während der N8 Client im Hintergrund läuft.',
+        onlyAlertOnce: true,
+      ),
+      iosNotificationOptions: const IOSNotificationOptions(showNotification: false, playSound: false),
+      foregroundTaskOptions: ForegroundTaskOptions(
+        eventAction: ForegroundTaskEventAction.nothing(),
+        allowWakeLock: true,
+        allowWifiLock: true,
+        allowAutoRestart: false,
+        stopWithTask: true,
+      ),
+    );
+    _inited = true;
+  }
+
+  /// Startet bzw. aktualisiert den Vordergrunddienst (nur Android).
+  Future<void> start(String title, String text) async {
+    if (!supported) return;
+    try {
+      _init();
+      if (await FlutterForegroundTask.checkNotificationPermission() != NotificationPermission.granted) {
+        await FlutterForegroundTask.requestNotificationPermission();
+      }
+      if (await FlutterForegroundTask.isRunningService) {
+        await FlutterForegroundTask.updateService(notificationTitle: title, notificationText: text);
+        running = true;
+        return;
+      }
+      final mic = await Permission.microphone.isGranted;
+      final bt = await Permission.bluetoothConnect.isGranted;
+      final types = <ForegroundServiceTypes>[
+        ForegroundServiceTypes.mediaPlayback,
+        if (mic) ForegroundServiceTypes.microphone,
+        if (bt) ForegroundServiceTypes.connectedDevice,
+      ];
+      final r = await FlutterForegroundTask.startService(
+        serviceId: 4711,
+        serviceTypes: types,
+        notificationTitle: title,
+        notificationText: text,
+        callback: n8ForegroundStart,
+      );
+      running = r is ServiceRequestSuccess;
+      error = r is ServiceRequestFailure ? '${r.error}' : '';
+    } catch (e) {
+      running = false;
+      error = '$e';
+    }
+  }
+
+  Future<void> update(String title, String text) async {
+    if (!supported || !running) return;
+    try {
+      await FlutterForegroundTask.updateService(notificationTitle: title, notificationText: text);
+    } catch (_) {}
+  }
+
+  Future<void> stop() async {
+    if (!supported) return;
+    try {
+      if (await FlutterForegroundTask.isRunningService) await FlutterForegroundTask.stopService();
+    } catch (_) {}
+    running = false;
+  }
+
+  /// Akku-Optimierung für den N8 Client abschalten (sonst kann Android die Verbindung trotzdem kappen).
+  Future<bool> requestBatteryExemption() async {
+    if (!supported) return true;
+    try {
+      if (await FlutterForegroundTask.isIgnoringBatteryOptimizations) return true;
+      return await FlutterForegroundTask.requestIgnoreBatteryOptimization();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> get batteryExempt async {
+    if (!supported) return true;
+    try {
+      return await FlutterForegroundTask.isIgnoringBatteryOptimizations;
+    } catch (_) {
+      return false;
+    }
+  }
+}

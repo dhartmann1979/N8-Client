@@ -67,6 +67,13 @@ Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/la
 - Anpassung an die Bildschirmbreite: breit drei Spalten (Räume & Stationen · Aktiv, PTT, zuletzt gehört · Chat),
   schmal eigene Reiter Funk, Chat und Stationen mit großer PTT-Taste unten.
 
+**Hintergrundbetrieb**
+- **Android:** Vordergrunddienst (Typen mediaPlayback, microphone, connectedDevice) mit Benachrichtigung
+  „N8 Client verbunden · Raum … · Stationen“, hält Prozess, WLAN und CPU wach; startet beim Verbinden, endet beim Trennen.
+  Akku-Optimierung wird beim Einschalten zum Abschalten angefragt; Zustand unter *System → Berechtigungen*.
+- **iOS:** Hintergrundmodi „audio“ und „bluetooth-central“ – verbunden bleiben, hören und BLE-PTT im Hintergrund.
+- **Desktop:** läuft minimiert weiter. Schalter unter *System → Hintergrundbetrieb*.
+
 **System**
 - **Update-Prüfung** stündlich zur vollen Stunde über die GitHub-Releases, „Jetzt aktualisieren“ lädt das passende Paket,
   Änderungen werden angezeigt; Hinweis in der Statusleiste und im Menübaum.
@@ -76,11 +83,12 @@ Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/la
 - **Vorführmodus** ohne Server (`N8_DEMO=1`) für Schulungen und Screenshots.
 
 **Technik**
-- Flutter 3.50 / Dart 3.14 – eine Codebasis für alle fünf Systeme.
+- Flutter 3.50 / Dart 3.14 – eine Codebasis für alle fünf Systeme; Android compileSdk 37, minSdk 24 (Android 7).
 - **GSM 06.10 in reinem Dart**, portiert von libgsm (TU Berlin) inklusive WAV49-Rahmenformat; **bit-genau identisch** mit
   libgsm (Test mit Referenzdaten aus `tool/make_gsm_fixtures.py`). Rund 1,5 ms je 200-ms-Paket – keine native Codec-Bibliothek nötig.
 - FRN-Protokoll nach SvxLink QsoFrn, N8 Crosslink und dem Java-FRN-Server 4.x (Befehlsformat der Moderation aus dessen
   Anfrage-Klassen), getestet gegen einen Test-Server (`test/frn_client_test.dart`).
+- **Ausführbare Pakete im Release**: Windows-ZIP, macOS-ZIP, Linux-tar.gz mit Installer, Android-APK, iOS-IPA (unsigniert).
 - **GitHub Actions** baut bei jedem Push Windows, macOS, Linux, Android und iOS (unsigniert) und veröffentlicht bei einem
   Tag `v*` ein Release mit allen Paketen und diesem Changelog-Abschnitt. Optional eigener Android-Signierschlüssel über Secrets.
 - Linux-Paket mit `install.sh` (Benutzer oder systemweit), der die **Berechtigungen prüft und korrigiert** und fehlenden

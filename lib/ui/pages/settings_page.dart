@@ -42,6 +42,7 @@ const List<TreeGroup> settingsTree = [
   TreeGroup('system', 'System', Icons.settings_suggest_outlined, [
     TreeLeaf('update', 'Update & Version', Icons.system_update_alt),
     TreeLeaf('perm', 'Berechtigungen', Icons.verified_user_outlined),
+    TreeLeaf('background', 'Hintergrundbetrieb', Icons.layers_outlined),
     TreeLeaf('log', 'Protokoll', Icons.receipt_long_outlined),
     TreeLeaf('about', 'Über', Icons.info_outline),
   ]),
@@ -289,6 +290,34 @@ class _SettingsPageState extends State<SettingsPage> {
         return _UpdateSettings(app);
       case 'perm':
         return _PermSettings(app);
+      case 'background':
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _note(l, 'Der N8 Client bleibt verbunden, gibt Durchgänge wieder und reagiert auf die Bluetooth-PTT-Taste, auch wenn '
+              'er nicht im Vordergrund ist.\n\n'
+              '• Android: Vordergrunddienst mit Benachrichtigung „N8 Client verbunden“ (antippen öffnet die App). Für einen '
+              'stabilen Betrieb die Akku-Optimierung für den N8 Client abschalten – das fragt der Client beim Einschalten nach.\n'
+              '• iOS: Hintergrund-Audio – die App bleibt aktiv, solange sie verbunden ist und die Audioausgabe läuft. '
+              'Wird sie in der App-Übersicht weggewischt, endet die Verbindung.\n'
+              '• Windows, macOS, Linux: läuft weiter, wenn das Fenster minimiert oder verdeckt ist. Die Tastatur-PTT wirkt nur, '
+              'solange das Fenster den Fokus hat; im Hintergrund die Bluetooth-Taste verwenden.'),
+          const SizedBox(height: 14),
+          N8Switch(
+            label: 'Im Hintergrund verbunden bleiben',
+            help: app.background.running ? 'Hintergrunddienst läuft' : (app.frn.online ? 'Hintergrunddienst nicht aktiv' : 'startet beim Verbinden'),
+            value: s.backgroundMode,
+            onChanged: (v) async {
+              await app.setBackgroundMode(v);
+              if (mounted) setState(() {});
+            },
+          ),
+          const SizedBox(height: 10),
+          Row(children: [
+            N8Button('Akku-Optimierung abschalten', icon: Icons.battery_saver_outlined, onPressed: () async {
+              await app.background.requestBatteryExemption();
+              await app.checkPermissions();
+            }),
+          ]),
+        ]);
       case 'log':
         return _LogView(app);
       default:

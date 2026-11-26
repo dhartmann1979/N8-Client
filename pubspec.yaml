@@ -24,6 +24,7 @@ dependencies:
   http: ^1.6.0
   flutter_svg: ^2.5.1
   wakelock_plus: ^1.8.2
+  flutter_foreground_task: ^11.0.3
 
 dev_dependencies:
   flutter_test:

@@ -113,6 +113,7 @@ class AppSettings {
   double uiScale = 1.0;
   bool keepScreenOn = true;
   bool chatNotify = true;
+  bool backgroundMode = true;
 
   // System
   bool updateCheck = true;
@@ -213,6 +214,7 @@ class AppSettings {
         'uiScale': uiScale,
         'keepScreenOn': keepScreenOn,
         'chatNotify': chatNotify,
+        'backgroundMode': backgroundMode,
         'updateCheck': updateCheck,
         'lastUpdateCheck': lastUpdateCheck,
       };
@@ -269,6 +271,7 @@ class AppSettings {
     uiScale = (j['uiScale'] ?? 1.0).toDouble();
     keepScreenOn = v('keepScreenOn', true);
     chatNotify = v('chatNotify', true);
+    backgroundMode = v('backgroundMode', true);
     updateCheck = v('updateCheck', true);
     lastUpdateCheck = v('lastUpdateCheck', '');
   }

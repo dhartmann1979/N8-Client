@@ -17,6 +17,7 @@ import '../frn/models.dart';
 import '../frn/sysman.dart';
 import '../ptt/ble_ptt.dart';
 import '../theme/n8_theme.dart';
+import 'background.dart';
 import 'log.dart';
 import 'settings.dart';
 import 'updater.dart';
@@ -34,6 +35,7 @@ class AppController extends ChangeNotifier {
   final AudioEngine audio = AudioEngine();
   final BlePtt ble = BlePtt();
   final AppLog log = AppLog.instance;
+  final BackgroundService background = BackgroundService();
 
   String version = '1.0.0';
   String build = '';
@@ -184,6 +186,7 @@ class AppController extends ChangeNotifier {
   Future<void> disconnect() async {
     if (pttActive) pttUp(pttSource, force: true);
     await frn.disconnect();
+    await background.stop();
     _roomInfoTimer?.cancel();
     talker = null;
     _applyWakelock();
@@ -237,13 +240,17 @@ class AppController extends ChangeNotifier {
       case FrnStateEvent():
         if (e.state == FrnState.online) {
           _applyWakelock();
+          unawaited(_updateBackground());
           try {
             frn.setStatus(settings.status);
           } catch (_) {}
         }
-        if (e.state == FrnState.offline) _applyWakelock();
+        if (e.state == FrnState.offline) {
+          _applyWakelock();
+          unawaited(background.stop());
+        }
       case FrnClientsEvent():
-        break;
+        unawaited(_updateBackground());
       case FrnRoomsEvent():
         rooms = e.rooms;
       case FrnTextEvent():
@@ -521,6 +528,31 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ------------------------------------------------------------ Hintergrundbetrieb
+  Future<void> _updateBackground() async {
+    if (demo || !BackgroundService.supported) return;
+    if (!settings.backgroundMode || !frn.online) {
+      await background.stop();
+      return;
+    }
+    final title = 'N8 Client verbunden · ${settings.account.callsign}';
+    final text = 'Raum $currentRoom · ${stations.length} Stationen – antippen zum Öffnen';
+    if (background.running) {
+      await background.update(title, text);
+    } else {
+      await background.start(title, text);
+      if (!background.running && background.error.isNotEmpty) log.warn('Hintergrunddienst: ${background.error}');
+    }
+  }
+
+  Future<void> setBackgroundMode(bool on) async {
+    settings.backgroundMode = on;
+    await saveSettings();
+    if (on) await background.requestBatteryExemption();
+    await _updateBackground();
+    await checkPermissions();
+  }
+
   // ------------------------------------------------------------ Passwort anfordern
   Future<SysmanResult> requestFrnPassword() =>
       requestPassword(settings.account, host: settings.sysmanHost, port: settings.sysmanPort);
@@ -551,6 +583,14 @@ class AppController extends ChangeNotifier {
         } catch (_) {}
       }
     }
+    if (BackgroundService.supported) {
+      final ok = await background.batteryExempt;
+      out.add(PermissionInfo('bg', 'Hintergrund', ok ? 'Akku-Optimierung aus – Verbindung bleibt im Hintergrund' : 'Akku-Optimierung an – Android kann die Verbindung im Hintergrund trennen', ok));
+    } else if (mobile) {
+      out.add(const PermissionInfo('bg', 'Hintergrund', 'iOS: läuft im Hintergrund weiter, solange die Audioausgabe aktiv ist', true, fixable: false));
+    } else {
+      out.add(const PermissionInfo('bg', 'Hintergrund', 'läuft weiter, wenn das Fenster minimiert oder verdeckt ist', true, fixable: false));
+    }
     out.add(PermissionInfo('out', 'Audioausgabe', audio.outputReady ? 'bereit' : (audio.outputError.isEmpty ? 'wird geprüft' : audio.outputError),
         audio.outputReady, fixable: false));
     out.add(PermissionInfo('net', 'Netzwerk', 'FRN nutzt TCP zum Server (Standard-Port 10024)', true, fixable: false));
@@ -569,6 +609,7 @@ class AppController extends ChangeNotifier {
       if (mobile) {
         if (Platform.isAndroid) {
           await [Permission.bluetoothConnect, Permission.bluetoothScan, Permission.notification].request();
+          if (settings.backgroundMode) await background.requestBatteryExemption();
         } else {
           await Permission.bluetooth.request();
         }
@@ -623,6 +664,7 @@ class AppController extends ChangeNotifier {
     unawaited(frn.dispose());
     unawaited(audio.dispose());
     unawaited(ble.stop());
+    unawaited(background.stop());
     super.dispose();
   }
 
@@ -703,7 +745,8 @@ class AppController extends ChangeNotifier {
     permissions = const [
       PermissionInfo('mic', 'Mikrofon', 'freigegeben', true),
       PermissionInfo('bt', 'Bluetooth', 'freigegeben', true),
-      PermissionInfo('notify', 'Benachrichtigungen', 'nicht freigegeben – für Chat-Hinweise', false),
+      PermissionInfo('notify', 'Benachrichtigungen', 'freigegeben', true),
+      PermissionInfo('bg', 'Hintergrund', 'Akku-Optimierung aus – Verbindung bleibt im Hintergrund', true),
       PermissionInfo('out', 'Audioausgabe', 'bereit', true, fixable: false),
       PermissionInfo('net', 'Netzwerk', 'FRN nutzt TCP zum Server (Standard-Port 10024)', true, fixable: false),
     ];

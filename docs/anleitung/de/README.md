@@ -146,6 +146,11 @@ Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System �
 - **Protokoll:** Verbindungen, Abbrüche, Moderation, Fehler – mit „Kopieren“ für Fehlermeldungen.
 - **Über:** Version, Lizenzen.
 
+- **Hintergrundbetrieb:** „Im Hintergrund verbunden bleiben“ (Standard: an). Android zeigt dann die Benachrichtigung
+  *N8 Client verbunden · Raum …*; antippen öffnet die App. Beim Einschalten fragt Android, ob die Akku-Optimierung für den
+  N8 Client abgeschaltet werden darf – bitte erlauben. iOS hält die App über Hintergrund-Audio aktiv. Am Rechner läuft der
+  Client minimiert einfach weiter (Tastatur-PTT nur mit Fokus, im Hintergrund die Bluetooth-Taste nutzen).
+
 Stürzt der Client einmal ab, wird der Fehler festgehalten und beim nächsten Start in einem Fenster gezeigt.
 
 ## Auf dem Handy
@@ -158,7 +163,9 @@ Stürzt der Client einmal ab, wird der Fehler festgehalten und beim nächsten St
 
 Auf schmalen Bildschirmen gibt es eigene Reiter für **Funk** (Aktiv, zuletzt gehört, große PTT-Taste unten), **Chat** und
 **Stationen** (Räume und Stationen). Das Baum-Menü der Einstellungen klappt oben über „Menü“ auf.
-Den Client zum Funken im Vordergrund lassen – Android und iOS können Verbindungen im Hintergrund beenden.
+Der Client darf in den Hintergrund: unter Android bleibt er über die Benachrichtigung *N8 Client verbunden* aktiv,
+unter iOS über Hintergrund-Audio (siehe [System](#10-system-berechtigungen-und-updates)). Zum Senden im Hintergrund eine
+Bluetooth-PTT-Taste verwenden.
 
 ## Fehlerbehebung
 
@@ -170,6 +177,7 @@ Den Client zum Funken im Vordergrund lassen – Android und iOS können Verbindu
 | „Keine Sendefreigabe vom Server“ | Raum belegt, man ist stumm geschaltet oder der Raum ist nur lesend. |
 | Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |
 | Bluetooth-Taste wird nicht gefunden | Taste einschalten und ggf. aus der Kopplung einer anderen App lösen; unter Android „Geräte in der Nähe“ erlauben. |
-| Medientaste reagiert auf dem Handy nicht | Funktioniert nur, solange der N8 Client im Vordergrund ist. |
+| Medientaste reagiert auf dem Handy nicht | Funktioniert nur, solange der N8 Client im Vordergrund ist – im Hintergrund eine BLE-PTT-Taste nutzen. |
+| Android trennt im Hintergrund | System → Hintergrundbetrieb → *Akku-Optimierung abschalten*; bei manchen Herstellern zusätzlich „Autostart/Im Hintergrund erlauben“. |
 
 Ausführliche Technik und das Bauen aus den Quellen: [README](../../../README.md).

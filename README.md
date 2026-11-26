@@ -37,6 +37,7 @@ Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und lä
 | 🔑 **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort (im Schlüsselbund), Ort, Land, Band – und **Passwort anfordern** direkt beim FRN System Manager |
 | 🌐 **Netz, Ports & Domains** | Mehrere Server-Profile, Port, **Backup-Server** mit automatischem Ausweichen, automatischer Neuaufbau der Verbindung |
 | 🎨 **Darstellung** | Die 7 Farbprofile der N8-Portale (N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight), 6 Schriften, Größe der Oberfläche |
+| 🌙 **Hintergrund** | Bleibt verbunden, gibt Durchgänge wieder und reagiert auf die Bluetooth-Taste, auch wenn die App nicht im Vordergrund ist – Android über einen Vordergrunddienst mit Benachrichtigung, iOS über Hintergrund-Audio, am Desktop minimiert |
 | ⚙️ **System** | Update-Prüfung stündlich zur vollen Stunde mit „Jetzt aktualisieren“, **Berechtigungen prüfen und korrigieren**, Protokoll, Absturzerkennung mit Hinweis beim nächsten Start |
 
 **Technik:** Flutter (Dart) – eine Codebasis für alle fünf Systeme. Der FRN-Sprachcodec **GSM 06.10** ist in reinem Dart
@@ -137,8 +138,9 @@ Kommentierte Beschreibung im Kopf von [`lib/frn/frn_client.dart`](lib/frn/frn_cl
 
 ## Bekannte Einschränkungen
 
-- **Hintergrund auf dem Handy**: Android und iOS können die Verbindung beenden, wenn der Client länger im Hintergrund ist.
-  Für den Funkbetrieb den Client im Vordergrund lassen („Bildschirm anlassen“ ist standardmäßig an).
+- **Hintergrund auf dem Handy**: Unter Android hält ein Vordergrunddienst die Verbindung (Akku-Optimierung für den Client
+  abschalten, fragt der Client nach). Unter iOS bleibt die App über Hintergrund-Audio aktiv; wird sie in der App-Übersicht
+  weggewischt, endet die Verbindung. Medientasten kommen im Hintergrund nicht an – dafür eine BLE-PTT-Taste verwenden.
 - **Bluetooth-Tasten** melden sich je nach Hersteller unterschiedlich; Tasten mit eigener Hersteller-App, die nur verschlüsselt
   funken, lassen sich nicht anlernen. Tastendrücke als Medientaste kommen auf dem Handy nur an, wenn der Client im Vordergrund ist.
 - **macOS/iOS** sind nicht signiert bzw. notarisiert (siehe Installation).
