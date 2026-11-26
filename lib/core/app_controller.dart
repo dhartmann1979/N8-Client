@@ -800,7 +800,7 @@ class AppController extends ChangeNotifier {
     }
     final url = r.assetForPlatform();
     if (url == null) return;
-    if (!await SelfUpdater.installWritable()) {
+    if (!await SelfUpdater.canInstall()) {
       updateStatus = 'Version ${r.version} verfügbar – Installationsordner nicht beschreibbar, bitte manuell aktualisieren';
       notifyListeners();
       return;

@@ -37,6 +37,16 @@ class SelfUpdater {
     return exe.parent.path;
   }
 
+  /// Kann das Update installiert werden? Schreibbarer Ordner oder – unter Linux – Administratorrechte per pkexec.
+  static Future<bool> canInstall() async {
+    if (await installWritable()) return true;
+    if (Platform.isLinux) {
+      final r = await Process.run('sh', ['-c', 'command -v pkexec']);
+      return r.exitCode == 0;
+    }
+    return false;
+  }
+
   static Future<bool> installWritable() async {
     if (Platform.isAndroid) return true;
     try {
@@ -54,7 +64,10 @@ class SelfUpdater {
   Future<String> download(String url, String version, void Function(UpdateProgress) progress) async {
     busy = true;
     try {
-      final tmp = Directory('${(await getTemporaryDirectory()).path}${Platform.pathSeparator}updates');
+      // eigener Cache-Ordner des Benutzers (Linux: ~/.cache/de.dien8schicht.n8_client) – nicht das gemeinsame /tmp,
+      // dort könnte ein Ordner eines anderen Benutzers liegen
+      final base = Platform.isAndroid || Platform.isIOS ? await getTemporaryDirectory() : await getApplicationCacheDirectory();
+      final tmp = Directory('${base.path}${Platform.pathSeparator}updates');
       if (await tmp.exists()) await tmp.delete(recursive: true);
       await tmp.create(recursive: true);
       final name = Uri.parse(url).pathSegments.last;
@@ -126,7 +139,20 @@ for (\$i = 0; \$i -lt 10; \$i++) {
   if (\$LASTEXITCODE -lt 8) { break }
   Start-Sleep -Seconds 1
 }
-Start-Process -FilePath (Join-Path \$dst 'n8_client.exe') -WorkingDirectory \$dst
+# Rechte: Download-Sperre (Zone.Identifier) entfernen, Benutzer braucht Ändern-Rechte für künftige Updates
+Get-ChildItem -Path \$dst -Recurse -File | Unblock-File
+icacls \$dst /grant "\${env:USERNAME}:(OI)(CI)M" /T /C /Q | Out-Null
+# Startmenü-Verknüpfung (und vorhandene Desktop-Verknüpfung) mit Icon anlegen bzw. erneuern
+\$exe = Join-Path \$dst 'n8_client.exe'
+\$sh = New-Object -ComObject WScript.Shell
+\$links = @((Join-Path ([Environment]::GetFolderPath('Programs')) 'N8 Client.lnk'))
+\$desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'N8 Client.lnk'
+if (Test-Path \$desk) { \$links += \$desk }
+foreach (\$l in \$links) {
+  \$s = \$sh.CreateShortcut(\$l); \$s.TargetPath = \$exe; \$s.WorkingDirectory = \$dst
+  \$s.IconLocation = "\$exe,0"; \$s.Description = 'N8 Client – FRN'; \$s.Save()
+}
+Start-Process -FilePath \$exe -WorkingDirectory \$dst
 ''');
       await Process.start('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script.path],
           mode: ProcessStartMode.detached);
@@ -141,27 +167,51 @@ rm -rf "$dst.alt"
 mv "$dst" "$dst.alt" && ditto "$src" "$dst" && rm -rf "$dst.alt" || { rm -rf "$dst"; mv "$dst.alt" "$dst"; }
 xattr -dr com.apple.quarantine "$dst" 2>/dev/null
 chmod -R u+rwX,go+rX "$dst"
+chmod 755 "$dst/Contents/MacOS/"* 2>/dev/null
+# Icon in Finder, Dock und Launchpad erneuern
+touch "$dst"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dst" 2>/dev/null
+killall Dock 2>/dev/null
 open "$dst"
 ''');
     } else {
+      // Linux: Arbeitsskript ersetzt die Dateien, prüft und korrigiert die Rechte und richtet Startmenü und Icons im
+      // Desktop (GNOME, KDE, XFCE …) neu ein. Ist der Installationsordner nicht beschreibbar (z. B. /opt), läuft es über
+      // pkexec mit Administratorrechten – die Arbeitsumgebung fragt dann einmal nach dem Passwort.
+      final work = File('$tmp/n8-update-work.sh');
+      await work.writeAsString('''#!/bin/sh
+# N8 Client – Update: Dateien ersetzen, Berechtigungen prüfen und korrigieren, Desktop-Integration erneuern
+set -u
+src="$src"; dst="$dst"
+rm -rf "\$dst/lib" "\$dst/data" "\$dst/icons"
+cp -r "\$src/lib" "\$src/data" "\$src/n8_client" "\$dst/" || exit 1
+[ -d "\$src/icons" ] && cp -r "\$src/icons" "\$dst/"
+for f in install.sh de.dien8schicht.n8_client.desktop de.dien8schicht.n8_client.metainfo.xml n8-client.png; do
+  [ -f "\$src/\$f" ] && cp "\$src/\$f" "\$dst/"
+done
+rm -f "\$dst/n8-client.desktop"
+echo "Berechtigungen prüfen und korrigieren …"
+find "\$dst" -type d -exec chmod 755 {} +
+find "\$dst" -type f -exec chmod 644 {} +
+chmod 755 "\$dst/n8_client"
+[ -f "\$dst/install.sh" ] && chmod 755 "\$dst/install.sh"
+find "\$dst/lib" -name '*.so*' -exec chmod 755 {} +
+[ "\$(id -u)" -eq 0 ] && chown -R root:root "\$dst"
+# Startmenü-Eintrag, Icon-Set (GNOME/KDE), AppStream und Caches – als root systemweit, sonst für den Benutzer
+[ -x "\$dst/install.sh" ] && "\$dst/install.sh" --integrate
+exit 0
+''');
       await script.writeAsString('''#!/bin/sh
-# N8 Client – Update: Dateien ersetzen, Berechtigungen prüfen und korrigieren, neu starten
+# N8 Client – Update starten, danach neu starten
+LOG="$tmp/n8-update.log"
 while kill -0 $pid 2>/dev/null; do sleep 0.5; done
 sleep 0.5
-rm -rf "$dst/lib" "$dst/data" "$dst/icons"
-cp -r "$src/lib" "$src/data" "$src/n8_client" "$dst/"
-[ -d "$src/icons" ] && cp -r "$src/icons" "$dst/"
-for f in install.sh de.dien8schicht.n8_client.desktop de.dien8schicht.n8_client.metainfo.xml; do
-  [ -f "$src/\$f" ] && cp "$src/\$f" "$dst/"
-done
-rm -f "$dst/n8-client.desktop"
-find "$dst" -type d -exec chmod 755 {} +
-find "$dst" -type f -exec chmod 644 {} +
-chmod 755 "$dst/n8_client" "$dst/install.sh" 2>/dev/null
-find "$dst/lib" -name '*.so*' -exec chmod 755 {} +
-# Startmenü-Eintrag und Icons für GNOME/KDE erneuern (nur bei Installation über install.sh)
-if [ -x "$dst/install.sh" ] && { [ -f "\$HOME/.local/share/applications/n8-client.desktop" ] || [ -f "\$HOME/.local/share/applications/de.dien8schicht.n8_client.desktop" ]; }; then
-  "$dst/install.sh" --integrate >/dev/null 2>&1
+if [ -w "$dst" ]; then
+  /bin/sh "${work.path}" >"\$LOG" 2>&1
+else
+  pkexec /bin/sh "${work.path}" >"\$LOG" 2>&1
+  # Menü-Caches auch für den Benutzer auffrischen (KDE: kbuildsycoca, GNOME: Desktop-Datenbank)
+  [ -x "$dst/install.sh" ] && "$dst/install.sh" --refresh >>"\$LOG" 2>&1
 fi
 nohup "$dst/n8_client" >/dev/null 2>&1 &
 ''');

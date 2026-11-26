@@ -36,6 +36,7 @@ void main() {
     if (env['N8_DEMO'] == '1') {
       app.loadDemo(transmitting: env['N8_DEMO_TX'] == '1', preset: env['N8_PRESET']);
       if (env['N8_STATS'] == '1') app.settings.radioStats = true;
+      if (env['N8_DEMO_IDLE'] == '1') app.talker = null;
     }
     // Prüfung des Selbst-Updates (Entwicklung/CI): N8_UPDATE_TEST=<URL eines Pakets>
     final ut = env['N8_UPDATE_TEST'];

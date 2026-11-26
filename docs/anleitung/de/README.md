@@ -152,7 +152,13 @@ Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System �
 - **Update & Version:** prüft stündlich zur vollen Stunde, ob es eine neue Version gibt. Mit **„Updates automatisch laden und
   installieren“** (Standard: an) lädt der Client die neue Version selbst und installiert sie in einem ruhigen Moment – niemand
   spricht, zwei Minuten Pause. Danach startet er neu und verbindet sich wieder; man muss nichts tun.
-  Windows, macOS und Linux tauschen die Dateien selbst aus (Linux prüft und korrigiert dabei die Berechtigungen).
+  Windows, macOS und Linux tauschen die Dateien selbst aus und setzen dabei jedes Mal **Rechte und Icons** neu:
+  - **Linux:** Berechtigungen prüfen und korrigieren, dazu Startmenü-Eintrag und das Icon-Set für GNOME, KDE & Co. samt
+    Menü- und Icon-Caches. Liegt der Client systemweit (z. B. `/opt`), fragt die Arbeitsumgebung einmal nach dem
+    Administrator-Passwort (pkexec).
+  - **Windows:** Download-Sperre der Dateien aufheben, Schreibrechte für künftige Updates, Startmenü-Verknüpfung „N8 Client“
+    (und eine vorhandene Desktop-Verknüpfung) mit Icon anlegen bzw. erneuern.
+  - **macOS:** Quarantäne-Kennzeichen entfernen, Rechte setzen, Icon in Finder, Dock und Launchpad auffrischen.
   Android zeigt einmal den System-Dialog „Installieren“ (beim ersten Mal „Apps aus dieser Quelle zulassen“ erlauben).
   iOS erlaubt keine Selbst-Updates – dort bleibt der Link. **Jetzt installieren** erzwingt das Update sofort.
 - **Protokoll:** Verbindungen, Abbrüche, Moderation, Fehler – mit „Kopieren“ für Fehlermeldungen.
@@ -173,7 +179,9 @@ Stürzt der Client einmal ab, wird der Fehler festgehalten und beim nächsten St
 
 ![Funkgerät-Anzeige](bilder/11-funkgeraet.webp)
 
-Die Mitte sieht aus wie ein Funkgerät – wie die Live-Ansicht des N8-HotSpot. **Farben:** Empfang (RX) ist immer **blau**,
+Die Mitte sieht aus wie ein Funkgerät – wie die Live-Ansicht des N8-HotSpot. Das Display hat immer dieselbe Größe
+(die des Sendens): Ruhe, Empfang und Senden wechseln, ohne dass etwas springt; *ZULETZT* und die Bluetooth-Zeile stehen immer
+da, notfalls mit einem Platzhalter. **Farben:** Empfang (RX) ist immer **blau**,
 Senden (TX) immer **magenta**; Grün, Gelb und Rot stehen nur für Zustände (verbunden, Qualität, Warnungen).
 
 - **① LEDs:** *RX* leuchtet blau und pulsiert beim Empfang, *TX* magenta beim Senden (gelb blinkend, solange der Server die

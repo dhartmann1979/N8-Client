@@ -2,6 +2,50 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.5.0] – 2026-11-26
+
+### 📏 Funkdisplay mit fester Größe, Update setzt Rechte und Icons
+
+**Funkdisplay springt nicht mehr**
+- Das Feld für den Sprecher hat jetzt **immer die Höhe der TX-Anzeige** (Senden). Ruhe („BEREIT · RUHE IM RAUM“), Empfang und
+  Senden wechseln ohne Größenänderung – auch wenn eine Station keinen Namen oder Ort mitschickt.
+  Technik: Eine unsichtbare TX-Vorlage legt die Höhe fest, die aktuelle Anzeige wird darübergelegt. Dadurch passt die Höhe
+  auch bei anderer Schrift oder Schriftgröße.
+- Die Zeilen **ZULETZT** und **Bluetooth** stehen immer im Display; ohne Inhalt mit Platzhalter („noch niemand gehört“,
+  „keine Bluetooth-Taste oder -Headset“). So ändert sich die Höhe auch beim ersten Durchgang oder beim Verbinden eines
+  Headsets nicht.
+- Gleiches für die kompakte Anzeige auf **PoC-Geräten und kleinen Displays**: BEREIT, Empfang und Senden gleich hoch.
+- Geprüft auf 1440×900, 412×892 und 320×480 in allen drei Zuständen.
+
+**Selbst-Update setzt immer Rechte und Icons**
+- **Linux:** Nach dem Austausch der Dateien werden bei jedem Update:
+  - die Berechtigungen geprüft und korrigiert (Ordner 755, Dateien 644, Programm, Bibliotheken und `install.sh` 755;
+    systemweit `root:root`),
+  - Startmenü-Eintrag, Icon-Set für GNOME/KDE und AppStream neu eingerichtet (`install.sh --integrate`),
+  - die Menü- und Icon-Caches aufgefrischt, bei KDE auch `kbuildsycoca`, dazu der Befehl `n8-client`.
+  - Das gilt jetzt **für jede Installation**, auch für einen einfach entpackten Ordner (bisher nur, wenn schon ein
+    Menü-Eintrag da war). Alte Einträge (`n8-client.desktop`, `n8-client.png`) werden entfernt.
+- **Systemweite Installation (`/opt/n8-client`)** wird jetzt ebenfalls selbst aktualisiert: Das Update läuft über
+  **pkexec**, die Arbeitsumgebung fragt einmal nach dem Administrator-Passwort. Danach frischt der Client auch die
+  Menü-Caches des Benutzers auf (`install.sh --refresh`, neu).
+- Protokoll des Update-Laufs: `~/.cache/de.dien8schicht.n8_client/updates/n8-update.log`.
+- **Windows:** hebt die Download-Sperre auf (`Unblock-File`), gibt dem Benutzer Schreibrechte für künftige Updates (`icacls`)
+  und legt die **Startmenü-Verknüpfung „N8 Client“ mit Icon** an bzw. erneuert sie, ebenso eine vorhandene Desktop-Verknüpfung.
+- **macOS:** setzt die Rechte des Programms, entfernt die Quarantäne und frischt das **Icon in Finder, Dock und Launchpad**
+  auf (LaunchServices neu registrieren, Dock neu starten).
+
+**Behoben**
+- Das Update scheiterte, wenn im gemeinsamen `/tmp/updates` ein Ordner eines anderen Benutzers lag („Permission denied“).
+  Der Download liegt jetzt im eigenen Cache-Ordner des Benutzers (Linux: `~/.cache/de.dien8schicht.n8_client`).
+
+**Getestet** (Linux, echtes Paket über HTTP)
+- **Benutzerinstallation:** absichtlich falsche Rechte (640/700/600) und alter Menü-Eintrag → nach dem Selbst-Update alles
+  755/644, alter Eintrag weg, 21 Icons, neuer Menü-Eintrag.
+- **Systemweite Installation:** gleiches Ergebnis unter `/usr/share`, Besitzer `root`.
+
+**Doku**
+- Anleitung (Funkdisplay, System & Updates) und README aktualisiert, Screenshots neu.
+
 ## [1.4.0] – 2026-11-26
 
 ### 🐧 Icons und Startmenü für GNOME und KDE Plasma

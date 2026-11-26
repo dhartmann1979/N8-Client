@@ -42,7 +42,7 @@ Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und lä
 | 🌐 **Netz, Ports & Domains** | Mehrere Server-Profile, Port, **Backup-Server** mit automatischem Ausweichen, automatischer Neuaufbau der Verbindung |
 | 🎨 **Darstellung** | Die 7 Farbprofile der N8-Portale (N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight), 6 Schriften, Größe der Oberfläche |
 | 🌙 **Hintergrund** | Bleibt verbunden, gibt Durchgänge wieder und reagiert auf die Bluetooth-Taste, auch wenn die App nicht im Vordergrund ist – Android über einen Vordergrunddienst mit Benachrichtigung, iOS über Hintergrund-Audio, am Desktop minimiert |
-| 🔄 **Selbst-Update** | Lädt neue Versionen selbst und installiert sie in einer ruhigen Minute, startet neu und verbindet sich wieder – Windows, macOS, Linux ohne Zutun, Android mit einer Bestätigung |
+| 🔄 **Selbst-Update** | Lädt neue Versionen selbst und installiert sie in einer ruhigen Minute, startet neu und verbindet sich wieder – Windows, macOS, Linux ohne Zutun, Android mit einer Bestätigung. Setzt dabei immer **Rechte und Icons** neu (Linux: Startmenü und Icon-Set für GNOME/KDE, systemweite Installationen per pkexec; Windows: Startmenü-Verknüpfung; macOS: Dock-Icon) |
 | 🌙 **Display aus** | Läuft weiter, wenn Bildschirm/Monitor ausgehen: Android-Vordergrunddienst, iOS-Hintergrund-Audio, am Rechner wird der Ruhezustand verhindert (Monitor darf aus) |
 | ⚙️ **System** | Update-Prüfung stündlich zur vollen Stunde, **Berechtigungen prüfen und korrigieren**, Protokoll, Absturzerkennung mit Hinweis beim nächsten Start |
 

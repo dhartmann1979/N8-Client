@@ -470,8 +470,11 @@ class _LcdState extends State<_Lcd> {
         top,
         const SizedBox(height: 6),
         _Slot(app, compact: widget.compact),
-        if (app.heard.isNotEmpty) ...[const SizedBox(height: 5), _LastLine(app)],
-        if (_BtLine.has(app)) ...[const SizedBox(height: 4), _BtLine(app)],
+        // beide Zeilen immer zeigen (notfalls mit Platzhalter), damit die Höhe des Displays gleich bleibt
+        const SizedBox(height: 5),
+        _LastLine(app),
+        const SizedBox(height: 4),
+        _BtLine(app),
       ]),
     );
   }
@@ -482,13 +485,22 @@ class _Slot extends StatelessWidget {
   final bool compact;
   const _Slot(this.app, {this.compact = false});
 
+  /// Das Feld ist immer so hoch wie beim Senden (TX): eine unsichtbare TX-Vorlage legt die Höhe fest, Ruhe- und
+  /// Empfangsanzeige werden darüber gelegt. So springt das Funkdisplay beim Wechsel RX ↔ TX ↔ Ruhe nicht mehr.
   @override
   Widget build(BuildContext context) {
-    final tx = app.pttActive;
-    final t = app.talker;
+    return Stack(children: [
+      IgnorePointer(child: Opacity(opacity: 0, child: ExcludeSemantics(child: _content(template: true)))),
+      Positioned.fill(child: _content()),
+    ]);
+  }
+
+  Widget _content({bool template = false}) {
+    final tx = template || app.pttActive;
+    final t = template ? null : app.talker;
     final call = app.currentCall;
     final active = tx || t != null;
-    final waiting = tx && app.frn.tx == TxState.waiting && !app.demo;
+    final waiting = !template && tx && app.frn.tx == TxState.waiting && !app.demo;
     final col = tx ? _txCol : _rxCol;
     final dir = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('FRN', style: _mono.copyWith(fontWeight: FontWeight.w800, fontSize: compact ? 13 : 15, color: _lcdAccent, letterSpacing: .6)),
@@ -499,8 +511,7 @@ class _Slot extends StatelessWidget {
     if (!active) {
       final last = app.lastCall;
       return Container(
-        constraints: BoxConstraints(minHeight: compact ? 44 : 54),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           color: const Color(0xFF5AC8FA).withValues(alpha: .04),
@@ -520,13 +531,15 @@ class _Slot extends StatelessWidget {
       );
     }
     final st = t?.station;
-    final callsign = tx ? (call?.callsign ?? 'TX') : (t?.callsign ?? '?');
-    final sub = tx
-        ? [app.settings.account.opName, app.settings.account.city].where((e) => e.isNotEmpty).join(' · ')
-        : [t?.name ?? '', st?.city ?? ''].where((e) => e.isNotEmpty).join(' · ');
-    final band = tx ? app.settings.account.band : (st?.band ?? '');
+    final callsign = template ? 'DO0XXX' : (tx ? (call?.callsign ?? 'TX') : (t?.callsign ?? '?'));
+    final sub = template
+        ? 'Name · Ort'
+        : (tx
+            ? [app.settings.account.opName, app.settings.account.city].where((e) => e.isNotEmpty).join(' · ')
+            : [t?.name ?? '', st?.city ?? ''].where((e) => e.isNotEmpty).join(' · '));
+    final band = template ? 'PC Only' : (tx ? app.settings.account.band : (st?.band ?? ''));
     final type = tx ? 'N8 CLIENT' : (st?.type ?? '').toUpperCase();
-    final start = tx ? (app.txStart ?? DateTime.now()) : t!.start;
+    final start = tx ? (template ? DateTime.now() : (app.txStart ?? DateTime.now())) : t!.start;
     final dur = DateTime.now().difference(start);
     final who = Row(children: [
       N8Avatar(callsign.length >= 2 ? callsign.substring(0, 2).toUpperCase() : callsign, size: compact ? 30 : 36,
@@ -547,13 +560,13 @@ class _Slot extends StatelessWidget {
         ]),
       ),
     ]);
-    final meter = app.demo
+    final meter = app.demo || template
         ? LevelMeter(fixed: tx ? -12 : -16, height: 9, segments: 16)
         : LevelMeter(read: tx ? app.audio.mic.current : app.audio.rx.current, height: 9, segments: 16);
     final sig = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
       SizedBox(width: compact ? 90 : 120, child: meter),
       const SizedBox(height: 5),
-      _LossMeter(call, tx: tx),
+      _LossMeter(template ? null : call, tx: tx),
     ]);
     final timer = Text(_clock(dur), textAlign: TextAlign.right, style: _mono.copyWith(fontSize: compact ? 17 : 20, fontWeight: FontWeight.w800, color: _lcdBright));
     return Container(
@@ -1038,7 +1051,6 @@ class _MiniRadioState extends State<MiniRadio> {
     final now = DateTime.now();
     final clock = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     final active = tx || t != null;
-    final col = tx ? _txCol : _rxCol;
     final call = app.currentCall;
     final callsign = tx ? (call?.callsign ?? 'TX') : (t?.callsign ?? '');
     final sub = tx ? 'Du sendest${waiting ? ' – warte auf Freigabe' : ''}' : [t?.name ?? '', t?.station?.city ?? ''].where((e) => e.isNotEmpty).join(' · ');
@@ -1052,6 +1064,41 @@ class _MiniRadioState extends State<MiniRadio> {
         Led('BT', app.ble.connected || app.demo ? LedState.on : LedState.blink, app.ble.connected || app.demo ? _okCol : N8Colors.amber),
     ]);
     final bat = app.demo ? 82 : (app.ble.connected ? app.ble.battery : -1);
+    Widget slot(bool active, bool tx, String callsign, String sub, Duration dur, Widget meter) {
+      final col = tx ? _txCol : _rxCol;
+      return Container(
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          gradient: active ? LinearGradient(colors: [col.withValues(alpha: .22), col.withValues(alpha: .05)]) : null,
+          color: active ? null : const Color(0xFF5AC8FA).withValues(alpha: .04),
+          border: Border.all(color: active ? col.withValues(alpha: .5) : const Color(0xFF5AC8FA).withValues(alpha: .12)),
+        ),
+        child: active
+            ? Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Text(tx ? '▲' : '▼', style: TextStyle(fontSize: 12, color: tx ? const Color(0xFFFF7AE4) : const Color(0xFF8CC4FF))),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(callsign,
+                        overflow: TextOverflow.ellipsis,
+                        style: _mono.copyWith(fontSize: 19, fontWeight: FontWeight.w800, color: _lcdBright, letterSpacing: .6)),
+                  ),
+                  Text(_clock(dur), style: _mono.copyWith(fontSize: 16, fontWeight: FontWeight.w800, color: _lcdBright)),
+                ]),
+                if (sub.isNotEmpty)
+                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: _lcdText.withValues(alpha: .7))),
+                const SizedBox(height: 5),
+                meter,
+              ])
+            : Center(
+                child: Text(online ? 'BEREIT' : 'GETRENNT',
+                    textAlign: TextAlign.center,
+                    style: _mono.copyWith(fontSize: 15, letterSpacing: 3, fontWeight: FontWeight.w800, color: _lcdText.withValues(alpha: .8))),
+              ),
+      );
+    }
+
     return LcdFrame(
       padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1070,37 +1117,21 @@ class _MiniRadioState extends State<MiniRadio> {
           ],
         ]),
         const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            gradient: active ? LinearGradient(colors: [col.withValues(alpha: .22), col.withValues(alpha: .05)]) : null,
-            color: active ? null : const Color(0xFF5AC8FA).withValues(alpha: .04),
-            border: Border.all(color: active ? col.withValues(alpha: .5) : const Color(0xFF5AC8FA).withValues(alpha: .12)),
+        // Höhe immer wie beim Senden (unsichtbare TX-Vorlage), damit nichts springt
+        Stack(children: [
+          IgnorePointer(child: Opacity(opacity: 0, child: slot(true, true, 'DO0XXX', 'Du sendest', Duration.zero, const LevelMeter(fixed: -12, height: 7, segments: 20)))),
+          Positioned.fill(
+            child: slot(
+                active,
+                tx,
+                callsign,
+                sub,
+                now.difference(start),
+                app.demo
+                    ? LevelMeter(fixed: tx ? -12 : -16, height: 7, segments: 20)
+                    : LevelMeter(read: tx ? app.audio.mic.current : app.audio.rx.current, height: 7, segments: 20)),
           ),
-          child: active
-              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [
-                    Text(tx ? '▲' : '▼', style: TextStyle(fontSize: 12, color: tx ? const Color(0xFFFF7AE4) : const Color(0xFF8CC4FF))),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(callsign,
-                          overflow: TextOverflow.ellipsis,
-                          style: _mono.copyWith(fontSize: 19, fontWeight: FontWeight.w800, color: _lcdBright, letterSpacing: .6)),
-                    ),
-                    Text(_clock(now.difference(start)), style: _mono.copyWith(fontSize: 16, fontWeight: FontWeight.w800, color: _lcdBright)),
-                  ]),
-                  if (sub.isNotEmpty)
-                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: _lcdText.withValues(alpha: .7))),
-                  const SizedBox(height: 5),
-                  app.demo
-                      ? LevelMeter(fixed: tx ? -12 : -16, height: 7, segments: 20)
-                      : LevelMeter(read: tx ? app.audio.mic.current : app.audio.rx.current, height: 7, segments: 20),
-                ])
-              : Text(online ? 'BEREIT' : 'GETRENNT',
-                  textAlign: TextAlign.center,
-                  style: _mono.copyWith(fontSize: 15, letterSpacing: 3, fontWeight: FontWeight.w800, color: _lcdText.withValues(alpha: .8))),
-        ),
+        ]),
       ]),
     );
   }
@@ -1111,9 +1142,6 @@ class _MiniRadioState extends State<MiniRadio> {
 class _BtLine extends StatelessWidget {
   final AppController app;
   const _BtLine(this.app);
-
-  static bool has(AppController app) =>
-      app.demo || app.settings.blePtt || app.btAudio.devices.isNotEmpty || app.btAudio.outputs.any((o) => o.bt);
 
   @override
   Widget build(BuildContext context) {
@@ -1168,6 +1196,7 @@ class _BtLine extends StatelessWidget {
         child: Row(children: [
           Icon(Icons.bluetooth, size: 12, color: const Color(0xFF8FDCFF).withValues(alpha: .8)),
           const SizedBox(width: 6),
+          if (parts.isEmpty) Text('keine Bluetooth-Taste oder -Headset', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .4))),
           ...parts,
         ]),
       ),
@@ -1183,7 +1212,6 @@ class _LastLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final list = app.heard.where((h) => h.duration > Duration.zero).take(6).toList();
-    if (list.isEmpty) return const SizedBox.shrink();
     String hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     final dash = BorderSide(color: const Color(0xFF5AC8FA).withValues(alpha: .18));
     return Container(
@@ -1194,6 +1222,7 @@ class _LastLine extends StatelessWidget {
         child: Row(children: [
           Text('ZULETZT', style: _mono.copyWith(fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: const Color(0xFF8FDCFF).withValues(alpha: .8))),
           const SizedBox(width: 8),
+          if (list.isEmpty) Text('noch niemand gehört', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .4))),
           for (final h in list)
             Padding(
               padding: const EdgeInsets.only(right: 14),

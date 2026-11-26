@@ -3,6 +3,7 @@
 #   ./install.sh               für den aktuellen Benutzer nach ~/.local (ohne sudo)
 #   sudo ./install.sh          systemweit nach /opt/n8-client
 #   ./install.sh --integrate   nur Startmenü-Eintrag, Icons und AppStream erneuern (ruft das Selbst-Update auf)
+#   ./install.sh --refresh     nur Menü- und Icon-Caches der Arbeitsumgebung auffrischen
 #   ./install.sh --uninstall   entfernen (Einstellungen bleiben erhalten)
 # Prüft und korrigiert dabei immer die Berechtigungen (wie alle N8-Installer).
 set -euo pipefail
@@ -73,7 +74,10 @@ case "$MODE" in
     exit 0 ;;
   --integrate)
     # vom Selbst-Update aus dem Installationsordner heraus aufgerufen
+    mkdir -p "$BIN"; ln -sf "$SRC/n8_client" "$BIN/n8-client"
     integrate "$SRC/n8_client"; echo "Fertig."; exit 0 ;;
+  --refresh)
+    refresh; exit 0 ;;
 esac
 
 echo "N8 Client → $DEST"
