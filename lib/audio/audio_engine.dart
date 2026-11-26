@@ -1,0 +1,285 @@
+// Audio-Ein- und Ausgabe für alle Plattformen über miniaudio (flutter_recorder / flutter_soloud):
+// Mikrofon mit 8 kHz mono 16 Bit (miniaudio rechnet von der Gerätefrequenz um), Wiedergabe als PCM-Strom.
+
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_recorder/flutter_recorder.dart';
+import 'package:flutter_soloud/flutter_soloud.dart';
+
+class AudioDevice {
+  final int id;
+  final String name;
+  final bool isDefault;
+  const AudioDevice(this.id, this.name, this.isDefault);
+}
+
+class AudioEngine {
+  static const int rate = 8000;
+
+  bool outputReady = false;
+  bool inputReady = false;
+  String outputError = '';
+  String inputError = '';
+
+  AudioSource? _rxStream;
+  SoundHandle? _rxHandle;
+  double _volume = 1.0;
+
+  StreamSubscription<AudioDataContainer>? _micSub;
+  void Function(Int16List pcm)? _onMic;
+  bool _capturing = false;
+  double txGainDb = 0;
+  bool agc = true;
+  bool noiseGate = false;
+  double noiseGateDb = -50;
+  double _agcGain = 1.0;
+
+  /// Pegel in dBFS (für die Anzeigen).
+  final ValueNotifier<double> micLevel = ValueNotifier(-90);
+  final ValueNotifier<double> rxLevel = ValueNotifier(-90);
+
+  // ------------------------------------------------------------ Geräte
+  List<AudioDevice> inputDevices() {
+    try {
+      return Recorder.instance.listCaptureDevices().map((d) => AudioDevice(d.id, d.name, d.isDefault)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  List<AudioDevice> outputDevices() {
+    try {
+      return SoLoud.instance.listPlaybackDevices().map((d) => AudioDevice(d.id, d.name, d.isDefault)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  // ------------------------------------------------------------ Ausgabe
+  Future<void> initOutput({int deviceId = -1}) async {
+    try {
+      PlaybackDevice? dev;
+      if (deviceId >= 0) {
+        for (final d in SoLoud.instance.listPlaybackDevices()) {
+          if (d.id == deviceId) dev = d;
+        }
+      }
+      if (SoLoud.instance.isInitialized) {
+        await SoLoud.instance.changeDevice(newDevice: dev);
+      } else {
+        await SoLoud.instance.init(
+          device: dev,
+          sampleRate: 48000,
+          channels: Channels.stereo,
+          bufferSize: 1024,
+        );
+      }
+      outputReady = true;
+      outputError = '';
+    } catch (e) {
+      outputReady = false;
+      outputError = '$e';
+    }
+  }
+
+  set volume(double v) {
+    _volume = v.clamp(0.0, 2.0);
+    final h = _rxHandle;
+    if (h != null) {
+      try {
+        SoLoud.instance.setVolume(h, _volume);
+      } catch (_) {}
+    }
+  }
+
+  double get volume => _volume;
+
+  void rxStart() {
+    if (!outputReady) return;
+    rxStop();
+    try {
+      final src = SoLoud.instance.setBufferStream(
+        sampleRate: rate,
+        channels: Channels.mono,
+        format: BufferType.s16le,
+        bufferingType: BufferingType.released,
+        bufferingTimeNeeds: 0.25, // 250 ms Vorrat gegen Netz-Jitter
+        maxBufferSizeDuration: const Duration(minutes: 10),
+      );
+      _rxStream = src;
+      _rxHandle = SoLoud.instance.play(src, volume: _volume);
+    } catch (e) {
+      outputError = '$e';
+    }
+  }
+
+  void rxAudio(Int16List pcm) {
+    rxLevel.value = levelDb(pcm);
+    final s = _rxStream;
+    if (s == null) return;
+    try {
+      SoLoud.instance.addAudioDataStream(s, Uint8List.view(pcm.buffer, pcm.offsetInBytes, pcm.lengthInBytes));
+    } catch (_) {}
+  }
+
+  void rxStop() {
+    final s = _rxStream;
+    _rxStream = null;
+    _rxHandle = null;
+    rxLevel.value = -90;
+    if (s == null) return;
+    try {
+      SoLoud.instance.setDataIsEnded(s);
+    } catch (_) {}
+    // Quelle nach dem Ausspielen freigeben
+    Future<void>.delayed(const Duration(seconds: 3), () {
+      try {
+        SoLoud.instance.disposeSource(s);
+      } catch (_) {}
+    });
+  }
+
+  /// Kurzer Hinweiston (Freigabe, Roger-Piep, Test).
+  Future<void> beep({double freq = 1000, int ms = 90, double level = 0.25, double freq2 = 0}) async {
+    if (!outputReady) return;
+    try {
+      final n = rate * ms ~/ 1000;
+      final pcm = Int16List(n);
+      for (var i = 0; i < n; i++) {
+        final f = (freq2 > 0 && i > n / 2) ? freq2 : freq;
+        final env = math.min(1.0, math.min(i, n - i) / 40.0);
+        pcm[i] = (math.sin(2 * math.pi * f * i / rate) * 32767 * level * env).round();
+      }
+      final src = SoLoud.instance.setBufferStream(
+        sampleRate: rate,
+        channels: Channels.mono,
+        format: BufferType.s16le,
+        bufferingTimeNeeds: 0.0,
+      );
+      SoLoud.instance.addAudioDataStream(src, Uint8List.view(pcm.buffer));
+      SoLoud.instance.setDataIsEnded(src);
+      SoLoud.instance.play(src, volume: _volume);
+      Future<void>.delayed(Duration(milliseconds: ms + 1500), () {
+        try {
+          SoLoud.instance.disposeSource(src);
+        } catch (_) {}
+      });
+    } catch (_) {}
+  }
+
+  // ------------------------------------------------------------ Eingabe
+  Future<void> initInput({int deviceId = -1}) async {
+    try {
+      if (Recorder.instance.isDeviceInitialized()) Recorder.instance.deinit();
+      await Recorder.instance.init(
+        deviceID: deviceId,
+        format: PCMFormat.s16le,
+        sampleRate: rate,
+        channels: RecorderChannels.mono,
+        androidInputPreset: AndroidInputPreset.generic,
+        iosInputPreset: IosInputPreset.generic,
+      );
+      _micSub?.cancel();
+      _micSub = Recorder.instance.uint8ListStream.listen(_onMicData);
+      inputReady = true;
+      inputError = '';
+    } catch (e) {
+      inputReady = false;
+      inputError = '$e';
+    }
+  }
+
+  /// Mikrofon öffnen; [onPcm] bekommt 8-kHz-PCM nach Verstärkung/AGC.
+  bool startCapture(void Function(Int16List pcm) onPcm) {
+    if (!inputReady) return false;
+    _onMic = onPcm;
+    if (_capturing) return true;
+    try {
+      Recorder.instance.start();
+      Recorder.instance.startStreamingData();
+      _capturing = true;
+      return true;
+    } catch (e) {
+      inputError = '$e';
+      return false;
+    }
+  }
+
+  void stopCapture() {
+    _onMic = null;
+    if (!_capturing) return;
+    _capturing = false;
+    micLevel.value = -90;
+    try {
+      Recorder.instance.stopStreamingData();
+      Recorder.instance.stop();
+    } catch (_) {}
+  }
+
+  void _onMicData(AudioDataContainer d) {
+    final raw = d.rawData;
+    if (raw.length < 2) return;
+    final bytes = Uint8List.fromList(raw);
+    final pcm = Int16List.view(bytes.buffer, 0, bytes.length ~/ 2);
+    _process(pcm);
+    micLevel.value = levelDb(pcm);
+    _onMic?.call(pcm);
+  }
+
+  /// Verstärkung, einfache AGC (Ziel ca. −18 dBFS), Rauschsperre und weicher Begrenzer.
+  void _process(Int16List pcm) {
+    var g = math.pow(10, txGainDb / 20).toDouble();
+    if (agc) {
+      final lvl = levelDb(pcm);
+      if (lvl > -55) {
+        final want = math.pow(10, (-18 - lvl) / 20).toDouble().clamp(0.25, 8.0);
+        _agcGain += (want - _agcGain) * (want < _agcGain ? 0.35 : 0.04);
+      }
+      g *= _agcGain;
+    }
+    final gate = noiseGate && levelDb(pcm) < noiseGateDb;
+    for (var i = 0; i < pcm.length; i++) {
+      if (gate) {
+        pcm[i] = 0;
+        continue;
+      }
+      var x = pcm[i] * g / 32768.0;
+      if (x.abs() > 0.8) {
+        // weiche Begrenzung statt hartem Clipping
+        final s = x.sign;
+        x = s * (0.8 + 0.2 * _tanh((x.abs() - 0.8) / 0.2));
+      }
+      pcm[i] = (x * 32767).round().clamp(-32768, 32767);
+    }
+  }
+
+  static double _tanh(double x) {
+    final e = math.exp(2 * x);
+    return (e - 1) / (e + 1);
+  }
+
+  static double levelDb(Int16List pcm) {
+    if (pcm.isEmpty) return -90;
+    var sum = 0.0;
+    for (final s in pcm) {
+      sum += s * s;
+    }
+    final rms = math.sqrt(sum / pcm.length) / 32768.0;
+    if (rms <= 0.00003) return -90;
+    return 20 * math.log(rms) / math.ln10;
+  }
+
+  Future<void> dispose() async {
+    stopCapture();
+    await _micSub?.cancel();
+    try {
+      Recorder.instance.deinit();
+    } catch (_) {}
+    try {
+      SoLoud.instance.deinit();
+    } catch (_) {}
+  }
+}

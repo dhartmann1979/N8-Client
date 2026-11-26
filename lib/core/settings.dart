@@ -1,0 +1,275 @@
+// Einstellungen des N8 Client – gespeichert in shared_preferences, das FRN-Passwort im sicheren Speicher des Systems.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Ein FRN-Server (Netz, Ports & Domains).
+class ServerProfile {
+  String name;
+  String host;
+  int port;
+  String backupHost;
+  int backupPort;
+  String room;
+  ServerProfile({
+    this.name = 'Auf der NachtSchicht',
+    this.host = 'frn.auf-der-nachtschicht.de',
+    this.port = 10024,
+    this.backupHost = 'frn-backup.auf-der-nachtschicht.de',
+    this.backupPort = 10024,
+    this.room = '',
+  });
+
+  Map<String, dynamic> toJson() =>
+      {'name': name, 'host': host, 'port': port, 'backupHost': backupHost, 'backupPort': backupPort, 'room': room};
+
+  factory ServerProfile.fromJson(Map<String, dynamic> j) => ServerProfile(
+        name: j['name'] ?? '',
+        host: j['host'] ?? '',
+        port: (j['port'] ?? 10024) as int,
+        backupHost: j['backupHost'] ?? '',
+        backupPort: (j['backupPort'] ?? 10024) as int,
+        room: j['room'] ?? '',
+      );
+
+  ServerProfile copy() => ServerProfile.fromJson(toJson());
+  String get label => name.isNotEmpty ? name : '$host:$port';
+}
+
+/// FRN-Konto (Benutzer & Zugang).
+class FrnAccount {
+  String callsign;
+  String opName;
+  String email;
+  String password;
+  String city; // „Ort - Ortsteil“
+  String country;
+  String band; // „PC Only“
+  String description;
+  FrnAccount({
+    this.callsign = '',
+    this.opName = '',
+    this.email = '',
+    this.password = '',
+    this.city = '',
+    this.country = 'Germany',
+    this.band = 'PC Only',
+    this.description = 'N8 Client',
+  });
+  bool get complete => callsign.trim().isNotEmpty && opName.trim().isNotEmpty && email.trim().isNotEmpty && password.isNotEmpty;
+  String get onField => '${callsign.trim()}, ${opName.trim()}';
+}
+
+enum PttMode { hold, toggle }
+
+class AppSettings {
+  // Benutzer & Zugang
+  FrnAccount account = FrnAccount();
+  int status = 0; // 0 verfügbar · 1 nicht verfügbar · 2 abwesend
+  String sysmanHost = 'sysman.freeradionetwork.eu';
+  int sysmanPort = 10025;
+
+  // Netz, Ports & Domains
+  List<ServerProfile> servers = [ServerProfile()];
+  int serverIndex = 0;
+  bool autoConnect = false;
+  bool useBackup = true;
+  bool roomCountsFromDashboard = true;
+
+  // Audio
+  int inputDevice = -1; // -1 = Standard
+  String inputDeviceName = '';
+  int outputDevice = -1;
+  String outputDeviceName = '';
+  double txGainDb = 0;
+  double rxVolume = 1.0;
+  bool agc = true;
+  bool grantBeep = true;
+  bool rogerBeep = false;
+  bool noiseGate = false;
+  double noiseGateDb = -50;
+
+  // PTT & Tasten
+  PttMode pttMode = PttMode.hold;
+  int txTimeoutSec = 180;
+  bool keyboardPtt = true;
+  int keyId = 0x00000020; // Leertaste (LogicalKeyboardKey.space.keyId)
+  String keyLabel = 'Leertaste';
+  bool blePtt = false;
+  String bleDeviceId = '';
+  String bleDeviceName = '';
+  String bleService = '';
+  String bleCharacteristic = '';
+  String blePressedHex = '';
+  String bleReleasedHex = '';
+  PttMode blePttMode = PttMode.hold;
+
+  // Darstellung
+  String preset = 'n8';
+  String font = 'plex';
+  double uiScale = 1.0;
+  bool keepScreenOn = true;
+  bool chatNotify = true;
+
+  // System
+  bool updateCheck = true;
+  String lastUpdateCheck = '';
+
+  ServerProfile get server => servers[serverIndex.clamp(0, servers.length - 1)];
+
+  static const _store = FlutterSecureStorage();
+
+  /// Schlüsselbund des Systems (Android Keystore, iOS/macOS Keychain, Windows Credential Manager).
+  /// Unter Linux nicht: libsecret bricht ohne laufenden Secret Service das ganze Programm ab.
+  static bool get _useKeychain => !Platform.isLinux;
+
+  static String _hide(String s) => s.isEmpty ? '' : 'b64:${base64Encode(utf8.encode(s))}';
+  static String _unhide(String s) {
+    if (!s.startsWith('b64:')) return s;
+    try {
+      return utf8.decode(base64Decode(s.substring(4)));
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<void> load() async {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString('n8client.settings');
+    if (raw != null) {
+      try {
+        _fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      } catch (_) {/* beschädigte Einstellungen → Standardwerte */}
+    }
+    account.password = _unhide(p.getString('n8client.pw') ?? '');
+    if (_useKeychain) {
+      try {
+        account.password = await _store.read(key: 'frn.password') ?? account.password;
+      } catch (_) {}
+    }
+  }
+
+  Future<void> save() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('n8client.settings', jsonEncode(toJson()));
+    if (_useKeychain) {
+      try {
+        await _store.write(key: 'frn.password', value: account.password);
+        await p.remove('n8client.pw');
+        return;
+      } catch (_) {}
+    }
+    // Linux bzw. kein Schlüsselbund: in den Einstellungen des Benutzers (nur verschleiert, nicht verschlüsselt)
+    await p.setString('n8client.pw', _hide(account.password));
+  }
+
+  Map<String, dynamic> toJson() => {
+        'account': {
+          'callsign': account.callsign,
+          'opName': account.opName,
+          'email': account.email,
+          'city': account.city,
+          'country': account.country,
+          'band': account.band,
+          'description': account.description,
+        },
+        'status': status,
+        'sysmanHost': sysmanHost,
+        'sysmanPort': sysmanPort,
+        'servers': servers.map((s) => s.toJson()).toList(),
+        'serverIndex': serverIndex,
+        'autoConnect': autoConnect,
+        'useBackup': useBackup,
+        'roomCountsFromDashboard': roomCountsFromDashboard,
+        'inputDevice': inputDevice,
+        'inputDeviceName': inputDeviceName,
+        'outputDevice': outputDevice,
+        'outputDeviceName': outputDeviceName,
+        'txGainDb': txGainDb,
+        'rxVolume': rxVolume,
+        'agc': agc,
+        'grantBeep': grantBeep,
+        'rogerBeep': rogerBeep,
+        'noiseGate': noiseGate,
+        'noiseGateDb': noiseGateDb,
+        'pttMode': pttMode.name,
+        'txTimeoutSec': txTimeoutSec,
+        'keyboardPtt': keyboardPtt,
+        'keyId': keyId,
+        'keyLabel': keyLabel,
+        'blePtt': blePtt,
+        'bleDeviceId': bleDeviceId,
+        'bleDeviceName': bleDeviceName,
+        'bleService': bleService,
+        'bleCharacteristic': bleCharacteristic,
+        'blePressedHex': blePressedHex,
+        'bleReleasedHex': bleReleasedHex,
+        'blePttMode': blePttMode.name,
+        'preset': preset,
+        'font': font,
+        'uiScale': uiScale,
+        'keepScreenOn': keepScreenOn,
+        'chatNotify': chatNotify,
+        'updateCheck': updateCheck,
+        'lastUpdateCheck': lastUpdateCheck,
+      };
+
+  void _fromJson(Map<String, dynamic> j) {
+    final a = (j['account'] ?? {}) as Map<String, dynamic>;
+    account = FrnAccount(
+      callsign: a['callsign'] ?? '',
+      opName: a['opName'] ?? '',
+      email: a['email'] ?? '',
+      city: a['city'] ?? '',
+      country: a['country'] ?? 'Germany',
+      band: a['band'] ?? 'PC Only',
+      description: a['description'] ?? 'N8 Client',
+    );
+    T v<T>(String k, T d) => j[k] is T ? j[k] as T : d;
+    status = v('status', 0);
+    sysmanHost = v('sysmanHost', sysmanHost);
+    sysmanPort = v('sysmanPort', sysmanPort);
+    final sv = j['servers'];
+    if (sv is List && sv.isNotEmpty) {
+      servers = sv.map((e) => ServerProfile.fromJson(e as Map<String, dynamic>)).toList();
+    }
+    serverIndex = v('serverIndex', 0).clamp(0, servers.length - 1);
+    autoConnect = v('autoConnect', false);
+    useBackup = v('useBackup', true);
+    roomCountsFromDashboard = v('roomCountsFromDashboard', true);
+    inputDevice = v('inputDevice', -1);
+    inputDeviceName = v('inputDeviceName', '');
+    outputDevice = v('outputDevice', -1);
+    outputDeviceName = v('outputDeviceName', '');
+    txGainDb = (j['txGainDb'] ?? 0).toDouble();
+    rxVolume = (j['rxVolume'] ?? 1.0).toDouble();
+    agc = v('agc', true);
+    grantBeep = v('grantBeep', true);
+    rogerBeep = v('rogerBeep', false);
+    noiseGate = v('noiseGate', false);
+    noiseGateDb = (j['noiseGateDb'] ?? -50).toDouble();
+    pttMode = j['pttMode'] == 'toggle' ? PttMode.toggle : PttMode.hold;
+    txTimeoutSec = v('txTimeoutSec', 180);
+    keyboardPtt = v('keyboardPtt', true);
+    keyId = v('keyId', keyId);
+    keyLabel = v('keyLabel', keyLabel);
+    blePtt = v('blePtt', false);
+    bleDeviceId = v('bleDeviceId', '');
+    bleDeviceName = v('bleDeviceName', '');
+    bleService = v('bleService', '');
+    bleCharacteristic = v('bleCharacteristic', '');
+    blePressedHex = v('blePressedHex', '');
+    bleReleasedHex = v('bleReleasedHex', '');
+    blePttMode = j['blePttMode'] == 'toggle' ? PttMode.toggle : PttMode.hold;
+    preset = v('preset', 'n8');
+    font = v('font', 'plex');
+    uiScale = (j['uiScale'] ?? 1.0).toDouble();
+    keepScreenOn = v('keepScreenOn', true);
+    chatNotify = v('chatNotify', true);
+    updateCheck = v('updateCheck', true);
+    lastUpdateCheck = v('lastUpdateCheck', '');
+  }
+}

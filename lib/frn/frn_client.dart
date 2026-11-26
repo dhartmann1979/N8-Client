@@ -1,0 +1,517 @@
+// FreeRadioNetwork-Client – Protokoll wie SvxLink QsoFrn, N8 Crosslink (frn.py) und der Java-FRN-Server
+// von freeradionetwork.de (FRN_Server 4.x).
+//
+// Anmeldung:  CT:<VX>2014003</VX><EA>…</EA><PW>…</PW><ON>Rufzeichen, Name</ON><CL>2</CL><BC>PC Only</BC>
+//             <DS>…</DS><NN>Land</NN><CT>Ort - Ortsteil</CT><NT>Raum</NT>\r\n
+// Server:     Protokollversion, dann <MT>…</MT><SV>…</SV><AL>OK|ADMIN|OWNER|NETOWNER|WRONG|BLOCK</AL><BN>…</BN><BP>…</BP><ID>…</ID>…
+// Danach fragt der Client mit „P“ ab; der Server antwortet mit einem Typ-Byte:
+//   0 nichts · 1 Sendefreigabe (+2 Byte) · 2 Sprache (+2 Byte Sprecher-Index +325 Byte GSM)
+//   3 Client-Liste (+2 Byte, Zähler, Zeilen) · 4 Textnachricht (3 Zeilen: Absender-ID, Text, A|P)
+//   5 Räume · 6 Admins · 7 Zugangsliste · 8 Sperrliste · 9 Stummliste · 10 Zugangsmodus
+// Senden:     TX0 → Freigabe (Typ 1) → je 200 ms „TX1\r\n“ + 325 Byte GSM → RX0
+// Text:       TM:<ID>Client-ID oder leer</ID><MS>Text</MS>
+// Moderation: MC/UM (stumm/aufheben), BC/UC (sperren/entsperren), AA/DA (Admin +/-) mit <IP>Kennung</IP>,
+//             AT/DT (Zugangsliste) mit <EA>E-Mail</EA>, ST:n (eigener Status)
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'byte_reader.dart';
+import 'gsm610.dart';
+import 'models.dart';
+
+enum FrnState { offline, connecting, loggingIn, online, error }
+
+enum TxState { idle, waiting, tx }
+
+class FrnLogin {
+  final String host;
+  final int port;
+  final String email, password, on, band, description, country, city, room;
+  final int clientType;
+  final String version;
+  const FrnLogin({
+    required this.host,
+    required this.port,
+    required this.email,
+    required this.password,
+    required this.on,
+    required this.band,
+    required this.description,
+    required this.country,
+    required this.city,
+    required this.room,
+    this.clientType = 2,
+    this.version = '2014003',
+  });
+}
+
+/// Ereignisse vom Server an die Oberfläche.
+sealed class FrnEvent {}
+
+class FrnStateEvent extends FrnEvent {
+  final FrnState state;
+  final String detail;
+  FrnStateEvent(this.state, this.detail);
+}
+
+class FrnClientsEvent extends FrnEvent {
+  final List<FrnStation> stations;
+  FrnClientsEvent(this.stations);
+}
+
+class FrnRoomsEvent extends FrnEvent {
+  final List<String> rooms;
+  FrnRoomsEvent(this.rooms);
+}
+
+class FrnTextEvent extends FrnEvent {
+  final String fromId, text;
+  final bool private;
+  FrnTextEvent(this.fromId, this.text, this.private);
+}
+
+class FrnListEvent extends FrnEvent {
+  final String kind; // admins, access, blocks, mutes, access_mode
+  final List<FrnListEntry> entries;
+  FrnListEvent(this.kind, this.entries);
+}
+
+class FrnRxStartEvent extends FrnEvent {
+  final int index;
+  FrnRxStartEvent(this.index);
+}
+
+class FrnRxAudioEvent extends FrnEvent {
+  final int index;
+  final Int16List pcm; // 1600 Samples, 8 kHz
+  FrnRxAudioEvent(this.index, this.pcm);
+}
+
+class FrnRxEndEvent extends FrnEvent {}
+
+class FrnTxEvent extends FrnEvent {
+  final TxState state;
+  final String reason;
+  FrnTxEvent(this.state, [this.reason = '']);
+}
+
+class FrnInfoEvent extends FrnEvent {
+  final String level; // info | warn | error
+  final String text;
+  FrnInfoEvent(this.level, this.text);
+}
+
+class FrnClient {
+  final _events = StreamController<FrnEvent>.broadcast();
+  Stream<FrnEvent> get events => _events.stream;
+
+  Socket? _sock;
+  ByteReader? _reader;
+  FrnLogin? _login;
+  bool _wantOnline = false;
+  int _session = 0;
+  Timer? _keepAlive;
+  Timer? _rxWatch;
+  DateTime _lastRx = DateTime.now();
+
+  FrnState state = FrnState.offline;
+  String stateDetail = '';
+  String access = '';
+  String serverVersion = '';
+  String netInfo = '';
+  String ownId = '';
+  String backupHost = '';
+  int backupPort = 0;
+  String connectedHost = '';
+  int connectedPort = 0;
+  List<FrnStation> stations = [];
+  List<String> rooms = [];
+  final Map<String, List<FrnListEntry>> lists = {};
+  int talkerFromList = 0;
+
+  // Empfang
+  GsmDecoder? _rxDec;
+  int rxIndex = 0;
+  bool rxActive = false;
+  DateTime _rxLast = DateTime.fromMillisecondsSinceEpoch(0);
+  Duration rxTimeout = const Duration(milliseconds: 900);
+
+  // Senden
+  TxState tx = TxState.idle;
+  GsmEncoder? _txEnc;
+  final List<int> _txBuf = [];
+  final List<Uint8List> _txPending = [];
+  bool _txLateEnd = false;
+  int _txGen = 0;
+  int txPackets = 0;
+
+  bool get isAdmin => access == 'ADMIN' || access == 'OWNER' || access == 'NETOWNER';
+  bool get online => state == FrnState.online;
+
+  void _emit(FrnEvent e) {
+    if (!_events.isClosed) _events.add(e);
+  }
+
+  void _setState(FrnState s, [String d = '']) {
+    state = s;
+    stateDetail = d;
+    _emit(FrnStateEvent(s, d));
+  }
+
+  void _info(String level, String text) => _emit(FrnInfoEvent(level, text));
+
+  /// Verbindet sich und hält die Verbindung (automatischer Neuaufbau, Wechsel auf den Backup-Server).
+  Future<void> connect(FrnLogin login, {String fallbackHost = '', int fallbackPort = 0}) async {
+    await disconnect(silent: true);
+    _login = login;
+    _wantOnline = true;
+    final session = ++_session;
+    var delay = 3;
+    var useBackup = false;
+    while (_wantOnline && session == _session) {
+      final bh = backupHost.isNotEmpty ? backupHost : fallbackHost;
+      final bp = backupPort > 0 ? backupPort : (fallbackPort > 0 ? fallbackPort : login.port);
+      final host = useBackup && bh.isNotEmpty ? bh : login.host;
+      final port = useBackup && bh.isNotEmpty ? bp : login.port;
+      _reachedOnline = false;
+      try {
+        _setState(FrnState.connecting, '$host:$port');
+        final s = await Socket.connect(host, port, timeout: const Duration(seconds: 15));
+        if (session != _session) {
+          s.destroy();
+          return;
+        }
+        try {
+          s.setOption(SocketOption.tcpNoDelay, true);
+        } catch (_) {}
+        _sock = s;
+        _reader = ByteReader(s);
+        connectedHost = host;
+        connectedPort = port;
+        await _session0(session);
+      } on _LoginRejected catch (e) {
+        _info('error', e.message);
+        _setState(FrnState.error, e.message);
+        await _close();
+        if (!e.retry) {
+          _wantOnline = false;
+          return;
+        }
+        delay = 25;
+      } catch (e) {
+        if (session != _session) return;
+        _info('warn', 'Verbindung zu $host:$port: ${_errText(e)}');
+      }
+      await _close();
+      if (!_wantOnline || session != _session) break;
+      // Bei Fehlschlag abwechselnd Haupt- und Backup-Server
+      if (_reachedOnline) delay = 3;
+      if (!_reachedOnline && (backupHost.isNotEmpty || fallbackHost.isNotEmpty)) useBackup = !useBackup;
+      _setState(FrnState.connecting, 'neuer Versuch in $delay s');
+      await Future<void>.delayed(Duration(seconds: delay));
+      delay = (delay * 2).clamp(3, 60);
+    }
+    if (session == _session) _setState(FrnState.offline);
+  }
+
+  String _errText(Object e) {
+    if (e is SocketException) return e.osError?.message ?? e.message;
+    if (e is TimeoutException) return 'Zeitüberschreitung';
+    return e.toString();
+  }
+
+  bool _reachedOnline = false;
+
+  Future<void> _session0(int session) async {
+    final l = _login!;
+    final r = _reader!;
+    String clean(String s) => s.replaceAll(RegExp(r'[<>\r\n]'), '');
+    _setState(FrnState.loggingIn, l.room);
+    _cmd('CT:<VX>${l.version}</VX><EA>${clean(l.email)}</EA><PW>${clean(l.password)}</PW><ON>${clean(l.on)}</ON>'
+        '<CL>${l.clientType}</CL><BC>${clean(l.band)}</BC><DS>${clean(l.description)}</DS><NN>${clean(l.country)}</NN>'
+        '<CT>${clean(l.city)}</CT><NT>${clean(l.room)}</NT>');
+    final ver = await r.readLine();
+    final resp = await r.readLine();
+    final t = parseTags(resp);
+    access = t['AL'] ?? '';
+    serverVersion = t['SV'] ?? ver;
+    netInfo = stripHtml(t['MT'] ?? '');
+    ownId = t['ID'] ?? '';
+    backupHost = t['BN'] ?? '';
+    backupPort = int.tryParse(t['BP'] ?? '') ?? 0;
+    if (access == 'WRONG') {
+      throw const _LoginRejected('FRN-Anmeldung abgelehnt: E-Mail oder Passwort falsch (oder Konto noch nicht freigeschaltet).', false);
+    }
+    if (access == 'BLOCK') {
+      throw const _LoginRejected('FRN-Anmeldung abgelehnt: dieses Konto ist auf dem Server gesperrt.', false);
+    }
+    if (access.isEmpty) {
+      throw _LoginRejected('Unerwartete Antwort des Servers: ${resp.length > 80 ? resp.substring(0, 80) : resp}', true);
+    }
+    _reachedOnline = true;
+    _setState(FrnState.online, '${l.room} · $access');
+    _info('info', 'Verbunden mit ${l.room} auf $connectedHost:$connectedPort ($access, Server $serverVersion)');
+    _cmd('RX0');
+    _cmd('P');
+    _lastRx = DateTime.now();
+    _keepAlive?.cancel();
+    _keepAlive = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      if (DateTime.now().difference(_lastRx) > const Duration(seconds: 1)) {
+        _cmd('P');
+        _lastRx = DateTime.now();
+      }
+    });
+    _rxWatch?.cancel();
+    _rxWatch = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (rxActive && DateTime.now().difference(_rxLast) > rxTimeout) _rxStop();
+    });
+    try {
+      await _readLoop(r, session);
+    } finally {
+      _keepAlive?.cancel();
+      _rxWatch?.cancel();
+    }
+  }
+
+  Future<void> _readLoop(ByteReader r, int session) async {
+    while (session == _session) {
+      final dt = await r.readByte(timeout: const Duration(seconds: 30));
+      _lastRx = DateTime.now();
+      switch (dt) {
+        case 0:
+          // nichts – kurz darauf wieder abfragen
+          Future<void>.delayed(const Duration(milliseconds: 20), () {
+            if (session == _session) _cmd('P');
+          });
+        case 1:
+          await r.readExactly(2);
+          _onDoTx();
+        case 2:
+          final head = await r.readExactly(2);
+          final data = await r.readExactly(frnPacketBytes);
+          _onVoice((head[0] << 8) | head[1], data);
+          _cmd('P');
+        case 3:
+          final head = await r.readExactly(2);
+          talkerFromList = (head[0] << 8) | head[1];
+          final lines = await _readList(r);
+          stations = [for (var i = 0; i < lines.length; i++) FrnStation.parse(i + 1, lines[i])];
+          _emit(FrnClientsEvent(stations));
+          _cmd('P');
+        case 4:
+          final lines = await _readList(r);
+          if (lines.length >= 2) {
+            _emit(FrnTextEvent(lines[0], lines[1], lines.length > 2 && lines[2].trim().toUpperCase() == 'P'));
+          }
+          _cmd('P');
+        case 5:
+          rooms = (await _readList(r)).map(stripHtml).where((e) => e.isNotEmpty).toList();
+          _emit(FrnRoomsEvent(rooms));
+          _cmd('P');
+        case 6 || 7 || 8 || 9 || 10:
+          final lines = await _readList(r);
+          const kinds = {6: 'admins', 7: 'access', 8: 'blocks', 9: 'mutes', 10: 'access_mode'};
+          final kind = kinds[dt]!;
+          lists[kind] = lines.map((l) => FrnListEntry(parseTags(l), l)).toList();
+          _emit(FrnListEvent(kind, lists[kind]!));
+          _cmd('P');
+        default:
+          _info('warn', 'Unbekannter FRN-Pakettyp $dt – Verbindung wird neu aufgebaut');
+          throw const FormatException('Protokollfehler');
+      }
+    }
+  }
+
+  Future<List<String>> _readList(ByteReader r) async {
+    final first = (await r.readLine(timeout: const Duration(seconds: 10))).trim();
+    final n = int.tryParse(first);
+    if (n == null) return [];
+    final out = <String>[];
+    for (var i = 0; i < n; i++) {
+      out.add(await r.readLine(timeout: const Duration(seconds: 10)));
+    }
+    return out;
+  }
+
+  void _send(List<int> data) {
+    final s = _sock;
+    if (s == null) return;
+    try {
+      s.add(data);
+    } catch (_) {}
+  }
+
+  void _cmd(String text) {
+    _send(latin1.encode(text.replaceAll(RegExp(r'[^\x00-\xff]'), '?')) + const [13, 10]);
+  }
+
+  Future<void> _close() async {
+    _keepAlive?.cancel();
+    _rxWatch?.cancel();
+    if (rxActive) _rxStop();
+    if (tx != TxState.idle) {
+      tx = TxState.idle;
+      _emit(FrnTxEvent(TxState.idle, 'Verbindung getrennt'));
+    }
+    final s = _sock;
+    _sock = null;
+    try {
+      await _reader?.cancel();
+    } catch (_) {}
+    _reader = null;
+    try {
+      s?.destroy();
+    } catch (_) {}
+    stations = [];
+    _emit(FrnClientsEvent(stations));
+  }
+
+  Future<void> disconnect({bool silent = false}) async {
+    _wantOnline = false;
+    _session++;
+    await _close();
+    _setState(FrnState.offline, silent ? '' : 'getrennt');
+  }
+
+  // ------------------------------------------------------------ Empfang
+  void _onVoice(int index, Uint8List data) {
+    if (rxActive && index != rxIndex) _rxStop();
+    if (!rxActive) {
+      rxActive = true;
+      rxIndex = index;
+      _rxDec = GsmDecoder();
+      _emit(FrnRxStartEvent(index));
+    }
+    _rxLast = DateTime.now();
+    final pcm = _rxDec!.decodePacket(data);
+    _emit(FrnRxAudioEvent(index, pcm));
+  }
+
+  void _rxStop() {
+    rxActive = false;
+    _rxDec = null;
+    _emit(FrnRxEndEvent());
+  }
+
+  // ------------------------------------------------------------ Senden
+  /// Sendewunsch: der Server antwortet mit Freigabe (Typ 1), wenn der Raum frei ist.
+  void txBegin() {
+    if (!online) return;
+    _txGen++;
+    _txEnc = GsmEncoder();
+    _txBuf.clear();
+    _txPending.clear();
+    _txLateEnd = false;
+    txPackets = 0;
+    tx = TxState.waiting;
+    _emit(FrnTxEvent(TxState.waiting));
+    _cmd('TX0');
+    final gen = _txGen;
+    Timer(const Duration(seconds: 3), () {
+      if (tx == TxState.waiting && gen == _txGen) {
+        _info('warn', 'Keine Sendefreigabe vom Server (Raum belegt oder stumm geschaltet)');
+        _txClose('keine Freigabe');
+      }
+    });
+  }
+
+  void _onDoTx() {
+    if (tx == TxState.waiting) {
+      tx = TxState.tx;
+      _emit(FrnTxEvent(TxState.tx));
+      for (final p in _txPending) {
+        _sendVoice(p);
+      }
+      _txPending.clear();
+      if (_txLateEnd) _txClose();
+    } else if (tx == TxState.idle) {
+      _cmd('RX0'); // verspätete Freigabe – sofort wieder abgeben
+    }
+  }
+
+  /// PCM 8 kHz mono (beliebige Länge) zum Senden.
+  void txAudio(Int16List pcm) {
+    if (tx == TxState.idle || _txEnc == null) return;
+    _txBuf.addAll(pcm);
+    while (_txBuf.length >= frnPacketSamples) {
+      final chunk = Int16List.fromList(_txBuf.sublist(0, frnPacketSamples));
+      _txBuf.removeRange(0, frnPacketSamples);
+      final pkt = _txEnc!.encodePacket(chunk);
+      if (tx == TxState.tx) {
+        _sendVoice(pkt);
+      } else if (_txPending.length < 50) {
+        _txPending.add(pkt);
+      }
+    }
+  }
+
+  void _sendVoice(Uint8List pkt) {
+    final b = BytesBuilder(copy: false)
+      ..add(const [0x54, 0x58, 0x31, 13, 10]) // "TX1\r\n"
+      ..add(pkt);
+    _send(b.takeBytes());
+    txPackets++;
+  }
+
+  void txEnd() {
+    if (tx == TxState.idle) return;
+    if (_txBuf.isNotEmpty && _txEnc != null) {
+      final chunk = Int16List(frnPacketSamples)..setRange(0, _txBuf.length, _txBuf);
+      _txBuf.clear();
+      final pkt = _txEnc!.encodePacket(chunk);
+      if (tx == TxState.tx) {
+        _sendVoice(pkt);
+      } else {
+        _txPending.add(pkt);
+      }
+    }
+    if (tx == TxState.waiting) {
+      _txLateEnd = true; // Freigabe kommt evtl. noch – dann Vorrat senden und beenden
+      return;
+    }
+    _txClose();
+  }
+
+  void _txClose([String reason = '']) {
+    _cmd('RX0');
+    tx = TxState.idle;
+    _txLateEnd = false;
+    _txPending.clear();
+    _txEnc = null;
+    _emit(FrnTxEvent(TxState.idle, reason));
+  }
+
+  // ------------------------------------------------------------ Text & Status
+  void sendText(String msg, {String toId = ''}) {
+    final m = msg.replaceAll(RegExp(r'[<>\r\n]'), ' ').trim();
+    if (m.isEmpty) return;
+    _cmd('TM:<ID>$toId</ID><MS>${m.length > 400 ? m.substring(0, 400) : m}</MS>');
+  }
+
+  void setStatus(int s) => _cmd('ST:$s');
+
+  // ------------------------------------------------------------ Moderation (nur ADMIN/OWNER/NETOWNER)
+  void mute(String id, {String comment = ''}) => _cmd('MC:<IP>$id</IP><CMNT>${_c(comment)}</CMNT>');
+  void unmute(String id) => _cmd('UM:<IP>$id</IP>');
+  void block(String id, {String comment = ''}) => _cmd('BC:<IP>$id</IP><CMNT>${_c(comment)}</CMNT>');
+  void unblock(String id) => _cmd('UC:<IP>$id</IP>');
+  void addAdmin(String id) => _cmd('AA:<IP>$id</IP>');
+  void removeAdmin(String id) => _cmd('DA:<IP>$id</IP>');
+  void addAccess(String email, int netIndex) => _cmd('AT:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
+  void removeAccess(String email) => _cmd('DT:<EA>${_c(email)}</EA>');
+  String _c(String s) => s.replaceAll(RegExp(r'[<>\r\n]'), ' ');
+
+  Future<void> dispose() async {
+    await disconnect(silent: true);
+    await _events.close();
+  }
+}
+
+class _LoginRejected implements Exception {
+  final String message;
+  final bool retry;
+  const _LoginRejected(this.message, this.retry);
+}

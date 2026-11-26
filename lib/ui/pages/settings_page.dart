@@ -1,0 +1,917 @@
+// Einstellungen mit Baum-Menü links (Gruppen standardmäßig zugeklappt) – gleiche Struktur wie in allen N8-Systemen.
+// Netz-, Port- und Domain-Einstellungen stehen ausschließlich unter „Netz, Ports & Domains“,
+// das FRN-Konto unter „Benutzer & Zugang“.
+
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../audio/audio_engine.dart';
+import '../../core/app_controller.dart';
+import '../../core/settings.dart';
+import '../../core/updater.dart';
+import '../../ptt/ble_ptt.dart';
+import '../../theme/n8_theme.dart';
+import '../widgets/n8_widgets.dart';
+
+const List<TreeGroup> settingsTree = [
+  TreeGroup('user', 'Benutzer & Zugang', Icons.badge_outlined, [
+    TreeLeaf('account', 'FRN-Konto', Icons.person_outline),
+    TreeLeaf('password', 'Passwort anfordern', Icons.mark_email_read_outlined),
+    TreeLeaf('status', 'Status', Icons.circle_outlined),
+  ]),
+  TreeGroup('net', 'Netz, Ports & Domains', Icons.lan_outlined, [
+    TreeLeaf('server', 'FRN-Server', Icons.dns_outlined),
+    TreeLeaf('sysman', 'System Manager', Icons.hub_outlined),
+  ]),
+  TreeGroup('audio', 'Audio', Icons.graphic_eq, [
+    TreeLeaf('output', 'Wiedergabe', Icons.volume_up_outlined),
+    TreeLeaf('input', 'Mikrofon', Icons.mic_none),
+  ]),
+  TreeGroup('ptt', 'PTT & Tasten', Icons.radio_button_checked, [
+    TreeLeaf('pttmode', 'Sendetaste', Icons.touch_app_outlined),
+    TreeLeaf('keys', 'Tastatur & Medientasten', Icons.keyboard_outlined),
+    TreeLeaf('ble', 'Bluetooth-Taste', Icons.bluetooth),
+  ]),
+  TreeGroup('look', 'Darstellung', Icons.palette_outlined, [
+    TreeLeaf('theme', 'Farbprofil & Schrift', Icons.color_lens_outlined),
+    TreeLeaf('display', 'Anzeige', Icons.tune),
+  ]),
+  TreeGroup('system', 'System', Icons.settings_suggest_outlined, [
+    TreeLeaf('update', 'Update & Version', Icons.system_update_alt),
+    TreeLeaf('perm', 'Berechtigungen', Icons.verified_user_outlined),
+    TreeLeaf('log', 'Protokoll', Icons.receipt_long_outlined),
+    TreeLeaf('about', 'Über', Icons.info_outline),
+  ]),
+];
+
+class SettingsPage extends StatefulWidget {
+  final AppController app;
+  final String initial;
+  const SettingsPage(this.app, {super.key, this.initial = 'account'});
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  late String active = widget.initial;
+  final Set<String> open = {};
+  bool treeOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // nur die Gruppe des aktiven Punkts aufklappen, alle anderen bleiben zu
+    for (final g in settingsTree) {
+      if (g.items.any((i) => i.key == active)) open.add(g.key);
+    }
+  }
+
+  AppController get app => widget.app;
+  AppSettings get s => app.settings;
+
+  void _save() {
+    unawaited(app.saveSettings());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final wide = MediaQuery.sizeOf(context).width >= 860;
+    final leaf = settingsTree.expand((g) => g.items).firstWhere((i) => i.key == active);
+    final tree = N8Tree(
+      groups: [
+        for (final g in settingsTree)
+          TreeGroup(g.key, g.label, g.icon, [
+            for (final i in g.items)
+              TreeLeaf(i.key, i.label, i.icon,
+                  badge: i.key == 'update' && app.updateAvailable
+                      ? 'neu'
+                      : (i.key == 'perm' && app.permissions.any((p) => !p.ok && p.fixable) ? '!' : null)),
+          ]),
+      ],
+      open: open,
+      active: active,
+      onToggle: (k) => setState(() => open.contains(k) ? open.remove(k) : open.add(k)),
+      onSelect: (k) => setState(() {
+        active = k;
+        treeOpen = false;
+      }),
+    );
+    final content = Glass(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      child: SingleChildScrollView(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(leaf.icon, color: l.accent, size: 22),
+            const SizedBox(width: 10),
+            Expanded(child: Text(leaf.label, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: l.text))),
+          ]),
+          const SizedBox(height: 16),
+          _section(context, l),
+        ]),
+      ),
+    );
+    if (wide) {
+      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(width: 250, child: Glass(padding: const EdgeInsets.fromLTRB(8, 10, 8, 10), radius: 18, child: SingleChildScrollView(child: tree))),
+        const SizedBox(width: 16),
+        Expanded(child: content),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Glass(
+        radius: 18,
+        padding: const EdgeInsets.all(6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() => treeOpen = !treeOpen),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(children: [
+                Icon(Icons.menu, size: 18, color: l.text),
+                const SizedBox(width: 8),
+                Expanded(child: Text('Menü · ${leaf.label}', style: TextStyle(fontWeight: FontWeight.w700, color: l.text))),
+                Icon(treeOpen ? Icons.expand_less : Icons.expand_more, color: l.textDim),
+              ]),
+            ),
+          ),
+          if (treeOpen) tree,
+        ]),
+      ),
+      const SizedBox(height: 12),
+      Expanded(child: content),
+    ]);
+  }
+
+  Widget _grid(List<Widget> children, {double min = 320}) => LayoutBuilder(builder: (_, c) {
+        final cols = (c.maxWidth / min).floor().clamp(1, 3);
+        final w = (c.maxWidth - (cols - 1) * 16) / cols;
+        return Wrap(spacing: 16, runSpacing: 14, children: [for (final ch in children) SizedBox(width: w, child: ch)]);
+      });
+
+  Widget _note(N8Look l, String text, {N8Tone tone = N8Tone.info}) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          color: toneColor(tone).withValues(alpha: .12),
+          border: Border.all(color: toneColor(tone).withValues(alpha: .4)),
+        ),
+        child: Text(text, style: TextStyle(fontSize: 12.5, height: 1.45, color: l.text)),
+      );
+
+  Widget _section(BuildContext context, N8Look l) {
+    switch (active) {
+      case 'account':
+        final a = s.account;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _note(l, 'Diese Angaben meldet der Client beim FRN-Server an. Rufzeichen, Name, E-Mail und Passwort müssen zum '
+              'FRN-Konto passen; ohne Konto erst unter „Passwort anfordern“ registrieren.'),
+          const SizedBox(height: 16),
+          _grid([
+            N8Field(label: 'Rufzeichen', icon: Icons.badge_outlined, value: a.callsign, hint: 'z. B. DO1ABC',
+                formatters: [UpperCaseFormatter()], onChanged: (v) { a.callsign = v; _save(); }),
+            N8Field(label: 'Name', icon: Icons.person_outline, value: a.opName, hint: 'Vorname', onChanged: (v) { a.opName = v; _save(); }),
+            N8Field(label: 'E-Mail (FRN-Konto)', icon: Icons.alternate_email, value: a.email, keyboard: TextInputType.emailAddress,
+                onChanged: (v) { a.email = v; _save(); }),
+            N8Field(label: 'FRN-Passwort', icon: Icons.key_outlined, value: a.password, password: true,
+                help: 'Wird im Schlüsselbund des Systems gespeichert (Linux: in den Benutzereinstellungen).', onChanged: (v) { a.password = v; _save(); }),
+            N8Field(label: 'Ort - Ortsteil', icon: Icons.location_on_outlined, value: a.city, hint: 'Minden - JO42',
+                onChanged: (v) { a.city = v; _save(); }),
+            N8Field(label: 'Land', icon: Icons.flag_outlined, value: a.country, hint: 'Germany', onChanged: (v) { a.country = v; _save(); }),
+            N8Field(label: 'Band / Kanal', icon: Icons.settings_input_antenna, value: a.band,
+                help: '„PC Only“ für den Client am Rechner/Handy.', onChanged: (v) { a.band = v; _save(); }),
+            N8Field(label: 'Beschreibung', icon: Icons.notes, value: a.description, onChanged: (v) { a.description = v; _save(); }),
+          ]),
+          const SizedBox(height: 16),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            N8Button(app.frn.online ? 'Neu verbinden' : 'Verbinden', icon: Icons.power_settings_new, kind: N8BtnKind.primary,
+                onPressed: a.complete ? () => app.connect() : null),
+            N8Button('Passwort anfordern', icon: Icons.mark_email_read_outlined, onPressed: () => setState(() => active = 'password')),
+          ]),
+        ]);
+      case 'password':
+        return _PasswordRequest(app);
+      case 'status':
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _note(l, 'Der Status wird den anderen Stationen im Raum angezeigt.'),
+          const SizedBox(height: 14),
+          N8Seg<int>(
+            items: const [(0, 'Verfügbar'), (1, 'Nicht verfügbar'), (2, 'Abwesend')],
+            value: s.status,
+            onChanged: app.setStatus,
+          ),
+        ]);
+      case 'server':
+        return _ServerSettings(app);
+      case 'sysman':
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _note(l, 'Über den System Manager wird ein neues FRN-Konto registriert („Passwort anfordern“). '
+              'Nur ändern, wenn euer Netz einen eigenen System Manager betreibt.'),
+          const SizedBox(height: 14),
+          _grid([
+            N8Field(label: 'System Manager (Domain)', icon: Icons.language, value: s.sysmanHost, onChanged: (v) { s.sysmanHost = v.trim(); _save(); }),
+            N8Field(label: 'Port', icon: Icons.numbers, value: '${s.sysmanPort}', keyboard: TextInputType.number,
+                formatters: [FilteringTextInputFormatter.digitsOnly],
+                onChanged: (v) { s.sysmanPort = int.tryParse(v) ?? 10025; _save(); }),
+          ]),
+        ]);
+      case 'output':
+        return _AudioOut(app);
+      case 'input':
+        return _AudioIn(app);
+      case 'pttmode':
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Verhalten der Sendetaste (Bildschirm und Tastatur)', style: TextStyle(color: l.textDim, fontSize: 12.5)),
+          const SizedBox(height: 10),
+          N8Seg<PttMode>(
+            items: const [(PttMode.hold, 'Halten zum Senden'), (PttMode.toggle, 'Umschalten (an/aus)')],
+            value: s.pttMode,
+            onChanged: (v) => setState(() { s.pttMode = v; _save(); }),
+          ),
+          const SizedBox(height: 18),
+          N8Slider(
+            label: 'Sendezeitbegrenzung',
+            valueText: s.txTimeoutSec == 0 ? 'aus' : '${s.txTimeoutSec} s',
+            value: s.txTimeoutSec.toDouble(),
+            min: 0,
+            max: 600,
+            divisions: 20,
+            help: 'Beendet einen Durchgang automatisch – schützt vor „hängender“ Taste.',
+            onChanged: (v) => setState(() => s.txTimeoutSec = v.round()),
+            onChangeEnd: (_) => _save(),
+          ),
+        ]);
+      case 'keys':
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          N8Switch(label: 'Tastatur-PTT', help: 'Taste halten bzw. drücken zum Senden – nicht beim Tippen im Chat.',
+              value: s.keyboardPtt, onChanged: (v) => setState(() { s.keyboardPtt = v; _save(); })),
+          const SizedBox(height: 12),
+          Row(children: [
+            Text('Taste:', style: TextStyle(color: l.textDim)),
+            const SizedBox(width: 10),
+            N8Chip(app.learningKey ? 'Taste drücken …' : s.keyLabel, tone: app.learningKey ? N8Tone.warn : N8Tone.info, icon: Icons.keyboard),
+            const SizedBox(width: 10),
+            N8Button('Anlernen', icon: Icons.fiber_manual_record, onPressed: app.learningKey ? null : app.startKeyLearn),
+          ]),
+          const SizedBox(height: 16),
+          _note(l,
+              'Bluetooth-Tasten, Headsets und Fernauslöser, die sich als Tastatur oder Medientaste melden (z. B. Lautstärke, '
+              'Play/Pause, Headset-Taste), werden genauso angelernt: „Anlernen“ wählen und die Taste am Gerät drücken. '
+              'Unter Android und iOS kommen Tastendrücke nur an, solange der N8 Client im Vordergrund ist.'),
+        ]);
+      case 'ble':
+        return _BleSettings(app);
+      case 'theme':
+        return _ThemeSettings(app);
+      case 'display':
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          N8Slider(
+            label: 'Größe der Oberfläche',
+            valueText: '${(s.uiScale * 100).round()} %',
+            value: s.uiScale,
+            min: .8,
+            max: 1.4,
+            divisions: 12,
+            onChanged: (v) => setState(() => s.uiScale = v),
+            onChangeEnd: (_) => _save(),
+          ),
+          const SizedBox(height: 8),
+          N8Switch(label: 'Bildschirm anlassen, solange verbunden', help: 'Nur Android/iOS.',
+              value: s.keepScreenOn, onChanged: (v) => setState(() { s.keepScreenOn = v; _save(); })),
+          N8Switch(label: 'Hinweis bei neuen Chat-Nachrichten', value: s.chatNotify,
+              onChanged: (v) => setState(() { s.chatNotify = v; _save(); })),
+        ]);
+      case 'update':
+        return _UpdateSettings(app);
+      case 'perm':
+        return _PermSettings(app);
+      case 'log':
+        return _LogView(app);
+      default:
+        return _About(app);
+    }
+  }
+}
+
+class UpperCaseFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue o, TextEditingValue n) => n.copyWith(text: n.text.toUpperCase());
+}
+
+// ------------------------------------------------------------------ Passwort anfordern
+class _PasswordRequest extends StatefulWidget {
+  final AppController app;
+  const _PasswordRequest(this.app);
+  @override
+  State<_PasswordRequest> createState() => _PasswordRequestState();
+}
+
+class _PasswordRequestState extends State<_PasswordRequest> {
+  bool busy = false;
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final a = widget.app.settings.account;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: N8Colors.blue.withValues(alpha: .12), borderRadius: BorderRadius.circular(14), border: Border.all(color: N8Colors.blue.withValues(alpha: .4))),
+        child: Text(
+          'Noch kein FRN-Konto? Der System Manager von FreeRadioNetwork schickt das Passwort per E-Mail. Benötigt werden '
+          'Rufzeichen, Name, E-Mail, Ort in der Form „Ort - Ortsteil“, Land und Band („PC Only“). Die Angaben kommen aus '
+          '„FRN-Konto“ und können hier direkt angepasst werden.',
+          style: TextStyle(fontSize: 12.5, height: 1.45, color: l.text),
+        ),
+      ),
+      const SizedBox(height: 14),
+      LayoutBuilder(builder: (_, c) {
+        final w = c.maxWidth >= 680 ? (c.maxWidth - 16) / 2 : c.maxWidth;
+        Widget f(Widget x) => SizedBox(width: w, child: x);
+        void save() => unawaited(widget.app.saveSettings());
+        return Wrap(spacing: 16, runSpacing: 14, children: [
+          f(N8Field(label: 'Rufzeichen', icon: Icons.badge_outlined, value: a.callsign, formatters: [UpperCaseFormatter()], onChanged: (v) { a.callsign = v; save(); })),
+          f(N8Field(label: 'Name', icon: Icons.person_outline, value: a.opName, onChanged: (v) { a.opName = v; save(); })),
+          f(N8Field(label: 'E-Mail', icon: Icons.alternate_email, value: a.email, onChanged: (v) { a.email = v; save(); })),
+          f(N8Field(label: 'Ort - Ortsteil', icon: Icons.location_on_outlined, value: a.city, hint: 'Minden - JO42', onChanged: (v) { a.city = v; save(); })),
+          f(N8Field(label: 'Land', icon: Icons.flag_outlined, value: a.country, onChanged: (v) { a.country = v; save(); })),
+          f(N8Field(label: 'Band / Kanal', icon: Icons.settings_input_antenna, value: a.band, onChanged: (v) { a.band = v; save(); })),
+        ]);
+      }),
+      const SizedBox(height: 16),
+      Row(children: [
+        N8Button(busy ? 'Sende Anfrage …' : 'Passwort per E-Mail anfordern', icon: Icons.send_outlined, kind: N8BtnKind.primary,
+            onPressed: busy
+                ? null
+                : () async {
+                    setState(() => busy = true);
+                    final r = await widget.app.requestFrnPassword();
+                    if (!mounted) return;
+                    setState(() => busy = false);
+                    widget.app.log.add(r.ok ? 'info' : 'warn', 'Passwort anfordern: ${r.title}');
+                    await showN8Dialog<void>(this.context, title: r.title, subtitle: r.message, body: (_) => Icon(
+                        r.ok ? Icons.mark_email_read_outlined : Icons.error_outline, size: 40, color: r.ok ? N8Colors.green : N8Colors.orange));
+                  }),
+      ]),
+    ]);
+  }
+}
+
+// ------------------------------------------------------------------ Netz, Ports & Domains
+class _ServerSettings extends StatefulWidget {
+  final AppController app;
+  const _ServerSettings(this.app);
+  @override
+  State<_ServerSettings> createState() => _ServerSettingsState();
+}
+
+class _ServerSettingsState extends State<_ServerSettings> {
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final s = widget.app.settings;
+    final sv = s.server;
+    void save() => unawaited(widget.app.saveSettings());
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(
+          child: N8Select<int>(
+            label: 'Server-Profil',
+            value: s.serverIndex,
+            items: [for (var i = 0; i < s.servers.length; i++) (i, s.servers[i].label)],
+            onChanged: (v) => setState(() { s.serverIndex = v ?? 0; save(); }),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Padding(
+          padding: const EdgeInsets.only(top: 20),
+          child: N8Button('Neu', icon: Icons.add, onPressed: () => setState(() {
+            s.servers.add(ServerProfile(name: 'Neuer Server', host: '', backupHost: ''));
+            s.serverIndex = s.servers.length - 1;
+            save();
+          })),
+        ),
+        const SizedBox(width: 6),
+        Padding(
+          padding: const EdgeInsets.only(top: 20),
+          child: N8Button('Löschen', icon: Icons.delete_outline, kind: N8BtnKind.danger,
+              onPressed: s.servers.length < 2
+                  ? null
+                  : () => setState(() {
+                        s.servers.removeAt(s.serverIndex);
+                        s.serverIndex = 0;
+                        save();
+                      })),
+        ),
+      ]),
+      const SizedBox(height: 16),
+      LayoutBuilder(builder: (_, c) {
+        final cols = c.maxWidth >= 680 ? 2 : 1;
+        final w = (c.maxWidth - (cols - 1) * 16) / cols;
+        Widget f(Widget x) => SizedBox(width: w, child: x);
+        return Wrap(spacing: 16, runSpacing: 14, children: [
+          f(N8Field(key: ValueKey('n${s.serverIndex}'), label: 'Name', icon: Icons.label_outline, value: sv.name, onChanged: (v) { sv.name = v; save(); })),
+          f(N8Field(key: ValueKey('r${s.serverIndex}'), label: 'Standard-Raum', icon: Icons.meeting_room_outlined, value: sv.room, hint: 'z. B. Test',
+              help: 'Nach dem Verbinden lassen sich alle Räume links auswählen.', onChanged: (v) { sv.room = v; save(); })),
+          f(N8Field(key: ValueKey('h${s.serverIndex}'), label: 'Server (Domain oder IP)', icon: Icons.language, value: sv.host, onChanged: (v) { sv.host = v.trim(); save(); })),
+          f(N8Field(key: ValueKey('p${s.serverIndex}'), label: 'Port', icon: Icons.numbers, value: '${sv.port}', keyboard: TextInputType.number,
+              formatters: [FilteringTextInputFormatter.digitsOnly], onChanged: (v) { sv.port = int.tryParse(v) ?? 10024; save(); })),
+          f(N8Field(key: ValueKey('bh${s.serverIndex}'), label: 'Backup-Server (Domain oder IP)', icon: Icons.dns_outlined, value: sv.backupHost,
+              help: 'Wird genutzt, wenn der Hauptserver nicht erreichbar ist. Meldet der Server selbst einen Backup-Server, hat dieser Vorrang.',
+              onChanged: (v) { sv.backupHost = v.trim(); save(); })),
+          f(N8Field(key: ValueKey('bp${s.serverIndex}'), label: 'Backup-Port', icon: Icons.numbers, value: '${sv.backupPort}', keyboard: TextInputType.number,
+              formatters: [FilteringTextInputFormatter.digitsOnly], onChanged: (v) { sv.backupPort = int.tryParse(v) ?? 10024; save(); })),
+        ]);
+      }),
+      const SizedBox(height: 14),
+      N8Switch(label: 'Beim Start automatisch verbinden', value: s.autoConnect, onChanged: (v) => setState(() { s.autoConnect = v; save(); })),
+      N8Switch(label: 'Auf Backup-Server ausweichen', value: s.useBackup, onChanged: (v) => setState(() { s.useBackup = v; save(); })),
+      N8Switch(
+        label: 'Stationszahl je Raum vom Server-Dashboard holen',
+        help: 'Für Server mit ADN-FRN-Dashboard (https://<server>/api/live) – zeigt, wo gerade etwas los ist.',
+        value: s.roomCountsFromDashboard,
+        onChanged: (v) => setState(() { s.roomCountsFromDashboard = v; save(); }),
+      ),
+      const SizedBox(height: 10),
+      Text('Verbunden mit: ${widget.app.frn.online ? '${widget.app.frn.connectedHost}:${widget.app.frn.connectedPort}' : '–'}',
+          style: TextStyle(fontSize: 12.5, color: l.textDim)),
+    ]);
+  }
+}
+
+// ------------------------------------------------------------------ Audio
+class _AudioOut extends StatefulWidget {
+  final AppController app;
+  const _AudioOut(this.app);
+  @override
+  State<_AudioOut> createState() => _AudioOutState();
+}
+
+class _AudioOutState extends State<_AudioOut> {
+  List<AudioDevice> devs = [];
+  @override
+  void initState() {
+    super.initState();
+    devs = widget.app.audio.outputDevices();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final s = widget.app.settings;
+    final a = widget.app.audio;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      N8Select<int>(
+        label: 'Ausgabegerät',
+        value: s.outputDevice,
+        items: [(-1, 'Standard des Systems'), for (final d in devs) (d.id, d.name + (d.isDefault ? ' (Standard)' : ''))],
+        onChanged: (v) => widget.app.setOutputDevice(v == null || v < 0 ? null : devs.firstWhere((d) => d.id == v)),
+        help: a.outputReady ? null : 'Ausgabe nicht bereit: ${a.outputError}',
+      ),
+      const SizedBox(height: 16),
+      N8Slider(
+        label: 'Lautstärke Empfang',
+        valueText: '${(s.rxVolume * 100).round()} %',
+        value: s.rxVolume,
+        min: 0,
+        max: 2,
+        divisions: 40,
+        onChanged: (v) => setState(() {
+          s.rxVolume = v;
+          a.volume = v;
+        }),
+        onChangeEnd: (_) => unawaited(widget.app.saveSettings()),
+      ),
+      const SizedBox(height: 6),
+      ValueListenableBuilder<double>(
+        valueListenable: a.rxLevel,
+        builder: (_, v, _) => Row(children: [
+          SizedBox(width: 90, child: Text('Pegel Empfang', style: TextStyle(fontSize: 12, color: l.textDim))),
+          Expanded(child: LevelMeter(v)),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      N8Switch(label: 'Freigabeton', help: 'Kurzer Ton, sobald der Server die Sendefreigabe erteilt.', value: s.grantBeep,
+          onChanged: (v) => setState(() { s.grantBeep = v; unawaited(widget.app.saveSettings()); })),
+      N8Switch(label: 'Roger-Piep (nur lokal)', help: 'Ton beim Loslassen der Sendetaste.', value: s.rogerBeep,
+          onChanged: (v) => setState(() { s.rogerBeep = v; unawaited(widget.app.saveSettings()); })),
+      const SizedBox(height: 12),
+      Row(children: [
+        N8Button('Testton', icon: Icons.music_note_outlined, onPressed: () => a.beep(freq: 880, ms: 400, level: .3)),
+        const SizedBox(width: 8),
+        N8Button('Geräte neu einlesen', icon: Icons.refresh, onPressed: () => setState(() => devs = a.outputDevices())),
+      ]),
+    ]);
+  }
+}
+
+class _AudioIn extends StatefulWidget {
+  final AppController app;
+  const _AudioIn(this.app);
+  @override
+  State<_AudioIn> createState() => _AudioInState();
+}
+
+class _AudioInState extends State<_AudioIn> {
+  List<AudioDevice> devs = [];
+  @override
+  void initState() {
+    super.initState();
+    devs = widget.app.audio.inputDevices();
+  }
+
+  @override
+  void dispose() {
+    widget.app.micTest(false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final s = widget.app.settings;
+    final a = widget.app.audio;
+    void save() => unawaited(widget.app.saveSettings());
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      N8Select<int>(
+        label: 'Mikrofon',
+        value: s.inputDevice,
+        items: [(-1, 'Standard des Systems'), for (final d in devs) (d.id, d.name + (d.isDefault ? ' (Standard)' : ''))],
+        onChanged: (v) => widget.app.setInputDevice(v == null || v < 0 ? null : devs.firstWhere((d) => d.id == v)),
+        help: a.inputReady ? 'Aufnahme mit 8 kHz mono – passend zum GSM-Codec von FRN.' : 'Mikrofon nicht bereit: ${a.inputError}',
+      ),
+      const SizedBox(height: 16),
+      N8Slider(
+        label: 'Mikrofon-Verstärkung',
+        valueText: '${s.txGainDb >= 0 ? '+' : ''}${s.txGainDb.toStringAsFixed(0)} dB',
+        value: s.txGainDb,
+        min: -20,
+        max: 20,
+        divisions: 40,
+        onChanged: (v) => setState(() {
+          s.txGainDb = v;
+          a.txGainDb = v;
+        }),
+        onChangeEnd: (_) => save(),
+      ),
+      N8Switch(label: 'Automatische Pegelregelung (AGC)', help: 'Hält die Lautstärke gleichmäßig um −18 dBFS.', value: s.agc,
+          onChanged: (v) => setState(() { s.agc = v; save(); })),
+      N8Switch(label: 'Rauschsperre', help: 'Sehr leise Signale (Lüfter, Rauschen) werden stummgeschaltet.', value: s.noiseGate,
+          onChanged: (v) => setState(() { s.noiseGate = v; save(); })),
+      if (s.noiseGate)
+        N8Slider(
+          label: 'Schwelle Rauschsperre',
+          valueText: '${s.noiseGateDb.round()} dBFS',
+          value: s.noiseGateDb,
+          min: -70,
+          max: -25,
+          divisions: 45,
+          onChanged: (v) => setState(() => s.noiseGateDb = v),
+          onChangeEnd: (_) => save(),
+        ),
+      const SizedBox(height: 14),
+      Glass(
+        blur: false,
+        padding: const EdgeInsets.all(14),
+        radius: 16,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Text('Mikrofon-Test', style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
+            const Spacer(),
+            N8Button(widget.app.micTestRunning ? 'Test beenden' : 'Test starten',
+                small: true,
+                icon: widget.app.micTestRunning ? Icons.stop : Icons.play_arrow,
+                kind: widget.app.micTestRunning ? N8BtnKind.danger : N8BtnKind.normal,
+                onPressed: () => setState(() => widget.app.micTest(!widget.app.micTestRunning))),
+          ]),
+          const SizedBox(height: 10),
+          ValueListenableBuilder<double>(
+            valueListenable: a.micLevel,
+            builder: (_, v, _) => Row(children: [
+              Expanded(child: LevelMeter(v, height: 10)),
+              const SizedBox(width: 10),
+              SizedBox(width: 70, child: Text(v <= -89 ? '– dBFS' : '${v.toStringAsFixed(0)} dBFS', textAlign: TextAlign.right,
+                  style: TextStyle(fontFamily: n8Mono, fontSize: 12, color: l.accent))),
+            ]),
+          ),
+          const SizedBox(height: 6),
+          Text('Gut: Sprache zwischen −24 und −12 dBFS, nicht dauerhaft im roten Bereich.', style: TextStyle(fontSize: 11.5, color: l.textDim)),
+        ]),
+      ),
+      const SizedBox(height: 10),
+      Row(children: [N8Button('Geräte neu einlesen', icon: Icons.refresh, onPressed: () => setState(() => devs = a.inputDevices()))]),
+    ]);
+  }
+}
+
+// ------------------------------------------------------------------ Bluetooth-PTT
+class _BleSettings extends StatefulWidget {
+  final AppController app;
+  const _BleSettings(this.app);
+  @override
+  State<_BleSettings> createState() => _BleSettingsState();
+}
+
+class _BleSettingsState extends State<_BleSettings> {
+  List<BleFound> found = [];
+  bool scanning = false;
+  String learnStatus = '';
+  String learning = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final app = widget.app;
+    final s = app.settings;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: N8Colors.blue.withValues(alpha: .12), borderRadius: BorderRadius.circular(14), border: Border.all(color: N8Colors.blue.withValues(alpha: .4))),
+        child: Text(
+          'Für BLE-PTT-Tasten (z. B. Zello-kompatible Tasten, Lenkrad-PTT, Handmikrofone mit BLE). Gerät suchen, '
+          '„Anlernen“ wählen und die Taste einmal drücken und wieder loslassen. Tasten, die sich als Tastatur oder Medientaste '
+          'melden, bitte unter „Tastatur & Medientasten“ anlernen.',
+          style: TextStyle(fontSize: 12.5, height: 1.45, color: l.text),
+        ),
+      ),
+      const SizedBox(height: 14),
+      N8Switch(
+        label: 'Bluetooth-Taste verwenden',
+        help: s.bleDeviceId.isEmpty ? 'Noch keine Taste angelernt.' : '${s.bleDeviceName} · Status: ${app.ble.status}',
+        value: s.blePtt,
+        onChanged: s.bleDeviceId.isEmpty ? null : (v) => app.setBleEnabled(v),
+      ),
+      const SizedBox(height: 8),
+      Text('Verhalten der Bluetooth-Taste', style: TextStyle(fontSize: 12, color: l.textDim)),
+      const SizedBox(height: 6),
+      N8Seg<PttMode>(
+        items: const [(PttMode.hold, 'Halten zum Senden'), (PttMode.toggle, 'Umschalten (an/aus)')],
+        value: s.blePttMode,
+        onChanged: (v) => setState(() { s.blePttMode = v; unawaited(app.saveSettings()); }),
+      ),
+      if (s.bleDeviceId.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Text('Angelernt: Dienst ${s.bleService} · Merkmal ${s.bleCharacteristic} · gedrückt ${s.blePressedHex} · los ${s.bleReleasedHex}',
+            style: TextStyle(fontFamily: n8Mono, fontSize: 11, color: l.textDim)),
+      ],
+      const SizedBox(height: 16),
+      Row(children: [
+        N8Button(scanning ? 'Suche läuft …' : 'Geräte suchen', icon: Icons.bluetooth_searching, kind: N8BtnKind.primary,
+            onPressed: scanning
+                ? null
+                : () async {
+                    setState(() {
+                      scanning = true;
+                      found = [];
+                    });
+                    final r = await app.ble.scan(onUpdate: (f) {
+                      if (mounted) setState(() => found = f);
+                    });
+                    if (mounted) {
+                      setState(() {
+                        scanning = false;
+                        found = r;
+                      });
+                    }
+                  }),
+        const SizedBox(width: 10),
+        if (learnStatus.isNotEmpty) Expanded(child: Text(learnStatus, style: TextStyle(color: N8Colors.amber, fontWeight: FontWeight.w600))),
+      ]),
+      const SizedBox(height: 10),
+      for (final d in found.take(30))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(children: [
+            Icon(Icons.bluetooth, size: 18, color: l.textDim),
+            const SizedBox(width: 8),
+            Expanded(child: Text(d.name, overflow: TextOverflow.ellipsis, style: TextStyle(color: l.text, fontWeight: FontWeight.w600))),
+            Text('${d.rssi} dBm', style: TextStyle(fontFamily: n8Mono, fontSize: 11.5, color: l.textDim)),
+            const SizedBox(width: 10),
+            N8Button(learning == d.id ? 'lerne …' : 'Anlernen', small: true, icon: Icons.fiber_manual_record,
+                onPressed: learning.isNotEmpty
+                    ? null
+                    : () async {
+                        setState(() => learning = d.id);
+                        final r = await app.ble.learn(d.id, progress: (p) {
+                          if (mounted) setState(() => learnStatus = p);
+                        });
+                        if (r != null) {
+                          await app.applyBleLearn(d.id, d.name, r);
+                          learnStatus = 'Angelernt: ${d.name}';
+                        }
+                        if (mounted) setState(() => learning = '');
+                      }),
+          ]),
+        ),
+    ]);
+  }
+}
+
+// ------------------------------------------------------------------ Darstellung
+class _ThemeSettings extends StatelessWidget {
+  final AppController app;
+  const _ThemeSettings(this.app);
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final s = app.settings;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('FARBPROFIL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final p in n8Presets)
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () {
+              s.preset = p.key;
+              unawaited(app.saveSettings());
+            },
+            child: Container(
+              width: 128,
+              height: 58,
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                gradient: LinearGradient(colors: [p.background, Color.lerp(p.background, p.glow1, .45)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                border: Border.all(color: s.preset == p.key ? l.accent : Colors.grey.withValues(alpha: .35), width: s.preset == p.key ? 2 : 1),
+                boxShadow: s.preset == p.key ? [BoxShadow(color: l.accent.withValues(alpha: .35), blurRadius: 18, offset: const Offset(0, 6))] : null,
+              ),
+              child: Stack(children: [
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [p.accent, p.accent2]),
+                        border: Border.all(color: Colors.white.withValues(alpha: .5), width: 2)),
+                  ),
+                ),
+                Align(alignment: Alignment.bottomLeft, child: Text(p.name, style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 12.5))),
+              ]),
+            ),
+          ),
+      ]),
+      const SizedBox(height: 20),
+      Text('SCHRIFT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final f in n8Fonts)
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () {
+              s.font = f.key;
+              unawaited(app.saveSettings());
+            },
+            child: Container(
+              width: 230,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: l.light ? Colors.black.withValues(alpha: .04) : Colors.white.withValues(alpha: .06),
+                border: Border.all(color: s.font == f.key ? l.accent : l.glassBorder, width: s.font == f.key ? 2 : 1),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(f.name, style: TextStyle(fontFamily: f.family.isEmpty ? null : f.family, fontSize: 15, fontWeight: FontWeight.w700, color: l.text)),
+                Text('DO1ABC · Raum Nachtschicht', style: TextStyle(fontFamily: f.family.isEmpty ? null : f.family, fontSize: 13.5, color: l.accent, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(f.note, style: TextStyle(fontSize: 11, color: l.textDim)),
+              ]),
+            ),
+          ),
+      ]),
+    ]);
+  }
+}
+
+// ------------------------------------------------------------------ System
+class _UpdateSettings extends StatelessWidget {
+  final AppController app;
+  const _UpdateSettings(this.app);
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final r = app.latest;
+    final asset = r?.assetForPlatform();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Wrap(spacing: 10, runSpacing: 10, children: [
+        N8Chip('Installiert: ${app.version}${app.build.isNotEmpty ? ' (${app.build})' : ''}', tone: N8Tone.info, icon: Icons.inventory_2_outlined),
+        N8Chip(app.updateStatus.isEmpty ? 'noch nicht geprüft' : app.updateStatus,
+            tone: app.updateAvailable ? N8Tone.warn : N8Tone.ok, icon: app.updateAvailable ? Icons.new_releases_outlined : Icons.check_circle_outline),
+      ]),
+      const SizedBox(height: 14),
+      N8Switch(label: 'Stündlich nach Updates suchen (zur vollen Stunde)', value: app.settings.updateCheck,
+          onChanged: (v) {
+            app.settings.updateCheck = v;
+            unawaited(app.saveSettings());
+          }),
+      const SizedBox(height: 10),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        N8Button('Jetzt prüfen', icon: Icons.refresh, onPressed: () => app.checkUpdate(manual: true)),
+        if (app.updateAvailable)
+          N8Button('Jetzt aktualisieren', icon: Icons.download, kind: N8BtnKind.primary,
+              onPressed: () => launchUrl(Uri.parse(asset ?? r!.htmlUrl), mode: LaunchMode.externalApplication)),
+        N8Button('Alle Versionen', icon: Icons.open_in_new, onPressed: () => launchUrl(Uri.parse('$repoUrl/releases'), mode: LaunchMode.externalApplication)),
+      ]),
+      if (r != null && r.body.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        Text('Änderungen in ${r.version}', style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
+        const SizedBox(height: 6),
+        Text(r.body, style: TextStyle(fontSize: 12.5, color: l.textDim, height: 1.45)),
+      ],
+    ]);
+  }
+}
+
+class _PermSettings extends StatelessWidget {
+  final AppController app;
+  const _PermSettings(this.app);
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Der N8 Client prüft, ob er alles darf, was er braucht, und korrigiert fehlende Freigaben auf Wunsch.',
+          style: TextStyle(fontSize: 12.5, color: l.textDim)),
+      const SizedBox(height: 12),
+      for (final p in app.permissions)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(children: [
+            StatusDot(p.ok ? N8Tone.ok : (p.fixable ? N8Tone.warn : N8Tone.bad), size: 9),
+            const SizedBox(width: 10),
+            SizedBox(width: 150, child: Text(p.label, style: TextStyle(fontWeight: FontWeight.w700, color: l.text))),
+            Expanded(child: Text(p.detail, style: TextStyle(fontSize: 12.5, color: l.textDim))),
+          ]),
+        ),
+      const SizedBox(height: 10),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        N8Button('Prüfen und korrigieren', icon: Icons.build_circle_outlined, kind: N8BtnKind.primary, onPressed: app.fixPermissions),
+        N8Button('Nur prüfen', icon: Icons.fact_check_outlined, onPressed: app.checkPermissions),
+      ]),
+    ]);
+  }
+}
+
+class _LogView extends StatelessWidget {
+  final AppController app;
+  const _LogView(this.app);
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final e = app.log.entries.reversed.take(200).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        N8Button('Kopieren', small: true, icon: Icons.copy, onPressed: () => Clipboard.setData(ClipboardData(text: app.log.export()))),
+      ]),
+      const SizedBox(height: 10),
+      if (e.isEmpty) Text('Keine Einträge.', style: TextStyle(color: l.textDim)),
+      for (final x in e)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${x.time.hour.toString().padLeft(2, '0')}:${x.time.minute.toString().padLeft(2, '0')}:${x.time.second.toString().padLeft(2, '0')}',
+                style: TextStyle(fontFamily: n8Mono, fontSize: 11.5, color: l.textDim)),
+            const SizedBox(width: 8),
+            Padding(padding: const EdgeInsets.only(top: 4), child: StatusDot(x.level == 'error' ? N8Tone.bad : (x.level == 'warn' ? N8Tone.warn : N8Tone.info))),
+            const SizedBox(width: 8),
+            Expanded(child: SelectableText(x.text, style: TextStyle(fontSize: 12.5, color: l.text))),
+          ]),
+        ),
+    ]);
+  }
+}
+
+class _About extends StatelessWidget {
+  final AppController app;
+  const _About(this.app);
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const N8Logo(size: 72),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GradientText('N8 Client', gradient: l.titleGradient, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+            Text('FRN-Client für Windows, macOS, Linux, Android und iOS · Version ${app.version}', style: TextStyle(color: l.textDim)),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 16),
+      Text(
+        'Teil der N8schicht-Familie (DMR Die N8schicht, ADN FRN Server, N8 Crosslink, N8-HotSpot). Sprechen, chatten und '
+        'moderieren auf FreeRadioNetwork-Servern. GSM-06.10-Codec in reinem Dart nach libgsm (TU Berlin). Schriften unter '
+        'der SIL Open Font License.',
+        style: TextStyle(color: l.text, height: 1.5),
+      ),
+      const SizedBox(height: 14),
+      N8Button('Projekt auf GitHub', icon: Icons.open_in_new, onPressed: () => launchUrl(Uri.parse(repoUrl), mode: LaunchMode.externalApplication)),
+    ]);
+  }
+}

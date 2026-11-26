@@ -1,0 +1,233 @@
+// FRN-Protokoll gegen einen kleinen Test-Server (Verhalten wie der Java-FRN-Server bzw. adn-frn-server/tests/frnclient.py).
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:n8_client/frn/frn_client.dart';
+import 'package:n8_client/frn/gsm610.dart';
+import 'package:n8_client/frn/models.dart';
+
+/// Minimaler FRN-Server: antwortet auf „P“ mit dem nächsten Paket aus der Warteschlange oder 0 (nichts).
+class MockFrnServer {
+  late ServerSocket server;
+  Socket? client;
+  final List<List<int>> queue = [];
+  final List<String> commands = [];
+  final List<Uint8List> voice = [];
+  String access = 'OK';
+  final _buf = <int>[];
+
+  int get port => server.port;
+
+  Future<void> start() async {
+    server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((s) {
+      client = s;
+      s.listen(_onData);
+    });
+  }
+
+  void _onData(Uint8List d) {
+    _buf.addAll(d);
+    while (true) {
+      final nl = _buf.indexOf(10);
+      if (nl < 0) return;
+      final line = latin1.decode(_buf.sublist(0, nl)).replaceAll('\r', '');
+      if (line == 'TX1') {
+        if (_buf.length < nl + 1 + 325) return; // auf das ganze Sprachpaket warten
+        voice.add(Uint8List.fromList(_buf.sublist(nl + 1, nl + 1 + 325)));
+        _buf.removeRange(0, nl + 1 + 325);
+        continue;
+      }
+      _buf.removeRange(0, nl + 1);
+      _onLine(line);
+    }
+  }
+
+  void _onLine(String line) {
+    final c = client!;
+    if (line.startsWith('CT:')) {
+      commands.add(line);
+      c.add(latin1.encode('2014003\r\n'));
+      c.add(latin1.encode('<MT>Willkommen</MT><SV>4.15.0</SV><AL>$access</AL><BN>backup.example</BN><BP>10025</BP><ID>me1</ID><NT>Test</NT>\r\n'));
+      if (access == 'OK' || access == 'ADMIN') {
+        queueList(5, ['Test', 'Nachtschicht']);
+        queueClients(0, [
+          '<S>0</S><M>0</M><NN>Germany</NN><CT>Minden - JO42</CT><BC>PC Only</BC><CL>2</CL><ON>DO1ADN, Daniel</ON><ID>me1</ID><DS>N8</DS><IP>ip1</IP>',
+          '<S>2</S><M>1</M><NN>Germany</NN><CT>Bielefeld - Mitte</CT><BC>446.00625FM CTC88.5</BC><CL>1</CL><ON>DL2XYZ, Anke</ON><ID>c2</ID><DS></DS><IP>ip2</IP>',
+        ]);
+      }
+      return;
+    }
+    if (line == 'P') {
+      if (queue.isEmpty) {
+        c.add([0]);
+      } else {
+        c.add(queue.removeAt(0));
+      }
+      return;
+    }
+    commands.add(line);
+    if (line == 'TX0') queue.add([1, 0, 1]);
+  }
+
+  void queueList(int type, List<String> lines) {
+    queue.add([type, ...latin1.encode('${lines.length}\r\n${lines.map((l) => '$l\r\n').join()}')]);
+  }
+
+  void queueClients(int talker, List<String> lines) {
+    queue.add([3, talker >> 8, talker & 255, ...latin1.encode('${lines.length}\r\n${lines.map((l) => '$l\r\n').join()}')]);
+  }
+
+  void queueVoice(int index, Uint8List gsm) => queue.add([2, index >> 8, index & 255, ...gsm]);
+
+  Future<void> close() async {
+    client?.destroy();
+    await server.close();
+  }
+}
+
+FrnLogin login(int port) => FrnLogin(
+      host: '127.0.0.1',
+      port: port,
+      email: 'daniel@example.org',
+      password: 'geheim',
+      on: 'DO1ADN, Daniel',
+      band: 'PC Only',
+      description: 'N8 Client',
+      country: 'Germany',
+      city: 'Minden - JO42',
+      room: 'Test',
+    );
+
+Future<T> waitFor<T>(Stream<FrnEvent> s, bool Function(FrnEvent) f) async =>
+    (await s.firstWhere(f).timeout(const Duration(seconds: 5))) as T;
+
+void main() {
+  late MockFrnServer srv;
+  late FrnClient c;
+
+  setUp(() async {
+    srv = MockFrnServer();
+    await srv.start();
+    c = FrnClient();
+  });
+
+  tearDown(() async {
+    await c.dispose();
+    await srv.close();
+  });
+
+  test('Anmeldung, Räume und Stationsliste', () async {
+    final events = c.events.asBroadcastStream();
+    final rooms = waitFor<FrnRoomsEvent>(events, (e) => e is FrnRoomsEvent);
+    final clients = waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
+    unawaited(c.connect(login(srv.port)));
+    expect((await rooms).rooms, ['Test', 'Nachtschicht']);
+    final st = (await clients).stations;
+    expect(c.state, FrnState.online);
+    expect(c.access, 'OK');
+    expect(c.ownId, 'me1');
+    expect(c.backupHost, 'backup.example');
+    expect(c.backupPort, 10025);
+    expect(st.length, 2);
+    expect(st[1].callsign, 'DL2XYZ');
+    expect(st[1].name, 'Anke');
+    expect(st[1].muted, isTrue);
+    expect(st[1].status, '2');
+    expect(st[1].type, 'Gateway');
+    expect(st[1].modId, 'ip2');
+    final ct = srv.commands.first;
+    expect(ct, startsWith('CT:<VX>2014003</VX><EA>daniel@example.org</EA><PW>geheim</PW><ON>DO1ADN, Daniel</ON><CL>2</CL>'));
+    expect(ct, contains('<NT>Test</NT>'));
+    expect(srv.commands, contains('RX0'));
+  });
+
+  test('Falsches Passwort wird erkannt und nicht endlos wiederholt', () async {
+    srv.access = 'WRONG';
+    final ev = waitFor<FrnInfoEvent>(c.events, (e) => e is FrnInfoEvent && e.level == 'error');
+    unawaited(c.connect(login(srv.port)));
+    expect((await ev).text, contains('Passwort'));
+  });
+
+  test('Empfang: Sprache wird dekodiert, Sprecher erkannt, Ende per Zeitüberschreitung', () async {
+    final events = c.events.asBroadcastStream();
+    unawaited(c.connect(login(srv.port)));
+    await waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
+    final enc = GsmEncoder();
+    final tone = Int16List(1600);
+    for (var i = 0; i < 1600; i++) {
+      tone[i] = ((i % 16) < 8 ? 6000 : -6000);
+    }
+    final start = waitFor<FrnRxStartEvent>(events, (e) => e is FrnRxStartEvent);
+    final audio = waitFor<FrnRxAudioEvent>(events, (e) => e is FrnRxAudioEvent);
+    final end = waitFor<FrnRxEndEvent>(events, (e) => e is FrnRxEndEvent);
+    srv.queueVoice(2, enc.encodePacket(tone));
+    srv.queueVoice(2, enc.encodePacket(tone));
+    expect((await start).index, 2);
+    expect((await audio).pcm.length, 1600);
+    await end;
+  });
+
+  test('Senden: TX0, Freigabe, TX1 + 325 Byte, RX0', () async {
+    final events = c.events.asBroadcastStream();
+    unawaited(c.connect(login(srv.port)));
+    await waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
+    final granted = waitFor<FrnTxEvent>(events, (e) => e is FrnTxEvent && e.state == TxState.tx);
+    c.txBegin();
+    c.txAudio(Int16List(800)); // vor der Freigabe: wird vorgehalten
+    await granted;
+    c.txAudio(Int16List(2500));
+    c.txEnd();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(srv.commands, containsAllInOrder(['TX0', 'RX0']));
+    expect(srv.voice.length, 3); // 800 + 2500 = 3300 Samples = 2 volle Pakete + aufgefüllter Rest
+    expect(c.tx, TxState.idle);
+  });
+
+  test('Text, Status und Moderation werden im FRN-Format gesendet', () async {
+    final events = c.events.asBroadcastStream();
+    unawaited(c.connect(login(srv.port)));
+    await waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
+    final txt = waitFor<FrnTextEvent>(events, (e) => e is FrnTextEvent);
+    srv.queueList(4, ['c2', 'Hallo <b>Runde</b>', 'A']);
+    final t = await txt;
+    expect(t.fromId, 'c2');
+    expect(stripHtml(t.text), 'Hallo Runde');
+    expect(t.private, isFalse);
+    c.sendText('Moin <alle>');
+    c.sendText('Nur für dich', toId: 'c2');
+    c.setStatus(2);
+    c.mute('ip2');
+    c.unmute('ip2');
+    c.block('ip2', comment: 'Test');
+    c.addAdmin('ip2');
+    c.removeAccess('a@b.de');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(srv.commands, containsAll([
+      'TM:<ID></ID><MS>Moin  alle</MS>',
+      'TM:<ID>c2</ID><MS>Nur für dich</MS>',
+      'ST:2',
+      'MC:<IP>ip2</IP><CMNT></CMNT>',
+      'UM:<IP>ip2</IP>',
+      'BC:<IP>ip2</IP><CMNT>Test</CMNT>',
+      'AA:<IP>ip2</IP>',
+      'DT:<EA>a@b.de</EA>',
+    ]));
+  });
+
+  test('Moderationslisten werden gelesen', () async {
+    final events = c.events.asBroadcastStream();
+    unawaited(c.connect(login(srv.port)));
+    await waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
+    final l = waitFor<FrnListEvent>(events, (e) => e is FrnListEvent);
+    srv.queueList(9, ['<ON>DL2XYZ, Anke</ON><CT>Bielefeld</CT><IP>ip2</IP>']);
+    final r = await l;
+    expect(r.kind, 'mutes');
+    expect(r.entries.single.title, 'DL2XYZ, Anke');
+    expect(r.entries.single.id, 'ip2');
+  });
+}

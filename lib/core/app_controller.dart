@@ -1,0 +1,704 @@
+// Zentrale Steuerung des N8 Client: Einstellungen, FRN-Verbindung, Audio, PTT, Chat, Moderation, System.
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../audio/audio_engine.dart';
+import '../frn/dashboard.dart';
+import '../frn/frn_client.dart';
+import '../frn/models.dart';
+import '../frn/sysman.dart';
+import '../ptt/ble_ptt.dart';
+import '../theme/n8_theme.dart';
+import 'log.dart';
+import 'settings.dart';
+import 'updater.dart';
+
+class PermissionInfo {
+  final String key, label, detail;
+  final bool ok;
+  final bool fixable;
+  const PermissionInfo(this.key, this.label, this.detail, this.ok, {this.fixable = true});
+}
+
+class AppController extends ChangeNotifier {
+  final AppSettings settings = AppSettings();
+  final FrnClient frn = FrnClient();
+  final AudioEngine audio = AudioEngine();
+  final BlePtt ble = BlePtt();
+  final AppLog log = AppLog.instance;
+
+  String version = '1.0.0';
+  String build = '';
+  bool ready = false;
+  bool demo = false;
+
+  // Live-Zustand
+  List<FrnStation> get stations => frn.stations;
+  List<String> rooms = [];
+  Map<String, RoomInfo> roomInfo = {};
+  String currentRoom = '';
+  Talker? talker;
+  Talker? lastTalker;
+  final List<HeardEntry> heard = [];
+  final Map<String, List<ChatMessage>> chat = {}; // Schlüssel: Raum bzw. „@Rufzeichen“ für privat
+  final Map<String, int> unread = {};
+  String chatTarget = ''; // '' = Raum, sonst Client-ID für private Nachricht
+  bool pttActive = false;
+  String pttSource = '';
+  DateTime? txStart;
+  bool learningKey = false;
+  String? crashReport;
+  ReleaseInfo? latest;
+  String updateStatus = '';
+  List<PermissionInfo> permissions = [];
+
+  StreamSubscription<FrnEvent>? _frnSub;
+  Timer? _roomInfoTimer;
+  Timer? _txTimeout;
+  Timer? _updateTimer;
+  Timer? _tick;
+
+  N8Look get look => N8Look(
+        presetByKey(settings.preset),
+        n8Fonts.firstWhere((f) => f.key == settings.font, orElse: () => n8Fonts.first),
+        scale: settings.uiScale,
+      );
+
+  // ------------------------------------------------------------ Start
+  Future<void> init() async {
+    await log.init();
+    await settings.load();
+    crashReport = await log.takeCrashReport();
+    try {
+      final p = await PackageInfo.fromPlatform();
+      version = p.version;
+      build = p.buildNumber;
+    } catch (_) {}
+    currentRoom = settings.server.room;
+    _frnSub = frn.events.listen(_onFrn);
+    HardwareKeyboard.instance.addHandler(_onKey);
+    ble.onPtt = (down) => down ? pttDown('ble') : pttUp('ble');
+    ble.onChanged = notifyListeners;
+    _applyAudioSettings();
+    ready = true;
+    notifyListeners();
+    unawaited(_initAudio());
+    if (settings.blePtt) unawaited(_startBle());
+    if (settings.autoConnect && settings.account.complete) unawaited(connect());
+    _scheduleUpdateCheck();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (talker != null || pttActive) notifyListeners();
+    });
+    unawaited(checkPermissions());
+    _applyWakelock();
+    log.info('N8 Client $version gestartet');
+  }
+
+  Future<void> _initAudio() async {
+    await audio.initOutput(deviceId: settings.outputDevice);
+    if (!audio.outputReady) log.warn('Audioausgabe: ${audio.outputError}');
+    await _initInput();
+    notifyListeners();
+  }
+
+  Future<void> _initInput() async {
+    if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
+      final st = await Permission.microphone.status;
+      if (!st.isGranted) {
+        final r = await Permission.microphone.request();
+        if (!r.isGranted) {
+          audio.inputError = 'Kein Zugriff auf das Mikrofon – unter Einstellungen → System → Berechtigungen freigeben';
+          log.warn(audio.inputError);
+          return;
+        }
+      }
+    }
+    await audio.initInput(deviceId: settings.inputDevice);
+    if (!audio.inputReady) log.warn('Mikrofon: ${audio.inputError}');
+  }
+
+  void _applyAudioSettings() {
+    audio.txGainDb = settings.txGainDb;
+    audio.agc = settings.agc;
+    audio.noiseGate = settings.noiseGate;
+    audio.noiseGateDb = settings.noiseGateDb;
+    audio.volume = settings.rxVolume;
+  }
+
+  void _applyWakelock() {
+    if (Platform.isAndroid || Platform.isIOS) {
+      try {
+        WakelockPlus.toggle(enable: settings.keepScreenOn && frn.online);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> saveSettings() async {
+    await settings.save();
+    _applyAudioSettings();
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------ Verbindung
+  Future<void> connect({String? room}) async {
+    if (demo) return;
+    final a = settings.account;
+    if (!a.complete) {
+      log.warn('FRN-Konto unvollständig – Rufzeichen, Name, E-Mail und Passwort unter Einstellungen → Benutzer & Zugang eintragen');
+      notifyListeners();
+      return;
+    }
+    final s = settings.server;
+    final r = (room ?? (currentRoom.isNotEmpty ? currentRoom : s.room)).trim();
+    currentRoom = r.isEmpty ? 'Test' : r;
+    frn.backupHost = '';
+    frn.backupPort = 0;
+    unawaited(frn.connect(
+      FrnLogin(
+        host: s.host.trim(),
+        port: s.port,
+        email: a.email.trim(),
+        password: a.password,
+        on: a.onField,
+        band: a.band.trim().isEmpty ? 'PC Only' : a.band.trim(),
+        description: a.description.trim(),
+        country: a.country.trim(),
+        city: a.city.trim(),
+        room: currentRoom,
+      ),
+      fallbackHost: settings.useBackup ? s.backupHost.trim() : '',
+      fallbackPort: s.backupPort,
+    ));
+    _startRoomInfo();
+    notifyListeners();
+  }
+
+  Future<void> disconnect() async {
+    if (pttActive) pttUp(pttSource, force: true);
+    await frn.disconnect();
+    _roomInfoTimer?.cancel();
+    talker = null;
+    _applyWakelock();
+    notifyListeners();
+  }
+
+  /// Raum wechseln: FRN kennt pro Verbindung genau einen Raum – also ab- und neu anmelden.
+  Future<void> switchRoom(String room) async {
+    if (room == currentRoom && frn.online) return;
+    currentRoom = room;
+    settings.server.room = room;
+    unawaited(settings.save());
+    chatTarget = '';
+    unread.remove(room);
+    if (frn.state != FrnState.offline) {
+      await frn.disconnect(silent: true);
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      await connect(room: room);
+    }
+    notifyListeners();
+  }
+
+  void _startRoomInfo() {
+    _roomInfoTimer?.cancel();
+    if (!settings.roomCountsFromDashboard) return;
+    Future<void> load() async {
+      final info = await fetchRoomInfo(settings.server.host.trim());
+      if (info.isNotEmpty) {
+        roomInfo = info;
+        notifyListeners();
+      }
+    }
+
+    unawaited(load());
+    _roomInfoTimer = Timer.periodic(const Duration(seconds: 30), (_) => load());
+  }
+
+  FrnStation? stationByIndex(int i) => (i > 0 && i <= stations.length) ? stations[i - 1] : null;
+  FrnStation? stationById(String id) {
+    for (final s in stations) {
+      if (s.id == id || (s.ip.isNotEmpty && s.ip == id)) return s;
+    }
+    return null;
+  }
+
+  bool isOwn(FrnStation s) =>
+      (frn.ownId.isNotEmpty && s.id == frn.ownId) || s.callsign.toUpperCase() == settings.account.callsign.trim().toUpperCase();
+
+  void _onFrn(FrnEvent e) {
+    switch (e) {
+      case FrnStateEvent():
+        if (e.state == FrnState.online) {
+          _applyWakelock();
+          try {
+            frn.setStatus(settings.status);
+          } catch (_) {}
+        }
+        if (e.state == FrnState.offline) _applyWakelock();
+      case FrnClientsEvent():
+        break;
+      case FrnRoomsEvent():
+        rooms = e.rooms;
+      case FrnTextEvent():
+        _onText(e);
+      case FrnListEvent():
+        break;
+      case FrnRxStartEvent():
+        final st = stationByIndex(e.index);
+        talker = Talker(st, e.index, DateTime.now());
+        heard.insert(0, HeardEntry(talker!.callsign, talker!.name, st?.city ?? '', talker!.start, Duration.zero));
+        if (heard.length > 50) heard.removeLast();
+        audio.rxStart();
+      case FrnRxAudioEvent():
+        audio.rxAudio(e.pcm);
+      case FrnRxEndEvent():
+        audio.rxStop();
+        if (talker != null && heard.isNotEmpty) heard.first.duration = DateTime.now().difference(talker!.start);
+        lastTalker = talker;
+        talker = null;
+      case FrnTxEvent():
+        if (e.state == TxState.tx && settings.grantBeep) unawaited(audio.beep(freq: 1200, ms: 70, level: .18));
+        if (e.state == TxState.idle && pttActive) {
+          // Server hat nicht freigegeben oder Verbindung weg
+          _stopTxLocal();
+        }
+      case FrnInfoEvent():
+        log.add(e.level, e.text);
+    }
+    notifyListeners();
+  }
+
+  void _onText(FrnTextEvent e) {
+    final st = stationById(e.fromId);
+    final from = st?.callsign ?? (e.fromId == 'system' || e.fromId.isEmpty ? 'Server' : e.fromId);
+    final key = e.private ? '@${st?.callsign ?? e.fromId}' : currentRoom;
+    final msg = ChatMessage(
+      time: DateTime.now(),
+      room: currentRoom,
+      fromId: e.fromId,
+      from: st == null ? from : st.label,
+      text: stripHtml(e.text),
+      kind: e.fromId == 'system' || st == null && !e.private ? ChatKind.system : (e.private ? ChatKind.private : ChatKind.public),
+    );
+    (chat[key] ??= []).add(msg);
+    if ((chat[key]!.length) > 500) chat[key]!.removeAt(0);
+    final active = e.private ? (chatTarget == e.fromId) : chatTarget.isEmpty;
+    if (!active || !_chatVisible) unread[key] = (unread[key] ?? 0) + 1;
+  }
+
+  bool _chatVisible = true;
+  set chatVisible(bool v) {
+    _chatVisible = v;
+    if (v) markRead();
+  }
+
+  String get chatKey {
+    if (chatTarget.isEmpty) return currentRoom;
+    final st = stationById(chatTarget);
+    return '@${st?.callsign ?? chatTarget}';
+  }
+
+  List<ChatMessage> get chatMessages => chat[chatKey] ?? const [];
+  int get unreadTotal => unread.values.fold(0, (a, b) => a + b);
+
+  void markRead() {
+    if (unread.remove(chatKey) != null) notifyListeners();
+  }
+
+  void openPrivate(String id) {
+    chatTarget = id;
+    markRead();
+    notifyListeners();
+  }
+
+  void sendChat(String text) {
+    final t = text.trim();
+    if (t.isEmpty) return;
+    if (!demo) frn.sendText(t, toId: chatTarget);
+    final key = chatKey;
+    (chat[key] ??= []).add(ChatMessage(
+      time: DateTime.now(),
+      room: currentRoom,
+      fromId: frn.ownId,
+      from: settings.account.callsign.trim().isEmpty ? 'Ich' : settings.account.onField,
+      text: t,
+      kind: ChatKind.own,
+      toId: chatTarget.isEmpty ? null : chatTarget,
+    ));
+    notifyListeners();
+  }
+
+  void setStatus(int s) {
+    settings.status = s;
+    unawaited(settings.save());
+    if (frn.online) frn.setStatus(s);
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------ PTT
+  void pttDown(String source) {
+    final mode = source == 'ble' ? settings.blePttMode : settings.pttMode;
+    if (mode == PttMode.toggle) {
+      if (pttActive) {
+        pttUp(source, force: true);
+      } else {
+        _startTx(source);
+      }
+      return;
+    }
+    if (!pttActive) _startTx(source);
+  }
+
+  void pttUp(String source, {bool force = false}) {
+    final mode = source == 'ble' ? settings.blePttMode : settings.pttMode;
+    if (!pttActive) return;
+    if (!force && mode == PttMode.toggle) return;
+    if (!force && pttSource != source) return;
+    _stopTx();
+  }
+
+  void _startTx(String source) {
+    if (demo) {
+      pttActive = true;
+      pttSource = source;
+      txStart = DateTime.now();
+      notifyListeners();
+      return;
+    }
+    if (!frn.online) {
+      log.warn('Senden nicht möglich: nicht mit einem FRN-Server verbunden');
+      notifyListeners();
+      return;
+    }
+    if (!audio.inputReady) {
+      log.warn('Senden nicht möglich: Mikrofon nicht bereit (${audio.inputError})');
+      notifyListeners();
+      return;
+    }
+    pttActive = true;
+    pttSource = source;
+    txStart = DateTime.now();
+    frn.txBegin();
+    audio.startCapture((Int16List pcm) => frn.txAudio(pcm));
+    _txTimeout?.cancel();
+    if (settings.txTimeoutSec > 0) {
+      _txTimeout = Timer(Duration(seconds: settings.txTimeoutSec), () {
+        log.warn('Sendezeitbegrenzung (${settings.txTimeoutSec} s) erreicht – Durchgang beendet');
+        _stopTx();
+      });
+    }
+    notifyListeners();
+  }
+
+  void _stopTx() {
+    if (!pttActive) return;
+    _stopTxLocal();
+    if (!demo) {
+      frn.txEnd();
+      if (settings.rogerBeep) unawaited(audio.beep(freq: 1600, freq2: 1100, ms: 160, level: .15));
+    }
+    notifyListeners();
+  }
+
+  void _stopTxLocal() {
+    pttActive = false;
+    pttSource = '';
+    txStart = null;
+    _txTimeout?.cancel();
+    audio.stopCapture();
+  }
+
+  // ------------------------------------------------------------ Tastatur & Medientasten
+  bool _typing() {
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    if (ctx == null) return false;
+    return ctx.findAncestorWidgetOfExactType<EditableText>() != null || ctx.widget is EditableText;
+  }
+
+  bool _onKey(KeyEvent e) {
+    if (learningKey) {
+      if (e is KeyDownEvent) {
+        settings.keyId = e.logicalKey.keyId;
+        settings.keyLabel = _keyName(e.logicalKey);
+        learningKey = false;
+        unawaited(saveSettings());
+      }
+      return true;
+    }
+    if (!settings.keyboardPtt || e.logicalKey.keyId != settings.keyId) return false;
+    if (_typing() && e.logicalKey == LogicalKeyboardKey.space) return false;
+    if (e is KeyDownEvent) {
+      pttDown('key');
+      return true;
+    }
+    if (e is KeyRepeatEvent) return true;
+    if (e is KeyUpEvent) {
+      pttUp('key');
+      return true;
+    }
+    return false;
+  }
+
+  String _keyName(LogicalKeyboardKey k) {
+    if (k == LogicalKeyboardKey.space) return 'Leertaste';
+    final l = k.keyLabel.trim();
+    final d = k.debugName ?? '';
+    return l.isNotEmpty && l.length <= 3 ? l.toUpperCase() : (d.isNotEmpty ? d : 'Taste 0x${k.keyId.toRadixString(16)}');
+  }
+
+  void startKeyLearn() {
+    learningKey = true;
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------ Bluetooth-PTT
+  Future<void> _startBle() async {
+    ble
+      ..deviceId = settings.bleDeviceId
+      ..service = settings.bleService
+      ..characteristic = settings.bleCharacteristic
+      ..pressedHex = settings.blePressedHex
+      ..releasedHex = settings.bleReleasedHex;
+    await ble.start();
+  }
+
+  Future<void> setBleEnabled(bool on) async {
+    settings.blePtt = on;
+    await saveSettings();
+    if (on) {
+      await _startBle();
+    } else {
+      await ble.stop();
+    }
+    notifyListeners();
+  }
+
+  Future<void> applyBleLearn(String id, String name, BleLearnResult r) async {
+    settings
+      ..bleDeviceId = id
+      ..bleDeviceName = name
+      ..bleService = r.service
+      ..bleCharacteristic = r.characteristic
+      ..blePressedHex = r.pressedHex
+      ..bleReleasedHex = r.releasedHex
+      ..blePtt = true;
+    await saveSettings();
+    await _startBle();
+  }
+
+  // ------------------------------------------------------------ Audio-Geräte
+  Future<void> setInputDevice(AudioDevice? d) async {
+    settings.inputDevice = d?.id ?? -1;
+    settings.inputDeviceName = d?.name ?? '';
+    await saveSettings();
+    await _initInput();
+    notifyListeners();
+  }
+
+  Future<void> setOutputDevice(AudioDevice? d) async {
+    settings.outputDevice = d?.id ?? -1;
+    settings.outputDeviceName = d?.name ?? '';
+    await saveSettings();
+    await audio.initOutput(deviceId: settings.outputDevice);
+    notifyListeners();
+  }
+
+  bool micTestRunning = false;
+  void micTest(bool on) {
+    if (on && !pttActive) {
+      micTestRunning = audio.startCapture((_) {});
+    } else if (!on && micTestRunning) {
+      audio.stopCapture();
+      micTestRunning = false;
+    }
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------ Passwort anfordern
+  Future<SysmanResult> requestFrnPassword() =>
+      requestPassword(settings.account, host: settings.sysmanHost, port: settings.sysmanPort);
+
+  // ------------------------------------------------------------ System: Berechtigungen & Updates
+  Future<void> checkPermissions() async {
+    final out = <PermissionInfo>[];
+    final mobile = Platform.isAndroid || Platform.isIOS;
+    if (mobile || Platform.isMacOS) {
+      try {
+        final m = await Permission.microphone.status;
+        out.add(PermissionInfo('mic', 'Mikrofon', m.isGranted ? 'freigegeben' : 'nicht freigegeben – zum Senden nötig', m.isGranted));
+      } catch (_) {}
+    } else {
+      out.add(PermissionInfo('mic', 'Mikrofon', audio.inputReady ? 'bereit' : (audio.inputError.isEmpty ? 'wird geprüft' : audio.inputError),
+          audio.inputReady, fixable: false));
+    }
+    if (mobile) {
+      try {
+        final b = Platform.isAndroid ? await Permission.bluetoothConnect.status : await Permission.bluetooth.status;
+        out.add(PermissionInfo('bt', 'Bluetooth', b.isGranted ? 'freigegeben' : 'nicht freigegeben – nur für BLE-PTT-Tasten nötig', b.isGranted));
+      } catch (_) {}
+      if (Platform.isAndroid) {
+        try {
+          final n = await Permission.notification.status;
+          out.add(PermissionInfo('notify', 'Benachrichtigungen', n.isGranted ? 'freigegeben' : 'nicht freigegeben – für Chat-Hinweise', n.isGranted));
+        } catch (_) {}
+      }
+    }
+    out.add(PermissionInfo('out', 'Audioausgabe', audio.outputReady ? 'bereit' : (audio.outputError.isEmpty ? 'wird geprüft' : audio.outputError),
+        audio.outputReady, fixable: false));
+    out.add(PermissionInfo('net', 'Netzwerk', 'FRN nutzt TCP zum Server (Standard-Port 10024)', true, fixable: false));
+    permissions = out;
+    notifyListeners();
+  }
+
+  /// Fehlende Berechtigungen anfordern und Audio neu starten („prüfen und korrigieren“).
+  Future<void> fixPermissions() async {
+    final mobile = Platform.isAndroid || Platform.isIOS;
+    try {
+      if (mobile || Platform.isMacOS) {
+        final r = await Permission.microphone.request();
+        if (r.isPermanentlyDenied) await openAppSettings();
+      }
+      if (mobile) {
+        if (Platform.isAndroid) {
+          await [Permission.bluetoothConnect, Permission.bluetoothScan, Permission.notification].request();
+        } else {
+          await Permission.bluetooth.request();
+        }
+      }
+    } catch (_) {}
+    await _initAudio();
+    await checkPermissions();
+    log.info('Berechtigungen geprüft und Audio neu gestartet');
+  }
+
+  void _scheduleUpdateCheck() {
+    _updateTimer?.cancel();
+    if (!settings.updateCheck) return;
+    unawaited(checkUpdate());
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month, now.day, now.hour + 1);
+    _updateTimer = Timer(next.difference(now), _scheduleUpdateCheck);
+  }
+
+  Future<void> checkUpdate({bool manual = false}) async {
+    updateStatus = 'prüfe …';
+    notifyListeners();
+    try {
+      final r = await fetchLatestRelease();
+      latest = r;
+      settings.lastUpdateCheck = DateTime.now().toIso8601String();
+      if (r == null) {
+        updateStatus = 'Noch keine Veröffentlichung gefunden';
+      } else if (compareVersions(r.version, version) > 0) {
+        updateStatus = 'Version ${r.version} verfügbar';
+        if (!manual) log.info('Update verfügbar: N8 Client ${r.version}');
+      } else {
+        updateStatus = 'Aktuell (Version $version)';
+      }
+    } catch (e) {
+      updateStatus = 'Prüfung fehlgeschlagen ($e)';
+    }
+    notifyListeners();
+  }
+
+  bool get updateAvailable => latest != null && compareVersions(latest!.version, version) > 0;
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    _frnSub?.cancel();
+    _roomInfoTimer?.cancel();
+    _txTimeout?.cancel();
+    _updateTimer?.cancel();
+    _tick?.cancel();
+    unawaited(frn.dispose());
+    unawaited(audio.dispose());
+    unawaited(ble.stop());
+    super.dispose();
+  }
+
+  // ------------------------------------------------------------ Demo (Screenshots & Vorführung ohne Server)
+  void loadDemo() {
+    demo = true;
+    settings.account
+      ..callsign = 'DO1ADN'
+      ..opName = 'Daniel'
+      ..email = 'daniel@example.org'
+      ..city = 'Minden - JO42'
+      ..country = 'Germany';
+    currentRoom = 'Nachtschicht';
+    rooms = ['Nachtschicht', 'Test', 'Plauderecke', 'Technik', 'Notfunk-Übung'];
+    roomInfo = {
+      'Nachtschicht': const RoomInfo('Nachtschicht', 7, []),
+      'Test': const RoomInfo('Test', 1, []),
+      'Plauderecke': const RoomInfo('Plauderecke', 4, []),
+      'Technik': const RoomInfo('Technik', 2, []),
+      'Notfunk-Übung': const RoomInfo('Notfunk-Übung', 0, []),
+    };
+    frn
+      ..state = FrnState.online
+      ..stateDetail = 'Nachtschicht · ADMIN'
+      ..access = 'ADMIN'
+      ..serverVersion = '4.15.0'
+      ..connectedHost = 'frn.auf-der-nachtschicht.de'
+      ..connectedPort = 10024
+      ..ownId = 'c1'
+      ..netInfo = 'Willkommen auf der NachtSchicht – Runde jeden Abend ab 21 Uhr.';
+    String line(String on, String ct, String bc, String cl, {String s = '0', String m = '0', required String id}) =>
+        '<S>$s</S><M>$m</M><NN>Germany</NN><CT>$ct</CT><BC>$bc</BC><CL>$cl</CL><ON>$on</ON><ID>$id</ID><DS>N8</DS><IP>$id</IP>';
+    frn.stations = [
+      FrnStation.parse(1, line('DO1ADN, Daniel', 'Minden - JO42', 'PC Only', '2', id: 'c1')),
+      FrnStation.parse(2, line('DB0NS, Relais Nachtschicht', 'Porta Westfalica - JO42', '439.4125FM CTC67.0', '1', id: 'c2')),
+      FrnStation.parse(3, line('DL2XYZ, Anke', 'Bielefeld - Mitte', 'PC Only', '2', id: 'c3')),
+      FrnStation.parse(4, line('DG9ABC, Jürgen', 'Herford - Elverdissen', '446.00625FM CTC88.5', '1', id: 'c4')),
+      FrnStation.parse(5, line('13DE123, Mike', 'Hannover - Linden', 'PC Only', '2', s: '2', id: 'c5')),
+      FrnStation.parse(6, line('DM5QRP, Sabine', 'Lübbecke - Nord', 'PC Only', '2', s: '1', id: 'c6')),
+      FrnStation.parse(7, line('DK7LNK, Crosslink DMR', 'Minden - Server', 'Crosslink', '0', m: '1', id: 'c7')),
+    ];
+    final now = DateTime.now();
+    talker = Talker(frn.stations[2], 3, now.subtract(const Duration(seconds: 14)));
+    heard
+      ..clear()
+      ..addAll([
+        HeardEntry('DL2XYZ', 'Anke', 'Bielefeld - Mitte', now.subtract(const Duration(seconds: 14)), Duration.zero),
+        HeardEntry('DG9ABC', 'Jürgen', 'Herford - Elverdissen', now.subtract(const Duration(minutes: 1)), const Duration(seconds: 38)),
+        HeardEntry('DO1ADN', 'Daniel', 'Minden - JO42', now.subtract(const Duration(minutes: 2)), const Duration(seconds: 22)),
+        HeardEntry('DB0NS', 'Relais Nachtschicht', 'Porta Westfalica', now.subtract(const Duration(minutes: 6)), const Duration(seconds: 9)),
+        HeardEntry('13DE123', 'Mike', 'Hannover - Linden', now.subtract(const Duration(minutes: 11)), const Duration(seconds: 51)),
+      ]);
+    ChatMessage m(String from, String id, String t, int minAgo, ChatKind k) => ChatMessage(
+        time: now.subtract(Duration(minutes: minAgo)), room: 'Nachtschicht', fromId: id, from: from, text: t, kind: k);
+    chat['Nachtschicht'] = [
+      m('Server', 'system', 'Willkommen auf der NachtSchicht – Runde jeden Abend ab 21 Uhr.', 25, ChatKind.system),
+      m('DG9ABC · Jürgen', 'c4', 'n\'Abend in die Runde! Wer ist heute alles dabei?', 12, ChatKind.public),
+      m('DO1ADN, Daniel', 'c1', 'Moin Jürgen, ich höre dich 5/9 hier in Minden 👍', 11, ChatKind.own),
+      m('DL2XYZ · Anke', 'c3', 'Bin auch da – komme gleich über das Relais rein.', 9, ChatKind.public),
+      m('13DE123 · Mike', 'c5', 'Bin kurz abwesend, bis gleich.', 4, ChatKind.public),
+      m('DG9ABC · Jürgen', 'c4', 'Der neue N8 Client läuft bei mir jetzt auch auf dem Handy mit BT-Taste 😀', 1, ChatKind.public),
+    ];
+    chat['@DL2XYZ'] = [m('DL2XYZ · Anke', 'c3', 'Kannst du mir nachher die Relais-Daten schicken?', 3, ChatKind.private)];
+    unread['@DL2XYZ'] = 1;
+    frn.lists['admins'] = [FrnListEntry(parseTags('<ON>DO1ADN, Daniel</ON><EA>daniel@example.org</EA><IP>c1</IP>'), '')];
+    frn.lists['mutes'] = [FrnListEntry(parseTags('<ON>DK7LNK, Crosslink DMR</ON><CT>Minden - Server</CT><IP>c7</IP>'), '')];
+    frn.lists['blocks'] = [FrnListEntry(parseTags('<ON>XX0SPAM, Unbekannt</ON><EA>spam@example.com</EA><IP>b1</IP>'), '')];
+    frn.lists['access'] = [];
+    latest = null;
+    updateStatus = 'Aktuell (Version $version)';
+    permissions = const [
+      PermissionInfo('mic', 'Mikrofon', 'freigegeben', true),
+      PermissionInfo('bt', 'Bluetooth', 'freigegeben', true),
+      PermissionInfo('notify', 'Benachrichtigungen', 'nicht freigegeben – für Chat-Hinweise', false),
+      PermissionInfo('out', 'Audioausgabe', 'bereit', true, fixable: false),
+      PermissionInfo('net', 'Netzwerk', 'FRN nutzt TCP zum Server (Standard-Port 10024)', true, fixable: false),
+    ];
+    ready = true;
+    notifyListeners();
+  }
+}
