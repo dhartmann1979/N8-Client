@@ -114,6 +114,10 @@ class AppSettings {
   bool keepScreenOn = true;
   bool chatNotify = true;
   bool backgroundMode = true;
+  bool reduceEffects = false; // Glas-Unschärfe aus (schwache Geräte, PoC)
+  bool btAudioRoute = false; // Mikrofon/Ton über Bluetooth-Headset (Freisprechprofil)
+  String pocDown = ''; // zusätzliche PTT-Broadcasts (Android, PoC), durch Komma getrennt
+  String pocUp = '';
 
   // System
   bool updateCheck = true;
@@ -215,6 +219,10 @@ class AppSettings {
         'keepScreenOn': keepScreenOn,
         'chatNotify': chatNotify,
         'backgroundMode': backgroundMode,
+        'reduceEffects': reduceEffects,
+        'btAudioRoute': btAudioRoute,
+        'pocDown': pocDown,
+        'pocUp': pocUp,
         'updateCheck': updateCheck,
         'lastUpdateCheck': lastUpdateCheck,
       };
@@ -272,6 +280,10 @@ class AppSettings {
     keepScreenOn = v('keepScreenOn', true);
     chatNotify = v('chatNotify', true);
     backgroundMode = v('backgroundMode', true);
+    reduceEffects = v('reduceEffects', false);
+    btAudioRoute = v('btAudioRoute', false);
+    pocDown = v('pocDown', '');
+    pocUp = v('pocUp', '');
     updateCheck = v('updateCheck', true);
     lastUpdateCheck = v('lastUpdateCheck', '');
   }

@@ -2,13 +2,16 @@
 // Immer die ganze Fensterbreite, symmetrische gleich hohe Blöcke.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../audio/bt_audio.dart';
 import '../../core/app_controller.dart';
 import '../../frn/frn_client.dart';
 import '../../theme/n8_theme.dart';
 import '../widgets/n8_widgets.dart';
+import '../widgets/radio_panel.dart';
 import 'admin_page.dart';
 import 'live_panels.dart';
 import 'settings_page.dart';
@@ -31,7 +34,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    onOpenChat = () => setState(() => tab = MediaQuery.sizeOf(context).width >= 1000 ? 'funk' : 'chat');
+    onOpenChat = () => setState(() => tab = MediaQuery.sizeOf(context).width >= 760 ? 'funk' : 'chat');
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeCrash());
   }
 
@@ -57,19 +60,23 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
     final size = MediaQuery.sizeOf(context);
-    final wide = size.width >= 1000;
-    final compact = size.width < 700;
+    final wide = size.width >= 1180 && size.height >= 600;
+    // Tablet / kleines Notebook: Funkgerät + Chat nebeneinander, Stationen als eigener Reiter
+    final medium = !wide && size.width >= 760 && size.height >= 600;
+    final compact = size.width < 700 || size.height < 600;
+    // PoC-Funkgeräte und kleine Displays (z. B. 240×320, 320×480, 480×640, Querformat mit wenig Höhe)
+    final tiny = size.width < 380 || size.height < 560;
     final admin = app.frn.isAdmin;
     final items = <N8MenuItem>[
       const N8MenuItem('funk', 'Funk', Icons.podcasts_rounded),
-      if (!wide) N8MenuItem('chat', 'Chat', Icons.forum_outlined, badge: app.unreadTotal),
+      if (!wide && !medium) N8MenuItem('chat', 'Chat', Icons.forum_outlined, badge: app.unreadTotal),
       if (!wide) N8MenuItem('stations', 'Stationen', Icons.people_alt_outlined, badge: 0),
       if (admin) const N8MenuItem('admin', 'Verwalten', Icons.admin_panel_settings_outlined, admin: true),
       const N8MenuItem('settings', 'Einstellungen', Icons.settings_outlined),
     ];
     // Gewählten Reiter behalten; nur anzeigen, was es in dieser Breite gibt (Chat/Stationen stecken breit in „Funk“).
     final tab = items.any((i) => i.key == this.tab) ? this.tab : 'funk';
-    app.chatVisible = wide ? tab == 'funk' : tab == 'chat';
+    app.chatVisible = wide || medium ? tab == 'funk' : tab == 'chat';
 
     final frn = app.frn;
     final online = frn.online || app.demo;
@@ -87,7 +94,10 @@ class _HomeShellState extends State<HomeShell> {
       if (online && frn.access.isNotEmpty) StripItem(frn.isAdmin ? N8Tone.info : N8Tone.plain, 'Zugang', value: frn.access, long: true),
       if (online && frn.connectedHost.isNotEmpty) StripItem(N8Tone.plain, 'Server', value: frn.connectedHost, long: true),
       StripItem(app.audio.inputReady || app.demo ? N8Tone.ok : N8Tone.bad, 'Mikrofon', long: true),
-      if (app.settings.blePtt) StripItem(app.ble.connected ? N8Tone.ok : N8Tone.warn, 'BT-Taste', value: app.ble.status, long: true),
+      if (app.settings.blePtt)
+        StripItem(app.ble.connected ? N8Tone.ok : N8Tone.warn, 'BT-Taste',
+            value: app.ble.connected && app.ble.battery >= 0 ? '${app.ble.battery} %' : app.ble.status, long: true),
+      if (app.btAudio.active) StripItem(N8Tone.info, 'BT-Audio', value: app.btAudio.summary, long: true),
       if (app.pttActive) const StripItem(N8Tone.bad, 'Sendet'),
     ];
     final stripRight = <StripItem>[
@@ -96,7 +106,9 @@ class _HomeShellState extends State<HomeShell> {
       StripItem(N8Tone.plain, 'v${app.version}', long: true),
     ];
 
-    final brand = Row(mainAxisSize: MainAxisSize.min, children: [
+    final brand = tiny
+        ? const N8Logo(size: 28)
+        : Row(mainAxisSize: MainAxisSize.min, children: [
       N8Logo(size: compact ? 40 : 52),
       SizedBox(width: compact ? 10 : 14),
       Flexible(
@@ -147,11 +159,11 @@ class _HomeShellState extends State<HomeShell> {
           Glass(child: StationsPanel(app, scroll: false)),
         ]);
       default:
-        body = wide ? _funkWide(size) : _funkNarrow(size);
+        body = tiny ? _funkTiny(size) : (wide ? _funkWide(size) : (medium ? _funkMedium(size) : _funkNarrow(size)));
     }
 
-    final pad = compact ? 8.0 : 16.0;
-    return Scaffold(
+    final pad = tiny ? 4.0 : (compact ? 8.0 : 16.0);
+    final scaffold = Scaffold(
       backgroundColor: Colors.transparent,
       body: N8Background(
         child: SafeArea(
@@ -160,8 +172,9 @@ class _HomeShellState extends State<HomeShell> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               N8TopBar(
                 compact: compact,
+                tiny: tiny,
                 brand: brand,
-                menu: N8Menu(items: items, active: tab, compact: compact, onSelect: (k) => setState(() => this.tab = k)),
+                menu: N8Menu(items: items, active: tab, compact: compact, tiny: tiny, onSelect: (k) => setState(() => this.tab = k)),
                 actions: actions,
                 strip: strip,
                 stripRight: stripRight,
@@ -174,12 +187,25 @@ class _HomeShellState extends State<HomeShell> {
                 const SizedBox(height: 12),
                 _banner(l, frn.stateDetail, 'Konto prüfen', () => setState(() => this.tab = 'settings'), warn: true),
               ],
-              SizedBox(height: compact ? 10 : 16),
+              SizedBox(height: tiny ? 6 : (compact ? 10 : 16)),
               Expanded(child: body),
             ]),
           ),
         ),
       ),
+    );
+    // Android „Zurück“: erst zum Funk-Reiter, dann App in den Hintergrund – sie bleibt verbunden
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (this.tab != 'funk') {
+          setState(() => this.tab = 'funk');
+        } else {
+          moveAppToBack();
+        }
+      },
+      child: scaffold,
     );
   }
 
@@ -225,15 +251,16 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  /// Breite Ansicht: drei gleich hohe Spalten – Räume & Stationen | Aktiv, PTT, zuletzt gehört | Chat.
+  /// Breite Ansicht: drei gleich hohe Spalten – Räume & Stationen | Funkgerät, PTT, Geräte & zuletzt gehört | Chat.
   Widget _funkWide(Size size) {
-    final pttSize = size.height < 760 ? 120.0 : 150.0;
+    final pttSize = size.height < 860 ? 112.0 : 138.0;
+    final centerFlex = size.width >= 1500 ? 8 : (size.width >= 1280 ? 7 : 6);
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
-        flex: 4,
+        flex: 3,
         child: Glass(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            ConstrainedBox(constraints: BoxConstraints(maxHeight: size.height * .32), child: SingleChildScrollView(child: RoomsPanel(app))),
+            ConstrainedBox(constraints: BoxConstraints(maxHeight: size.height * .30), child: SingleChildScrollView(child: RoomsPanel(app))),
             const SizedBox(height: 10),
             Expanded(child: StationsPanel(app)),
           ]),
@@ -241,29 +268,78 @@ class _HomeShellState extends State<HomeShell> {
       ),
       const SizedBox(width: 16),
       Expanded(
-        flex: 5,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          TalkerCard(app),
-          const SizedBox(height: 16),
-          PttCard(app, size: pttSize),
-          const SizedBox(height: 16),
-          Expanded(child: Glass(child: SingleChildScrollView(child: HeardPanel(app, max: 12)))),
-        ]),
+        flex: centerFlex,
+        child: LayoutBuilder(builder: (_, c) {
+          final full = c.maxWidth >= 700;
+          final bottom = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(width: pttSize + 90, child: PttCard(app, size: pttSize)),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Glass(
+                child: SingleChildScrollView(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    if (DevicesCard.hasContent(app)) ...[DevicesCard(app), const SizedBox(height: 10)],
+                    HeardPanel(app, max: 8),
+                  ]),
+                ),
+              ),
+            ),
+          ]);
+          return CustomScrollView(slivers: [
+            SliverToBoxAdapter(child: RadioPanel(app, size: full ? RadioSize.full : RadioSize.medium)),
+            const SliverToBoxAdapter(child: SizedBox(height: 16)),
+            SliverFillRemaining(hasScrollBody: false, child: ConstrainedBox(constraints: BoxConstraints(minHeight: pttSize + 90), child: bottom)),
+          ]);
+        }),
       ),
       const SizedBox(width: 16),
+      Expanded(flex: 4, child: Glass(child: ChatPanel(app))),
+    ]);
+  }
+
+  /// Mittlere Breite (Tablet): Funkgerät mit PTT links, Chat rechts – gleich hoch.
+  Widget _funkMedium(Size size) {
+    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(flex: 6, child: _funkNarrow(size)),
+      const SizedBox(width: 14),
       Expanded(flex: 5, child: Glass(child: ChatPanel(app))),
     ]);
   }
 
-  /// Schmale Ansicht (Handy): Aktiv oben, große PTT-Taste, zuletzt gehört.
+  /// Schmale Ansicht (Handy): Funkgerät und Geräte zum Blättern, große PTT-Taste immer unten.
   Widget _funkNarrow(Size size) {
-    final ptt = (size.width * .42).clamp(120.0, 190.0);
+    final ptt = (size.shortestSide * .36).clamp(104.0, 170.0);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      TalkerCard(app),
-      const SizedBox(height: 12),
-      Expanded(child: Glass(child: SingleChildScrollView(child: HeardPanel(app, max: 10)))),
-      const SizedBox(height: 12),
-      PttCard(app, size: ptt),
+      Expanded(
+        child: ListView(padding: EdgeInsets.zero, children: [
+          RadioPanel(app, size: RadioSize.medium),
+          if (DevicesCard.hasContent(app)) ...[const SizedBox(height: 12), Glass(child: DevicesCard(app))],
+          const SizedBox(height: 12),
+          Glass(child: HeardPanel(app, max: 10)),
+        ]),
+      ),
+      const SizedBox(height: 10),
+      PttCard(app, size: ptt, compact: true),
+    ]);
+  }
+
+  /// PoC-Funkgeräte und sehr kleine Displays: nur Display und PTT – im Querformat nebeneinander.
+  Widget _funkTiny(Size size) {
+    final landscape = size.width > size.height;
+    if (landscape) {
+      final ptt = (size.height * .42).clamp(72.0, 150.0);
+      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: SingleChildScrollView(child: RadioPanel(app, size: RadioSize.mini))),
+        const SizedBox(width: 6),
+        Center(child: PttButton(app, size: ptt)),
+        const SizedBox(width: 4),
+      ]);
+    }
+    final ptt = (size.width * .46).clamp(80.0, 160.0);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      RadioPanel(app, size: RadioSize.mini),
+      const SizedBox(height: 6),
+      Expanded(child: LayoutBuilder(builder: (_, c) => Center(child: PttButton(app, size: math.min(ptt, c.maxHeight - 8).clamp(60.0, 200.0))))),
     ]);
   }
 }

@@ -5,9 +5,10 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_recorder/flutter_recorder.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
+
+import 'level.dart';
 
 class AudioDevice {
   final int id;
@@ -37,9 +38,16 @@ class AudioEngine {
   double noiseGateDb = -50;
   double _agcGain = 1.0;
 
-  /// Pegel in dBFS (für die Anzeigen).
-  final ValueNotifier<double> micLevel = ValueNotifier(-90);
-  final ValueNotifier<double> rxLevel = ValueNotifier(-90);
+  /// Pegel (20-ms-Takt) für die Anzeigen.
+  final LevelSource mic = LevelSource();
+  final LevelSource rx = LevelSource();
+
+  /// Vorlauf der Wiedergabe: so lange liegt ein Paket im Puffer, bevor es hörbar ist.
+  static const Duration playDelay = Duration(milliseconds: 250);
+
+  /// Für Statistik: Spitzenwert des letzten Mikrofon-Blocks und Anteil übersteuerter Samples.
+  double lastMicPeakDb = -90;
+  int micSamples = 0, micClipped = 0;
 
   // ------------------------------------------------------------ Geräte
   List<AudioDevice> inputDevices() {
@@ -100,6 +108,7 @@ class AudioEngine {
   void rxStart() {
     if (!outputReady) return;
     rxStop();
+    rx.reset();
     try {
       final src = SoLoud.instance.setBufferStream(
         sampleRate: rate,
@@ -117,7 +126,7 @@ class AudioEngine {
   }
 
   void rxAudio(Int16List pcm) {
-    rxLevel.value = levelDb(pcm);
+    rx.pushDelayed(pcm, outputReady ? playDelay : Duration.zero);
     final s = _rxStream;
     if (s == null) return;
     try {
@@ -129,7 +138,6 @@ class AudioEngine {
     final s = _rxStream;
     _rxStream = null;
     _rxHandle = null;
-    rxLevel.value = -90;
     if (s == null) return;
     try {
       SoLoud.instance.setDataIsEnded(s);
@@ -212,7 +220,7 @@ class AudioEngine {
     _onMic = null;
     if (!_capturing) return;
     _capturing = false;
-    micLevel.value = -90;
+    mic.reset();
     try {
       Recorder.instance.stopStreamingData();
       Recorder.instance.stop();
@@ -225,7 +233,12 @@ class AudioEngine {
     final bytes = Uint8List.fromList(raw);
     final pcm = Int16List.view(bytes.buffer, 0, bytes.length ~/ 2);
     _process(pcm);
-    micLevel.value = levelDb(pcm);
+    mic.pushLive(pcm);
+    lastMicPeakDb = peakDb(pcm);
+    micSamples += pcm.length;
+    for (final x in pcm) {
+      if (x >= 32000 || x <= -32000) micClipped++;
+    }
     _onMic?.call(pcm);
   }
 

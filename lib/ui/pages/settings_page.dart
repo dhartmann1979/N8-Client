@@ -3,6 +3,7 @@
 // das FRN-Konto unter „Benutzer & Zugang“.
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,8 @@ import '../../core/updater.dart';
 import '../../ptt/ble_ptt.dart';
 import '../../theme/n8_theme.dart';
 import '../widgets/n8_widgets.dart';
+import 'live_panels.dart';
+import '../../audio/bt_audio.dart';
 
 const List<TreeGroup> settingsTree = [
   TreeGroup('user', 'Benutzer & Zugang', Icons.badge_outlined, [
@@ -263,6 +266,34 @@ class _SettingsPageState extends State<SettingsPage> {
               'Bluetooth-Tasten, Headsets und Fernauslöser, die sich als Tastatur oder Medientaste melden (z. B. Lautstärke, '
               'Play/Pause, Headset-Taste), werden genauso angelernt: „Anlernen“ wählen und die Taste am Gerät drücken. '
               'Unter Android und iOS kommen Tastendrücke nur an, solange der N8 Client im Vordergrund ist.'),
+          if (Platform.isAndroid || app.demo) ...[
+            const SizedBox(height: 20),
+            Text('POC-FUNKGERÄTE (ANDROID)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim)),
+            const SizedBox(height: 8),
+            _note(l,
+                'PoC-Geräte (z. B. Inrico, Sonim, Runbo, Hytera, Caltta, Zello-kompatible) melden die seitliche PTT-Taste oft als '
+                'Systemnachricht statt als Tastendruck. Der N8 Client hört auf die bekannten Nachrichten – auch im Hintergrund. '
+                'Meldet dein Gerät andere Namen, trage sie hier ein (mehrere durch Komma trennen).'),
+            const SizedBox(height: 12),
+            LayoutBuilder(builder: (_, c) {
+              final w = c.maxWidth >= 640 ? (c.maxWidth - 16) / 2 : c.maxWidth;
+              return Wrap(spacing: 16, runSpacing: 12, children: [
+                SizedBox(width: w, child: N8Field(label: 'Zusätzliche Nachricht „gedrückt“', hint: 'z. B. com.hersteller.ptt.down', mono: true,
+                    value: s.pocDown, onChanged: (v) { s.pocDown = v; _save(); })),
+                SizedBox(width: w, child: N8Field(label: 'Zusätzliche Nachricht „losgelassen“', hint: 'z. B. com.hersteller.ptt.up', mono: true,
+                    value: s.pocUp, onChanged: (v) { s.pocUp = v; _save(); })),
+              ]);
+            }),
+            const SizedBox(height: 10),
+            Row(children: [
+              N8Button('Übernehmen', icon: Icons.check, onPressed: app.applyPocActions),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(app.lastPocAction.isEmpty ? 'Noch keine PoC-Taste empfangen.' : 'Zuletzt empfangen: ${app.lastPocAction}',
+                    overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: l.textDim, fontFamily: n8Mono)),
+              ),
+            ]),
+          ],
         ]);
       case 'ble':
         return _BleSettings(app);
@@ -281,6 +312,8 @@ class _SettingsPageState extends State<SettingsPage> {
             onChangeEnd: (_) => _save(),
           ),
           const SizedBox(height: 8),
+          N8Switch(label: 'Effekte reduzieren', help: 'Glas-Unschärfe aus – schneller auf schwachen Geräten und PoC-Funkgeräten (bei sehr kleinen Displays automatisch).',
+              value: s.reduceEffects, onChanged: (v) => setState(() { s.reduceEffects = v; _save(); })),
           N8Switch(label: 'Bildschirm anlassen, solange verbunden', help: 'Nur Android/iOS.',
               value: s.keepScreenOn, onChanged: (v) => setState(() { s.keepScreenOn = v; _save(); })),
           N8Switch(label: 'Hinweis bei neuen Chat-Nachrichten', value: s.chatNotify,
@@ -516,18 +549,17 @@ class _AudioOutState extends State<_AudioOut> {
         onChangeEnd: (_) => unawaited(widget.app.saveSettings()),
       ),
       const SizedBox(height: 6),
-      ValueListenableBuilder<double>(
-        valueListenable: a.rxLevel,
-        builder: (_, v, _) => Row(children: [
-          SizedBox(width: 90, child: Text('Pegel Empfang', style: TextStyle(fontSize: 12, color: l.textDim))),
-          Expanded(child: LevelMeter(v)),
-        ]),
-      ),
+      Row(children: [
+        SizedBox(width: 90, child: Text('Pegel Empfang', style: TextStyle(fontSize: 12, color: l.textDim))),
+        Expanded(child: LevelMeter(read: a.rx.current, showDb: true)),
+      ]),
       const SizedBox(height: 12),
       N8Switch(label: 'Freigabeton', help: 'Kurzer Ton, sobald der Server die Sendefreigabe erteilt.', value: s.grantBeep,
           onChanged: (v) => setState(() { s.grantBeep = v; unawaited(widget.app.saveSettings()); })),
       N8Switch(label: 'Roger-Piep (nur lokal)', help: 'Ton beim Loslassen der Sendetaste.', value: s.rogerBeep,
           onChanged: (v) => setState(() { s.rogerBeep = v; unawaited(widget.app.saveSettings()); })),
+      const SizedBox(height: 14),
+      _BtAudioBlock(widget.app),
       const SizedBox(height: 12),
       Row(children: [
         N8Button('Testton', icon: Icons.music_note_outlined, onPressed: () => a.beep(freq: 880, ms: 400, level: .3)),
@@ -618,15 +650,7 @@ class _AudioInState extends State<_AudioIn> {
                 onPressed: () => setState(() => widget.app.micTest(!widget.app.micTestRunning))),
           ]),
           const SizedBox(height: 10),
-          ValueListenableBuilder<double>(
-            valueListenable: a.micLevel,
-            builder: (_, v, _) => Row(children: [
-              Expanded(child: LevelMeter(v, height: 10)),
-              const SizedBox(width: 10),
-              SizedBox(width: 70, child: Text(v <= -89 ? '– dBFS' : '${v.toStringAsFixed(0)} dBFS', textAlign: TextAlign.right,
-                  style: TextStyle(fontFamily: n8Mono, fontSize: 12, color: l.accent))),
-            ]),
-          ),
+          LevelMeter(read: a.mic.current, height: 14, segments: 40, showDb: true),
           const SizedBox(height: 6),
           Text('Gut: Sprache zwischen −24 und −12 dBFS, nicht dauerhaft im roten Bereich.', style: TextStyle(fontSize: 11.5, color: l.textDim)),
         ]),
@@ -683,6 +707,19 @@ class _BleSettingsState extends State<_BleSettings> {
         value: s.blePttMode,
         onChanged: (v) => setState(() { s.blePttMode = v; unawaited(app.saveSettings()); }),
       ),
+      if (s.bleDeviceId.isNotEmpty || app.demo) ...[
+        const SizedBox(height: 14),
+        Glass(blur: false, radius: 16, padding: const EdgeInsets.all(12), child: DevicesCard(app)),
+        if (app.ble.connected)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              N8Button('Akku lesen', small: true, icon: Icons.battery_std_outlined, onPressed: () => app.ble.readBattery()),
+              if (app.ble.model.isNotEmpty) N8Chip('Modell ${app.ble.model}', small: true),
+              if (app.ble.connectedSince != null) N8Chip('verbunden seit ${hhmm(app.ble.connectedSince!)}', small: true),
+            ]),
+          ),
+      ],
       if (s.bleDeviceId.isNotEmpty) ...[
         const SizedBox(height: 10),
         Text('Angelernt: Dienst ${s.bleService} · Merkmal ${s.bleCharacteristic} · gedrückt ${s.blePressedHex} · los ${s.bleReleasedHex}',
@@ -716,9 +753,10 @@ class _BleSettingsState extends State<_BleSettings> {
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Row(children: [
-            Icon(Icons.bluetooth, size: 18, color: l.textDim),
+            Icon(d.paired ? Icons.bluetooth_connected : Icons.bluetooth, size: 18, color: d.paired ? l.accent : l.textDim),
             const SizedBox(width: 8),
             Expanded(child: Text(d.name, overflow: TextOverflow.ellipsis, style: TextStyle(color: l.text, fontWeight: FontWeight.w600))),
+            if (d.paired) const Padding(padding: EdgeInsets.only(right: 8), child: N8Chip('gekoppelt', small: true, tone: N8Tone.info)),
             Text('${d.rssi} dBm', style: TextStyle(fontFamily: n8Mono, fontSize: 11.5, color: l.textDim)),
             const SizedBox(width: 10),
             N8Button(learning == d.id ? 'lerne …' : 'Anlernen', small: true, icon: Icons.fiber_manual_record,
@@ -945,5 +983,62 @@ class _About extends StatelessWidget {
         N8Button('Lizenzen', icon: Icons.gavel_outlined, onPressed: () => showLicensePage(context: context, applicationName: 'N8 Client', applicationVersion: app.version)),
       ]),
     ]);
+  }
+}
+
+
+/// Bluetooth-Audio: verbundene Headsets/Lautsprecher mit Akku, aktuelle Route, Mikrofon über das Headset.
+class _BtAudioBlock extends StatelessWidget {
+  final AppController app;
+  const _BtAudioBlock(this.app);
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final bt = app.btAudio;
+    final mobile = Platform.isAndroid || Platform.isIOS;
+    return Glass(
+      blur: false,
+      radius: 16,
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.headset_mic_outlined, size: 18, color: l.accent),
+          const SizedBox(width: 8),
+          Expanded(child: Text('Bluetooth-Audio', style: TextStyle(fontWeight: FontWeight.w700, color: l.text))),
+          if (nativeBridge) N8Button('Aktualisieren', small: true, icon: Icons.refresh, onPressed: bt.refresh),
+        ]),
+        const SizedBox(height: 8),
+        if (bt.devices.isEmpty && !app.demo)
+          Text(mobile ? 'Kein Bluetooth-Audiogerät verbunden.' : 'Bluetooth-Headsets erscheinen oben in der Geräteliste, sobald sie verbunden sind.',
+              style: TextStyle(fontSize: 12.5, color: l.textDim)),
+        for (final (name, bat) in app.demo ? const [('Jabra Talk 65', 64), ('AirPods Pro', -1)] : [for (final d in bt.devices) (d.name, d.battery)])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(children: [
+              Icon(Icons.bluetooth_audio, size: 18, color: l.textDim),
+              const SizedBox(width: 8),
+              Expanded(child: Text(name, overflow: TextOverflow.ellipsis, style: TextStyle(color: l.text, fontWeight: FontWeight.w600))),
+              if (bat >= 0)
+                BatteryGauge(bat, color: bat <= 15 ? N8Colors.red : (bat <= 35 ? N8Colors.amber : N8Colors.green))
+              else
+                Text('Akku –', style: TextStyle(fontSize: 12, color: l.textDim)),
+            ]),
+          ),
+        if (bt.outputs.isNotEmpty || bt.inputs.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text('Ausgabe: ${bt.outputs.map((o) => o.label).join(', ')}', style: TextStyle(fontSize: 12, color: l.textDim)),
+          Text('Eingabe: ${bt.inputs.map((o) => o.label).join(', ')}', style: TextStyle(fontSize: 12, color: l.textDim)),
+        ],
+        if (mobile || app.demo) ...[
+          const SizedBox(height: 8),
+          N8Switch(
+            label: 'Mikrofon und Ton über das Bluetooth-Headset',
+            help: 'Nutzt das Freisprechprofil des Headsets (auch für das Mikrofon). Aus: Ton per A2DP, Mikrofon am Gerät.',
+            value: app.settings.btAudioRoute,
+            onChanged: app.setBtAudioRoute,
+          ),
+        ],
+      ]),
+    );
   }
 }

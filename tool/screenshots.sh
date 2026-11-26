@@ -39,4 +39,11 @@ shot handy-senden         412 892 N8_DEMO_TX=1
 shot handy-chat           412 892 N8_TAB=chat
 shot handy-stationen      412 892 N8_TAB=stations
 shot handy-einstellungen  412 892 N8_TAB=settings N8_SETTINGS=account
+shot poc-240x320          240 320
+shot poc-320x480          320 480
+shot poc-quer-480x320     480 320
+shot poc-senden-320x480   320 480 N8_DEMO_TX=1
+shot handy-quer           892 412
+shot tablet               1024 768
+shot desktop-gross        1920 1080
 rm -rf "$HOME_DIR"

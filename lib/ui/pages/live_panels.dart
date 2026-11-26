@@ -24,101 +24,6 @@ String ago(DateTime t) {
 
 String hhmm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-/// Karte „Aktiv“ – wer spricht gerade (.slot / .slot.active.network / .slot.active.rf).
-class TalkerCard extends StatelessWidget {
-  final AppController app;
-  final bool expand;
-  const TalkerCard(this.app, {super.key, this.expand = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final l = N8Scope.of(context);
-    final tx = app.pttActive;
-    final t = app.talker;
-    final waiting = tx && app.frn.tx == TxState.waiting && !app.demo;
-    Gradient? g;
-    Color? border;
-    List<BoxShadow>? glow;
-    if (tx) {
-      g = LinearGradient(colors: [N8Colors.red.withValues(alpha: .30), N8Colors.orange.withValues(alpha: .12)]);
-      border = const Color(0xFFFF6961).withValues(alpha: .6);
-      glow = [BoxShadow(color: N8Colors.red.withValues(alpha: .25), blurRadius: 40, offset: const Offset(0, 10))];
-    } else if (t != null) {
-      g = LinearGradient(colors: [N8Colors.green.withValues(alpha: .28), N8Colors.blue.withValues(alpha: .10)]);
-      border = N8Colors.green.withValues(alpha: .55);
-      glow = [BoxShadow(color: N8Colors.green.withValues(alpha: .22), blurRadius: 40, offset: const Offset(0, 10))];
-    }
-    Widget body;
-    if (tx) {
-      final dur = app.txStart == null ? Duration.zero : DateTime.now().difference(app.txStart!);
-      final a = app.settings.account;
-      body = Row(children: [
-        N8Avatar(a.callsign.isEmpty ? 'TX' : a.callsign.substring(0, a.callsign.length.clamp(0, 2)).toUpperCase(),
-            colors: const [N8Colors.red, N8Colors.orange]),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(waiting ? 'Warte auf Freigabe …' : 'Du sendest', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: l.text)),
-            const SizedBox(height: 2),
-            Text('${a.callsign} · Raum ${app.currentRoom}', style: TextStyle(color: l.textDim, fontSize: 13)),
-            const SizedBox(height: 10),
-            ValueListenableBuilder<double>(valueListenable: app.audio.micLevel, builder: (_, v, _) => LevelMeter(app.demo ? -14 : v)),
-          ]),
-        ),
-        const SizedBox(width: 12),
-        Text(fmtDur(dur), style: TextStyle(fontFamily: n8Mono, fontSize: 22, fontWeight: FontWeight.w700, color: l.text)),
-      ]);
-    } else if (t != null) {
-      final dur = DateTime.now().difference(t.start);
-      final st = t.station;
-      body = Row(children: [
-        N8Avatar(st?.initials ?? '?'),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Flexible(child: Text(t.callsign, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: l.text, letterSpacing: -.3))),
-              const SizedBox(width: 10),
-              if (st != null && st.band.isNotEmpty) N8Chip(st.band, small: true, tone: N8Tone.info),
-            ]),
-            Text([t.name, st?.city ?? ''].where((e) => e.isNotEmpty).join(' · '), overflow: TextOverflow.ellipsis, style: TextStyle(color: l.textDim, fontSize: 13.5)),
-            const SizedBox(height: 10),
-            ValueListenableBuilder<double>(valueListenable: app.audio.rxLevel, builder: (_, v, _) => LevelMeter(app.demo ? -20 : v)),
-          ]),
-        ),
-        const SizedBox(width: 12),
-        Text(fmtDur(dur), style: TextStyle(fontFamily: n8Mono, fontSize: 22, fontWeight: FontWeight.w700, color: l.text)),
-      ]);
-    } else {
-      final last = app.lastTalker;
-      body = Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.graphic_eq_rounded, size: 30, color: l.textFaint),
-          const SizedBox(height: 8),
-          Text(app.frn.online || app.demo ? 'Ruhe im Raum' : 'Nicht verbunden', style: TextStyle(fontSize: 15, color: l.textFaint)),
-          if (last != null)
-            Text('Zuletzt ${last.callsign} ${ago(last.start)}', style: TextStyle(fontSize: 12.5, color: l.textFaint)),
-        ]),
-      );
-    }
-    return Glass(
-      gradient: g,
-      borderColor: border,
-      glow: glow,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, children: [
-        Row(children: [
-          Text(tx ? 'SENDEN' : 'AKTIV', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: l.textDim, letterSpacing: 1)),
-          const Spacer(),
-          Text('Raum ${app.currentRoom.isEmpty ? '–' : app.currentRoom}', style: TextStyle(fontSize: 12, color: l.textDim, fontWeight: FontWeight.w600)),
-        ]),
-        const SizedBox(height: 12),
-        if (expand) Expanded(child: Center(child: body)) else SizedBox(height: 82, child: Center(child: body)),
-      ]),
-    );
-  }
-}
-
 /// Große PTT-Taste (halten oder umschalten).
 class PttButton extends StatelessWidget {
   final AppController app;
@@ -170,7 +75,8 @@ class PttButton extends StatelessWidget {
 class PttCard extends StatelessWidget {
   final AppController app;
   final double size;
-  const PttCard(this.app, {super.key, this.size = 150});
+  final bool compact; // Handy: Taste links, Hinweise rechts
+  const PttCard(this.app, {super.key, this.size = 150, this.compact = false});
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
@@ -180,18 +86,34 @@ class PttCard extends StatelessWidget {
       if (s.keyboardPtt) '${s.keyLabel} ${s.pttMode == PttMode.hold ? 'halten' : 'drücken'}',
       if (s.blePtt) 'BT-Taste: ${app.ble.status}',
     ];
+    final chips = Wrap(alignment: compact ? WrapAlignment.start : WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
+      for (final h in hints) N8Chip(h, small: true),
+    ]);
+    final off = !app.frn.online && !app.demo
+        ? Text('Zum Senden zuerst verbinden', style: TextStyle(fontSize: 12, color: l.textDim))
+        : null;
+    if (compact) {
+      return Glass(
+        padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+        child: Row(children: [
+          PttButton(app, size: size),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              chips,
+              if (off != null) ...[const SizedBox(height: 8), off],
+            ]),
+          ),
+        ]),
+      );
+    }
     return Glass(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
         PttButton(app, size: size),
         const SizedBox(height: 14),
-        Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
-          for (final h in hints) N8Chip(h, small: true),
-        ]),
-        if (!app.frn.online && !app.demo) ...[
-          const SizedBox(height: 8),
-          Text('Zum Senden zuerst verbinden', style: TextStyle(fontSize: 12, color: l.textDim)),
-        ],
+        chips,
+        if (off != null) ...[const SizedBox(height: 8), off],
       ]),
     );
   }
@@ -617,6 +539,174 @@ class _ChatPanelState extends State<ChatPanel> {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// Überwachte Geräte: Bluetooth-PTT-Taste (Akku, Signal, Tastendrücke), Bluetooth-Audio (Headset, Akku, Route), PoC-Taste.
+class DevicesCard extends StatelessWidget {
+  final AppController app;
+  const DevicesCard(this.app, {super.key});
+
+  static bool hasContent(AppController app) =>
+      app.demo || app.settings.blePtt || app.btAudio.active || app.btAudio.devices.isNotEmpty || app.lastPocAction.isNotEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final rows = <Widget>[];
+    final ble = app.ble;
+    if (app.settings.blePtt || app.demo) {
+      final con = app.demo || ble.connected;
+      final name = app.demo ? 'PTT-Z Bluetooth' : (ble.name.isNotEmpty ? ble.name : (app.settings.bleDeviceName.isNotEmpty ? app.settings.bleDeviceName : 'BT-Taste'));
+      final bat = app.demo ? 82 : ble.battery;
+      final rssi = app.demo ? -58 : ble.rssi;
+      final presses = app.demo ? 12 : ble.presses;
+      final last = app.demo ? DateTime.now().subtract(const Duration(minutes: 3)) : ble.lastPress;
+      rows.add(_DeviceRow(
+        icon: Icons.radio_button_checked,
+        title: name,
+        subtitle: con
+            ? [
+                'PTT-Taste',
+                if (rssi != 0) '$rssi dBm',
+                '$presses× gedrückt',
+                if (last != null) 'zuletzt ${ago(last)}',
+                if (ble.pressed) 'GEDRÜCKT',
+              ].join(' · ')
+            : 'PTT-Taste · ${ble.status}',
+        tone: con ? (ble.pressed ? N8Tone.bad : N8Tone.ok) : N8Tone.warn,
+        battery: bat,
+        signal: con ? rssi : null,
+      ));
+    }
+    final bt = app.btAudio;
+    final devs = app.demo
+        ? const [('Jabra Talk 65', 64), ('AirPods Pro', -1)]
+        : [for (final d in bt.devices) (d.name, d.battery)];
+    for (final (name, bat) in devs) {
+      rows.add(_DeviceRow(
+        icon: Icons.headset_mic_outlined,
+        title: name,
+        subtitle: [
+          'Bluetooth-Audio',
+          if (app.demo || bt.micOverBt) 'Mikrofon über BT' else 'Mikrofon am Gerät',
+          if (bat < 0) 'Akku unbekannt',
+        ].join(' · '),
+        tone: N8Tone.info,
+        battery: bat,
+      ));
+    }
+    if (devs.isEmpty && bt.outputs.any((o) => o.bt)) {
+      rows.add(_DeviceRow(
+        icon: Icons.headphones_outlined,
+        title: bt.outputs.firstWhere((o) => o.bt).label,
+        subtitle: 'Bluetooth-Ausgabe aktiv',
+        tone: N8Tone.info,
+      ));
+    }
+    if (app.lastPocAction.isNotEmpty) {
+      rows.add(_DeviceRow(icon: Icons.settings_remote_outlined, title: 'PoC-PTT-Taste', subtitle: app.lastPocAction, tone: N8Tone.ok));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      SectionHeader('Geräte', icon: Icons.bluetooth_connected, count: rows.isEmpty ? null : '${rows.length}'),
+      if (rows.isEmpty)
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: Text('Keine Bluetooth-Taste und kein Bluetooth-Audio verbunden.', style: TextStyle(color: l.textDim, fontSize: 12.5)),
+        ),
+      ...rows,
+    ]);
+  }
+}
+
+class _DeviceRow extends StatelessWidget {
+  final IconData icon;
+  final String title, subtitle;
+  final N8Tone tone;
+  final int? battery;
+  final int? signal;
+  const _DeviceRow({required this.icon, required this.title, required this.subtitle, required this.tone, this.battery, this.signal});
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final b = battery;
+    final bCol = b == null || b < 0 ? N8Colors.grey : (b <= 15 ? N8Colors.red : (b <= 35 ? N8Colors.amber : N8Colors.green));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+      child: Row(children: [
+        Stack(clipBehavior: Clip.none, children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: l.accentSoft, border: Border.all(color: l.accentBorder)),
+            child: Icon(icon, size: 18, color: l.accent),
+          ),
+          Positioned(right: -1, bottom: -1, child: StatusDot(tone, size: 9)),
+        ]),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: l.text)),
+            Text(subtitle, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: l.textDim)),
+          ]),
+        ),
+        if (signal != null && signal != 0) ...[SignalBars(signal!), const SizedBox(width: 8)],
+        if (b != null && b >= 0) BatteryGauge(b, color: bCol),
+      ]),
+    );
+  }
+}
+
+/// Akkuanzeige (Batteriesymbol mit Füllstand und Prozent).
+class BatteryGauge extends StatelessWidget {
+  final int percent;
+  final Color color;
+  const BatteryGauge(this.percent, {super.key, required this.color});
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    return Tooltip(
+      message: 'Akku $percent %',
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 30,
+          height: 15,
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), border: Border.all(color: l.textDim, width: 1.3)),
+          alignment: Alignment.centerLeft,
+          child: FractionallySizedBox(
+            widthFactor: (percent / 100).clamp(0.05, 1.0),
+            child: Container(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
+          ),
+        ),
+        Container(width: 2.5, height: 6, decoration: BoxDecoration(color: l.textDim, borderRadius: BorderRadius.circular(1))),
+        const SizedBox(width: 6),
+        SizedBox(width: 38, child: Text('$percent %', style: TextStyle(fontFamily: n8Mono, fontSize: 12, fontWeight: FontWeight.w700, color: color))),
+      ]),
+    );
+  }
+}
+
+/// Signalstärke (RSSI) als vier Balken.
+class SignalBars extends StatelessWidget {
+  final int rssi;
+  const SignalBars(this.rssi, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final n = rssi >= -60 ? 4 : (rssi >= -70 ? 3 : (rssi >= -80 ? 2 : 1));
+    return Tooltip(
+      message: '$rssi dBm',
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 0; i < 4; i++)
+          Container(
+            width: 4,
+            height: 5.0 + i * 3,
+            margin: const EdgeInsets.only(right: 2),
+            decoration: BoxDecoration(color: i < n ? l.accent : l.glassBorder, borderRadius: BorderRadius.circular(1)),
+          ),
+      ]),
     );
   }
 }

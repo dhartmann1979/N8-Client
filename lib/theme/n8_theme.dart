@@ -65,7 +65,8 @@ class N8Look {
   final N8Preset preset;
   final N8Font font;
   final double scale;
-  const N8Look(this.preset, this.font, {this.scale = 1.0});
+  final bool effects; // Glas-Unschärfe (aus: schwache Geräte, PoC)
+  const N8Look(this.preset, this.font, {this.scale = 1.0, this.effects = true});
 
   bool get light => preset.light;
   Color get accent => preset.accent;
@@ -102,6 +103,8 @@ class N8Look {
       colorScheme: scheme,
       scaffoldBackgroundColor: preset.background,
       textTheme: base.textTheme.apply(fontFamily: family, bodyColor: text, displayColor: text),
+      focusColor: accent.withValues(alpha: .28),
+      hoverColor: accent.withValues(alpha: .10),
       iconTheme: IconThemeData(color: text),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(color: popupBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: glassBorder)),

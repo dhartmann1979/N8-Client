@@ -1,9 +1,11 @@
 // Bausteine im Die-N8schicht-Design: Glas-Karten, Kopfzeile mit Statusleiste, Chips, Knöpfe, Tabs,
 // Baum-Menü, Eingabefelder, Pegelanzeige – Gegenstücke zu app.css, n8-header.css und n8-kit.css.
 
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -101,7 +103,7 @@ class Glass extends StatelessWidget {
       ),
       child: child,
     );
-    if (!blur) return box;
+    if (!blur || !l.effects || MediaQuery.sizeOf(context).shortestSide < 360) return box;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22), child: box),
@@ -216,6 +218,7 @@ class N8TopBar extends StatelessWidget {
   final List<StripItem> strip;
   final List<StripItem> stripRight;
   final bool compact;
+  final bool tiny;
   const N8TopBar({
     super.key,
     required this.brand,
@@ -224,19 +227,22 @@ class N8TopBar extends StatelessWidget {
     required this.strip,
     this.stripRight = const [],
     this.compact = false,
+    this.tiny = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
     final header = Glass(
-      radius: 22,
+      radius: tiny ? 14 : 22,
       color: l.headerBg,
-      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 16, vertical: compact ? 8 : 10),
-      child: compact
+      padding: EdgeInsets.symmetric(horizontal: tiny ? 6 : (compact ? 10 : 16), vertical: tiny ? 4 : (compact ? 8 : 10)),
+      child: tiny
+          ? Row(children: [brand, const SizedBox(width: 6), Expanded(child: menu), ...actions])
+          : compact
           ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [Expanded(child: brand), ...actions]),
-              const SizedBox(height: 8),
+              SizedBox(height: tiny ? 4 : 8),
               menu,
             ])
           : Row(children: [
@@ -284,6 +290,26 @@ class N8TopBar extends StatelessWidget {
         for (final s in stripRight.where((s) => !(compact && s.long))) ...[SizedBox(width: compact ? 10 : 16), item(s)],
       ]),
     );
+    if (tiny) {
+      // Kleine Displays: Statusleiste nur mit den wichtigsten Punkten
+      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        header,
+        Container(
+          height: 18,
+          margin: const EdgeInsets.symmetric(horizontal: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: l.stripBg,
+            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10)),
+            border: Border(left: BorderSide(color: l.glassBorder), right: BorderSide(color: l.glassBorder), bottom: BorderSide(color: l.glassBorder)),
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [for (final s in strip.where((s) => !s.long).take(3)) ...[item(s), const SizedBox(width: 10)]]),
+          ),
+        ),
+      ]);
+    }
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [header, strips]);
   }
 }
@@ -302,21 +328,22 @@ class N8Menu extends StatelessWidget {
   final String active;
   final ValueChanged<String> onSelect;
   final bool compact;
-  const N8Menu({super.key, required this.items, required this.active, required this.onSelect, this.compact = false});
+  final bool tiny;
+  const N8Menu({super.key, required this.items, required this.active, required this.onSelect, this.compact = false, this.tiny = false});
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
     Widget pill(N8MenuItem m) {
       final on = m.key == active;
       return Padding(
-        padding: const EdgeInsets.only(right: 6),
+        padding: EdgeInsets.only(right: tiny ? 2 : 6),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(999),
             onTap: () => onSelect(m.key),
             child: Container(
-              padding: EdgeInsets.symmetric(horizontal: compact ? 11 : 15, vertical: compact ? 7 : 8),
+              padding: EdgeInsets.symmetric(horizontal: tiny ? 7 : (compact ? 11 : 15), vertical: tiny ? 5 : (compact ? 7 : 8)),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(999),
                 color: on ? l.accentSoft : Colors.transparent,
@@ -326,7 +353,7 @@ class N8Menu extends StatelessWidget {
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(m.icon, size: compact ? 16 : 17, color: on ? l.text : l.textDim),
-                if (!compact || on) ...[
+                if (!tiny && (!compact || on)) ...[
                   const SizedBox(width: 6),
                   Text(m.label, style: TextStyle(fontSize: compact ? 13 : 14, fontWeight: FontWeight.w600, color: on ? l.text : l.textDim)),
                 ],
@@ -534,31 +561,108 @@ class N8Avatar extends StatelessWidget {
   }
 }
 
-/// Pegelanzeige in dBFS.
-class LevelMeter extends StatelessWidget {
-  final double db;
+/// Pegelanzeige in dBFS – Ticker mit 60 Bildern/s, sofortiger Anstieg, Abfall 28 dB/s, Spitzenwert hält 1,2 s.
+/// [read] liefert den aktuellen Pegel (z. B. LevelSource.current), [fixed] einen festen Wert (Vorführung).
+class LevelMeter extends StatefulWidget {
+  final double Function()? read;
+  final double? fixed;
   final double height;
-  const LevelMeter(this.db, {super.key, this.height = 8});
+  final int segments;
+  final bool showDb;
+  const LevelMeter({super.key, this.read, this.fixed, this.height = 10, this.segments = 30, this.showDb = false});
+  @override
+  State<LevelMeter> createState() => _LevelMeterState();
+}
+
+class _LevelMeterState extends State<LevelMeter> with SingleTickerProviderStateMixin {
+  late final Ticker _t;
+  double _shown = -60, _peak = -60;
+  Duration _last = Duration.zero, _peakAt = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.fixed != null) {
+      _shown = widget.fixed!;
+      _peak = widget.fixed! + 3;
+    }
+    _t = createTicker(_tick);
+    if (widget.read != null) _t.start();
+  }
+
+  void _tick(Duration now) {
+    final dt = (now - _last).inMicroseconds / 1e6;
+    _last = now;
+    final v = (widget.read?.call() ?? -90).clamp(-60.0, 0.0);
+    final before = (_shown, _peak);
+    _shown = v >= _shown ? v : math.max(v, _shown - 28 * dt);
+    if (v >= _peak) {
+      _peak = v;
+      _peakAt = now;
+    } else if (now - _peakAt > const Duration(milliseconds: 1200)) {
+      _peak = math.max(_shown, _peak - 20 * dt);
+    }
+    if ((before.$1 - _shown).abs() > .05 || (before.$2 - _peak).abs() > .05) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
-    final v = ((db + 60) / 60).clamp(0.0, 1.0);
-    return LayoutBuilder(builder: (_, c) {
-      return Container(
-        height: height,
-        decoration: BoxDecoration(color: l.inputBg, borderRadius: BorderRadius.circular(height)),
-        alignment: Alignment.centerLeft,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 90),
-          width: c.maxWidth * v,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(height),
-            gradient: const LinearGradient(colors: [N8Colors.green, N8Colors.amber, N8Colors.red], stops: [0, .75, 1]),
-          ),
-        ),
-      );
-    });
+    final bar = CustomPaint(
+      size: Size(double.infinity, widget.height),
+      painter: _MeterPainter(_shown, _peak, widget.segments, l.inputBg),
+    );
+    if (!widget.showDb) return SizedBox(height: widget.height, child: bar);
+    return Row(children: [
+      Expanded(child: SizedBox(height: widget.height, child: bar)),
+      const SizedBox(width: 8),
+      SizedBox(
+        width: 58,
+        child: Text(_shown <= -59.5 ? '– dB' : '${_shown.toStringAsFixed(0)} dB',
+            textAlign: TextAlign.right, style: TextStyle(fontFamily: n8Mono, fontSize: 11.5, color: l.accent, fontWeight: FontWeight.w600)),
+      ),
+    ]);
   }
+}
+
+class _MeterPainter extends CustomPainter {
+  final double db, peak;
+  final int n;
+  final Color bg;
+  _MeterPainter(this.db, this.peak, this.n, this.bg);
+
+  static Color colorAt(double dbAt) => dbAt > -6 ? N8Colors.red : (dbAt > -18 ? N8Colors.amber : N8Colors.green);
+
+  @override
+  void paint(Canvas c, Size s) {
+    const gap = 2.0;
+    final w = (s.width - gap * (n - 1)) / n;
+    final r = Radius.circular(math.min(3, s.height / 2));
+    final on = ((db + 60) / 60 * n).clamp(0, n).floor();
+    final pk = ((peak + 60) / 60 * n).clamp(0, n).ceil() - 1;
+    for (var i = 0; i < n; i++) {
+      final segDb = -60 + (i + 1) * 60 / n;
+      final col = colorAt(segDb);
+      final paint = Paint()
+        ..color = i < on ? col : (i == pk && peak > -59 ? col.withValues(alpha: .85) : bg);
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(i * (w + gap), 0, w, s.height), r), paint);
+      if (i < on) {
+        c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(i * (w + gap), 0, w, s.height), r),
+            Paint()
+              ..color = col.withValues(alpha: .35)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 3));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MeterPainter o) => o.db != db || o.peak != peak || o.bg != bg;
 }
 
 /// Eingabefeld im Stil der N8-Anmeldung (.n8-inp).

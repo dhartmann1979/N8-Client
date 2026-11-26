@@ -13,12 +13,23 @@ import 'dart:typed_data';
 
 import 'package:universal_ble/universal_ble.dart';
 
+final String uuidBatteryService = BleUuidParser.string('180f');
+final String uuidBatteryLevel = BleUuidParser.string('2a19');
+final String uuidGap = BleUuidParser.string('1800');
+final String uuidDeviceName = BleUuidParser.string('2a00');
+final String uuidDis = BleUuidParser.string('180a');
+final String uuidModel = BleUuidParser.string('2a24');
+
+bool _isStd(String svc) => BleUuidParser.compareStrings(svc, uuidBatteryService) || BleUuidParser.compareStrings(svc, uuidGap) ||
+    BleUuidParser.compareStrings(svc, uuidDis) || BleUuidParser.compareStrings(svc, BleUuidParser.string('1801'));
+
 String hexOf(List<int> v) => v.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
 
 class BleFound {
   final String id, name;
   final int rssi;
-  const BleFound(this.id, this.name, this.rssi);
+  final bool paired;
+  const BleFound(this.id, this.name, this.rssi, {this.paired = false});
 }
 
 class BleLearnResult {
@@ -34,6 +45,18 @@ class BlePtt {
   String releasedHex = '';
   bool connected = false;
   String status = 'aus';
+
+  // Überwachung
+  String name = '';
+  int battery = -1; // %
+  int rssi = 0;
+  int presses = 0;
+  bool pressed = false;
+  DateTime? lastPress;
+  DateTime? connectedSince;
+  String model = '';
+  StreamSubscription<Uint8List>? _batSub;
+  Timer? _monitor;
 
   void Function(bool down)? onPtt;
   void Function()? onChanged;
@@ -68,9 +91,19 @@ class BlePtt {
   Future<List<BleFound>> scan({int seconds = 8, void Function(List<BleFound>)? onUpdate}) async {
     if (!await ensureReady()) return [];
     final found = <String, BleFound>{};
+    // Schon gekoppelte bzw. verbundene Geräte (viele Tasten werben nicht mehr, sobald sie gekoppelt sind)
+    try {
+      for (final d in await UniversalBle.getSystemDevices()) {
+        final n = (d.name ?? d.rawName ?? '').trim();
+        found[d.deviceId] = BleFound(d.deviceId, n.isEmpty ? d.deviceId : n, d.rssi ?? -60, paired: true);
+      }
+      onUpdate?.call(_sorted(found.values));
+    } catch (_) {}
     final sub = UniversalBle.scanStream.listen((d) {
       final name = (d.name ?? d.rawName ?? '').trim();
-      found[d.deviceId] = BleFound(d.deviceId, name.isEmpty ? d.deviceId : name, d.rssi ?? -100);
+      final old = found[d.deviceId];
+      final best = name.isNotEmpty ? name : (old != null && old.name != old.id ? old.name : d.deviceId);
+      found[d.deviceId] = BleFound(d.deviceId, best, d.rssi ?? -100, paired: old?.paired ?? false);
       onUpdate?.call(_sorted(found.values));
     });
     try {
@@ -92,6 +125,7 @@ class BlePtt {
       ..sort((a, b) {
         final an = a.name == a.id ? 1 : 0, bn = b.name == b.id ? 1 : 0;
         if (an != bn) return an - bn;
+        if (a.paired != b.paired) return a.paired ? -1 : 1;
         return b.rssi.compareTo(a.rssi);
       });
     return out;
@@ -131,6 +165,7 @@ class BlePtt {
     final subs = <StreamSubscription>[];
     for (final c in chars) {
       final svc = c.metaData!.serviceId;
+      if (_isStd(svc)) continue; // Akku, Gerätename usw. sind keine Tasten
       final key = '$svc|${c.uuid}';
       try {
         if (c.properties.contains(CharacteristicProperty.notify)) {
@@ -159,6 +194,7 @@ class BlePtt {
     }
     progress?.call('PTT-Taste jetzt drücken und gedrückt halten …');
     final res = await done.future.timeout(timeout, onTimeout: () => null);
+    if (res != null) await _readInfo(id);
     for (final s in subs) {
       await s.cancel();
     }
@@ -191,6 +227,8 @@ class BlePtt {
       _connSub = UniversalBle.connectionStream(deviceId).listen((c) {
         connected = c;
         if (!c) {
+          _monitor?.cancel();
+          connectedSince = null;
           _set('getrennt');
           onPtt?.call(false);
           _scheduleReconnect();
@@ -206,6 +244,10 @@ class BlePtt {
       await _valueSub?.cancel();
       _valueSub = UniversalBle.characteristicValueStream(deviceId, characteristic, serviceId: service).listen(_onValue);
       connected = true;
+      connectedSince = DateTime.now();
+      await _readInfo(deviceId);
+      await _subscribeBattery();
+      _startMonitor();
       _set('verbunden');
     } catch (e) {
       connected = false;
@@ -218,6 +260,13 @@ class BlePtt {
     final h = hexOf(v);
     if (h == _lastHex && h != pressedHex) return;
     _lastHex = h;
+    final down = h == pressedHex;
+    if (down && !pressed) {
+      presses++;
+      lastPress = DateTime.now();
+    }
+    pressed = down;
+    onChanged?.call();
     if (h == pressedHex) {
       onPtt?.call(true);
     } else if (h == releasedHex || releasedHex.isEmpty) {
@@ -234,7 +283,63 @@ class BlePtt {
     _reconnect = Timer(const Duration(seconds: 10), _connect);
   }
 
+  /// Gerätename (GAP), Modell (Geräteinformation) und Akkustand lesen – soweit das Gerät sie anbietet.
+  Future<void> _readInfo(String id) async {
+    try {
+      final n = String.fromCharCodes(await UniversalBle.read(id, uuidGap, uuidDeviceName, timeout: const Duration(seconds: 4))).trim();
+      if (n.isNotEmpty && !n.contains('\u0000')) name = n;
+    } catch (_) {}
+    try {
+      model = String.fromCharCodes(await UniversalBle.read(id, uuidDis, uuidModel, timeout: const Duration(seconds: 4)))
+          .replaceAll('\u0000', '')
+          .trim();
+    } catch (_) {}
+    await readBattery(id);
+  }
+
+  Future<void> readBattery([String? id]) async {
+    try {
+      final v = await UniversalBle.read(id ?? deviceId, uuidBatteryService, uuidBatteryLevel, timeout: const Duration(seconds: 4));
+      if (v.isNotEmpty) battery = v.first.clamp(0, 100);
+    } catch (_) {}
+    onChanged?.call();
+  }
+
+  Future<void> _subscribeBattery() async {
+    try {
+      await UniversalBle.subscribeNotifications(deviceId, uuidBatteryService, uuidBatteryLevel);
+      await _batSub?.cancel();
+      _batSub = UniversalBle.characteristicValueStream(deviceId, uuidBatteryLevel, serviceId: uuidBatteryService).listen((v) {
+        if (v.isNotEmpty) {
+          battery = v.first.clamp(0, 100);
+          onChanged?.call();
+        }
+      });
+    } catch (_) {}
+  }
+
+  /// Überwachung: Signalstärke alle 15 s, Akku alle 5 min (falls das Gerät keine Meldungen schickt).
+  void _startMonitor() {
+    _monitor?.cancel();
+    var n = 0;
+    _monitor = Timer.periodic(const Duration(seconds: 15), (_) async {
+      if (!connected) return;
+      try {
+        rssi = await UniversalBle.readRssi(deviceId, timeout: const Duration(seconds: 5));
+      } catch (_) {}
+      if (++n % 20 == 0) await readBattery();
+      onChanged?.call();
+    });
+    UniversalBle.readRssi(deviceId, timeout: const Duration(seconds: 5)).then((v) {
+      rssi = v;
+      onChanged?.call();
+    }).catchError((Object _) {});
+  }
+
   Future<void> stop() async {
+    _monitor?.cancel();
+    await _batSub?.cancel();
+    _batSub = null;
     _wanted = false;
     _reconnect?.cancel();
     await _valueSub?.cancel();

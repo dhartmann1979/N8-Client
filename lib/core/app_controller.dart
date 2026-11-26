@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../audio/audio_engine.dart';
+import '../audio/bt_audio.dart';
 import '../frn/dashboard.dart';
 import '../frn/frn_client.dart';
 import '../frn/models.dart';
@@ -20,6 +22,7 @@ import '../theme/n8_theme.dart';
 import 'background.dart';
 import 'log.dart';
 import 'settings.dart';
+import 'stats.dart';
 import 'updater.dart';
 
 class PermissionInfo {
@@ -36,6 +39,8 @@ class AppController extends ChangeNotifier {
   final BlePtt ble = BlePtt();
   final AppLog log = AppLog.instance;
   final BackgroundService background = BackgroundService();
+  final BtAudioMonitor btAudio = BtAudioMonitor();
+  String lastPocAction = '';
 
   String version = '1.0.0';
   String build = '';
@@ -50,6 +55,14 @@ class AppController extends ChangeNotifier {
   Talker? talker;
   Talker? lastTalker;
   final List<HeardEntry> heard = [];
+  final DayStats today = DayStats();
+  LiveCall? rxCall;
+  LiveCall? txCall;
+  CallRecord? lastCall;
+  final List<int> _txLevelBuf = [];
+
+  /// Laufender oder zuletzt beendeter Durchgang (für die Funkgerät-Anzeige).
+  CallRecord? get currentCall => txCall?.rec ?? rxCall?.rec ?? lastCall;
   final Map<String, List<ChatMessage>> chat = {}; // Schlüssel: Raum bzw. „@Rufzeichen“ für privat
   final Map<String, int> unread = {};
   String chatTarget = ''; // '' = Raum, sonst Client-ID für private Nachricht
@@ -72,6 +85,7 @@ class AppController extends ChangeNotifier {
         presetByKey(settings.preset),
         n8Fonts.firstWhere((f) => f.key == settings.font, orElse: () => n8Fonts.first),
         scale: settings.uiScale,
+        effects: !settings.reduceEffects,
       );
 
   // ------------------------------------------------------------ Start
@@ -88,7 +102,20 @@ class AppController extends ChangeNotifier {
     _frnSub = frn.events.listen(_onFrn);
     HardwareKeyboard.instance.addHandler(_onKey);
     ble.onPtt = (down) => down ? pttDown('ble') : pttUp('ble');
-    ble.onChanged = notifyListeners;
+    ble.onChanged = () {
+      if (ble.name.isNotEmpty && ble.name != settings.bleDeviceName && settings.bleDeviceId == ble.deviceId) {
+        settings.bleDeviceName = ble.name;
+        unawaited(settings.save());
+      }
+      notifyListeners();
+    };
+    btAudio.onChanged = notifyListeners;
+    btAudio.onNativeEvent = (e) {
+      if (e is Map && e['type'] == 'ptt') {
+        lastPocAction = '${e['action']}';
+        e['down'] == true ? pttDown('poc') : pttUp('poc');
+      }
+    };
     _applyAudioSettings();
     ready = true;
     notifyListeners();
@@ -108,6 +135,29 @@ class AppController extends ChangeNotifier {
     await audio.initOutput(deviceId: settings.outputDevice);
     if (!audio.outputReady) log.warn('Audioausgabe: ${audio.outputError}');
     await _initInput();
+    if (Platform.isIOS) {
+      try {
+        await n8System.invokeMethod('configureSession'); // Recorder setzt die Sitzung neu – BT/Hintergrund wieder erlauben
+      } catch (_) {}
+    }
+    await btAudio.start(desktopNames: [
+      ...audio.outputDevices().map((d) => d.name),
+      ...audio.inputDevices().map((d) => d.name),
+    ]);
+    if (settings.btAudioRoute) await btAudio.setBluetoothRoute(true);
+    await setPocActions(_split(settings.pocDown), _split(settings.pocUp));
+    notifyListeners();
+  }
+
+  static List<String> _split(String s) => s.split(RegExp(r'[,;\s]+')).where((e) => e.isNotEmpty).toList();
+
+  Future<void> applyPocActions() => setPocActions(_split(settings.pocDown), _split(settings.pocUp));
+
+  Future<void> setBtAudioRoute(bool on) async {
+    settings.btAudioRoute = on;
+    await saveSettings();
+    final ok = await btAudio.setBluetoothRoute(on);
+    if (on && !ok) log.warn('Kein Bluetooth-Headset mit Freisprechprofil gefunden – Mikrofon bleibt am Gerät');
     notifyListeners();
   }
 
@@ -180,6 +230,7 @@ class AppController extends ChangeNotifier {
       fallbackPort: s.backupPort,
     ));
     _startRoomInfo();
+    unawaited(_updateBackground()); // Dienst jetzt starten (App im Vordergrund) – Android erlaubt Mikrofon-Dienste nur so
     notifyListeners();
   }
 
@@ -248,6 +299,8 @@ class AppController extends ChangeNotifier {
         if (e.state == FrnState.offline) {
           _applyWakelock();
           unawaited(background.stop());
+        } else if (e.state != FrnState.online) {
+          unawaited(_updateBackground());
         }
       case FrnClientsEvent():
         unawaited(_updateBackground());
@@ -262,11 +315,23 @@ class AppController extends ChangeNotifier {
         talker = Talker(st, e.index, DateTime.now());
         heard.insert(0, HeardEntry(talker!.callsign, talker!.name, st?.city ?? '', talker!.start, Duration.zero));
         if (heard.length > 50) heard.removeLast();
+        rxCall = LiveCall(CallRecord(
+            callsign: talker!.callsign, name: talker!.name, city: st?.city ?? '', band: st?.band ?? '', tx: false, start: talker!.start));
         audio.rxStart();
+        unawaited(_updateBackground());
       case FrnRxAudioEvent():
         audio.rxAudio(e.pcm);
+        rxCall?.addPcm(e.pcm);
       case FrnRxEndEvent():
         audio.rxStop();
+        final c = rxCall;
+        rxCall = null;
+        if (c != null) {
+          c.finish();
+          today.add(c.rec);
+          lastCall = c.rec;
+        }
+        unawaited(_updateBackground());
         if (talker != null && heard.isNotEmpty) heard.first.duration = DateTime.now().difference(talker!.start);
         lastTalker = talker;
         talker = null;
@@ -351,7 +416,7 @@ class AppController extends ChangeNotifier {
 
   // ------------------------------------------------------------ PTT
   void pttDown(String source) {
-    final mode = source == 'ble' ? settings.blePttMode : settings.pttMode;
+    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' ? PttMode.hold : settings.pttMode);
     if (mode == PttMode.toggle) {
       if (pttActive) {
         pttUp(source, force: true);
@@ -364,7 +429,7 @@ class AppController extends ChangeNotifier {
   }
 
   void pttUp(String source, {bool force = false}) {
-    final mode = source == 'ble' ? settings.blePttMode : settings.pttMode;
+    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' ? PttMode.hold : settings.pttMode);
     if (!pttActive) return;
     if (!force && mode == PttMode.toggle) return;
     if (!force && pttSource != source) return;
@@ -376,6 +441,7 @@ class AppController extends ChangeNotifier {
       pttActive = true;
       pttSource = source;
       txStart = DateTime.now();
+      _beginTxStats();
       notifyListeners();
       return;
     }
@@ -392,8 +458,12 @@ class AppController extends ChangeNotifier {
     pttActive = true;
     pttSource = source;
     txStart = DateTime.now();
+    _beginTxStats();
     frn.txBegin();
-    audio.startCapture((Int16List pcm) => frn.txAudio(pcm));
+    audio.startCapture((Int16List pcm) {
+      frn.txAudio(pcm);
+      _txStats(pcm);
+    });
     _txTimeout?.cancel();
     if (settings.txTimeoutSec > 0) {
       _txTimeout = Timer(Duration(seconds: settings.txTimeoutSec), () {
@@ -414,7 +484,33 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _beginTxStats() {
+    _txLevelBuf.clear();
+    final a = settings.account;
+    txCall = LiveCall(CallRecord(callsign: a.callsign.trim().isEmpty ? 'Ich' : a.callsign.trim(), name: a.opName, city: a.city, band: a.band, tx: true, start: DateTime.now()));
+  }
+
+  void _txStats(Int16List pcm) {
+    _txLevelBuf.addAll(pcm);
+    while (_txLevelBuf.length >= 1600) {
+      txCall?.addPcm(Int16List.fromList(_txLevelBuf.sublist(0, 1600)));
+      _txLevelBuf.removeRange(0, 1600);
+    }
+  }
+
+  void _endTxStats() {
+    final c = txCall;
+    txCall = null;
+    if (c == null) return;
+    c.finish();
+    if (!demo && frn.txPackets > 0) c.rec.packets = frn.txPackets;
+    if (c.rec.duration.inMilliseconds < 300) return;
+    today.add(c.rec);
+    lastCall = c.rec;
+  }
+
   void _stopTxLocal() {
+    _endTxStats();
     pttActive = false;
     pttSource = '';
     txStart = null;
@@ -531,12 +627,16 @@ class AppController extends ChangeNotifier {
   // ------------------------------------------------------------ Hintergrundbetrieb
   Future<void> _updateBackground() async {
     if (demo || !BackgroundService.supported) return;
-    if (!settings.backgroundMode || !frn.online) {
+    if (!settings.backgroundMode || frn.state == FrnState.offline) {
       await background.stop();
       return;
     }
-    final title = 'N8 Client verbunden · ${settings.account.callsign}';
-    final text = 'Raum $currentRoom · ${stations.length} Stationen – antippen zum Öffnen';
+    final online = frn.online;
+    final title = online ? 'N8 Client verbunden · ${settings.account.callsign}' : 'N8 Client verbindet …';
+    final t = talker;
+    final text = t != null
+        ? '🔊 ${t.callsign}${t.name.isNotEmpty ? ' (${t.name})' : ''} spricht · Raum $currentRoom'
+        : (online ? 'Raum $currentRoom · ${stations.length} Stationen – antippen zum Öffnen' : frn.stateDetail);
     if (background.running) {
       await background.update(title, text);
     } else {
@@ -665,6 +765,7 @@ class AppController extends ChangeNotifier {
     unawaited(audio.dispose());
     unawaited(ble.stop());
     unawaited(background.stop());
+    btAudio.dispose();
     super.dispose();
   }
 
@@ -724,6 +825,49 @@ class AppController extends ChangeNotifier {
         HeardEntry('DB0NS', 'Relais Nachtschicht', 'Porta Westfalica', now.subtract(const Duration(minutes: 6)), const Duration(seconds: 9)),
         HeardEntry('13DE123', 'Mike', 'Hannover - Linden', now.subtract(const Duration(minutes: 11)), const Duration(seconds: 51)),
       ]);
+    // Statistik des Tages und laufender Durchgang für die Funkgerät-Anzeige
+    final rnd = math.Random(7);
+    today.calls.clear();
+    const who = [
+      ('DG9ABC', 'Jürgen', 'Herford - Elverdissen', '446.00625FM CTC88.5'),
+      ('DL2XYZ', 'Anke', 'Bielefeld - Mitte', 'PC Only'),
+      ('DB0NS', 'Relais Nachtschicht', 'Porta Westfalica', '439.4125FM CTC67.0'),
+      ('13DE123', 'Mike', 'Hannover - Linden', 'PC Only'),
+      ('DM5QRP', 'Sabine', 'Lübbecke - Nord', 'PC Only'),
+    ];
+    List<double> curve(int n, double base) => [for (var i = 0; i < n; i++) (base + 7 * math.sin(i / 2.3) + rnd.nextDouble() * 6 - 3).clamp(-58.0, -3.0)];
+    for (var i = 0; i < 34; i++) {
+      final tx = i % 5 == 2;
+      final w = who[rnd.nextInt(who.length)];
+      final n = 25 + rnd.nextInt(150);
+      final loss = tx ? 0.0 : (rnd.nextDouble() < .8 ? rnd.nextDouble() * 1.6 : (rnd.nextDouble() < .7 ? 2 + rnd.nextDouble() * 4 : 8 + rnd.nextDouble() * 5));
+      today.calls.add(CallRecord(
+        callsign: tx ? 'DO1ADN' : w.$1,
+        name: tx ? 'Daniel' : w.$2,
+        city: tx ? 'Minden - JO42' : w.$3,
+        band: tx ? 'PC Only' : w.$4,
+        tx: tx,
+        start: now.subtract(Duration(minutes: 200 - i * 6)),
+        duration: Duration(milliseconds: n * 200),
+        packets: (n * (1 - loss / 100)).round(),
+        expected: n,
+        lossPct: loss,
+        jitterMs: tx ? 0 : 18 + rnd.nextDouble() * (loss > 5 ? 220 : 70),
+        avgDb: -24 + rnd.nextDouble() * 10,
+        peakDb: -4 - rnd.nextDouble() * 6,
+        clipPct: tx ? rnd.nextDouble() * .6 : 0,
+        curve: curve(n.clamp(0, 150), -24),
+      ));
+    }
+    lastCall = today.calls.last;
+    if (transmitting) {
+      txCall = LiveCall(CallRecord(callsign: 'DO1ADN', name: 'Daniel', city: 'Minden - JO42', band: 'PC Only', tx: true,
+          start: txStart!, duration: const Duration(seconds: 7), packets: 35, expected: 35, avgDb: -16, peakDb: -3.2, curve: curve(35, -17)));
+    } else {
+      rxCall = LiveCall(CallRecord(callsign: 'DL2XYZ', name: 'Anke', city: 'Bielefeld - Mitte', band: 'PC Only', tx: false,
+          start: talker!.start, duration: const Duration(seconds: 14), packets: 69, expected: 70, lossPct: 1.4, jitterMs: 34,
+          avgDb: -19, peakDb: -4.1, curve: curve(70, -19)));
+    }
     ChatMessage m(String from, String id, String t, int minAgo, ChatKind k) => ChatMessage(
         time: now.subtract(Duration(minutes: minAgo)), room: 'Nachtschicht', fromId: id, from: from, text: t, kind: k);
     chat['Nachtschicht'] = [
