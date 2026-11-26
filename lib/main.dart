@@ -25,8 +25,9 @@ void main() {
     final app = AppController();
     await app.init();
     // Vorführmodus ohne Server (für Screenshots und Schulungen): N8_DEMO=1
-    if (Platform.environment['N8_DEMO'] == '1') app.loadDemo();
-    runApp(N8ClientApp(app));
+    final env = Platform.environment;
+    if (env['N8_DEMO'] == '1') app.loadDemo(transmitting: env['N8_DEMO_TX'] == '1', preset: env['N8_PRESET']);
+    runApp(N8ClientApp(app, initialTab: env['N8_TAB'] ?? 'funk', initialSettings: env['N8_SETTINGS'] ?? 'account'));
   }, (e, s) => AppLog.instance.crash(e, s));
 }
 

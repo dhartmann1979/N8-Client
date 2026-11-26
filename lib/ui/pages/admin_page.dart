@@ -96,7 +96,7 @@ class _AdminPageState extends State<AdminPage> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(s.label, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
-                Text([s.city, s.band, s.type].where((e) => e.isNotEmpty).join(' · '),
+                Text([s.city, s.band, if (s.type != s.band) s.type].where((e) => e.isNotEmpty).join(' · '),
                     overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: l.textDim)),
               ]),
             ),

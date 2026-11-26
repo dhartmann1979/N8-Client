@@ -527,6 +527,7 @@ class AppController extends ChangeNotifier {
 
   // ------------------------------------------------------------ System: Berechtigungen & Updates
   Future<void> checkPermissions() async {
+    if (demo) return;
     final out = <PermissionInfo>[];
     final mobile = Platform.isAndroid || Platform.isIOS;
     if (mobile || Platform.isMacOS) {
@@ -588,6 +589,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> checkUpdate({bool manual = false}) async {
+    if (demo) return;
     updateStatus = 'prüfe …';
     notifyListeners();
     try {
@@ -625,14 +627,16 @@ class AppController extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------ Demo (Screenshots & Vorführung ohne Server)
-  void loadDemo() {
+  void loadDemo({bool transmitting = false, String? preset}) {
     demo = true;
+    if (preset != null) settings.preset = preset;
     settings.account
       ..callsign = 'DO1ADN'
       ..opName = 'Daniel'
       ..email = 'daniel@example.org'
       ..city = 'Minden - JO42'
-      ..country = 'Germany';
+      ..country = 'Germany'
+      ..password = 'demo';
     currentRoom = 'Nachtschicht';
     rooms = ['Nachtschicht', 'Test', 'Plauderecke', 'Technik', 'Notfunk-Übung'];
     roomInfo = {
@@ -663,7 +667,12 @@ class AppController extends ChangeNotifier {
       FrnStation.parse(7, line('DK7LNK, Crosslink DMR', 'Minden - Server', 'Crosslink', '0', m: '1', id: 'c7')),
     ];
     final now = DateTime.now();
-    talker = Talker(frn.stations[2], 3, now.subtract(const Duration(seconds: 14)));
+    talker = transmitting ? null : Talker(frn.stations[2], 3, now.subtract(const Duration(seconds: 14)));
+    if (transmitting) {
+      pttActive = true;
+      pttSource = 'screen';
+      txStart = now.subtract(const Duration(seconds: 7));
+    }
     heard
       ..clear()
       ..addAll([

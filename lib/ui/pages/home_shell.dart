@@ -67,7 +67,8 @@ class _HomeShellState extends State<HomeShell> {
       if (admin) const N8MenuItem('admin', 'Verwalten', Icons.admin_panel_settings_outlined, admin: true),
       const N8MenuItem('settings', 'Einstellungen', Icons.settings_outlined),
     ];
-    if (!items.any((i) => i.key == tab)) tab = 'funk';
+    // Gewählten Reiter behalten; nur anzeigen, was es in dieser Breite gibt (Chat/Stationen stecken breit in „Funk“).
+    final tab = items.any((i) => i.key == this.tab) ? this.tab : 'funk';
     app.chatVisible = wide ? tab == 'funk' : tab == 'chat';
 
     final frn = app.frn;
@@ -91,7 +92,7 @@ class _HomeShellState extends State<HomeShell> {
     ];
     final stripRight = <StripItem>[
       if (app.updateAvailable)
-        StripItem(N8Tone.warn, 'Update', value: app.latest!.version, onTap: () => setState(() => tab = 'settings')),
+        StripItem(N8Tone.warn, 'Update', value: app.latest!.version, onTap: () => setState(() => this.tab = 'settings')),
       StripItem(N8Tone.plain, 'v${app.version}', long: true),
     ];
 
@@ -124,7 +125,7 @@ class _HomeShellState extends State<HomeShell> {
               ? app.disconnect
               : () {
                   if (!app.settings.account.complete) {
-                    setState(() => tab = 'settings');
+                    setState(() => this.tab = 'settings');
                   }
                   unawaited(app.connect());
                 },
@@ -160,18 +161,18 @@ class _HomeShellState extends State<HomeShell> {
               N8TopBar(
                 compact: compact,
                 brand: brand,
-                menu: N8Menu(items: items, active: tab, compact: compact, onSelect: (k) => setState(() => tab = k)),
+                menu: N8Menu(items: items, active: tab, compact: compact, onSelect: (k) => setState(() => this.tab = k)),
                 actions: actions,
                 strip: strip,
                 stripRight: stripRight,
               ),
               if (!app.settings.account.complete && !app.demo && tab != 'settings') ...[
                 const SizedBox(height: 12),
-                _banner(l, 'Willkommen! Trage zuerst dein FRN-Konto ein – oder fordere ein Passwort an.', 'Zum FRN-Konto', () => setState(() => tab = 'settings')),
+                _banner(l, 'Willkommen! Trage zuerst dein FRN-Konto ein – oder fordere ein Passwort an.', 'Zum FRN-Konto', () => setState(() => this.tab = 'settings')),
               ],
               if (frn.state == FrnState.error && !app.demo) ...[
                 const SizedBox(height: 12),
-                _banner(l, frn.stateDetail, 'Konto prüfen', () => setState(() => tab = 'settings'), warn: true),
+                _banner(l, frn.stateDetail, 'Konto prüfen', () => setState(() => this.tab = 'settings'), warn: true),
               ],
               SizedBox(height: compact ? 10 : 16),
               Expanded(child: body),

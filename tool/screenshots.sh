@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Screenshots für die Doku: startet die Linux-Version im Vorführmodus (N8_DEMO=1) in einem virtuellen Bildschirm.
+# Aufruf aus dem Projektordner nach `flutter build linux --release`:   tool/screenshots.sh
+# Braucht: xvfb, xdotool, imagemagick
+set -euo pipefail
+cd "$(dirname "$0")/.."
+BIN="$PWD/build/linux/x64/release/bundle/n8_client"
+OUT="$PWD/docs/screenshots"
+mkdir -p "$OUT"
+HOME_DIR="$(mktemp -d)"
+
+shot() { # name breite höhe [VAR=WERT ...]
+  local name=$1 w=$2 h=$3; shift 3
+  rm -rf "$HOME_DIR"/*
+  env HOME="$HOME_DIR" N8_DEMO=1 "$@" xvfb-run -a -s "-screen 0 $((w+40))x$((h+40))x24" bash -c "
+    '$BIN' >/dev/null 2>&1 & P=\$!
+    for i in \$(seq 1 40); do WID=\$(xdotool search --name 'N8 Client' 2>/dev/null | head -1 || true); [ -n \"\$WID\" ] && break; sleep 0.25; done
+    xdotool windowsize \$WID $w $h; xdotool windowmove \$WID 0 0
+    sleep 7
+    import -window \$WID '$OUT/$name.png'
+    kill \$P"
+  echo "  $name.png"
+}
+
+shot desktop-funk        1440 900
+shot desktop-senden      1440 900 N8_DEMO_TX=1
+shot desktop-verwalten   1440 900 N8_TAB=admin
+shot desktop-konto       1440 900 N8_TAB=settings N8_SETTINGS=account
+shot desktop-passwort    1440 900 N8_TAB=settings N8_SETTINGS=password
+shot desktop-server      1440 900 N8_TAB=settings N8_SETTINGS=server
+shot desktop-audio       1440 900 N8_TAB=settings N8_SETTINGS=input
+shot desktop-bluetooth   1440 900 N8_TAB=settings N8_SETTINGS=ble
+shot desktop-tasten      1440 900 N8_TAB=settings N8_SETTINGS=keys
+shot desktop-darstellung 1440 900 N8_TAB=settings N8_SETTINGS=theme
+shot desktop-system      1440 900 N8_TAB=settings N8_SETTINGS=perm
+shot desktop-daylight    1440 900 N8_PRESET=daylight
+shot handy-funk           412 892
+shot handy-senden         412 892 N8_DEMO_TX=1
+shot handy-chat           412 892 N8_TAB=chat
+shot handy-stationen      412 892 N8_TAB=stations
+shot handy-einstellungen  412 892 N8_TAB=settings N8_SETTINGS=account
+rm -rf "$HOME_DIR"
