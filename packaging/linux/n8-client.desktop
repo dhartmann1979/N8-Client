@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=N8 Client
+GenericName=FRN-Client
+Comment=FreeRadioNetwork-Client im Die-N8schicht-Design – sprechen, chatten, moderieren
+Exec=n8-client
+Icon=n8-client
+Terminal=false
+Categories=Network;AudioVideo;HamRadio;
+Keywords=FRN;FreeRadioNetwork;Funk;PTT;N8schicht;
+StartupWMClass=de.dien8schicht.n8_client

@@ -1,0 +1,184 @@
+# N8 Client – Prüfen und Bauen für Windows, macOS, Linux, Android und iOS.
+# Bei jedem Push werden Tests und Builds ausgeführt; ein Tag „v1.2.3“ veröffentlicht ein Release mit allen Paketen.
+
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Analyse & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pakete für native Teile (miniaudio)
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config libsecret-1-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  linux:
+    name: Linux
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config libsecret-1-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter build linux --release
+      - name: Paket schnüren
+        run: |
+          V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          mkdir -p dist/n8-client
+          cp -r build/linux/x64/release/bundle/* dist/n8-client/
+          cp packaging/linux/n8-client.desktop packaging/linux/install.sh dist/n8-client/
+          cp assets/brand/icons/n8-client-256.png dist/n8-client/n8-client.png
+          tar -C dist -czf "N8-Client-$V-linux-x64.tar.gz" n8-client
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: N8-Client-*-linux-x64.tar.gz
+
+  windows:
+    name: Windows
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter build windows --release
+      - name: Paket schnüren
+        shell: pwsh
+        run: |
+          $v = ((Select-String -Path pubspec.yaml -Pattern '^version:').Line -replace 'version:\s*','' -replace '\+.*','')
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "N8-Client-$v-windows-x64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: N8-Client-*-windows-x64.zip
+
+  macos:
+    name: macOS
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter build macos --release
+      - name: Paket schnüren
+        run: |
+          V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          cd build/macos/Build/Products/Release
+          ditto -c -k --keepParent "N8 Client.app" "$GITHUB_WORKSPACE/N8-Client-$V-macos.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: N8-Client-*-macos.zip
+
+  android:
+    name: Android
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Signierschlüssel (optional, aus den Repository-Secrets)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/n8-release.jks
+            printf 'storeFile=n8-release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+          fi
+      - run: flutter build apk --release
+      - run: |
+          V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          cp build/app/outputs/flutter-apk/app-release.apk "N8-Client-$V-android.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: N8-Client-*-android.apk
+
+  ios:
+    name: iOS (unsigniert)
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter build ios --release --no-codesign
+      - name: IPA schnüren (zum Selbst-Signieren, z. B. mit AltStore/Sideloadly oder Xcode)
+        run: |
+          V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          mkdir -p Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -qr "N8-Client-$V-ios-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: N8-Client-*-ios-unsigned.ipa
+
+  release:
+    name: Release veröffentlichen
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows, macos, android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release-Text aus dem CHANGELOG
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          awk -v v="$V" '$0 ~ "^## \\[?"v {f=1; next} f && /^## / {exit} f' CHANGELOG.md > release-notes.md
+          test -s release-notes.md || echo "N8 Client $V" > release-notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: N8 Client ${{ github.ref_name }}
+          body_path: release-notes.md
+          files: dist/*
