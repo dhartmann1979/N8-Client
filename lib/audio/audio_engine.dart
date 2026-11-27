@@ -205,9 +205,25 @@ class AudioEngine {
   }
 
   // ------------------------------------------------------------ Eingabe
+  int _inputDevice = -1;
+  bool _restarting = false;
+  DateTime _lastMic = DateTime(2000);
+  Timer? _micWatch;
+
+  /// Anzahl der Neustarts des Mikrofons (Bluetooth getrennt/verbunden, Route gewechselt …).
+  int micRestarts = 0;
+  void Function(String reason)? onMicRestart;
+
   Future<void> initInput({int deviceId = -1}) async {
+    _inputDevice = deviceId;
     try {
-      if (Recorder.instance.isDeviceInitialized()) Recorder.instance.deinit();
+      if (Recorder.instance.isDeviceInitialized()) {
+        try {
+          Recorder.instance.stopStreamingData();
+          Recorder.instance.stop();
+        } catch (_) {}
+        Recorder.instance.deinit();
+      }
       await Recorder.instance.init(
         deviceID: deviceId,
         format: PCMFormat.s16le,
@@ -227,6 +243,30 @@ class AudioEngine {
     }
   }
 
+  /// Mikrofon neu öffnen – nach einem Wechsel der Audio-Route (Bluetooth getrennt/verbunden, Headset-Verbindung
+  /// auf- oder abgebaut). Android wirft den Aufnahme-Stream dabei ab und der Recorder baut ihn nicht selbst neu auf:
+  /// es kämen keine Daten mehr, gesendet würde Stille. Läuft gerade eine Aufnahme, wird sie nahtlos fortgesetzt.
+  Future<bool> restartInput(String reason) async {
+    if (_restarting) return inputReady;
+    _restarting = true;
+    final cb = _onMic;
+    final wasCapturing = _capturing;
+    try {
+      _capturing = false;
+      _micWatch?.cancel();
+      await initInput(deviceId: _inputDevice);
+      micRestarts++;
+      onMicRestart?.call(reason);
+      if (wasCapturing && cb != null && inputReady) {
+        _capturing = false;
+        return startCapture(cb);
+      }
+      return inputReady;
+    } finally {
+      _restarting = false;
+    }
+  }
+
   /// Mikrofon öffnen; [onPcm] bekommt 8-kHz-PCM nach Verstärkung/AGC.
   bool startCapture(void Function(Int16List pcm) onPcm) {
     if (!inputReady) return false;
@@ -236,6 +276,15 @@ class AudioEngine {
       Recorder.instance.start();
       Recorder.instance.startStreamingData();
       _capturing = true;
+      _lastMic = DateTime.now();
+      // Wächter: kommen während der Aufnahme 600 ms lang keine Daten, ist der Stream abgerissen → neu öffnen
+      _micWatch?.cancel();
+      _micWatch = Timer.periodic(const Duration(milliseconds: 200), (_) {
+        if (_capturing && !_restarting && DateTime.now().difference(_lastMic) > const Duration(milliseconds: 600)) {
+          _lastMic = DateTime.now();
+          unawaited(restartInput('keine Mikrofondaten'));
+        }
+      });
       return true;
     } catch (e) {
       inputError = '$e';
@@ -245,6 +294,7 @@ class AudioEngine {
 
   void stopCapture() {
     _onMic = null;
+    _micWatch?.cancel();
     if (!_capturing) return;
     _capturing = false;
     mic.reset();
@@ -257,6 +307,7 @@ class AudioEngine {
   void _onMicData(AudioDataContainer d) {
     final raw = d.rawData;
     if (raw.length < 2) return;
+    _lastMic = DateTime.now();
     final bytes = Uint8List.fromList(raw);
     final pcm = Int16List.view(bytes.buffer, 0, bytes.length ~/ 2);
     _process(pcm);

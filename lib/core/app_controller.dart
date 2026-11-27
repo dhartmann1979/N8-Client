@@ -129,8 +129,10 @@ class AppController extends ChangeNotifier {
       }
       notifyListeners();
     };
+    audio.onMicRestart = (r) => log.info('Mikrofon neu geöffnet ($r)');
     btAudio.onChanged = () {
       _checkBtRoute();
+      _onAudioRouteChanged();
       notifyListeners();
     };
     btAudio.onNativeEvent = (e) {
@@ -221,6 +223,27 @@ class AppController extends ChangeNotifier {
     if (headset && !ok) log.warn('Kein Bluetooth-Headset mit Freisprechprofil gefunden – Mikrofon bleibt am Gerät');
     if (headset && ok) log.info('Bluetooth-Headset-Modus: ${btAudio.communication} (Mikrofon über BT: ${btAudio.micOverBt})');
     if (settings.btMedia) log.info('Bluetooth-Ton als Medien (A2DP)');
+  }
+
+  String _routeSig = '';
+  Timer? _routeDebounce;
+
+  /// Audio-Route geändert (Bluetooth-Gerät getrennt/verbunden, Ein- oder Ausgang gewechselt): Mikrofon kurz darauf
+  /// neu öffnen, damit der Aufnahme-Stream an der neuen Route hängt – sonst käme nach einem Reconnect keine Modulation.
+  void _onAudioRouteChanged() {
+    final sig = [
+      ...btAudio.devices.map((d) => d.name),
+      '|',
+      ...btAudio.inputs.map((p) => '${p.name}/${p.type}'),
+      '|',
+      btAudio.communication,
+    ].join(',');
+    if (sig == _routeSig) return;
+    final first = _routeSig.isEmpty;
+    _routeSig = sig;
+    if (first || !audio.inputReady && audio.inputError.contains('Mikrofon')) return;
+    _routeDebounce?.cancel();
+    _routeDebounce = Timer(const Duration(milliseconds: 700), () => unawaited(audio.restartInput('Audio-Route geändert')));
   }
 
   /// Headset neu verbunden oder Route verloren: Headset-Modus erneut herstellen (höchstens alle 5 s).
@@ -617,7 +640,10 @@ class AppController extends ChangeNotifier {
       // Bluetooth-Mikrofon erst verbinden, dann aufnehmen – die Freigabe des Servers dauert ohnehin länger
       _btHang?.cancel();
       _btHang = null;
-      unawaited(_btLink(true).then((_) => Future<void>.delayed(const Duration(milliseconds: 250))).then((_) {
+      unawaited(_btLink(true).then((_) => Future<void>.delayed(const Duration(milliseconds: 250))).then((_) async {
+        if (!pttActive) return;
+        // Route hat gewechselt (SCO auf): Mikrofon frisch an der Bluetooth-Route öffnen
+        await audio.restartInput('Bluetooth-Mikrofon verbunden');
         if (pttActive) capture();
       }));
     } else {
