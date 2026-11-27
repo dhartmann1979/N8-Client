@@ -2,6 +2,28 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.7.1] – 2026-11-27
+
+### 🍎 macOS: Mikrofon-Freigabe wird jetzt angefragt
+
+**Behoben: macOS fragte nie nach dem Mikrofon**
+- Der Client fragte die Freigabe über `permission_handler` an. Dieses Plugin hat **keine macOS-Umsetzung**, die Abfrage lief deshalb ins Leere:
+  - Der Client öffnete das Mikrofon nie.
+  - macOS zeigte nie den Dialog „N8 Client möchte auf das Mikrofon zugreifen“.
+  - Der Eintrag erschien nie unter *Datenschutz & Sicherheit → Mikrofon*, man konnte ihn also auch nicht von Hand freigeben.
+- Neu: eigene macOS-Anbindung über AVFoundation:
+  - liest den Status (freigegeben, abgelehnt, gesperrt, noch nicht gefragt),
+  - löst beim ersten Mal den **System-Dialog** aus,
+  - öffnet bei Ablehnung direkt *Systemeinstellungen → Datenschutz & Sicherheit → Mikrofon*.
+- Die Freigabe wird beim Start angefragt, außerdem beim **Mikrofon-Test** und beim ersten **PTT**. Bisher startete der Test nur, wenn das Mikrofon schon bereit war, und konnte darum keine Freigabe auslösen.
+- *System → Berechtigungen* zeigt unter macOS den echten Status mit Erklärung. „Prüfen und korrigieren“ fragt an bzw. öffnet die Einstellungen; neu ist der Knopf **„Mikrofon-Freigabe in macOS öffnen“**.
+
+**Auch für die anderen Systeme**
+- PTT ohne bereites Mikrofon holt die Freigabe bzw. das Öffnen des Mikrofons sofort nach. Der nächste Druck auf PTT sendet dann.
+
+**Doku**
+- Anleitung (System → Berechtigungen): Mikrofon-Freigabe unter macOS Schritt für Schritt. Screenshots neu.
+
 ## [1.7.0] – 2026-11-27
 
 ### 🎧 Bluetooth-Audio richtig geroutet, Chat leeren, RX endet sicher, Android-Update mit klaren Meldungen, Querformat

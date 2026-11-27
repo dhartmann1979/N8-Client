@@ -22,6 +22,7 @@ import '../theme/n8_theme.dart';
 import 'background.dart';
 import 'log.dart';
 import 'power.dart';
+import 'mac_permissions.dart';
 import 'self_update.dart';
 import 'settings.dart';
 import 'stats.dart';
@@ -225,7 +226,16 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _initInput() async {
-    if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
+    if (Platform.isMacOS) {
+      // macOS: eigene Abfrage (AVFoundation) – löst beim ersten Mal den System-Dialog aus
+      var st = await MacMic.status();
+      if (st == 'notDetermined') st = await MacMic.request() ? 'granted' : 'denied';
+      if (st != 'granted') {
+        audio.inputError = 'Kein Zugriff auf das Mikrofon – ${MacMic.describe(st)}';
+        log.warn(audio.inputError);
+        return;
+      }
+    } else if (Platform.isAndroid || Platform.isIOS) {
       final st = await Permission.microphone.status;
       if (!st.isGranted) {
         final r = await Permission.microphone.request();
@@ -564,6 +574,8 @@ class AppController extends ChangeNotifier {
     }
     if (!audio.inputReady) {
       log.warn('Senden nicht möglich: Mikrofon nicht bereit (${audio.inputError})');
+      // Freigabe bzw. Mikrofon gleich nachholen – beim nächsten Druck auf PTT klappt es dann
+      unawaited(_initInput().then((_) => checkPermissions()));
       notifyListeners();
       return;
     }
@@ -728,7 +740,16 @@ class AppController extends ChangeNotifier {
   }
 
   bool micTestRunning = false;
-  void micTest(bool on) {
+  Future<void> micTest(bool on) async {
+    // Mikrofon noch nicht bereit (z. B. Freigabe fehlt): erst anfragen bzw. öffnen – löst unter macOS den Dialog aus
+    if (on && !audio.inputReady) {
+      await _initInput();
+      await checkPermissions();
+      if (!audio.inputReady) {
+        notifyListeners();
+        return;
+      }
+    }
     if (on && !pttActive) {
       micTestRunning = audio.startCapture((_) {});
     } else if (!on && micTestRunning) {
@@ -788,7 +809,10 @@ class AppController extends ChangeNotifier {
     if (demo) return;
     final out = <PermissionInfo>[];
     final mobile = Platform.isAndroid || Platform.isIOS;
-    if (mobile || Platform.isMacOS) {
+    if (Platform.isMacOS) {
+      final st = await MacMic.status();
+      out.add(PermissionInfo('mic', 'Mikrofon', MacMic.describe(st), st == 'granted', fixable: st != 'restricted'));
+    } else if (mobile) {
       try {
         final m = await Permission.microphone.status;
         out.add(PermissionInfo('mic', 'Mikrofon', m.isGranted ? 'freigegeben' : 'nicht freigegeben – zum Senden nötig', m.isGranted));
@@ -828,7 +852,15 @@ class AppController extends ChangeNotifier {
   Future<void> fixPermissions() async {
     final mobile = Platform.isAndroid || Platform.isIOS;
     try {
-      if (mobile || Platform.isMacOS) {
+      if (Platform.isMacOS) {
+        // nicht gefragt → System-Dialog; schon abgelehnt → macOS fragt nie wieder, also Einstellungen öffnen
+        final st = await MacMic.status();
+        if (st == 'notDetermined') {
+          await MacMic.request();
+        } else if (st == 'denied') {
+          await MacMic.openSettings();
+        }
+      } else if (mobile) {
         final r = await Permission.microphone.request();
         if (r.isPermanentlyDenied) await openAppSettings();
       }

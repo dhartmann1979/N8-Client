@@ -156,6 +156,10 @@ Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System �
 
 - **Berechtigungen ②:** zeigt Mikrofon, Bluetooth, Benachrichtigungen und Audioausgabe. **Prüfen und korrigieren** fragt
   fehlende Freigaben erneut an (oder öffnet die System-Einstellungen) und startet das Audio neu.
+  **macOS:** Beim ersten Start (spätestens beim Mikrofon-Test oder beim ersten PTT) fragt macOS „N8 Client möchte auf das
+  Mikrofon zugreifen“ – *Erlauben* wählen. Wurde das einmal abgelehnt, fragt macOS nicht erneut: dann
+  **Mikrofon-Freigabe in macOS öffnen** tippen und unter *Datenschutz & Sicherheit → Mikrofon* den Schalter bei
+  *N8 Client* einschalten, danach **Prüfen und korrigieren**.
 - **Update & Version:** prüft stündlich zur vollen Stunde, ob es eine neue Version gibt. Mit **„Updates automatisch laden und
   installieren“** (Standard: an) lädt der Client die neue Version selbst und installiert sie in einem ruhigen Moment – niemand
   spricht, zwei Minuten Pause. Danach startet er neu und verbindet sich wieder; man muss nichts tun.

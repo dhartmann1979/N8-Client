@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../audio/audio_engine.dart';
 import '../../core/app_controller.dart';
 import '../../core/settings.dart';
+import '../../core/mac_permissions.dart';
 import '../../core/self_update.dart';
 import '../../core/updater.dart';
 import '../../ptt/ble_ptt.dart';
@@ -998,6 +999,8 @@ class _PermSettings extends StatelessWidget {
       Wrap(spacing: 8, runSpacing: 8, children: [
         N8Button('Prüfen und korrigieren', icon: Icons.build_circle_outlined, kind: N8BtnKind.primary, onPressed: app.fixPermissions),
         N8Button('Nur prüfen', icon: Icons.fact_check_outlined, onPressed: app.checkPermissions),
+        if (Platform.isMacOS)
+          N8Button('Mikrofon-Freigabe in macOS öffnen', icon: Icons.settings_outlined, onPressed: () => MacMic.openSettings()),
       ]),
     ]);
   }
