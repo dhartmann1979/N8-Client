@@ -273,7 +273,7 @@ class _HomeShellState extends State<HomeShell> {
         flex: 3,
         child: Glass(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            ConstrainedBox(constraints: BoxConstraints(maxHeight: size.height * .30), child: SingleChildScrollView(child: RoomsPanel(app))),
+            RoomsPanel(app),
             const SizedBox(height: 10),
             Expanded(child: StationsPanel(app)),
           ]),

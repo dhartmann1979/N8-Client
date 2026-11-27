@@ -12,6 +12,7 @@ import '../../core/app_controller.dart';
 import '../../core/stats.dart';
 import '../../frn/frn_client.dart';
 import '../../theme/n8_theme.dart';
+import '../pages/live_panels.dart' show showRoomMenu;
 import 'n8_widgets.dart';
 
 enum RadioSize { full, medium, mini }
@@ -19,6 +20,7 @@ enum RadioSize { full, medium, mini }
 const _lcdText = Color(0xFFCFEFFF);
 const _lcdBright = Color(0xFFF4FBFF);
 const _lcdAccent = Color(0xFF8FDCFF);
+
 /// Farben im Funkdisplay: Empfang blau, Senden magenta; Grün/Rot/Gelb nur für Status und Betriebsart.
 const rxColor = Color(0xFF3D9BFF);
 const txColor = Color(0xFFFF2DD1);
@@ -32,14 +34,15 @@ String _clock(Duration d) {
   return '$m:${s.toString().padLeft(2, '0')}';
 }
 
-String _hm(Duration d) => d.inHours > 0 ? '${d.inHours} h ${d.inMinutes % 60} m' : (d.inMinutes > 0 ? '${d.inMinutes} m ${d.inSeconds % 60} s' : '${d.inSeconds} s');
+String _hm(Duration d) =>
+    d.inHours > 0 ? '${d.inHours} h ${d.inMinutes % 60} m' : (d.inMinutes > 0 ? '${d.inMinutes} m ${d.inSeconds % 60} s' : '${d.inSeconds} s');
 
 Color qualityColor(Quality q) => switch (q) {
-      Quality.good => N8Colors.green,
-      Quality.mid => N8Colors.amber,
-      Quality.bad => N8Colors.red,
-      _ => N8Colors.grey,
-    };
+  Quality.good => N8Colors.green,
+  Quality.mid => N8Colors.amber,
+  Quality.bad => N8Colors.red,
+  _ => N8Colors.grey,
+};
 
 /// Gehäuse des Funkgeräts.
 class RadioPanel extends StatelessWidget {
@@ -67,30 +70,35 @@ class RadioPanel extends StatelessWidget {
         border: Border.all(color: Colors.white.withValues(alpha: .10)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .40), blurRadius: 36, offset: const Offset(0, 12))],
       ),
-      child: LayoutBuilder(builder: (context, c) {
-        final w = c.maxWidth;
-        final side = w >= 620; // Pegelverlauf neben dem Display
-        final children = <Widget>[
-          _RadioBar(app, compact: w < 520),
-          const SizedBox(height: 6),
-          if (side)
-            IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(flex: 13, child: _Lcd(app, compact: w < 760)),
-                const SizedBox(width: 8),
-                Expanded(flex: 7, child: _LevelLcd(app, slim: w < 900)),
-              ]),
-            )
-          else ...[
-            _Lcd(app, compact: true),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final w = c.maxWidth;
+          final side = w >= 620; // Pegelverlauf neben dem Display
+          final children = <Widget>[
+            _RadioBar(app, compact: w < 520),
             const SizedBox(height: 6),
-            SizedBox(height: 74, child: _LevelLcd(app, slim: true)),
-          ],
-          const SizedBox(height: 6),
-          _StatsToggle(app, wide: w >= 720, inline: statsInline),
-        ];
-        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
-      }),
+            if (side)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 13, child: _Lcd(app, compact: w < 760)),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 7, child: _LevelLcd(app, slim: w < 900)),
+                  ],
+                ),
+              )
+            else ...[
+              _Lcd(app, compact: true),
+              const SizedBox(height: 6),
+              SizedBox(height: 74, child: _LevelLcd(app, slim: true)),
+            ],
+            const SizedBox(height: 6),
+            _StatsToggle(app, wide: w >= 720, inline: statsInline),
+          ];
+          return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+        },
+      ),
     );
   }
 }
@@ -110,12 +118,22 @@ class _StatsToggle extends StatelessWidget {
     final t = app.today;
     final g = t.qualityCount(Quality.good), m = t.qualityCount(Quality.mid), b = t.qualityCount(Quality.bad);
     Widget chip(String k, String v, [Color? c]) => Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: Text.rich(TextSpan(children: [
-            TextSpan(text: '$k ', style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: .45), fontWeight: FontWeight.w600)),
-            TextSpan(text: v, style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: c ?? Colors.white)),
-          ])),
-        );
+      padding: const EdgeInsets.only(right: 12),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$k ',
+              style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: .45), fontWeight: FontWeight.w600),
+            ),
+            TextSpan(
+              text: v,
+              style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: c ?? Colors.white),
+            ),
+          ],
+        ),
+      ),
+    );
     final head = InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: () {
@@ -132,36 +150,43 @@ class _StatsToggle extends StatelessWidget {
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Row(children: [
-          Icon(onOpenStats != null ? Icons.insights : Icons.chevron_right, size: 15, color: Colors.white.withValues(alpha: .6)),
-          const SizedBox(width: 4),
-          Text('STATISTIK', style: TextStyle(fontSize: 10.5, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: .6))),
-          const SizedBox(width: 12),
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                chip('Durchgänge', '${t.count}'),
-                chip('Sprechzeit', _hm(t.airtime)),
-                chip('Ø Verlust', t.lossAvg == null ? '–' : '${t.lossAvg!.toStringAsFixed(1)} %'),
-                chip('Ø Jitter', t.jitterAvg == null ? '–' : '${t.jitterAvg!.toStringAsFixed(0)} ms'),
-                if (g + m + b > 0) ...[
-                  chip('●', '$g', N8Colors.green),
-                  chip('●', '$m', N8Colors.amber),
-                  chip('●', '$b', N8Colors.red),
-                ],
-              ]),
+        child: Row(
+          children: [
+            Icon(onOpenStats != null ? Icons.insights : Icons.chevron_right, size: 15, color: Colors.white.withValues(alpha: .6)),
+            const SizedBox(width: 4),
+            Text(
+              'STATISTIK',
+              style: TextStyle(fontSize: 10.5, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: .6)),
             ),
-          ),
-        ]),
+            const SizedBox(width: 12),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    chip('Durchgänge', '${t.count}'),
+                    chip('Sprechzeit', _hm(t.airtime)),
+                    chip('Ø Verlust', t.lossAvg == null ? '–' : '${t.lossAvg!.toStringAsFixed(1)} %'),
+                    chip('Ø Jitter', t.jitterAvg == null ? '–' : '${t.jitterAvg!.toStringAsFixed(0)} ms'),
+                    if (g + m + b > 0) ...[chip('●', '$g', N8Colors.green), chip('●', '$m', N8Colors.amber), chip('●', '$b', N8Colors.red)],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
     if (!open) return head;
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      head,
-      const SizedBox(height: 6),
-      _StatsBody(app, wide: wide),
-    ]);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        head,
+        const SizedBox(height: 6),
+        _StatsBody(app, wide: wide),
+      ],
+    );
   }
 
   /// Wenig Platz: Statistik als Fenster über der Funk-Ansicht.
@@ -186,13 +211,25 @@ class _StatsToggle extends StatelessWidget {
             child: SafeArea(
               top: false,
               child: SingleChildScrollView(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)))),
-                  const SizedBox(height: 10),
-                  Text('STATISTIK', style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: .7))),
-                  const SizedBox(height: 10),
-                  _StatsBody(app, wide: MediaQuery.sizeOf(ctx).width >= 720),
-                ]),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'STATISTIK',
+                      style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: .7)),
+                    ),
+                    const SizedBox(height: 10),
+                    _StatsBody(app, wide: MediaQuery.sizeOf(ctx).width >= 720),
+                  ],
+                ),
               ),
             ),
           ),
@@ -209,19 +246,30 @@ class _StatsBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inst = [JitterInst(app), QualityInst(app), RecentInst(app)];
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (wide)
-        SizedBox(
-          height: 186,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (var i = 0; i < inst.length; i++) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: inst[i])],
-          ]),
-        )
-      else
-        for (final x in inst) Padding(padding: const EdgeInsets.only(bottom: 8), child: SizedBox(height: 186, child: x)),
-      const SizedBox(height: 8),
-      TodayStats(app, cols: wide ? 5 : 3),
-    ]);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (wide)
+          SizedBox(
+            height: 186,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < inst.length; i++) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: inst[i])],
+              ],
+            ),
+          )
+        else
+          for (final x in inst)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SizedBox(height: 186, child: x),
+            ),
+        const SizedBox(height: 8),
+        TodayStats(app, cols: wide ? 5 : 3),
+      ],
+    );
   }
 }
 
@@ -238,16 +286,26 @@ class _RadioBar extends StatelessWidget {
     final waiting = app.pttActive && f.tx == TxState.waiting && !app.demo;
     final net = online
         ? LedState.on
-        : (f.state == FrnState.connecting || f.state == FrnState.loggingIn ? LedState.blink : (f.state == FrnState.error ? LedState.on : LedState.off));
+        : (f.state == FrnState.connecting || f.state == FrnState.loggingIn
+              ? LedState.blink
+              : (f.state == FrnState.error ? LedState.on : LedState.off));
     final leds = <Widget>[
       Led('RX', app.talker != null ? LedState.pulse : LedState.off, _rxCol, tip: 'Empfang aus dem Raum'),
       Led('TX', app.pttActive ? (waiting ? LedState.blink : LedState.on) : LedState.off, waiting ? N8Colors.amber : _txCol, tip: 'Senden'),
       Led('NET', net, f.state == FrnState.error ? _badCol : (online ? _okCol : N8Colors.amber), tip: 'Verbindung zum FRN-Server'),
-      Led('MIC', app.audio.inputReady || app.demo ? LedState.on : LedState.off, app.audio.inputReady || app.demo ? _okCol : _badCol,
-          tip: 'Mikrofon bereit'),
+      Led(
+        'MIC',
+        app.audio.inputReady || app.demo ? LedState.on : LedState.off,
+        app.audio.inputReady || app.demo ? _okCol : _badCol,
+        tip: 'Mikrofon bereit',
+      ),
       if (app.settings.blePtt || app.demo)
-        Led('BT', app.ble.connected || app.demo ? LedState.on : LedState.blink, app.ble.connected || app.demo ? _okCol : N8Colors.amber,
-            tip: 'Bluetooth-PTT-Taste: ${app.demo ? 'verbunden' : app.ble.status}'),
+        Led(
+          'BT',
+          app.ble.connected || app.demo ? LedState.on : LedState.blink,
+          app.ble.connected || app.demo ? _okCol : N8Colors.amber,
+          tip: 'Bluetooth-PTT-Taste: ${app.demo ? 'verbunden' : app.ble.status}',
+        ),
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -257,20 +315,28 @@ class _RadioBar extends StatelessWidget {
         runSpacing: 4,
         spacing: 10,
         children: [
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(7),
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [l.accent, const Color(0xFF2A8BD8)]),
-                boxShadow: [BoxShadow(color: l.accent.withValues(alpha: .35), blurRadius: 14)],
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(7),
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [l.accent, const Color(0xFF2A8BD8)]),
+                  boxShadow: [BoxShadow(color: l.accent.withValues(alpha: .35), blurRadius: 14)],
+                ),
+                child: const Text(
+                  'N8',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, letterSpacing: 1, color: Color(0xFF0B1224)),
+                ),
               ),
-              child: const Text('N8', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, letterSpacing: 1, color: Color(0xFF0B1224))),
-            ),
-            const SizedBox(width: 8),
-            Text('CLIENT · FRN', style: TextStyle(fontSize: 11.5, letterSpacing: 1.6, color: Colors.white.withValues(alpha: .62), fontWeight: FontWeight.w700)),
-
-          ]),
+              const SizedBox(width: 8),
+              Text(
+                'CLIENT · FRN',
+                style: TextStyle(fontSize: 11.5, letterSpacing: 1.6, color: Colors.white.withValues(alpha: .62), fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
           Wrap(spacing: compact ? 8 : 12, runSpacing: 4, children: leds),
         ],
       ),
@@ -327,26 +393,39 @@ class _LedState extends State<Led> with SingleTickerProviderStateMixin {
         if (widget.state == LedState.blink) on = _c.value < .5;
         if (widget.state == LedState.pulse) glow = 1 + _c.value * .6;
         final c = widget.color;
-        return Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 11,
-            height: 11,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: on
-                  ? RadialGradient(center: const Alignment(-.3, -.4), colors: [Color.lerp(c, Colors.white, .75)!, c, Color.lerp(c, Colors.black, .45)!], stops: const [0, .45, 1])
-                  : null,
-              color: on ? null : const Color(0xFF262B38),
-              boxShadow: on
-                  ? [BoxShadow(color: c.withValues(alpha: .9), blurRadius: 10 * glow)]
-                  : [BoxShadow(color: Colors.black.withValues(alpha: .7), blurRadius: 2, spreadRadius: -1)],
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 11,
+              height: 11,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: on
+                    ? RadialGradient(
+                        center: const Alignment(-.3, -.4),
+                        colors: [Color.lerp(c, Colors.white, .75)!, c, Color.lerp(c, Colors.black, .45)!],
+                        stops: const [0, .45, 1],
+                      )
+                    : null,
+                color: on ? null : const Color(0xFF262B38),
+                boxShadow: on
+                    ? [BoxShadow(color: c.withValues(alpha: .9), blurRadius: 10 * glow)]
+                    : [BoxShadow(color: Colors.black.withValues(alpha: .7), blurRadius: 2, spreadRadius: -1)],
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
-          Text(widget.label,
+            const SizedBox(width: 6),
+            Text(
+              widget.label,
               style: TextStyle(
-                  fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: on ? const Color(0xFFF5F7FB) : const Color(0x61EBF0FA))),
-        ]);
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.3,
+                color: on ? const Color(0xFFF5F7FB) : const Color(0x61EBF0FA),
+              ),
+            ),
+          ],
+        );
       },
     );
     return widget.tip == null ? w : Tooltip(message: widget.tip!, child: w);
@@ -355,13 +434,11 @@ class _LedState extends State<Led> with SingleTickerProviderStateMixin {
 
 // ------------------------------------------------------------------ LCD
 BoxDecoration _lcdBox() => BoxDecoration(
-      borderRadius: BorderRadius.circular(16),
-      gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0A1A24), Color(0xFF07121B)]),
-      border: Border.all(color: const Color(0xFF5AC8FA).withValues(alpha: .25)),
-      boxShadow: [
-        BoxShadow(color: const Color(0xFF5AC8FA).withValues(alpha: .08), blurRadius: 30),
-      ],
-    );
+  borderRadius: BorderRadius.circular(16),
+  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0A1A24), Color(0xFF07121B)]),
+  border: Border.all(color: const Color(0xFF5AC8FA).withValues(alpha: .25)),
+  boxShadow: [BoxShadow(color: const Color(0xFF5AC8FA).withValues(alpha: .08), blurRadius: 30)],
+);
 
 class LcdFrame extends StatelessWidget {
   final Widget child;
@@ -369,26 +446,28 @@ class LcdFrame extends StatelessWidget {
   const LcdFrame({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(14, 10, 14, 9)});
   @override
   Widget build(BuildContext context) => Container(
-        decoration: _lcdBox(),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Stack(children: [
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(-.4, -1.2),
-                    radius: 1.3,
-                    colors: [const Color(0xFF5AC8FA).withValues(alpha: .16), Colors.transparent],
-                  ),
+    decoration: _lcdBox(),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(-.4, -1.2),
+                  radius: 1.3,
+                  colors: [const Color(0xFF5AC8FA).withValues(alpha: .16), Colors.transparent],
                 ),
               ),
             ),
-            Positioned.fill(child: CustomPaint(painter: _ScanLines())),
-            Padding(padding: padding, child: child),
-          ]),
-        ),
-      );
+          ),
+          Positioned.fill(child: CustomPaint(painter: _ScanLines())),
+          Padding(padding: padding, child: child),
+        ],
+      ),
+    ),
+  );
 }
 
 class _ScanLines extends CustomPainter {
@@ -438,44 +517,84 @@ class _LcdState extends State<_Lcd> {
     final (stTxt, stCol) = online
         ? ('verbunden', const Color(0xFF6FF0A0))
         : (f.state == FrnState.connecting || f.state == FrnState.loggingIn
-            ? ('verbinde', const Color(0xFFFFE066))
-            : (f.state == FrnState.error ? ('abgelehnt', const Color(0xFFFF8A80)) : ('getrennt', const Color(0xFFFF8A80))));
+              ? ('verbinde', const Color(0xFFFFE066))
+              : (f.state == FrnState.error ? ('abgelehnt', const Color(0xFFFF8A80)) : ('getrennt', const Color(0xFFFF8A80))));
     final room = app.currentRoom.isEmpty ? '–' : app.currentRoom;
     final top = DefaultTextStyle(
       style: _mono.copyWith(fontSize: 12, color: _lcdText.withValues(alpha: .78)),
-      child: Row(children: [
-        Text(app.settings.account.callsign.isEmpty ? 'NOCALL' : app.settings.account.callsign,
-            style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFEAF8FF), letterSpacing: 1)),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Tooltip(
-            message: '${f.connectedHost.isNotEmpty ? f.connectedHost : app.settings.server.host} · GSM 06.10 · 13 kbit/s'
+      child: Row(
+        children: [
+          Tooltip(
+            message:
+                '${f.connectedHost.isNotEmpty ? f.connectedHost : app.settings.server.host} · GSM 06.10 · 13 kbit/s'
                 '${f.access.isNotEmpty ? ' · Zugang ${f.access}' : ''}${f.serverVersion.isNotEmpty ? ' · Server ${f.serverVersion}' : ''}',
-            child: Text(widget.compact ? room : '$room · ${app.stations.length} Stationen', overflow: TextOverflow.ellipsis),
+            child: Text(
+              app.settings.account.callsign.isEmpty ? 'NOCALL' : app.settings.account.callsign,
+              style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFEAF8FF), letterSpacing: 1),
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: stCol)),
-          child: Text(stTxt, style: TextStyle(fontSize: 10, color: stCol)),
-        ),
-        const Spacer(),
-        Text(clock, style: const TextStyle(color: Color(0xFFEAF8FF), fontWeight: FontWeight.w700)),
-      ]),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Builder(
+              // Raumname = Dropdown: Klick öffnet die Liste aller Räume
+              builder: (bctx) => Material(
+                type: MaterialType.transparency,
+                textStyle: DefaultTextStyle.of(bctx).style,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: app.rooms.length > 1 ? () => showRoomMenu(bctx, app) : null,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(5, 1, 2, 1),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(6),
+                      color: _lcdAccent.withValues(alpha: .08),
+                      border: Border.all(color: _lcdAccent.withValues(alpha: .25)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(child: Text(widget.compact ? room : '$room · ${app.stations.length} Stationen', overflow: TextOverflow.ellipsis)),
+                        Icon(Icons.expand_more, size: 15, color: _lcdText.withValues(alpha: app.rooms.length > 1 ? .8 : .3)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: stCol),
+            ),
+            child: Text(stTxt, style: TextStyle(fontSize: 10, color: stCol)),
+          ),
+          const Spacer(),
+          Text(
+            clock,
+            style: const TextStyle(color: Color(0xFFEAF8FF), fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
     );
     return LcdFrame(
       padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        top,
-        const SizedBox(height: 6),
-        _Slot(app, compact: widget.compact),
-        // beide Zeilen immer zeigen (notfalls mit Platzhalter), damit die Höhe des Displays gleich bleibt
-        const SizedBox(height: 5),
-        _LastLine(app),
-        const SizedBox(height: 4),
-        _BtLine(app),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          top,
+          const SizedBox(height: 6),
+          _Slot(app, compact: widget.compact),
+          // beide Zeilen immer zeigen (notfalls mit Platzhalter), damit die Höhe des Displays gleich bleibt
+          const SizedBox(height: 5),
+          _LastLine(app),
+          const SizedBox(height: 4),
+          _BtLine(app),
+        ],
+      ),
     );
   }
 }
@@ -489,10 +608,14 @@ class _Slot extends StatelessWidget {
   /// Empfangsanzeige werden darüber gelegt. So springt das Funkdisplay beim Wechsel RX ↔ TX ↔ Ruhe nicht mehr.
   @override
   Widget build(BuildContext context) {
-    return Stack(children: [
-      IgnorePointer(child: Opacity(opacity: 0, child: ExcludeSemantics(child: _content(template: true)))),
-      Positioned.fill(child: _content()),
-    ]);
+    return Stack(
+      children: [
+        IgnorePointer(
+          child: Opacity(opacity: 0, child: ExcludeSemantics(child: _content(template: true))),
+        ),
+        Positioned.fill(child: _content()),
+      ],
+    );
   }
 
   Widget _content({bool template = false}) {
@@ -502,12 +625,26 @@ class _Slot extends StatelessWidget {
     final active = tx || t != null;
     final waiting = !template && tx && app.frn.tx == TxState.waiting && !app.demo;
     final col = tx ? _txCol : _rxCol;
-    final dir = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('FRN', style: _mono.copyWith(fontWeight: FontWeight.w800, fontSize: compact ? 13 : 15, color: _lcdAccent, letterSpacing: .6)),
-      if (active)
-        Text(tx ? (waiting ? '… WARTE' : '▲ TX') : '▼ RX',
-            style: _mono.copyWith(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: tx ? const Color(0xFFFF7AE4) : const Color(0xFF8CC4FF))),
-    ]);
+    final dir = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'FRN',
+          style: _mono.copyWith(fontWeight: FontWeight.w800, fontSize: compact ? 13 : 15, color: _lcdAccent, letterSpacing: .6),
+        ),
+        if (active)
+          Text(
+            tx ? (waiting ? '… WARTE' : '▲ TX') : '▼ RX',
+            style: _mono.copyWith(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+              color: tx ? const Color(0xFFFF7AE4) : const Color(0xFF8CC4FF),
+            ),
+          ),
+      ],
+    );
     if (!active) {
       final last = app.lastCall;
       return Container(
@@ -517,17 +654,30 @@ class _Slot extends StatelessWidget {
           color: const Color(0xFF5AC8FA).withValues(alpha: .04),
           border: Border.all(color: const Color(0xFF5AC8FA).withValues(alpha: .10)),
         ),
-        child: Row(children: [
-          SizedBox(width: compact ? 44 : 56, child: dir),
-          Expanded(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(app.frn.online || app.demo ? 'BEREIT · RUHE IM RAUM' : 'NICHT VERBUNDEN',
-                  style: _mono.copyWith(fontSize: 12, letterSpacing: 1.4, color: _lcdText.withValues(alpha: .85))),
-              Text(last == null ? 'Noch nichts gehört' : 'Zuletzt: ${last.callsign} · ${_clock(last.duration)} · ${_ago(last.start.add(last.duration))}',
-                  overflow: TextOverflow.ellipsis, style: _mono.copyWith(fontSize: 12.5, color: _lcdText.withValues(alpha: .6))),
-            ]),
-          ),
-        ]),
+        child: Row(
+          children: [
+            SizedBox(width: compact ? 44 : 56, child: dir),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    app.frn.online || app.demo ? 'BEREIT · RUHE IM RAUM' : 'NICHT VERBUNDEN',
+                    style: _mono.copyWith(fontSize: 12, letterSpacing: 1.4, color: _lcdText.withValues(alpha: .85)),
+                  ),
+                  Text(
+                    last == null
+                        ? 'Noch nichts gehört'
+                        : 'Zuletzt: ${last.callsign} · ${_clock(last.duration)} · ${_ago(last.start.add(last.duration))}',
+                    overflow: TextOverflow.ellipsis,
+                    style: _mono.copyWith(fontSize: 12.5, color: _lcdText.withValues(alpha: .6)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       );
     }
     final st = t?.station;
@@ -535,83 +685,183 @@ class _Slot extends StatelessWidget {
     final sub = template
         ? 'Name · Ort'
         : (tx
-            ? [app.settings.account.opName, app.settings.account.city].where((e) => e.isNotEmpty).join(' · ')
-            : [t?.name ?? '', st?.city ?? ''].where((e) => e.isNotEmpty).join(' · '));
+              ? [app.settings.account.opName, app.settings.account.city].where((e) => e.isNotEmpty).join(' · ')
+              : [t?.name ?? '', st?.city ?? ''].where((e) => e.isNotEmpty).join(' · '));
     final band = template ? 'PC Only' : (tx ? app.settings.account.band : (st?.band ?? ''));
     final type = tx ? 'N8 CLIENT' : (st?.type ?? '').toUpperCase();
     final start = tx ? (template ? DateTime.now() : (app.txStart ?? DateTime.now())) : t!.start;
     final dur = DateTime.now().difference(start);
-    final who = Row(children: [
-      N8Avatar(callsign.length >= 2 ? callsign.substring(0, 2).toUpperCase() : callsign, size: compact ? 30 : 36,
-          colors: tx ? const [Color(0xFFFF5FDF), Color(0xFFB0189A)] : const [Color(0xFF5AB0FF), Color(0xFF1F5FD6)]),
-      const SizedBox(width: 10),
-      Expanded(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(callsign,
-              overflow: TextOverflow.ellipsis,
-              style: _mono.copyWith(
+    final who = Row(
+      children: [
+        N8Avatar(
+          callsign.length >= 2 ? callsign.substring(0, 2).toUpperCase() : callsign,
+          size: compact ? 30 : 36,
+          colors: tx ? const [Color(0xFFFF5FDF), Color(0xFFB0189A)] : const [Color(0xFF5AB0FF), Color(0xFF1F5FD6)],
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                callsign,
+                overflow: TextOverflow.ellipsis,
+                style: _mono.copyWith(
                   fontSize: compact ? 18 : 20,
                   fontWeight: FontWeight.w800,
                   color: _lcdBright,
                   letterSpacing: .8,
-                  shadows: [Shadow(color: _lcdAccent.withValues(alpha: .35), blurRadius: 12)])),
-          if (sub.isNotEmpty)
-            Text(sub, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: _lcdText.withValues(alpha: .7))),
-        ]),
-      ),
-    ]);
+                  shadows: [Shadow(color: _lcdAccent.withValues(alpha: .35), blurRadius: 12)],
+                ),
+              ),
+              if (sub.isNotEmpty)
+                Text(
+                  sub,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, color: _lcdText.withValues(alpha: .7)),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
     final meter = app.demo || template
         ? LevelMeter(fixed: tx ? -12 : -16, height: 9, segments: 16)
         : LevelMeter(read: tx ? app.audio.mic.current : app.audio.rx.current, height: 9, segments: 16);
-    final sig = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-      SizedBox(width: compact ? 90 : 120, child: meter),
-      const SizedBox(height: 5),
-      _LossMeter(template ? null : call, tx: tx),
-    ]);
-    final timer = Text(_clock(dur), textAlign: TextAlign.right, style: _mono.copyWith(fontSize: compact ? 17 : 20, fontWeight: FontWeight.w800, color: _lcdBright));
-    return Container(
-      constraints: BoxConstraints(minHeight: compact ? 48 : 54),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        gradient: LinearGradient(colors: [col.withValues(alpha: .20), col.withValues(alpha: .05)]),
-        border: Border.all(color: col.withValues(alpha: .5)),
+    final sig = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        SizedBox(width: compact ? 90 : 120, child: meter),
+        const SizedBox(height: 5),
+        _LossMeter(template ? null : call, tx: tx),
+      ],
+    );
+    final timer = Text(
+      _clock(dur),
+      textAlign: TextAlign.right,
+      style: _mono.copyWith(fontSize: compact ? 17 : 20, fontWeight: FontWeight.w800, color: _lcdBright),
+    );
+    return CustomPaint(
+      painter: _GlowPainter(col, 12),
+      child: Container(
+        constraints: BoxConstraints(minHeight: compact ? 48 : 54),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Builder(
+          builder: (_) {
+            // kein LayoutBuilder: das Display misst seine Höhe selbst (IntrinsicHeight)
+            if (compact) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      SizedBox(width: 44, child: dir),
+                      Expanded(child: who),
+                      const SizedBox(width: 8),
+                      timer,
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const SizedBox(width: 44),
+                      Expanded(
+                        child: Text(
+                          [band, type].where((e) => e.isNotEmpty).join(' · '),
+                          overflow: TextOverflow.ellipsis,
+                          style: _mono.copyWith(fontSize: 11, color: _lcdText.withValues(alpha: .66)),
+                        ),
+                      ),
+                      sig,
+                    ],
+                  ),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                SizedBox(width: 56, child: dir),
+                Expanded(flex: 14, child: who),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 8,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        band.isEmpty ? '–' : band,
+                        overflow: TextOverflow.ellipsis,
+                        style: _mono.copyWith(fontSize: 14, color: const Color(0xFFEAF8FF)),
+                      ),
+                      Text(
+                        type,
+                        overflow: TextOverflow.ellipsis,
+                        style: _mono.copyWith(fontSize: 11.5, color: _lcdText.withValues(alpha: .66)),
+                      ),
+                    ],
+                  ),
+                ),
+                sig,
+                const SizedBox(width: 12),
+                SizedBox(width: 64, child: timer),
+              ],
+            );
+          },
+        ),
       ),
-      child: Builder(builder: (_) {
-        // kein LayoutBuilder: das Display misst seine Höhe selbst (IntrinsicHeight)
-        if (compact) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [SizedBox(width: 44, child: dir), Expanded(child: who), const SizedBox(width: 8), timer]),
-            const SizedBox(height: 6),
-            Row(children: [
-              const SizedBox(width: 44),
-              Expanded(
-                child: Text([band, type].where((e) => e.isNotEmpty).join(' · '),
-                    overflow: TextOverflow.ellipsis, style: _mono.copyWith(fontSize: 11, color: _lcdText.withValues(alpha: .66))),
-              ),
-              sig,
-            ]),
-          ]);
-        }
-        return Row(children: [
-          SizedBox(width: 56, child: dir),
-          Expanded(flex: 14, child: who),
-          const SizedBox(width: 10),
-          Expanded(
-            flex: 8,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(band.isEmpty ? '–' : band, overflow: TextOverflow.ellipsis, style: _mono.copyWith(fontSize: 14, color: const Color(0xFFEAF8FF))),
-              Text(type, overflow: TextOverflow.ellipsis, style: _mono.copyWith(fontSize: 11.5, color: _lcdText.withValues(alpha: .66))),
-            ]),
-          ),
-          sig,
-          const SizedBox(width: 12),
-          SizedBox(width: 64, child: timer),
-        ]);
-      }),
     );
   }
 }
+
+/// Zeichnet den RX/TX-Hintergrund selbst: der Shader entsteht bei jedem Zeichnen aus der aktuellen Größe. Ein
+/// zwischengespeicherter Verlauf (BoxDecoration) hatte nach einer Größenänderung nur die alte Breite – harte Kante.
+class _GlowPainter extends CustomPainter {
+  final Color col;
+  final double radius;
+  _GlowPainter(this.col, this.radius);
+  @override
+  void paint(Canvas c, Size s) {
+    final r = Offset.zero & s;
+    final rr = RRect.fromRectAndRadius(r.deflate(.5), Radius.circular(radius));
+    c.save();
+    c.clipRRect(rr);
+    // Verlauf aus schmalen, vorab berechneten Streifen (deckend) – sieht auf jeder Grafik gleich weich aus
+    const n = 96;
+    final w = s.width / n;
+    final p = Paint()..isAntiAlias = false;
+    for (var i = 0; i < n; i++) {
+      final t = (i + .5) / n;
+      // sanft auslaufende Kurve: kräftig links, weich nach rechts
+      final a = .03 + .14 * math.pow(1 - t, 1.8);
+      p.color = Color.alphaBlend(col.withValues(alpha: a.toDouble()), _lcdBase);
+      c.drawRect(Rect.fromLTWH(i * w, 0, w + .6, s.height), p);
+    }
+    // weicher Schein von oben, damit es nicht flach wirkt
+    const m = 24;
+    final h = s.height / m;
+    for (var j = 0; j < m; j++) {
+      final t = (j + .5) / m;
+      final a = .05 * math.pow(1 - t, 2);
+      c.drawRect(Rect.fromLTWH(0, j * h, s.width, h + .6), Paint()..color = Colors.white.withValues(alpha: a.toDouble() * .35));
+    }
+    c.restore();
+    c.drawRRect(
+      rr,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = col.withValues(alpha: .34),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GlowPainter o) => o.col != col;
+}
+
+const _lcdBase = Color(0xFF09171F);
 
 String _ago(DateTime t) {
   final d = DateTime.now().difference(t);
@@ -632,25 +882,36 @@ class _LossMeter extends StatelessWidget {
     final q = c?.quality ?? Quality.none;
     final col = qualityColor(q);
     final label = v == null ? (tx ? 'CLIP –' : 'VERL –') : (tx ? 'CLIP ${v.toStringAsFixed(1)} %' : 'VERL ${v.toStringAsFixed(1)} %');
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(
-        width: 56,
-        height: 8,
-        alignment: Alignment.centerLeft,
-        decoration: BoxDecoration(color: _lcdText.withValues(alpha: .12), borderRadius: BorderRadius.circular(4)),
-        child: FractionallySizedBox(
-          widthFactor: v == null ? 0 : (v / (tx ? 5 : 10)).clamp(0.03, 1.0),
-          child: Container(decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(4))),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 56,
+          height: 8,
+          alignment: Alignment.centerLeft,
+          decoration: BoxDecoration(color: _lcdText.withValues(alpha: .12), borderRadius: BorderRadius.circular(4)),
+          child: FractionallySizedBox(
+            widthFactor: v == null ? 0 : (v / (tx ? 5 : 10)).clamp(0.03, 1.0),
+            child: Container(
+              decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(4)),
+            ),
+          ),
         ),
-      ),
-      const SizedBox(width: 7),
-      SizedBox(
-        width: 92,
-        child: Text(label,
+        const SizedBox(width: 7),
+        SizedBox(
+          width: 92,
+          child: Text(
+            label,
             textAlign: TextAlign.right,
-            style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: q == Quality.good || q == Quality.none ? const Color(0xFFEAF8FF) : col)),
-      ),
-    ]);
+            style: _mono.copyWith(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: q == Quality.good || q == Quality.none ? const Color(0xFFEAF8FF) : col,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -665,33 +926,53 @@ class _LevelLcd extends StatelessWidget {
     final c = app.currentCall;
     final avg = c == null || c.avgDb < -89 ? null : c.avgDb;
     final pillCol = avg == null ? N8Colors.grey : (avg > -9 ? N8Colors.red : (avg > -30 ? N8Colors.green : N8Colors.amber));
-    Widget legend(Color col, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(width: 4),
-          Text(t, style: _mono.copyWith(fontSize: 10, color: _lcdText.withValues(alpha: .6), fontWeight: FontWeight.w700)),
-        ]);
+    Widget legend(Color col, String t) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(2)),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          t,
+          style: _mono.copyWith(fontSize: 10, color: _lcdText.withValues(alpha: .6), fontWeight: FontWeight.w700),
+        ),
+      ],
+    );
     return LcdFrame(
       padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Text('PEGEL LIVE', style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w800, color: const Color(0xFFEAF8FF), letterSpacing: 1)),
-          const SizedBox(width: 10),
-          if (!slim) ...[legend(rxColor, 'RX'), const SizedBox(width: 8), legend(txColor, 'TX')],
-          const Spacer(),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              color: pillCol.withValues(alpha: .16),
-              border: Border.all(color: pillCol.withValues(alpha: .6)),
-            ),
-            child: Text(avg == null ? '– dB' : 'Ø ${avg.toStringAsFixed(1)} dB',
-                style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: pillCol)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                'PEGEL LIVE',
+                style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w800, color: const Color(0xFFEAF8FF), letterSpacing: 1),
+              ),
+              const SizedBox(width: 10),
+              if (!slim) ...[legend(rxColor, 'RX'), const SizedBox(width: 8), legend(txColor, 'TX')],
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  color: pillCol.withValues(alpha: .16),
+                  border: Border.all(color: pillCol.withValues(alpha: .6)),
+                ),
+                child: Text(
+                  avg == null ? '– dB' : 'Ø ${avg.toStringAsFixed(1)} dB',
+                  style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: pillCol),
+                ),
+              ),
+            ],
           ),
-        ]),
-        const SizedBox(height: 5),
-        Expanded(child: LiveWave(app)),
-      ]),
+          const SizedBox(height: 5),
+          Expanded(child: LiveWave(app)),
+        ],
+      ),
     );
   }
 }
@@ -786,8 +1067,13 @@ class _WavePainter extends CustomPainter {
   bool shouldRepaint(_WavePainter o) => true;
 }
 
-TextPainter _tp(String t, double size, Color c) =>
-    TextPainter(text: TextSpan(text: t, style: _mono.copyWith(fontSize: size, color: c)), textDirection: TextDirection.ltr)..layout();
+TextPainter _tp(String t, double size, Color c) => TextPainter(
+  text: TextSpan(
+    text: t,
+    style: _mono.copyWith(fontSize: size, color: c),
+  ),
+  textDirection: TextDirection.ltr,
+)..layout();
 
 // ------------------------------------------------------------------ Instrumente
 class Inst extends StatelessWidget {
@@ -805,18 +1091,31 @@ class Inst extends StatelessWidget {
         color: Colors.white.withValues(alpha: .045),
         border: Border.all(color: Colors.white.withValues(alpha: .09)),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Text(title.toUpperCase(),
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, letterSpacing: .9, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: .62), fontFamily: l.family)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title.toUpperCase(),
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    letterSpacing: .9,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white.withValues(alpha: .62),
+                    fontFamily: l.family,
+                  ),
+                ),
+              ),
+              ?trailing,
+            ],
           ),
-          ?trailing,
-        ]),
-        const SizedBox(height: 8),
-        Expanded(child: child),
-      ]),
+          const SizedBox(height: 8),
+          Expanded(child: child),
+        ],
+      ),
     );
   }
 }
@@ -829,12 +1128,20 @@ class JitterInst extends StatelessWidget {
     final rx = app.today.rx.where((c) => c.packets > 1).toList();
     final pts = rx.length > 24 ? rx.sublist(rx.length - 24) : rx;
     final avg = app.today.jitterAvg;
-    return Inst('Jitter (Netz)',
-        trailing: Text(avg == null ? '–' : 'Ø ${avg.toStringAsFixed(0)} ms',
-            style: _mono.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
-        child: pts.isEmpty
-            ? Center(child: Text('noch keine Messung', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: .4))))
-            : CustomPaint(painter: LinePainter(pts.map((c) => c.jitterMs).toList(), const Color(0xFFBF5AF2), max: 250, marks: const [90, 220], unit: 'ms')));
+    return Inst(
+      'Jitter (Netz)',
+      trailing: Text(
+        avg == null ? '–' : 'Ø ${avg.toStringAsFixed(0)} ms',
+        style: _mono.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+      ),
+      child: pts.isEmpty
+          ? Center(
+              child: Text('noch keine Messung', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: .4))),
+            )
+          : CustomPaint(
+              painter: LinePainter(pts.map((c) => c.jitterMs).toList(), const Color(0xFFBF5AF2), max: 250, marks: const [90, 220], unit: 'ms'),
+            ),
+    );
   }
 }
 
@@ -861,11 +1168,13 @@ class LinePainter extends CustomPainter {
       final p = Offset(x0 + (v.length == 1 ? w / 2 : i / (v.length - 1) * w), y(v[i]));
       i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
     }
-    c.drawPath(path,
-        Paint()
-          ..color = color
-          ..strokeWidth = 2
-          ..style = PaintingStyle.stroke);
+    c.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..strokeWidth = 2
+        ..style = PaintingStyle.stroke,
+    );
     for (var i = 0; i < v.length; i++) {
       final p = Offset(x0 + (v.length == 1 ? w / 2 : i / (v.length - 1) * w), y(v[i]));
       c.drawCircle(p, 3, Paint()..color = color);
@@ -891,38 +1200,81 @@ class QualityInst extends StatelessWidget {
             child: Container(
               color: c,
               alignment: Alignment.center,
-              child: Text('$n', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg)),
+              child: Text(
+                '$n',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg),
+              ),
             ),
           );
     String f(double? v, String u, [int d = 1]) => v == null ? '–' : '${v.toStringAsFixed(d)} $u';
-    Widget kv(String k, String v) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(k, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: Colors.white.withValues(alpha: .42))),
-          Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: _mono.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
-        ]);
-    return Inst('Sprachqualität heute',
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Widget kv(String k, String v) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          k,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 10.5, color: Colors.white.withValues(alpha: .42)),
+        ),
+        Text(
+          v,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _mono.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+        ),
+      ],
+    );
+    return Inst(
+      'Sprachqualität heute',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: SizedBox(
               height: 20,
               child: sum == 0
-                  ? Container(color: Colors.white.withValues(alpha: .06), alignment: Alignment.center,
-                      child: Text('keine Daten', style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: .4))))
-                  : Row(children: [seg(g, N8Colors.green), seg(m, N8Colors.amber), seg(b, N8Colors.red, fg: Colors.white)]),
+                  ? Container(
+                      color: Colors.white.withValues(alpha: .06),
+                      alignment: Alignment.center,
+                      child: Text('keine Daten', style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: .4))),
+                    )
+                  : Row(
+                      children: [
+                        seg(g, N8Colors.green),
+                        seg(m, N8Colors.amber),
+                        seg(b, N8Colors.red, fg: Colors.white),
+                      ],
+                    ),
             ),
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              for (final pair in [
-                [kv('Ø Verlust (Netz)', f(t.lossAvg, '%')), kv('max. Verlust', f(t.lossMax, '%'))],
-                [kv('Ø Jitter', f(t.jitterAvg, 'ms', 0)), kv('Ø Pegel RX / TX', '${t.rxLevelAvg?.toStringAsFixed(0) ?? '–'} / ${t.txLevelAvg?.toStringAsFixed(0) ?? '–'} dB')],
-                [kv('Pakete emp. / ges.', '${t.packetsRx} / ${t.packetsTx}'), kv('im Netz verloren', '≈ ${t.packetsLost}')],
-              ])
-                Row(children: [Expanded(child: pair[0]), const SizedBox(width: 8), Expanded(child: pair[1])]),
-            ]),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final pair in [
+                  [kv('Ø Verlust (Netz)', f(t.lossAvg, '%')), kv('max. Verlust', f(t.lossMax, '%'))],
+                  [
+                    kv('Ø Jitter', f(t.jitterAvg, 'ms', 0)),
+                    kv('Ø Pegel RX / TX', '${t.rxLevelAvg?.toStringAsFixed(0) ?? '–'} / ${t.txLevelAvg?.toStringAsFixed(0) ?? '–'} dB'),
+                  ],
+                  [kv('Pakete emp. / ges.', '${t.packetsRx} / ${t.packetsTx}'), kv('im Netz verloren', '≈ ${t.packetsLost}')],
+                ])
+                  Row(
+                    children: [
+                      Expanded(child: pair[0]),
+                      const SizedBox(width: 8),
+                      Expanded(child: pair[1]),
+                    ],
+                  ),
+              ],
+            ),
           ),
-        ]));
+        ],
+      ),
+    );
   }
 }
 
@@ -933,16 +1285,30 @@ class RecentInst extends StatelessWidget {
   Widget build(BuildContext context) {
     final calls = app.today.calls;
     final list = calls.length > 40 ? calls.sublist(calls.length - 40) : calls;
-    Widget lg(Color c, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 9, height: 9, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(width: 4),
-          Text(t, style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: .7), fontWeight: FontWeight.w600)),
-        ]);
-    return Inst('Letzte Durchgänge · Verlust',
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [lg(N8Colors.green, 'RX gut'), const SizedBox(width: 8), lg(txColor, 'TX')]),
-        child: list.isEmpty
-            ? Center(child: Text('noch keine Durchgänge', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: .4))))
-            : CustomPaint(painter: BarsPainter(list)));
+    Widget lg(Color c, String t) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2)),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          t,
+          style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: .7), fontWeight: FontWeight.w600),
+        ),
+      ],
+    );
+    return Inst(
+      'Letzte Durchgänge · Verlust',
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [lg(N8Colors.green, 'RX gut'), const SizedBox(width: 8), lg(txColor, 'TX')]),
+      child: list.isEmpty
+          ? Center(
+              child: Text('noch keine Durchgänge', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: .4))),
+            )
+          : CustomPaint(painter: BarsPainter(list)),
+    );
   }
 }
 
@@ -988,35 +1354,55 @@ class TodayStats extends StatelessWidget {
       ('Gesendet', '${t.txs.length}', _hm(t.txTime)),
       ('Ø Verlust', t.lossAvg == null ? '–' : '${t.lossAvg!.toStringAsFixed(1)} %', ''),
     ];
-    return LayoutBuilder(builder: (_, c) {
-      final w = (c.maxWidth - (cols - 1) * 8) / cols;
-      return Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final (k, v, sub) in items)
-          Container(
-            width: w,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: Colors.white.withValues(alpha: .04),
-              border: Border.all(color: Colors.white.withValues(alpha: .07)),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(k.toUpperCase(), style: TextStyle(fontSize: 10.5, letterSpacing: 1.1, color: Colors.white.withValues(alpha: .42), fontWeight: FontWeight.w700)),
-              Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: v, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
-                  if (sub.isNotEmpty) TextSpan(text: '  $sub', style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: .6))),
-                ]),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+    return LayoutBuilder(
+      builder: (_, c) {
+        final w = (c.maxWidth - (cols - 1) * 8) / cols;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (k, v, sub) in items)
+              Container(
+                width: w,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  color: Colors.white.withValues(alpha: .04),
+                  border: Border.all(color: Colors.white.withValues(alpha: .07)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      k.toUpperCase(),
+                      style: TextStyle(fontSize: 10.5, letterSpacing: 1.1, color: Colors.white.withValues(alpha: .42), fontWeight: FontWeight.w700),
+                    ),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: v,
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+                          ),
+                          if (sub.isNotEmpty)
+                            TextSpan(
+                              text: '  $sub',
+                              style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: .6)),
+                            ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
               ),
-            ]),
-          ),
-      ]);
-    });
+          ],
+        );
+      },
+    );
   }
 }
-
 
 /// Kleines Display für PoC-Funkgeräte und Mini-Bildschirme (ab 240×320): LEDs, Raum, Uhr, Sprecher, Pegel, Zeit.
 class MiniRadio extends StatefulWidget {
@@ -1053,90 +1439,161 @@ class _MiniRadioState extends State<MiniRadio> {
     final active = tx || t != null;
     final call = app.currentCall;
     final callsign = tx ? (call?.callsign ?? 'TX') : (t?.callsign ?? '');
-    final sub = tx ? 'Du sendest${waiting ? ' – warte auf Freigabe' : ''}' : [t?.name ?? '', t?.station?.city ?? ''].where((e) => e.isNotEmpty).join(' · ');
+    final sub = tx
+        ? 'Du sendest${waiting ? ' – warte auf Freigabe' : ''}'
+        : [t?.name ?? '', t?.station?.city ?? ''].where((e) => e.isNotEmpty).join(' · ');
     final start = tx ? (app.txStart ?? now) : (t?.start ?? now);
-    final leds = Wrap(spacing: 8, runSpacing: 2, children: [
-      Led('RX', t != null ? LedState.pulse : LedState.off, _rxCol),
-      Led('TX', tx ? (waiting ? LedState.blink : LedState.on) : LedState.off, waiting ? N8Colors.amber : _txCol),
-      Led('NET', online ? LedState.on : (f.state == FrnState.connecting || f.state == FrnState.loggingIn ? LedState.blink : LedState.off),
-          online ? _okCol : N8Colors.amber),
-      if (app.settings.blePtt || app.demo)
-        Led('BT', app.ble.connected || app.demo ? LedState.on : LedState.blink, app.ble.connected || app.demo ? _okCol : N8Colors.amber),
-    ]);
+    final leds = Wrap(
+      spacing: 8,
+      runSpacing: 2,
+      children: [
+        Led('RX', t != null ? LedState.pulse : LedState.off, _rxCol),
+        Led('TX', tx ? (waiting ? LedState.blink : LedState.on) : LedState.off, waiting ? N8Colors.amber : _txCol),
+        Led(
+          'NET',
+          online ? LedState.on : (f.state == FrnState.connecting || f.state == FrnState.loggingIn ? LedState.blink : LedState.off),
+          online ? _okCol : N8Colors.amber,
+        ),
+        if (app.settings.blePtt || app.demo)
+          Led('BT', app.ble.connected || app.demo ? LedState.on : LedState.blink, app.ble.connected || app.demo ? _okCol : N8Colors.amber),
+      ],
+    );
     final bat = app.demo ? 82 : (app.ble.connected ? app.ble.battery : -1);
     Widget slot(bool active, bool tx, String callsign, String sub, Duration dur, Widget meter) {
       final col = tx ? _txCol : _rxCol;
-      return Container(
-        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          gradient: active ? LinearGradient(colors: [col.withValues(alpha: .22), col.withValues(alpha: .05)]) : null,
-          color: active ? null : const Color(0xFF5AC8FA).withValues(alpha: .04),
-          border: Border.all(color: active ? col.withValues(alpha: .5) : const Color(0xFF5AC8FA).withValues(alpha: .12)),
-        ),
-        child: active
-            ? Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(children: [
-                  Text(tx ? '▲' : '▼', style: TextStyle(fontSize: 12, color: tx ? const Color(0xFFFF7AE4) : const Color(0xFF8CC4FF))),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(callsign,
+      return CustomPaint(
+        painter: active ? _GlowPainter(col, 10) : null,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+          decoration: active
+              ? null
+              : BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  color: const Color(0xFF5AC8FA).withValues(alpha: .04),
+                  border: Border.all(color: const Color(0xFF5AC8FA).withValues(alpha: .12)),
+                ),
+          child: active
+              ? Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Text(tx ? '▲' : '▼', style: TextStyle(fontSize: 12, color: tx ? const Color(0xFFFF7AE4) : const Color(0xFF8CC4FF))),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            callsign,
+                            overflow: TextOverflow.ellipsis,
+                            style: _mono.copyWith(fontSize: 19, fontWeight: FontWeight.w800, color: _lcdBright, letterSpacing: .6),
+                          ),
+                        ),
+                        Text(
+                          _clock(dur),
+                          style: _mono.copyWith(fontSize: 16, fontWeight: FontWeight.w800, color: _lcdBright),
+                        ),
+                      ],
+                    ),
+                    if (sub.isNotEmpty)
+                      Text(
+                        sub,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: _mono.copyWith(fontSize: 19, fontWeight: FontWeight.w800, color: _lcdBright, letterSpacing: .6)),
-                  ),
-                  Text(_clock(dur), style: _mono.copyWith(fontSize: 16, fontWeight: FontWeight.w800, color: _lcdBright)),
-                ]),
-                if (sub.isNotEmpty)
-                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: _lcdText.withValues(alpha: .7))),
-                const SizedBox(height: 5),
-                meter,
-              ])
-            : Center(
-                child: Text(online ? 'BEREIT' : 'GETRENNT',
+                        style: TextStyle(fontSize: 11.5, color: _lcdText.withValues(alpha: .7)),
+                      ),
+                    const SizedBox(height: 5),
+                    meter,
+                  ],
+                )
+              : Center(
+                  child: Text(
+                    online ? 'BEREIT' : 'GETRENNT',
                     textAlign: TextAlign.center,
-                    style: _mono.copyWith(fontSize: 15, letterSpacing: 3, fontWeight: FontWeight.w800, color: _lcdText.withValues(alpha: .8))),
-              ),
+                    style: _mono.copyWith(fontSize: 15, letterSpacing: 3, fontWeight: FontWeight.w800, color: _lcdText.withValues(alpha: .8)),
+                  ),
+                ),
+        ),
       );
     }
 
     return LcdFrame(
       padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [Expanded(child: leds), Text(clock, style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: _lcdBright))]),
-        const SizedBox(height: 4),
-        Row(children: [
-          Expanded(
-            child: Text(app.currentRoom.isEmpty ? '–' : app.currentRoom.toUpperCase(),
-                overflow: TextOverflow.ellipsis, style: _mono.copyWith(fontSize: 12, letterSpacing: 1, color: _lcdAccent, fontWeight: FontWeight.w800)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: leds),
+              Text(
+                clock,
+                style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: _lcdBright),
+              ),
+            ],
           ),
-          Text('${app.stations.length} ST', style: _mono.copyWith(fontSize: 11, color: _lcdText.withValues(alpha: .7))),
-          if (bat >= 0) ...[
-            const SizedBox(width: 8),
-            Icon(Icons.battery_std, size: 12, color: bat <= 15 ? N8Colors.red : _lcdText.withValues(alpha: .7)),
-            Text('$bat%', style: _mono.copyWith(fontSize: 11, color: _lcdText.withValues(alpha: .7))),
-          ],
-        ]),
-        const SizedBox(height: 6),
-        // Höhe immer wie beim Senden (unsichtbare TX-Vorlage), damit nichts springt
-        Stack(children: [
-          IgnorePointer(child: Opacity(opacity: 0, child: slot(true, true, 'DO0XXX', 'Du sendest', Duration.zero, const LevelMeter(fixed: -12, height: 7, segments: 20)))),
-          Positioned.fill(
-            child: slot(
-                active,
-                tx,
-                callsign,
-                sub,
-                now.difference(start),
-                app.demo
-                    ? LevelMeter(fixed: tx ? -12 : -16, height: 7, segments: 20)
-                    : LevelMeter(read: tx ? app.audio.mic.current : app.audio.rx.current, height: 7, segments: 20)),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: Builder(
+                  builder: (bctx) => Material(
+                    type: MaterialType.transparency,
+                    textStyle: DefaultTextStyle.of(bctx).style,
+                    child: InkWell(
+                      onTap: app.rooms.length > 1 ? () => showRoomMenu(bctx, app) : null,
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              app.currentRoom.isEmpty ? '–' : app.currentRoom.toUpperCase(),
+                              overflow: TextOverflow.ellipsis,
+                              style: _mono.copyWith(fontSize: 12, letterSpacing: 1, color: _lcdAccent, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          if (app.rooms.length > 1) Icon(Icons.expand_more, size: 15, color: _lcdAccent),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Text('${app.stations.length} ST', style: _mono.copyWith(fontSize: 11, color: _lcdText.withValues(alpha: .7))),
+              if (bat >= 0) ...[
+                const SizedBox(width: 8),
+                Icon(Icons.battery_std, size: 12, color: bat <= 15 ? N8Colors.red : _lcdText.withValues(alpha: .7)),
+                Text('$bat%', style: _mono.copyWith(fontSize: 11, color: _lcdText.withValues(alpha: .7))),
+              ],
+            ],
           ),
-        ]),
-      ]),
+          const SizedBox(height: 6),
+          // Höhe immer wie beim Senden (unsichtbare TX-Vorlage), damit nichts springt
+          Stack(
+            children: [
+              IgnorePointer(
+                child: Opacity(
+                  opacity: 0,
+                  child: slot(true, true, 'DO0XXX', 'Du sendest', Duration.zero, const LevelMeter(fixed: -12, height: 7, segments: 20)),
+                ),
+              ),
+              Positioned.fill(
+                child: slot(
+                  active,
+                  tx,
+                  callsign,
+                  sub,
+                  now.difference(start),
+                  app.demo
+                      ? LevelMeter(fixed: tx ? -12 : -16, height: 7, segments: 20)
+                      : LevelMeter(read: tx ? app.audio.mic.current : app.audio.rx.current, height: 7, segments: 20),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
-
 
 /// Kleine Bluetooth-Zeile im Display (ohne Knöpfe): PTT-Taste und Audiogerät mit Akku und Signal.
 class _BtLine extends StatelessWidget {
@@ -1148,35 +1605,59 @@ class _BtLine extends StatelessWidget {
     final ble = app.ble;
     final parts = <Widget>[];
     Widget item(IconData ic, String name, {int battery = -1, int rssi = 0, Color? dot}) => Padding(
-          padding: const EdgeInsets.only(right: 14),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (dot != null) ...[
-              Container(width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
-              const SizedBox(width: 5),
-            ],
-            Icon(ic, size: 12, color: _lcdText.withValues(alpha: .65)),
-            const SizedBox(width: 4),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 130),
-              child: Text(name, overflow: TextOverflow.ellipsis, style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .75))),
+      padding: const EdgeInsets.only(right: 14),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (dot != null) ...[
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
             ),
-            if (rssi != 0) ...[const SizedBox(width: 5), Text('$rssi dBm', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .5)))],
-            if (battery >= 0) ...[
-              const SizedBox(width: 5),
-              Icon(battery <= 15 ? Icons.battery_alert : Icons.battery_std, size: 12,
-                  color: battery <= 15 ? N8Colors.red : (battery <= 35 ? N8Colors.amber : N8Colors.green)),
-              Text('$battery%', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .75))),
-            ],
-          ]),
-        );
+            const SizedBox(width: 5),
+          ],
+          Icon(ic, size: 12, color: _lcdText.withValues(alpha: .65)),
+          const SizedBox(width: 4),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 130),
+            child: Text(
+              name,
+              overflow: TextOverflow.ellipsis,
+              style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .75)),
+            ),
+          ),
+          if (rssi != 0) ...[
+            const SizedBox(width: 5),
+            Text('$rssi dBm', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .5))),
+          ],
+          if (battery >= 0) ...[
+            const SizedBox(width: 5),
+            Icon(
+              battery <= 15 ? Icons.battery_alert : Icons.battery_std,
+              size: 12,
+              color: battery <= 15 ? N8Colors.red : (battery <= 35 ? N8Colors.amber : N8Colors.green),
+            ),
+            Text('$battery%', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .75))),
+          ],
+        ],
+      ),
+    );
     if (app.demo) {
       parts.add(item(Icons.radio_button_checked, 'PTT-Z', battery: 82, rssi: -58, dot: N8Colors.green));
       parts.add(item(Icons.headset_mic_outlined, 'Jabra Talk 65', battery: 64));
     } else {
       if (app.settings.blePtt) {
         final n = ble.name.isNotEmpty ? ble.name : (app.settings.bleDeviceName.isNotEmpty ? app.settings.bleDeviceName : 'PTT-Taste');
-        parts.add(item(Icons.radio_button_checked, n,
-            battery: ble.connected ? ble.battery : -1, rssi: ble.connected ? ble.rssi : 0, dot: ble.connected ? N8Colors.green : N8Colors.amber));
+        parts.add(
+          item(
+            Icons.radio_button_checked,
+            n,
+            battery: ble.connected ? ble.battery : -1,
+            rssi: ble.connected ? ble.rssi : 0,
+            dot: ble.connected ? N8Colors.green : N8Colors.amber,
+          ),
+        );
       }
       for (final d in app.btAudio.devices) {
         parts.add(item(Icons.headset_mic_outlined, d.name, battery: d.battery));
@@ -1193,17 +1674,19 @@ class _BtLine extends StatelessWidget {
       decoration: BoxDecoration(border: Border(top: dash)),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          Icon(Icons.bluetooth, size: 12, color: const Color(0xFF8FDCFF).withValues(alpha: .8)),
-          const SizedBox(width: 6),
-          if (parts.isEmpty) Text('keine Bluetooth-Taste oder -Headset', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .4))),
-          ...parts,
-        ]),
+        child: Row(
+          children: [
+            Icon(Icons.bluetooth, size: 12, color: const Color(0xFF8FDCFF).withValues(alpha: .8)),
+            const SizedBox(width: 6),
+            if (parts.isEmpty)
+              Text('keine Bluetooth-Taste oder -Headset', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .4))),
+            ...parts,
+          ],
+        ),
       ),
     );
   }
 }
-
 
 /// Letzte Sprecher im Display: Rufzeichen und Dauer, neueste zuerst.
 class _LastLine extends StatelessWidget {
@@ -1219,20 +1702,43 @@ class _LastLine extends StatelessWidget {
       decoration: BoxDecoration(border: Border(top: dash)),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          Text('ZULETZT', style: _mono.copyWith(fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: const Color(0xFF8FDCFF).withValues(alpha: .8))),
-          const SizedBox(width: 8),
-          if (list.isEmpty) Text('noch niemand gehört', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .4))),
-          for (final h in list)
-            Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: Text.rich(TextSpan(children: [
-                TextSpan(text: '${hm(h.start)} ', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .45))),
-                TextSpan(text: h.callsign, style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: const Color(0xFFEAF8FF))),
-                TextSpan(text: ' ${_clock(h.duration)}', style: _mono.copyWith(fontSize: 10.5, color: const Color(0xFF8CC4FF))),
-              ])),
+        child: Row(
+          children: [
+            Text(
+              'ZULETZT',
+              style: _mono.copyWith(
+                fontSize: 10,
+                letterSpacing: 1.2,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFF8FDCFF).withValues(alpha: .8),
+              ),
             ),
-        ]),
+            const SizedBox(width: 8),
+            if (list.isEmpty) Text('noch niemand gehört', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .4))),
+            for (final h in list)
+              Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '${hm(h.start)} ',
+                        style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .45)),
+                      ),
+                      TextSpan(
+                        text: h.callsign,
+                        style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: const Color(0xFFEAF8FF)),
+                      ),
+                      TextSpan(
+                        text: ' ${_clock(h.duration)}',
+                        style: _mono.copyWith(fontSize: 10.5, color: const Color(0xFF8CC4FF)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

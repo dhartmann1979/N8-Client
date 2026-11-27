@@ -119,52 +119,100 @@ class PttCard extends StatelessWidget {
   }
 }
 
-/// Raumliste mit Stationszahlen.
+/// Räume als Dropdown: aktueller Raum mit Stationszahl, Klick öffnet die Liste aller Räume.
 class RoomsPanel extends StatelessWidget {
   final AppController app;
   const RoomsPanel(this.app, {super.key});
   @override
   Widget build(BuildContext context) {
-    final l = N8Scope.of(context);
-    final rooms = app.rooms.isNotEmpty ? app.rooms : (app.currentRoom.isEmpty ? <String>[] : [app.currentRoom]);
+    final rooms = roomList(app);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      SectionHeader('Räume', icon: Icons.meeting_room_outlined, count: rooms.isEmpty ? null : '${rooms.length}'),
-      if (rooms.isEmpty)
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: Text('Nach dem Verbinden erscheinen hier die Räume des Servers.', style: TextStyle(color: l.textDim, fontSize: 12.5)),
-        ),
-      for (final r in rooms)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => app.switchRoom(r),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  color: r == app.currentRoom ? l.accentSoft : Colors.transparent,
-                  border: Border.all(color: r == app.currentRoom ? l.accentBorder : Colors.transparent),
-                ),
-                child: Row(children: [
-                  Icon(r == app.currentRoom ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 16, color: r == app.currentRoom ? l.accent : l.textDim),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(r, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: l.text, fontSize: 14))),
-                  if ((app.unread[r] ?? 0) > 0) ...[CountBadge(app.unread[r]!), const SizedBox(width: 6)],
-                  if (r == app.currentRoom)
-                    N8Chip('${app.stations.length}', small: true, tone: N8Tone.ok, icon: Icons.person)
-                  else if (app.roomInfo[r] != null)
-                    N8Chip('${app.roomInfo[r]!.clients}', small: true, icon: Icons.person_outline),
-                ]),
-              ),
-            ),
-          ),
-        ),
+      SectionHeader('Raum', icon: Icons.meeting_room_outlined, count: rooms.isEmpty ? null : '${rooms.length}'),
+      RoomDropdown(app),
     ]);
   }
+}
+
+List<String> roomList(AppController app) => app.rooms.isNotEmpty ? app.rooms : (app.currentRoom.isEmpty ? <String>[] : [app.currentRoom]);
+
+/// Feld im N8-Stil mit dem aktuellen Raum; öffnet [showRoomMenu].
+class RoomDropdown extends StatelessWidget {
+  final AppController app;
+  const RoomDropdown(this.app, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final rooms = roomList(app);
+    final unreadOther = app.unread.entries.where((e) => e.key != app.currentRoom && rooms.contains(e.key)).fold<int>(0, (a, e) => a + e.value);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: rooms.isEmpty ? null : () => showRoomMenu(context, app),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: l.accentSoft,
+            border: Border.all(color: l.accentBorder),
+          ),
+          child: Row(children: [
+            Icon(Icons.meeting_room_outlined, size: 17, color: l.accent),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(rooms.isEmpty ? 'Nach dem Verbinden: Raum wählen' : (app.currentRoom.isEmpty ? 'Raum wählen' : app.currentRoom),
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w700, color: rooms.isEmpty ? l.textDim : l.text, fontSize: 14)),
+            ),
+            if (unreadOther > 0) ...[CountBadge(unreadOther), const SizedBox(width: 6)],
+            if (app.currentRoom.isNotEmpty) N8Chip('${app.stations.length}', small: true, tone: N8Tone.ok, icon: Icons.person),
+            const SizedBox(width: 6),
+            Icon(Icons.expand_more, size: 20, color: rooms.isEmpty ? l.textDim : l.text),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Liste aller Räume als Menü unter dem auslösenden Element (Feld links oder Raumname im Funkdisplay).
+Future<void> showRoomMenu(BuildContext context, AppController app) async {
+  final rooms = roomList(app);
+  if (rooms.isEmpty) return;
+  final l = N8Scope.of(context);
+  final box = context.findRenderObject() as RenderBox;
+  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+  final topLeft = box.localToGlobal(Offset(0, box.size.height + 4), ancestor: overlay);
+  final width = box.size.width.clamp(240.0, 420.0);
+  final pick = await showMenu<String>(
+    context: context,
+    position: RelativeRect.fromLTRB(topLeft.dx, topLeft.dy, overlay.size.width - topLeft.dx - width, 0),
+    constraints: BoxConstraints(minWidth: width, maxWidth: width),
+    color: l.light ? Colors.white : const Color(0xFF1A2030),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: l.glassBorder)),
+    items: [
+      for (final r in rooms)
+        PopupMenuItem<String>(
+          value: r,
+          height: 44,
+          child: Row(children: [
+            Icon(r == app.currentRoom ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 16, color: r == app.currentRoom ? l.accent : l.textDim),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(r,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: r == app.currentRoom ? FontWeight.w800 : FontWeight.w600, color: l.text, fontSize: 14)),
+            ),
+            if ((app.unread[r] ?? 0) > 0) ...[CountBadge(app.unread[r]!), const SizedBox(width: 6)],
+            if (r == app.currentRoom)
+              N8Chip('${app.stations.length}', small: true, tone: N8Tone.ok, icon: Icons.person)
+            else if (app.roomInfo[r] != null)
+              N8Chip('${app.roomInfo[r]!.clients}', small: true, icon: Icons.person_outline),
+          ]),
+        ),
+    ],
+  );
+  if (pick != null && pick != app.currentRoom) await app.switchRoom(pick);
 }
 
 /// Stationen im aktuellen Raum.

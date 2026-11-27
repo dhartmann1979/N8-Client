@@ -86,7 +86,12 @@ Zugang (OK, ADMIN, OWNER …), den Server und ob das Mikrofon bereit ist. Danebe
 
 ![Räume, PTT und Chat](bilder/05-funk.webp)
 
-- **① Räume und Stationen:** Raum antippen zum Wechseln. Station antippen für eine private Nachricht (Admins: Moderation).
+![Raum-Dropdown](bilder/05b-raum.webp)
+
+- **① Raum und Stationen:** Der Raum wird über ein **Dropdown** gewählt – oben links das Feld mit dem aktuellen Raum und der
+  Zahl der Stationen antippen, dann den Raum aus der Liste wählen (mit Stationszahl je Raum und ungelesenen Nachrichten).
+  Genauso öffnet ein Tipp auf den **Raumnamen im Funkdisplay** die Liste – praktisch auf dem Handy und auf PoC-Geräten.
+  Station antippen für eine private Nachricht (Admins: Moderation).
   Ein grüner Rahmen zeigt, wer gerade spricht; das Mikrofon-Symbol mit Strich: stumm geschaltet.
 - **② PTT:** gedrückt halten und sprechen, loslassen zum Hören. Die Taste füllt den Platz unter dem Funkdisplay und wird beim
   Senden **magenta**; „Warte auf Freigabe“ heißt, der Server hat noch nicht freigegeben (z. B. weil gerade jemand spricht).
@@ -179,7 +184,9 @@ Stürzt der Client einmal ab, wird der Fehler festgehalten und beim nächsten St
 
 ![Funkgerät-Anzeige](bilder/11-funkgeraet.webp)
 
-Die Mitte sieht aus wie ein Funkgerät – wie die Live-Ansicht des N8-HotSpot. Das Display hat immer dieselbe Größe
+Die Mitte sieht aus wie ein Funkgerät – wie die Live-Ansicht des N8-HotSpot. Der Raumname in der obersten Zeile ist ein
+Dropdown zum Wechseln des Raums. Beim Empfangen und Senden läuft das Sprecherfeld in einem weichen Verlauf von Blau bzw.
+Magenta nach rechts aus. Das Display hat immer dieselbe Größe
 (die des Sendens): Ruhe, Empfang und Senden wechseln, ohne dass etwas springt; *ZULETZT* und die Bluetooth-Zeile stehen immer
 da, notfalls mit einem Platzhalter. **Farben:** Empfang (RX) ist immer **blau**,
 Senden (TX) immer **magenta**; Grün, Gelb und Rot stehen nur für Zustände (verbunden, Qualität, Warnungen).

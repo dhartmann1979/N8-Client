@@ -2,6 +2,53 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.6.0] – 2026-11-27
+
+### 🏠 Raum-Dropdown, weicher Farbverlauf im Funkdisplay, Signieren von APK und EXE
+
+**Raum-Auswahl als Dropdown**
+- Die Raumliste in der Funk-Ansicht ist jetzt ein **Dropdown**. Das Feld zeigt:
+  - den aktuellen Raum mit der Zahl der Stationen,
+  - einen Zähler für ungelesene Nachrichten aus anderen Räumen.
+- Ein Klick öffnet die Liste aller Räume mit:
+  - Markierung des aktuellen Raums,
+  - Stationszahl je Raum (ADN-FRN-Dashboard),
+  - ungelesenen Nachrichten.
+- Die Stationsliste bekommt dadurch mehr Platz.
+- **Im Funkdisplay** ist der Raumname ebenfalls ein Dropdown, als kleines Feld mit Pfeil. Das gilt auch in der kompakten Anzeige auf **PoC-Geräten**.
+- Auf dem Handy (Reiter *Stationen*) sitzt dasselbe Dropdown über der Stationsliste.
+- Behoben: Der Tooltip mit Server, Codec und Zugang lag über dem Raumnamen und fing den Klick ab. Er sitzt jetzt auf dem eigenen Rufzeichen.
+
+**Weicher Farbverlauf beim Senden und Empfangen**
+- Das Sprecherfeld läuft jetzt sanft von Blau (RX) bzw. Magenta (TX) nach rechts aus.
+  - Statt zweier Endpunkte folgt der Verlauf einer weichen Kurve.
+  - Dazu kommen ein leichter Schein von oben und ein dezenter Rand.
+- Behoben: Bei etwa 40 % der Breite hatte der Verlauf eine **harte Kante**.
+  - Die Ursache lag im Grafik-Renderer: Der Verlauf wurde dort unstetig gezeichnet, im reinen Skia-Test dagegen sauber.
+  - Der Hintergrund wird jetzt aus vielen schmalen, vorab berechneten deckenden Farbstreifen gezeichnet. Das sieht auf jeder Grafikkarte gleich weich aus.
+  - Nachgemessen: keine Stufe mehr, ebenso in der kompakten PoC-Anzeige.
+
+**Android: Signatur**
+- Die CI prüft jede APK mit `apksigner`. Zertifikat und SHA-256-Fingerabdruck stehen im Job-Protokoll und im Release-Text.
+- Ist die APK nur mit dem Debug-Schlüssel signiert, warnt die CI. Ist ein Schlüssel hinterlegt und die APK trotzdem debug-signiert, bricht sie ab.
+- Neu: `tool/android-signing.ps1`, das Windows-Gegenstück zu `tool/android-signing.sh`.
+  - Erzeugt den festen 4096-Bit-Schlüssel und legt die vier GitHub-Secrets an.
+  - Schützt Schlüssel und Passwort mit `icacls`, sodass nur der eigene Benutzer sie lesen kann.
+
+**Windows: Signatur mit öffentlich vertrauenswürdigem Zertifikat**
+- Die CI signiert `n8_client.exe` und alle DLLs automatisch, sobald ein Zertifikat hinterlegt ist. Zwei Wege:
+  - **SignPath Foundation**: kostenlos für Open-Source-Projekte, Herausgeber „SignPath Foundation“.
+  - **Certum Open Source Code Signing** (Cloud/SimplySign, über `ssign`): Herausgeber „Open Source Developer, Name“.
+- Jedes Mal mit SHA-256 und Zeitstempel. Die Signatur wird mit `Get-AuthenticodeSignature` geprüft; ist sie ungültig, bricht der Build ab.
+- Ohne Zertifikat baut die CI weiter wie bisher und weist im Release-Text auf die SmartScreen-Warnung hin.
+- Neu: `docs/signieren.md` mit Schritt-für-Schritt-Anleitung für beide Wege und für Android. Neu ist auch die Signier-Richtlinie `CODE_SIGNING.md`, die SignPath verlangt.
+- Jeder Release-Text enthält jetzt einen Abschnitt **Signaturen** (Android und Windows).
+
+**Doku**
+- README: Raum-Dropdown, Signieren und SmartScreen-Hinweis. Neuer Screenshot „Raum-Dropdown“.
+- Anleitung: Abschnitt 5 und 11 angepasst, neues Bild `05b-raum`.
+- Alle Screenshots und Anleitungsbilder sind neu.
+
 ## [1.5.0] – 2026-11-26
 
 ### 📏 Funkdisplay mit fester Größe, Update setzt Rechte und Icons

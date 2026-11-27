@@ -69,6 +69,10 @@ jobs:
     name: Windows
     needs: test
     runs-on: windows-latest
+    env:
+      # Signierung greift automatisch, sobald eines der Zertifikate als Secret hinterlegt ist (siehe docs/signieren.md)
+      HAS_CERTUM: ${{ secrets.CERTUM_EMAIL != '' && secrets.CERTUM_OTP != '' }}
+      HAS_SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
@@ -77,6 +81,58 @@ jobs:
           channel: stable
           cache: true
       - run: flutter build windows --release
+
+      # Weg A: Certum „Open Source Code Signing“ (Cloud/SimplySign) – Herausgeber: „Open Source Developer, <Name>“
+      - name: Signieren mit Certum (SimplySign)
+        if: env.HAS_CERTUM == 'true' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
+        run: |
+          cargo install ssign --locked
+          $files = Get-ChildItem build/windows/x64/runner/Release -Recurse -Include *.exe,*.dll | ForEach-Object FullName
+          ssign @files
+          if ($LASTEXITCODE -ne 0) { throw "Signieren fehlgeschlagen" }
+
+      # Weg B: SignPath Foundation (kostenlos für Open Source) – Herausgeber: „SignPath Foundation“
+      - name: Unsigniertes Paket für SignPath bereitstellen
+        id: unsigned
+        if: env.HAS_SIGNPATH == 'true' && env.HAS_CERTUM != 'true' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-unsigned
+          path: build/windows/x64/runner/Release/
+      - name: Signieren mit SignPath
+        if: steps.unsigned.outcome == 'success'
+        uses: SignPath/github-action-submit-signing-request@v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: n8-client
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: windows
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: build/windows/x64/runner/Release-signed
+      - name: Signierte Dateien übernehmen
+        if: steps.unsigned.outcome == 'success'
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force build/windows/x64/runner/Release
+          Move-Item build/windows/x64/runner/Release-signed build/windows/x64/runner/Release
+
+      - name: Signatur prüfen
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature build/windows/x64/runner/Release/n8_client.exe
+          $who = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { '–' }
+          "### Windows-Signatur`n`nStatus: **$($sig.Status)** · Zertifikat: $who · Zeitstempel: $([bool]$sig.TimeStamperCertificate)" >> $env:GITHUB_STEP_SUMMARY
+          "$($sig.Status)|$who" | Out-File -Encoding utf8 windows-signatur.txt
+          if (($env:HAS_CERTUM -eq 'true' -or $env:HAS_SIGNPATH -eq 'true') -and '${{ github.event_name }}' -ne 'pull_request' -and $sig.Status -ne 'Valid') {
+            throw "Signatur ungültig: $($sig.Status) – $($sig.StatusMessage)"
+          }
+          if ($sig.Status -ne 'Valid') { Write-Output "::warning title=Windows unsigniert::Kein Code-Signing-Zertifikat hinterlegt – siehe docs/signieren.md" }
       - name: Paket schnüren
         shell: pwsh
         run: |
@@ -85,7 +141,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: N8-Client-*-windows-x64.zip
+          path: |
+            N8-Client-*-windows-x64.zip
+            windows-signatur.txt
 
   macos:
     name: macOS
@@ -136,13 +194,27 @@ jobs:
             printf 'storeFile=n8-release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
           fi
       - run: flutter build apk --release
-      - run: |
+      - name: Signatur prüfen
+        env:
+          HAS_KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        run: |
           V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
           cp build/app/outputs/flutter-apk/app-release.apk "N8-Client-$V-android.apk"
+          AS=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          CERT=$("$AS" verify --print-certs "N8-Client-$V-android.apk" | grep -m1 'certificate DN' | sed 's/.*certificate DN: //')
+          SHA=$("$AS" verify --print-certs "N8-Client-$V-android.apk" | grep -m1 'SHA-256' | sed 's/.*digest: //')
+          printf '### Android-Signatur\n\nZertifikat: **%s**\n\nSHA-256: `%s`\n' "$CERT" "$SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "$CERT|$SHA" > android-signatur.txt
+          case "$CERT" in *"Android Debug"*)
+            echo "::warning title=Android mit Debug-Schlüssel::Keine Android-Signier-Secrets hinterlegt – tool/android-signing.sh (bzw. .ps1) einmal ausführen, siehe docs/signieren.md"
+            if [ "$HAS_KS" = "true" ]; then echo "Secrets vorhanden, aber APK trotzdem Debug-signiert"; exit 1; fi;;
+          esac
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: N8-Client-*-android.apk
+          path: |
+            N8-Client-*-android.apk
+            android-signatur.txt
 
   ios:
     name: iOS (unsigniert)
@@ -215,6 +287,21 @@ jobs:
 
           Anleitung: https://github.com/${{ github.repository }}/blob/main/docs/anleitung/de/README.md
           EOT
+          # Signaturen der Pakete (aus den Build-Jobs)
+          {
+            echo ""
+            echo "### Signaturen"
+            echo ""
+            A=$(cat dist/android-signatur.txt 2>/dev/null || echo "?|?")
+            case "$A" in *"Android Debug"*) echo "- **Android:** Debug-Schlüssel (noch kein fester Signierschlüssel hinterlegt)";;
+              *) echo "- **Android:** ${A%%|*} · SHA-256 \`${A#*|}\`";; esac
+            W=$(tr -d '\r' < dist/windows-signatur.txt 2>/dev/null || echo "?|?")
+            case "$W" in Valid*) echo "- **Windows:** signiert – ${W#*|}";;
+              *) echo "- **Windows:** unsigniert (SmartScreen warnt beim ersten Start: *Weitere Informationen → Trotzdem ausführen*)";; esac
+            echo ""
+            echo "Mehr dazu: https://github.com/${{ github.repository }}/blob/main/docs/signieren.md"
+          } >> release-notes.md
+          rm -f dist/*-signatur.txt
           sed -i 's/^          //' release-notes.md
       - uses: softprops/action-gh-release@v2
         if: steps.ver.outputs.skip == 'false'

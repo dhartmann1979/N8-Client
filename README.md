@@ -35,7 +35,7 @@ Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und lä
 | 🎧 **Bluetooth** | **Überwachte BT-PTT-Taste** mit Name, Modell, **Akku**, Signalstärke und Tastendrücken; **Bluetooth-Headsets** mit Akku (Android) direkt in den Gerätelisten für Mikrofon und Wiedergabe, Mikrofon wahlweise über das Headset |
 | 📟 **PoC & jede Bildschirmgröße** | Eigene Ansichten für Desktop, Tablet, Handy und **PoC-Funkgeräte** ab 240×320; PTT-Taste von PoC-Geräten (Hersteller-Nachrichten, auch im Hintergrund), Bedienung per Steuerkreuz, Effekte reduzierbar |
 | 💬 **Chat** | Raum-Chat und **private Nachrichten** an einzelne Stationen, Zähler für ungelesene Nachrichten, Server-Meldungen |
-| 🏠 **Räume** | Alle Räume des Servers, Wechsel mit einem Klick, Stationszahl je Raum (bei Servern mit ADN-FRN-Dashboard) |
+| 🏠 **Räume** | Raum-Auswahl als **Dropdown** – links über der Stationsliste und direkt im Funkdisplay (Raumname antippen), Stationszahl je Raum (bei Servern mit ADN-FRN-Dashboard), ungelesene Nachrichten anderer Räume |
 | 👥 **Stationen** | Rufzeichen, Name, Ort, Band, Typ (PC/Gateway/Crosslink), Status, stumm geschaltet, wer gerade spricht |
 | 🛡️ **Verwalten** | Für Admins/Owner: Stationen **stumm schalten / aufheben, sperren / entsperren, Admins vergeben / entfernen**, Zugangsliste pflegen |
 | 🔑 **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort (im Schlüsselbund), Ort, Land, Band – und **Passwort anfordern** direkt beim FRN System Manager |
@@ -54,7 +54,8 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 
 | Desktop | |
 |---|---|
-| <img src="docs/screenshots/desktop-senden.png" width="440" alt="Senden"><br>Senden – TX magenta, Wellenform und Zeit | <img src="docs/screenshots/desktop-verwalten.png" width="440" alt="Verwalten"><br>Verwalten – stumm, sperren, Admin |
+| <img src="docs/screenshots/desktop-raum.png" width="440" alt="Raum-Dropdown"><br>Raum wechseln über das Dropdown | <img src="docs/screenshots/desktop-senden.png" width="440" alt="Senden"><br>Senden – TX magenta, Wellenform und Zeit |
+| <img src="docs/screenshots/desktop-verwalten.png" width="440" alt="Verwalten"><br>Verwalten – stumm, sperren, Admin | <img src="docs/screenshots/desktop-gross.png" width="440" alt="1920×1080"><br>Großer Bildschirm (1920×1080) |
 | <img src="docs/screenshots/desktop-konto.png" width="440" alt="FRN-Konto"><br>Einstellungen → Benutzer & Zugang → FRN-Konto | <img src="docs/screenshots/desktop-server.png" width="440" alt="Server"><br>Netz, Ports & Domains → FRN-Server |
 | <img src="docs/screenshots/desktop-audio.png" width="440" alt="Mikrofon"><br>Audio → Mikrofon mit Test | <img src="docs/screenshots/desktop-bluetooth.png" width="440" alt="Bluetooth"><br>PTT & Tasten → Bluetooth-Taste |
 | <img src="docs/screenshots/desktop-darstellung.png" width="440" alt="Darstellung"><br>Darstellung – Farbprofile & Schriften | <img src="docs/screenshots/desktop-daylight.png" width="440" alt="Daylight"><br>Farbprofil „Daylight“ |
@@ -80,7 +81,7 @@ Fertige Pakete stehen bei jedem Release unter **[Releases](https://github.com/dh
 
 | System | Datei | Installation |
 |---|---|---|
-| Windows 10/11 (x64) | `N8-Client-…-windows-x64.zip` | Entpacken (ganzen Ordner behalten), `n8_client.exe` starten. Falls eine DLL fehlt: [Microsoft Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) installieren. |
+| Windows 10/11 (x64) | `N8-Client-…-windows-x64.zip` | Entpacken (ganzen Ordner behalten), `n8_client.exe` starten. Solange das Paket nicht signiert ist, warnt SmartScreen: *Weitere Informationen → Trotzdem ausführen* (siehe [Signieren](docs/signieren.md)). Falls eine DLL fehlt: [Microsoft Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) installieren. |
 | macOS 12+ | `N8-Client-…-macos.zip` | Entpacken, „N8 Client“ in *Programme* ziehen. Da nicht notarisiert: beim ersten Start **Rechtsklick → Öffnen**. Mikrofon-Freigabe bestätigen. |
 | Linux x64 | `N8-Client-…-linux-x64.tar.gz` | Entpacken, `./install.sh` (für den eigenen Benutzer) oder `sudo ./install.sh` (systemweit). Der Installer prüft und korrigiert die Berechtigungen und richtet Startmenü-Eintrag, **Icon-Set für GNOME und KDE** (PNG 16–512 px, HiDPI, SVG, symbolisch) und AppStream-Beschreibung ein. `./install.sh --uninstall` entfernt alles wieder. |
 | Android 7+ | `N8-Client-…-android.apk` | APK öffnen, „Installation aus unbekannten Quellen“ für den Browser/Dateimanager erlauben. |
@@ -125,11 +126,14 @@ Das Linux-Icon-Set (`packaging/linux/icons/hicolor`) entsteht mit `tool/linux-ic
 **Vorführmodus** ohne Server (für Schulungen und Screenshots): `N8_DEMO=1 ./n8_client` – optional `N8_TAB=admin|settings|chat`,
 `N8_SETTINGS=<Abschnitt>`, `N8_PRESET=daylight`, `N8_DEMO_TX=1`. Die Bilder in `docs/screenshots` erzeugt `tool/screenshots.sh`, die markierten Bilder der Anleitung danach `tool/guide-images.sh`.
 
-**Fester Android-Signierschlüssel** (Pflicht, damit sich Android-Updates – auch das Selbst-Update – über die vorhandene Version
-installieren): einmal `tool/android-signing.sh` auf dem eigenen Rechner ausführen. Das Skript erzeugt den Schlüssel und legt die
-Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` im Repository an.
-Ohne die Secrets signiert GitHub Actions jede Version mit einem anderen Test-Schlüssel – dann muss die App vor jedem Update
-deinstalliert werden.
+**Signieren** – alles in **[docs/signieren.md](docs/signieren.md)**:
+- *Android:* einmal `tool/android-signing.sh` (Linux/macOS) bzw. `tool\android-signing.ps1` (Windows) ausführen – erzeugt den
+  festen Schlüssel und legt die Secrets an. Ohne ihn signiert die CI mit einem Debug-Schlüssel und Updates verlangen eine
+  Neuinstallation.
+- *Windows:* die CI signiert `n8_client.exe` und alle DLLs automatisch, sobald ein öffentlich vertrauenswürdiges Zertifikat
+  hinterlegt ist – kostenlos über die **SignPath Foundation** (Open Source) oder mit einem **Certum Open Source Code Signing**-Zertifikat
+  (Cloud). Richtlinie: [CODE_SIGNING.md](CODE_SIGNING.md).
+- Jeder Release-Text nennt unter *Signaturen*, womit die Pakete signiert sind.
 
 **Selbst-Update prüfen**: `N8_UPDATE_TEST=<URL eines Pakets> ./n8_client` lädt das Paket sofort und installiert es.
 
