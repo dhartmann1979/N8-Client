@@ -787,6 +787,20 @@ class _LcdState extends State<_Lcd> {
             ),
             child: Text(stTxt, style: TextStyle(fontSize: 10, color: stCol)),
           ),
+          // Betriebsart QRL/QRT im Display (QRV ist der Normalfall und wird nicht extra angezeigt)
+          if (app.settings.status != 0) ...[
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(6),
+                color: (app.settings.status == 1 ? _warnText : _badText).withValues(alpha: .15),
+                border: Border.all(color: app.settings.status == 1 ? _warnText : _badText),
+              ),
+              child: Text(app.settings.status == 1 ? 'QRL' : 'QRT',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: app.settings.status == 1 ? _warnText : _badText)),
+            ),
+          ],
           const Spacer(),
           _lcdText2(clock, size: 13, weight: FontWeight.w700, right: true),
         ],

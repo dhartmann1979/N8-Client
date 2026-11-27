@@ -2,6 +2,40 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.10.0] – 2026-11-27
+
+### 🎚️ Betriebsart QRV · QRL · QRT an der PTT-Taste, Bluetooth-Mikrofone mit LEDs und Sprachverbindung nur bei Bedarf
+
+**Betriebsart QRV / QRL / QRT**
+- Der Status sitzt nicht mehr im Kopfzeilen-Menü und nicht mehr unter *Einstellungen → Benutzer & Zugang → Status*. Neuer Ort: ein Knopf **oben rechts an der PTT-Taste**:
+  - mit Bluetooth-PTT-Taste rechts in deren Leiste, symmetrisch zum Tasten-Symbol links,
+  - auf PoC-Geräten oben rechts über der PTT.
+- Auswahlmenü mit Erklärung:
+  - **QRV** (grün): Normalbetrieb, hören und senden. Am Server „verfügbar“.
+  - **QRL** (gelb): **nur hören**. Die PTT ist gesperrt, egal ob Bildschirm, Tastatur, Bluetooth- oder PoC-Taste, der Ton läuft. Am Server „nicht verfügbar“.
+  - **QRT** (rot): **stumm**. Kein Ton, aber Display, Pegel, Wellenform und Statistik laufen weiter („inkognito“), die PTT ist gesperrt. Am Server „abwesend“.
+- Ein laufender Durchgang endet beim Wechsel auf QRL/QRT sofort.
+- Die PTT-Taste zeigt in QRL/QRT grau ein Ohr bzw. einen durchgestrichenen Lautsprecher mit „QRL“/„QRT“ und einen Hinweis darunter. Das Funkdisplay trägt ein Schild „QRL“/„QRT“, die Statusleiste „Betrieb QRV/QRL/QRT“.
+
+**Bluetooth-Mikrofone und PTT-Tasten mit Status-LEDs**
+- Neu unter *PTT & Tasten → Bluetooth-Taste → Status-LEDs (RX / TX)*:
+  - **Merkmale suchen** listet alle beschreibbaren GATT-Merkmale der verbundenen Taste,
+  - für **Aus**, **RX** und **TX** ist je ein Befehl (Hex) einstellbar,
+  - mit **Test RX / TX / Aus** lässt sich das sofort prüfen.
+- Der Client setzt die LED automatisch: bei Empfang RX, beim Senden TX, danach Aus. Er schreibt nur bei einer Änderung und ohne Rückantwort, also mit minimalem Funkverkehr. Beim Verbinden wird die LED auf Aus gesetzt.
+
+**Headset-Sprachverbindung nur bei Bedarf (Android)**
+- Im Bluetooth-Modus „Headset: Ton + Mikrofon“ baut der Client die Sprachverbindung (SCO bzw. LE-Audio) nur auf, wenn sie gebraucht wird:
+  - **Empfang:** Aufbau beim ersten Sprachpaket. Die Wiedergabe startet erst nach dem 250-ms-Vorrat, die Verbindung steht also vorher.
+  - **Senden:** Aufbau beim Drücken der PTT. Aufgenommen wird über das Bluetooth-Mikrofon erst, wenn die Verbindung steht, und nur so lange, wie gesendet wird.
+  - **Danach:** Trennen nach einstellbarem **Nachlauf** (0,5–10 s, Standard 2 s).
+- Zwischen den Durchgängen läuft so kein Bluetooth-Sprachverkehr, was Akku und Funkkanal des Headsets schont.
+- Schalter „Sprachverbindung nur bei Bedarf“ (Standard: an) und Nachlauf unter *Audio → Wiedergabe → Bluetooth-Audio*.
+
+**Doku**
+- Anleitung: Betriebsart mit Tabelle und Bild (Abschnitt 5), Status-LEDs (Abschnitt 8), Sprachverbindung nach Bedarf (Abschnitt 12).
+- README, neue Screenshots (Betriebsart-Menü, QRL am Desktop, QRT am Handy), Changelog.
+
 ## [1.9.0] – 2026-11-27
 
 ### 📻 Funkgerät-Designs zur Auswahl – näher an echten Funkgeräten

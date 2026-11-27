@@ -35,11 +35,14 @@ class PttButton extends StatelessWidget {
     final l = N8Scope.of(context);
     final on = app.pttActive;
     final waiting = on && app.frn.tx == TxState.waiting && !app.demo;
-    final can = app.frn.online || app.demo;
+    final locked = app.pttLocked;
+    final can = (app.frn.online || app.demo) && !locked;
     final toggle = app.settings.pttMode == PttMode.toggle;
     final colors = on
         ? (waiting ? [N8Colors.amber, N8Colors.orange] : [const Color(0xFFFF5FDF), const Color(0xFFC0129F)])
-        : [l.accent, Color.lerp(l.accent, N8Colors.indigo, .55)!];
+        : locked
+            ? [const Color(0xFF59606E), const Color(0xFF2E333D)]
+            : [l.accent, Color.lerp(l.accent, N8Colors.indigo, .55)!];
     final btn = AnimatedContainer(
       duration: const Duration(milliseconds: 140),
       width: size,
@@ -54,18 +57,92 @@ class PttButton extends StatelessWidget {
         ],
       ),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(on ? Icons.mic : Icons.mic_none_rounded, color: Colors.white, size: size * .3),
-        Text(on ? (waiting ? 'WARTE' : 'SENDET') : 'PTT',
+        Icon(on ? Icons.mic : (locked ? (app.qrt ? Icons.volume_off_rounded : Icons.hearing_rounded) : Icons.mic_none_rounded),
+            color: Colors.white.withValues(alpha: locked ? .75 : 1), size: size * .3),
+        Text(on ? (waiting ? 'WARTE' : 'SENDET') : (locked ? app.qCode : 'PTT'),
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * .12, letterSpacing: 2)),
       ]),
     );
     return Opacity(
-      opacity: can ? 1 : .5,
+      opacity: can || locked ? 1 : .5,
       child: Listener(
         onPointerDown: can ? (_) => app.pttDown('screen') : null,
         onPointerUp: can && !toggle ? (_) => app.pttUp('screen') : null,
         onPointerCancel: can && !toggle ? (_) => app.pttUp('screen') : null,
         child: MouseRegion(cursor: can ? SystemMouseCursors.click : SystemMouseCursors.basic, child: btn),
+      ),
+    );
+  }
+}
+
+/// Betriebsart QRV · QRL · QRT als kleiner Knopf mit Auswahlmenü (oben rechts an der PTT-Taste bzw. rechts in der
+/// Leiste der Bluetooth-Taste).
+class QStatusButton extends StatelessWidget {
+  final AppController app;
+  final double height;
+  const QStatusButton(this.app, {super.key, this.height = 34});
+
+  static Color colorOf(int s) => switch (s) { 1 => N8Colors.amber, 2 => N8Colors.red, _ => N8Colors.green };
+  static IconData iconOf(int s) => switch (s) { 1 => Icons.hearing_rounded, 2 => Icons.volume_off_rounded, _ => Icons.radio_rounded };
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final st = app.settings.status.clamp(0, 2);
+    final c = colorOf(st);
+    const info = [
+      ('QRV', 'Normalbetrieb', 'Hören und senden. Am Server: verfügbar.'),
+      ('QRL', 'Nur hören', 'PTT gesperrt, Ton läuft. Am Server: nicht verfügbar.'),
+      ('QRT', 'Stumm', 'Kein Ton, alles bleibt im Blick, PTT gesperrt. Am Server: abwesend.'),
+    ];
+    return PopupMenuButton<int>(
+      tooltip: 'Betriebsart: ${info[st].$1} – ${info[st].$2}',
+      position: PopupMenuPosition.under,
+      color: l.light ? Colors.white : const Color(0xFF1A2030),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: l.glassBorder)),
+      constraints: const BoxConstraints(minWidth: 260, maxWidth: 320),
+      onSelected: app.setStatus,
+      itemBuilder: (_) => [
+        for (var i = 0; i < 3; i++)
+          PopupMenuItem<int>(
+            value: i,
+            height: 56,
+            child: Row(children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colorOf(i).withValues(alpha: .16),
+                  border: Border.all(color: colorOf(i).withValues(alpha: i == st ? .9 : .4), width: i == st ? 2 : 1),
+                ),
+                child: Icon(iconOf(i), size: 16, color: colorOf(i)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text('${info[i].$1} · ${info[i].$2}',
+                      style: TextStyle(fontWeight: i == st ? FontWeight.w800 : FontWeight.w700, color: l.text, fontSize: 13.5)),
+                  Text(info[i].$3, style: TextStyle(fontSize: 11.5, color: l.textDim, height: 1.3)),
+                ]),
+              ),
+            ]),
+          ),
+      ],
+      child: Container(
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          color: c.withValues(alpha: .16),
+          border: Border.all(color: c.withValues(alpha: .7)),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(iconOf(st), size: 15, color: c),
+          const SizedBox(width: 5),
+          Text(info[st].$1, style: TextStyle(fontFamily: n8Mono, fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1, color: c)),
+          Icon(Icons.arrow_drop_down, size: 16, color: c),
+        ]),
       ),
     );
   }
@@ -89,13 +166,14 @@ class PttCard extends StatelessWidget {
     final chips = Wrap(alignment: compact ? WrapAlignment.start : WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
       for (final h in hints) N8Chip(h, small: true),
     ]);
-    final off = !app.frn.online && !app.demo
-        ? Text('Zum Senden zuerst verbinden', style: TextStyle(fontSize: 12, color: l.textDim))
-        : null;
+    final off = app.pttLocked
+        ? Text(app.qrt ? 'QRT – stumm, Senden gesperrt' : 'QRL – nur hören, Senden gesperrt',
+            style: TextStyle(fontSize: 12, color: l.textDim, fontWeight: FontWeight.w600))
+        : (!app.frn.online && !app.demo ? Text('Zum Senden zuerst verbinden', style: TextStyle(fontSize: 12, color: l.textDim)) : null);
     if (compact) {
       return Glass(
         padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
-        child: Row(children: [
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           PttButton(app, size: size),
           const SizedBox(width: 14),
           Expanded(
@@ -104,16 +182,24 @@ class PttCard extends StatelessWidget {
               if (off != null) ...[const SizedBox(height: 8), off],
             ]),
           ),
+          const SizedBox(width: 8),
+          QStatusButton(app),
         ]),
       );
     }
     return Glass(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        PttButton(app, size: size),
-        const SizedBox(height: 14),
-        chips,
-        if (off != null) ...[const SizedBox(height: 8), off],
+      child: Stack(children: [
+        Positioned.fill(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            PttButton(app, size: size),
+            const SizedBox(height: 14),
+            chips,
+            if (off != null) ...[const SizedBox(height: 8), off],
+          ]),
+        ),
+        // Betriebsart oben rechts an der PTT-Taste
+        Positioned(top: 0, right: 0, child: QStatusButton(app)),
       ]),
     );
   }

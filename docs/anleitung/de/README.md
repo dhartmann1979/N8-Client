@@ -82,8 +82,20 @@ Start, auf Backup ausweichen, Stationszahl je Raum vom Dashboard holen (für Ser
 ![Funk-Ansicht](bilder/03-verbinden.webp)
 
 Oben rechts **Verbinden ①**. Die Statusleiste **②** zeigt dann *FRN Verbunden*, den Raum, die Zahl der Stationen, den eigenen
-Zugang (OK, ADMIN, OWNER …), den Server und ob das Mikrofon bereit ist. Daneben wählt man den eigenen Status
-(verfügbar, nicht verfügbar, abwesend).
+Zugang (OK, ADMIN, OWNER …), die **Betriebsart**, den Server und ob das Mikrofon bereit ist.
+
+**Betriebsart QRV · QRL · QRT** – der Knopf sitzt **oben rechts an der PTT-Taste** (mit Bluetooth-PTT-Taste rechts in deren
+Leiste, gegenüber dem Tasten-Symbol):
+
+![Betriebsart wählen](bilder/05c-status.webp)
+
+| Betriebsart | Bedeutung | Am Server |
+|---|---|---|
+| **QRV** (grün) | Normalbetrieb: hören und senden | verfügbar |
+| **QRL** (gelb) | **nur hören** – PTT gesperrt (Bildschirm, Tastatur, Bluetooth- und PoC-Taste), Ton läuft | nicht verfügbar |
+| **QRT** (rot) | **stumm** – kein Ton, Display, Pegel und Statistik laufen weiter („inkognito“), PTT gesperrt | abwesend |
+
+In QRL/QRT zeigt die PTT-Taste das Ohr bzw. den durchgestrichenen Lautsprecher, das Funkdisplay ein Schild „QRL“/„QRT“.
 
 ![Räume, PTT und Chat](bilder/05-funk.webp)
 
@@ -136,6 +148,13 @@ Medientaste meldet. Unter **Sendetaste** stellt man ein, ob gehalten oder umgesc
    automatisch (auch nach einem Verbindungsabbruch). Schalter „Bluetooth-Taste verwenden“ ein/aus.
 
 Verhalten der Taste: halten oder umschalten – getrennt von der Bildschirm-Taste einstellbar.
+
+**Bluetooth-Mikrofone mit Status-LEDs:** Viele Hand- und Ansteck-Mikrofone (Remote Speaker Mics) haben eine LED für
+Empfang und Senden. Unter **Status-LEDs (RX / TX)** einmal **Merkmale suchen**, das beschreibbare Merkmal wählen und die
+Befehle (Hex) für *Aus*, *RX* und *TX* eintragen – sie stehen in der Anleitung des Geräts oder lassen sich mit einer BLE-App
+wie nRF Connect ermitteln. Mit **Test RX / Test TX / Test Aus** sieht man sofort, ob die LED reagiert. Danach schaltet der
+Client die LED bei Empfang auf RX, beim Senden auf TX und danach aus – nur bei Änderung und ohne Rückantwort, also mit
+minimalem Funkverkehr. Ton und Mikrofon des Geräts laufen über den Bluetooth-Modus „Headset“ (Abschnitt 12).
 
 ## 9. Verwalten (nur Admins)
 
@@ -229,6 +248,12 @@ Unter **Audio → Wiedergabe** zeigt der Block *Bluetooth-Audio* alle verbundene
 | **Aus** | Android/iOS entscheidet (mit Headset meist darüber) | Gerät | Standard |
 | **Ton (Medien)** | Headset in voller Qualität (A2DP) | Gerät | Kopfhörer, Lautsprecher, Autoradio |
 | **Headset: Ton + Mikrofon** | Headset (Freisprechprofil, Telefonqualität) | **Headset** | Sprechen übers Headset, Hände frei |
+
+**Sprachverbindung nur bei Bedarf** (Android, Standard: an): Im Headset-Modus baut der Client die Sprachverbindung (SCO bzw.
+LE-Audio) zum Headset bzw. Bluetooth-Mikrofon erst beim **ersten Empfangspaket** auf – also bevor die Wiedergabe beginnt, die
+mit 250 ms Vorrat startet – oder beim **Drücken der PTT**; aufgenommen wird über das Bluetooth-Mikrofon nur, solange gesendet
+wird. Nach dem Durchgang trennt er die Verbindung nach einem einstellbaren **Nachlauf** (Standard 2 s) wieder. So läuft
+zwischen den Durchgängen kein Bluetooth-Sprachverkehr – das schont Akku und Funkkanal des Headsets.
 
 Im Headset-Modus zeigt der Block, ob die Headset-Verbindung aktiv ist („Aktiv über …“). Geht das Headset kurz verloren und
 kommt zurück, stellt der Client den Modus selbst wieder her. Dieselben Modi stehen auch direkt in den Gerätelisten

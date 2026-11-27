@@ -105,6 +105,14 @@ class BtAudioMonitor {
     }
   }
 
+  /// Nur die Sprachverbindung zum Headset (SCO) auf- bzw. abbauen – der Headset-Modus bleibt eingestellt.
+  Future<void> setLink(bool on) async {
+    if (!nativeBridge) return;
+    try {
+      await n8System.invokeMethod<bool>('btLink', {'on': on});
+    } catch (_) {}
+  }
+
   void dispose() {
     _sub?.cancel();
     _poll?.cancel();

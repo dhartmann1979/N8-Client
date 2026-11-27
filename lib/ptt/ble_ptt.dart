@@ -58,6 +58,49 @@ class BlePtt {
   StreamSubscription<Uint8List>? _batSub;
   Timer? _monitor;
 
+  // Status-LEDs (Bluetooth-Mikrofone mit LED-Anzeige): frei einstellbares Merkmal und Befehle je Zustand
+  String ledService = '', ledCharacteristic = '', ledOffHex = '', ledRxHex = '', ledTxHex = '';
+  String _ledState = '';
+  List<String> writable = []; // beschreibbare Merkmale der verbundenen Taste („Dienst|Merkmal“)
+
+  bool get ledConfigured => ledCharacteristic.isNotEmpty && (ledRxHex.isNotEmpty || ledTxHex.isNotEmpty);
+
+  /// LED-Zustand setzen: 'off' · 'rx' · 'tx'. Schreibt nur bei Änderung (wenig Funkverkehr) und ohne Antwort.
+  Future<void> setLed(String state, {bool force = false}) async {
+    if (!connected || !ledConfigured) return;
+    if (!force && state == _ledState) return;
+    final hex = switch (state) { 'rx' => ledRxHex, 'tx' => ledTxHex, _ => ledOffHex };
+    if (hex.isEmpty) return;
+    _ledState = state;
+    try {
+      await UniversalBle.write(deviceId, ledService, ledCharacteristic, bytesOf(hex), withoutResponse: true);
+    } catch (_) {
+      try {
+        await UniversalBle.write(deviceId, ledService, ledCharacteristic, bytesOf(hex));
+      } catch (_) {
+        _ledState = '';
+      }
+    }
+  }
+
+  /// Beschreibbare Merkmale der verbundenen Taste suchen (für die LED-Einrichtung).
+  Future<List<String>> findWritable() async {
+    if (!connected) return writable;
+    try {
+      final out = <String>[];
+      for (final sv in await UniversalBle.discoverServices(deviceId)) {
+        for (final c in sv.characteristics) {
+          if (c.properties.contains(CharacteristicProperty.write) || c.properties.contains(CharacteristicProperty.writeWithoutResponse)) {
+            out.add('${sv.uuid}|${c.uuid}');
+          }
+        }
+      }
+      writable = out;
+    } catch (_) {}
+    onChanged?.call();
+    return writable;
+  }
+
   void Function(bool down)? onPtt;
   void Function()? onChanged;
 
@@ -248,6 +291,8 @@ class BlePtt {
       await _readInfo(deviceId);
       await _subscribeBattery();
       _startMonitor();
+      _ledState = '';
+      unawaited(setLed('off'));
       _set('verbunden');
     } catch (e) {
       connected = false;
@@ -354,4 +399,11 @@ class BlePtt {
     connected = false;
     _set('aus');
   }
+}
+
+
+/// „01 a0 ff“ bzw. „01A0FF“ → Bytes.
+Uint8List bytesOf(String hex) {
+  final h = hex.replaceAll(RegExp(r'[^0-9a-fA-F]'), '');
+  return Uint8List.fromList([for (var i = 0; i + 1 < h.length; i += 2) int.parse(h.substring(i, i + 2), radix: 16)]);
 }

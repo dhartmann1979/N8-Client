@@ -57,6 +57,7 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "moveToBack" -> result.success(moveTaskToBack(true))
                     "installApk" -> result.success(installApk(call.argument<String>("path") ?: ""))
+                    "btLink" -> result.success(btLink(call.argument<Boolean>("on") ?: false))
                     "apkInfo" -> result.success(apkInfo(call.argument<String>("path") ?: ""))
                     "saveApkToDownloads" -> result.success(saveApkToDownloads(call.argument<String>("path") ?: ""))
                     "uninstallSelf" -> {
@@ -227,6 +228,29 @@ class MainActivity : FlutterActivity() {
         am.startBluetoothSco()
         am.isBluetoothScoOn = true
         return am.isBluetoothScoAvailableOffCall
+    }
+
+    /**
+     * Nur die Sprachverbindung (SCO bzw. LE-Audio) zum Headset an/aus – der Telefonie-Modus bleibt. So läuft zwischen
+     * den Durchgängen kein Bluetooth-Sprachverkehr; bei RX/TX baut die App die Verbindung wieder auf.
+     */
+    @Suppress("DEPRECATION")
+    private fun btLink(on: Boolean): Boolean {
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (on) {
+            if (am.mode != AudioManager.MODE_IN_COMMUNICATION) am.mode = AudioManager.MODE_IN_COMMUNICATION
+            if (Build.VERSION.SDK_INT >= 31) {
+                val devs = am.availableCommunicationDevices
+                val dev = devs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLE_HEADSET }
+                    ?: devs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO } ?: return false
+                return am.setCommunicationDevice(dev)
+            }
+            am.startBluetoothSco(); am.isBluetoothScoOn = true
+            return true
+        }
+        if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice()
+        else runCatching { am.stopBluetoothSco(); am.isBluetoothScoOn = false }
+        return true
     }
 
     // ------------------------------------------------------------ Selbst-Update

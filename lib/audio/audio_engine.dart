@@ -127,8 +127,12 @@ class AudioEngine {
 
   double get volume => _volume;
 
+  /// QRT: Empfang stumm – Pegel und Wellenform laufen weiter, nur der Ton wird nicht ausgegeben.
+  bool muted = false;
+
   void rxStart() {
-    if (!outputReady) return;
+    rx.reset();
+    if (!outputReady || muted) return;
     rxStop();
     rx.reset();
     try {
@@ -148,7 +152,7 @@ class AudioEngine {
   }
 
   void rxAudio(Int16List pcm) {
-    rx.pushDelayed(pcm, outputReady ? playDelay : Duration.zero);
+    rx.pushDelayed(pcm, outputReady && !muted ? playDelay : Duration.zero);
     final s = _rxStream;
     if (s == null) return;
     try {

@@ -27,7 +27,6 @@ const List<TreeGroup> settingsTree = [
   TreeGroup('user', 'Benutzer & Zugang', Icons.badge_outlined, [
     TreeLeaf('account', 'FRN-Konto', Icons.person_outline),
     TreeLeaf('password', 'Passwort anfordern', Icons.mark_email_read_outlined),
-    TreeLeaf('status', 'Status', Icons.circle_outlined),
   ]),
   TreeGroup('net', 'Netz, Ports & Domains', Icons.lan_outlined, [
     TreeLeaf('server', 'FRN-Server', Icons.dns_outlined),
@@ -204,16 +203,6 @@ class _SettingsPageState extends State<SettingsPage> {
         ]);
       case 'password':
         return _PasswordRequest(app);
-      case 'status':
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _note(l, 'Der Status wird den anderen Stationen im Raum angezeigt.'),
-          const SizedBox(height: 14),
-          N8Seg<int>(
-            items: const [(0, 'Verfügbar'), (1, 'Nicht verfügbar'), (2, 'Abwesend')],
-            value: s.status,
-            onChanged: app.setStatus,
-          ),
-        ]);
       case 'server':
         return _ServerSettings(app);
       case 'sysman':
@@ -759,6 +748,10 @@ class _BleSettingsState extends State<_BleSettings> {
         Text('Angelernt: Dienst ${s.bleService} · Merkmal ${s.bleCharacteristic} · gedrückt ${s.blePressedHex} · los ${s.bleReleasedHex}',
             style: TextStyle(fontFamily: n8Mono, fontSize: 11, color: l.textDim)),
       ],
+      if (s.bleDeviceId.isNotEmpty || app.demo) ...[
+        const SizedBox(height: 16),
+        _BleLedBlock(app),
+      ],
       const SizedBox(height: 16),
       Row(children: [
         N8Button(scanning ? 'Suche läuft …' : 'Geräte suchen', icon: Icons.bluetooth_searching, kind: N8BtnKind.primary,
@@ -1230,11 +1223,45 @@ class _BtAudioBlock extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  bt.micOverBt ? 'Aktiv über ${bt.communication}' : 'Headset-Verbindung (SCO) noch nicht aktiv – Headset eingeschaltet und verbunden?',
+                  bt.micOverBt
+                      ? 'Aktiv über ${bt.communication}'
+                      : (app.settings.btOnDemand
+                          ? 'Bereit – die Sprachverbindung wird bei Empfang und Senden aufgebaut'
+                          : 'Headset-Verbindung (SCO) noch nicht aktiv – Headset eingeschaltet und verbunden?'),
                   style: TextStyle(fontSize: 12, color: l.text),
                 ),
               ),
             ]),
+          ],
+          if (app.settings.btAudioRoute && Platform.isAndroid) ...[
+            const SizedBox(height: 10),
+            N8Switch(
+              label: 'Sprachverbindung nur bei Bedarf (wenig Bluetooth-Verkehr)',
+              help: 'Die Verbindung zum Headset-Mikrofon bzw. -Hörer wird erst beim ersten Empfangspaket oder beim Drücken der PTT '
+                  'aufgebaut – vor der Wiedergabe, die mit 250 ms Vorrat startet – und nach dem Durchgang wieder getrennt. '
+                  'Gesendet wird über das Bluetooth-Mikrofon nur, solange PTT gedrückt ist.',
+              value: app.settings.btOnDemand,
+              onChanged: (v) async {
+                app.settings.btOnDemand = v;
+                await app.saveSettings();
+                await app.setBtMode('headset');
+              },
+            ),
+            if (app.settings.btOnDemand)
+              N8Slider(
+                label: 'Nachlauf bis zum Trennen',
+                valueText: '${(app.settings.btHangMs / 1000).toStringAsFixed(1)} s',
+                value: app.settings.btHangMs.toDouble(),
+                min: 500,
+                max: 10000,
+                divisions: 19,
+                help: 'Kurz: am wenigsten Bluetooth-Verkehr. Länger: schnelle Wechsel ohne erneuten Verbindungsaufbau.',
+                onChanged: (v) {
+                  app.settings.btHangMs = v.round();
+                  app.notify();
+                },
+                onChangeEnd: (_) => unawaited(app.saveSettings()),
+              ),
           ],
         ],
       ]),
@@ -1312,4 +1339,105 @@ class _Hint extends StatelessWidget {
           Expanded(child: Text(text, style: TextStyle(fontSize: 12.5, color: l.text, height: 1.45))),
         ]),
       );
+}
+
+
+/// Status-LEDs der Bluetooth-Taste bzw. des Bluetooth-Mikrofons: Merkmal und Befehle für Aus / RX / TX.
+/// Ein einheitliches Protokoll gibt es nicht – die Werte stehen in der Anleitung des Geräts oder lassen sich mit einer
+/// BLE-App (z. B. nRF Connect) ermitteln. Mit „Test“ sieht man sofort, ob die LED reagiert.
+class _BleLedBlock extends StatefulWidget {
+  final AppController app;
+  const _BleLedBlock(this.app);
+  @override
+  State<_BleLedBlock> createState() => _BleLedBlockState();
+}
+
+class _BleLedBlockState extends State<_BleLedBlock> {
+  bool busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final app = widget.app;
+    final s = app.settings;
+    final ble = app.ble;
+    void save() {
+      app.applyBleLed();
+      unawaited(app.saveSettings());
+    }
+
+    final current = s.bleLedCharacteristic.isEmpty ? '' : '${s.bleLedService}|${s.bleLedCharacteristic}';
+    final items = <(String, String)>[
+      ('', 'keine LED-Steuerung'),
+      for (final w in {...ble.writable, if (current.isNotEmpty) current}) (w, w.split('|').last),
+    ];
+    return Glass(
+      blur: false,
+      radius: 16,
+      padding: const EdgeInsets.all(12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.emoji_objects_outlined, size: 18, color: l.textDim),
+          const SizedBox(width: 8),
+          Expanded(child: Text('Status-LEDs (RX / TX)', style: TextStyle(fontWeight: FontWeight.w700, color: l.text))),
+          N8Button(busy ? 'Suche …' : 'Merkmale suchen', small: true, icon: Icons.search,
+              onPressed: busy || !ble.connected
+                  ? null
+                  : () async {
+                      setState(() => busy = true);
+                      await ble.findWritable();
+                      if (mounted) setState(() => busy = false);
+                    }),
+        ]),
+        const SizedBox(height: 6),
+        Text('Für Bluetooth-Mikrofone und Tasten mit LED: Der Client schaltet die LED bei Empfang auf „RX“, beim Senden auf „TX“ '
+            'und danach auf „Aus“ – nur bei Änderung, ohne Antwort, also mit minimalem Funkverkehr.',
+            style: TextStyle(fontSize: 12, color: l.textDim, height: 1.4)),
+        const SizedBox(height: 10),
+        N8Select<String>(
+          label: 'Beschreibbares Merkmal',
+          value: items.any((e) => e.$1 == current) ? current : '',
+          items: items,
+          onChanged: (v) {
+            final p = (v ?? '').split('|');
+            s.bleLedService = p.length == 2 ? p[0] : '';
+            s.bleLedCharacteristic = p.length == 2 ? p[1] : '';
+            save();
+            setState(() {});
+          },
+        ),
+        const SizedBox(height: 10),
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          for (final (key, label) in const [('off', 'Aus'), ('rx', 'RX (Empfang)'), ('tx', 'TX (Senden)')])
+            SizedBox(
+              width: 200,
+              child: N8Field(
+                label: 'Befehl $label (Hex)',
+                hint: 'z. B. 01 00',
+                mono: true,
+                value: switch (key) { 'rx' => s.bleLedRx, 'tx' => s.bleLedTx, _ => s.bleLedOff },
+                onChanged: (v) {
+                  final t = v.trim();
+                  switch (key) {
+                    case 'rx':
+                      s.bleLedRx = t;
+                    case 'tx':
+                      s.bleLedTx = t;
+                    default:
+                      s.bleLedOff = t;
+                  }
+                  save();
+                },
+              ),
+            ),
+        ]),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (key, label) in const [('rx', 'Test RX'), ('tx', 'Test TX'), ('off', 'Test Aus')])
+            N8Button(label, small: true, icon: Icons.play_arrow_rounded,
+                onPressed: ble.connected && ble.ledConfigured ? () => ble.setLed(key, force: true) : null),
+        ]),
+      ]),
+    );
+  }
 }

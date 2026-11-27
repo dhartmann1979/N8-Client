@@ -15,6 +15,7 @@ ann $S/desktop-funk.png $B/03-verbinden.webp "1290,25,1415,70,1" "40,85,800,105,
 ann $S/desktop-server.png $B/04-server.webp "24,130,262,420,1" "290,190,1415,800,2"
 ann $S/desktop-funk.png $B/05-funk.webp "24,160,300,860,1" "330,405,1015,880,2" "1045,826,1420,872,3"
 convert $S/desktop-raum.png -crop 760x520+0+70 +repage -quality 82 $B/05b-raum.webp
+convert $S/desktop-status.png -crop 760x440+560+380 +repage -quality 82 $B/05c-status.webp
 ann $S/desktop-audio.png $B/06-audio.webp "24,130,262,500,1" "290,190,1415,860,2"
 ann $S/desktop-tasten.png $B/07-tasten.webp "24,130,262,560,1" "290,190,1415,500,2"
 ann $S/desktop-bluetooth.png $B/08-bluetooth.webp "24,130,262,560,1" "290,190,1415,620,2"

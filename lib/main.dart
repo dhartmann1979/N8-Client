@@ -39,6 +39,11 @@ void main() {
       if (env['N8_STATS'] == '1') app.settings.radioStats = true;
       if (env['N8_DEMO_IDLE'] == '1') app.talker = null;
       if (env['N8_DEMO_BTPTT'] == '1') app.demoBlePtt = true;
+      final q = int.tryParse(env['N8_STATUS'] ?? '');
+      if (q != null) {
+        app.settings.status = q;
+        app.audio.muted = q == 2;
+      }
       final skin = env['N8_SKIN'];
       if (skin != null && skin.isNotEmpty) {
         app.settings.radioSkin = skin;

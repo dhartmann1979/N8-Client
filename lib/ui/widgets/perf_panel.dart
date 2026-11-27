@@ -11,6 +11,7 @@ import '../../core/app_controller.dart';
 import '../../theme/n8_theme.dart';
 import 'n8_widgets.dart';
 import 'radio_panel.dart';
+import '../pages/live_panels.dart' show QStatusButton;
 
 class PerfPanel extends StatefulWidget {
   final AppController app;
@@ -113,22 +114,28 @@ class _KeyHeader extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(tx ? 'SENDET · ${mmss(dur)}' : 'PTT über Bluetooth-Taste',
+            Text(tx ? 'SENDET · ${mmss(dur)}' : (app.pttLocked ? '${app.qCode} · Bluetooth-Taste gesperrt' : 'PTT über Bluetooth-Taste'),
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: tx ? const Color(0xFFFF7AE4) : l.text, letterSpacing: tx ? 1 : 0)),
-            Text(
-              [name, if (rssi != 0) '$rssi dBm', '$presses× gedrückt'].join(' · '),
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: l.textDim),
-            ),
+            Row(children: [
+              if (bat >= 0) ...[
+                Icon(bat <= 15 ? Icons.battery_alert : Icons.battery_std, size: 13,
+                    color: bat <= 15 ? N8Colors.red : (bat <= 35 ? N8Colors.amber : N8Colors.green)),
+                Text('$bat % · ', style: TextStyle(fontSize: 11.5, color: l.textDim, fontWeight: FontWeight.w600)),
+              ],
+              Expanded(
+                child: Text(
+                  [name, if (rssi != 0) '$rssi dBm', '$presses×'].join(' · '),
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: l.textDim),
+                ),
+              ),
+            ]),
           ]),
         ),
-        if (bat >= 0) ...[
-          const SizedBox(width: 8),
-          Icon(bat <= 15 ? Icons.battery_alert : Icons.battery_std, size: 16,
-              color: bat <= 15 ? N8Colors.red : (bat <= 35 ? N8Colors.amber : N8Colors.green)),
-          Text('$bat %', style: TextStyle(fontFamily: n8Mono, fontSize: 12.5, fontWeight: FontWeight.w700, color: l.text)),
-        ],
+        const SizedBox(width: 8),
+        // Betriebsart rechts – symmetrisch zum Tasten-Symbol links
+        QStatusButton(app),
       ]),
     );
   }

@@ -97,6 +97,7 @@ class _HomeShellState extends State<HomeShell> {
       StripItem(conTone, 'FRN', value: conText),
       StripItem(online ? N8Tone.info : N8Tone.idle, 'Raum', value: app.currentRoom.isEmpty ? '–' : app.currentRoom),
       if (online) StripItem(N8Tone.plain, 'Stationen', value: '${app.stations.length}'),
+      StripItem(app.settings.status == 0 ? N8Tone.ok : (app.settings.status == 1 ? N8Tone.warn : N8Tone.bad), 'Betrieb', value: app.qCode),
       if (online && frn.access.isNotEmpty) StripItem(frn.isAdmin ? N8Tone.info : N8Tone.plain, 'Zugang', value: frn.access, long: true),
       if (online && frn.connectedHost.isNotEmpty) StripItem(N8Tone.plain, 'Server', value: frn.connectedHost, long: true),
       StripItem(app.audio.inputReady || app.demo ? N8Tone.ok : N8Tone.bad, 'Mikrofon', long: true),
@@ -146,7 +147,6 @@ class _HomeShellState extends State<HomeShell> {
           );
 
     final actions = <Widget>[
-      if (online && !compact) ...[_statusMenu(l), const SizedBox(width: 8)],
       if (online)
         compact
             ? N8Button('', icon: Icons.power_settings_new, kind: N8BtnKind.danger, small: tiny, onPressed: app.disconnect)
@@ -287,42 +287,6 @@ class _HomeShellState extends State<HomeShell> {
     ),
   );
 
-  Widget _statusMenu(N8Look l) {
-    const labels = ['Verfügbar', 'Nicht verfügbar', 'Abwesend'];
-    const tones = [N8Tone.ok, N8Tone.warn, N8Tone.idle];
-    return PopupMenuButton<int>(
-      tooltip: 'Eigener Status',
-      onSelected: app.setStatus,
-      itemBuilder: (_) => [
-        for (var i = 0; i < 3; i++)
-          PopupMenuItem(
-            value: i,
-            child: Row(children: [StatusDot(tones[i], size: 8), const SizedBox(width: 10), Text(labels[i])]),
-          ),
-      ],
-      child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: l.glassStrong,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: l.glassBorder),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            StatusDot(tones[app.settings.status.clamp(0, 2)], size: 8),
-            const SizedBox(width: 8),
-            Text(
-              labels[app.settings.status.clamp(0, 2)],
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: l.text),
-            ),
-            Icon(Icons.arrow_drop_down, size: 18, color: l.textDim),
-          ],
-        ),
-      ),
-    );
-  }
 
   /// Breite Ansicht: drei gleich hohe Spalten – Räume & Stationen | Funkgerät, PTT, zuletzt gehört | Chat. Nichts blättert;
   /// die Instrumente klappen nur auf, wenn genug Höhe da ist (sonst als Fenster).
@@ -430,7 +394,10 @@ class _HomeShellState extends State<HomeShell> {
             child: SingleChildScrollView(child: RadioPanel(app, size: RadioSize.mini)),
           ),
           const SizedBox(width: 6),
-          Center(child: PttButton(app, size: ptt)),
+          Stack(alignment: Alignment.center, children: [
+            PttButton(app, size: ptt),
+            Positioned(top: 0, right: 0, child: QStatusButton(app, height: 28)),
+          ]),
           const SizedBox(width: 4),
         ],
       );
@@ -446,7 +413,10 @@ class _HomeShellState extends State<HomeShell> {
         else
           Expanded(
             child: LayoutBuilder(
-              builder: (_, c) => Center(child: PttButton(app, size: math.min(ptt, c.maxHeight - 8).clamp(60.0, 200.0))),
+              builder: (_, c) => Stack(children: [
+                Center(child: PttButton(app, size: math.min(ptt, c.maxHeight - 8).clamp(60.0, 200.0))),
+                Positioned(top: 4, right: 0, child: QStatusButton(app, height: 28)),
+              ]),
             ),
           ),
       ],

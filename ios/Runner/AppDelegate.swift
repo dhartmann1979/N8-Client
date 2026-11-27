@@ -32,7 +32,7 @@ import UIKit
         let media = (call.arguments as? [String: Any])?["media"] as? Bool ?? false
         result(self.setBluetoothRoute(on, media: media))
         self.routeChanged()
-      case "moveToBack", "setPttActions": result(false)
+      case "moveToBack", "setPttActions", "btLink": result(false)
       default: result(FlutterMethodNotImplemented)
       }
     }

@@ -40,6 +40,9 @@ shotclick() { # name breite höhe x y [VAR=WERT ...]
 shot desktop-funk        1440 900
 shot desktop-senden      1440 900 N8_DEMO_TX=1
 shotclick desktop-raum   1440 900 160 188
+shotclick desktop-status 1440 900 955 437
+shot desktop-qrl         1440 900 N8_STATUS=1
+shot handy-qrt            412 892 N8_STATUS=2
 shot desktop-verwalten   1440 900 N8_TAB=admin
 shot desktop-konto       1440 900 N8_TAB=settings N8_SETTINGS=account
 shot desktop-passwort    1440 900 N8_TAB=settings N8_SETTINGS=password

@@ -111,6 +111,7 @@ class AppController extends ChangeNotifier {
     await log.init();
     await settings.load();
     radioSkin = RadioSkin.byId(settings.radioSkin);
+    audio.muted = settings.status == 2;
     crashReport = await log.takeCrashReport();
     try {
       final p = await PackageInfo.fromPlatform();
@@ -213,7 +214,10 @@ class AppController extends ChangeNotifier {
     final headset = settings.btAudioRoute;
     // Reihenfolge: erst die Route im System (SCO aufbauen), dann Ausgabe/Mikrofon mit passenden Attributen neu öffnen
     final ok = await btAudio.setBluetoothRoute(headset, media: settings.btMedia);
+    _btLinkOn = headset && ok;
     await audio.setVoiceRoute(headset && ok, inputDevice: settings.inputDevice);
+    // nach Bedarf: Sprachverbindung gleich wieder trennen, sie wird bei RX/TX aufgebaut
+    if (headset && ok && btOnDemandActive && talker == null && !pttActive) await _btLink(false);
     if (headset && !ok) log.warn('Kein Bluetooth-Headset mit Freisprechprofil gefunden – Mikrofon bleibt am Gerät');
     if (headset && ok) log.info('Bluetooth-Headset-Modus: ${btAudio.communication} (Mikrofon über BT: ${btAudio.micOverBt})');
     if (settings.btMedia) log.info('Bluetooth-Ton als Medien (A2DP)');
@@ -223,6 +227,7 @@ class AppController extends ChangeNotifier {
   void _checkBtRoute() {
     if (!settings.btAudioRoute || !nativeBridge) return;
     if (btAudio.micOverBt || btAudio.devices.isEmpty) return;
+    if (btOnDemandActive && !_btLinkOn) return; // absichtlich getrennt (Ruhe)
     if (DateTime.now().difference(_btApplied) < const Duration(seconds: 5)) return;
     unawaited(_applyBtRoute());
   }
@@ -532,10 +537,20 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Betriebsart QRV (0, normal), QRL (1, nur hören – PTT gesperrt) und QRT (2, stumm – kein Ton, alles im Blick,
+  /// PTT gesperrt). Am Server erscheint sie als verfügbar / nicht verfügbar / abwesend.
+  static const qCodes = ['QRV', 'QRL', 'QRT'];
+  String get qCode => qCodes[settings.status.clamp(0, 2)];
+  bool get pttLocked => settings.status != 0;
+  bool get qrt => settings.status == 2;
+
   void setStatus(int s) {
-    settings.status = s;
+    settings.status = s.clamp(0, 2);
     unawaited(settings.save());
-    if (frn.online) frn.setStatus(s);
+    if (frn.online) frn.setStatus(settings.status);
+    audio.muted = qrt;
+    if (pttLocked && pttActive) _stopTx();
+    log.info('Betriebsart $qCode${pttLocked ? ' – Senden gesperrt' : ''}${qrt ? ', Ton stumm' : ''}');
     notifyListeners();
   }
 
@@ -562,6 +577,12 @@ class AppController extends ChangeNotifier {
   }
 
   void _startTx(String source) {
+    if (pttLocked) {
+      // QRL/QRT: nur hören bzw. stumm – keine Sendung, egal ob Bildschirm, Tastatur, Bluetooth- oder PoC-Taste
+      log.info('Senden gesperrt ($qCode) – zum Senden auf QRV schalten');
+      notifyListeners();
+      return;
+    }
     if (demo) {
       pttActive = true;
       pttSource = source;
@@ -588,10 +609,20 @@ class AppController extends ChangeNotifier {
     _lastActivity = txStart!;
     _beginTxStats();
     frn.txBegin();
-    audio.startCapture((Int16List pcm) {
-      frn.txAudio(pcm);
-      _txStats(pcm);
-    });
+    void capture() => audio.startCapture((Int16List pcm) {
+          frn.txAudio(pcm);
+          _txStats(pcm);
+        });
+    if (btOnDemandActive && !_btLinkOn) {
+      // Bluetooth-Mikrofon erst verbinden, dann aufnehmen – die Freigabe des Servers dauert ohnehin länger
+      _btHang?.cancel();
+      _btHang = null;
+      unawaited(_btLink(true).then((_) => Future<void>.delayed(const Duration(milliseconds: 250))).then((_) {
+        if (pttActive) capture();
+      }));
+    } else {
+      capture();
+    }
     _txTimeout?.cancel();
     if (settings.txTimeoutSec > 0) {
       _txTimeout = Timer(Duration(seconds: settings.txTimeoutSec), () {
@@ -698,7 +729,57 @@ class AppController extends ChangeNotifier {
       ..characteristic = settings.bleCharacteristic
       ..pressedHex = settings.blePressedHex
       ..releasedHex = settings.bleReleasedHex;
+    applyBleLed();
     await ble.start();
+  }
+
+  /// LED-Einstellungen an die Taste geben (nach Änderung in den Einstellungen).
+  void applyBleLed() {
+    ble
+      ..ledService = settings.bleLedService
+      ..ledCharacteristic = settings.bleLedCharacteristic
+      ..ledOffHex = settings.bleLedOff
+      ..ledRxHex = settings.bleLedRx
+      ..ledTxHex = settings.bleLedTx;
+  }
+
+  // ------------------------------------------------------------ Bluetooth: LEDs und Sprachverbindung nach Bedarf
+  bool _btLinkOn = false;
+  Timer? _btHang;
+
+  /// Bluetooth-Headset nur bei Bedarf: Sprachverbindung (SCO) beim ersten Empfangspaket bzw. bei PTT aufbauen –
+  /// die Wiedergabe startet erst nach dem 250-ms-Vorrat, die Verbindung steht also vorher –, danach nach kurzem
+  /// Nachlauf wieder trennen, damit zwischen den Durchgängen kein Bluetooth-Sprachverkehr läuft.
+  bool get btOnDemandActive => settings.btAudioRoute && settings.btOnDemand && Platform.isAndroid;
+
+  Future<void> _btLink(bool on) async {
+    if (_btLinkOn == on) return;
+    _btLinkOn = on;
+    await btAudio.setLink(on);
+  }
+
+  /// Gleicht LEDs und Sprachverbindung mit dem Zustand ab (RX, TX, Ruhe). Wird bei jeder Änderung aufgerufen;
+  /// schreibt nur, wenn sich wirklich etwas ändert.
+  void _syncBt() {
+    final tx = pttActive, rx = talker != null;
+    unawaited(ble.setLed(tx ? 'tx' : (rx ? 'rx' : 'off')));
+    if (!btOnDemandActive) return;
+    if (tx || rx) {
+      _btHang?.cancel();
+      _btHang = null;
+      unawaited(_btLink(true));
+    } else if (_btLinkOn && _btHang == null) {
+      _btHang = Timer(Duration(milliseconds: settings.btHangMs), () {
+        _btHang = null;
+        if (!pttActive && talker == null) unawaited(_btLink(false));
+      });
+    }
+  }
+
+  @override
+  void notifyListeners() {
+    _syncBt();
+    super.notifyListeners();
   }
 
   Future<void> setBleEnabled(bool on) async {
