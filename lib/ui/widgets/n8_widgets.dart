@@ -561,9 +561,24 @@ class N8Avatar extends StatelessWidget {
   final String text;
   final double size;
   final List<Color>? colors;
-  const N8Avatar(this.text, {super.key, this.size = 52, this.colors});
+  /// Bild (z. B. Avatar aus dem Cache) statt der Initialen.
+  final Uint8List? image;
+  const N8Avatar(this.text, {super.key, this.size = 52, this.colors, this.image});
   @override
   Widget build(BuildContext context) {
+    final img = image;
+    if (img != null && img.isNotEmpty) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white.withValues(alpha: .35), width: 1.5),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: 14, offset: const Offset(0, 4))],
+          image: DecorationImage(image: MemoryImage(img), fit: BoxFit.cover),
+        ),
+      );
+    }
     final cs = colors ?? _colorsFor(text);
     return Container(
       width: size,

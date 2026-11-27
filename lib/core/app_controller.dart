@@ -1,11 +1,13 @@
 // Zentrale Steuerung des N8 Client: Einstellungen, FRN-Verbindung, Audio, PTT, Chat, Moderation, System.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter/widgets.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -23,6 +25,7 @@ import 'background.dart';
 import 'log.dart';
 import 'power.dart';
 import '../theme/radio_skins.dart';
+import 'cache_db.dart';
 import 'mac_permissions.dart';
 import 'self_update.dart';
 import 'settings.dart';
@@ -40,6 +43,7 @@ class AppController extends ChangeNotifier {
   final AppSettings settings = AppSettings();
   final FrnClient frn = FrnClient();
   final AudioEngine audio = AudioEngine();
+  final CacheDb db = CacheDb();
   final BlePtt ble = BlePtt();
   final AppLog log = AppLog.instance;
   final BackgroundService background = BackgroundService();
@@ -112,6 +116,7 @@ class AppController extends ChangeNotifier {
     await settings.load();
     radioSkin = RadioSkin.byId(settings.radioSkin);
     audio.muted = settings.status == 2;
+    await _openCache();
     crashReport = await log.takeCrashReport();
     try {
       final p = await PackageInfo.fromPlatform();
@@ -410,6 +415,7 @@ class AppController extends ChangeNotifier {
           unawaited(_updateBackground());
         }
       case FrnClientsEvent():
+        if (!demo) db.upsertStations(e.stations);
         unawaited(_updateBackground());
       case FrnRoomsEvent():
         rooms = e.rooms;
@@ -466,6 +472,7 @@ class AppController extends ChangeNotifier {
         c.finish();
         today.add(c.rec);
         lastCall = c.rec;
+        if (!demo) db.addCall(c.rec);
       }
     } catch (e) {
       log.warn('Statistik: $e');
@@ -497,6 +504,7 @@ class AppController extends ChangeNotifier {
     );
     (chat[key] ??= []).add(msg);
     if ((chat[key]!.length) > 500) chat[key]!.removeAt(0);
+    if (settings.cacheChat && !demo) db.addChat(key, msg);
     final active = e.private ? (chatTarget == e.fromId) : chatTarget.isEmpty;
     if (!active || !_chatVisible) unread[key] = (unread[key] ?? 0) + 1;
   }
@@ -527,9 +535,11 @@ class AppController extends ChangeNotifier {
       chat.clear();
       unread.clear();
       chatTarget = '';
+      db.clearChat();
     } else {
       final k = chatKey;
       chat.remove(k);
+      db.clearChat(k);
       unread.remove(k);
       if (k.startsWith('@')) chatTarget = '';
     }
@@ -548,7 +558,7 @@ class AppController extends ChangeNotifier {
     if (t.isEmpty) return;
     if (!demo) frn.sendText(t, toId: chatTarget);
     final key = chatKey;
-    (chat[key] ??= []).add(ChatMessage(
+    final own = ChatMessage(
       time: DateTime.now(),
       room: currentRoom,
       fromId: frn.ownId,
@@ -556,7 +566,9 @@ class AppController extends ChangeNotifier {
       text: t,
       kind: ChatKind.own,
       toId: chatTarget.isEmpty ? null : chatTarget,
-    ));
+    );
+    (chat[key] ??= []).add(own);
+    if (settings.cacheChat && !demo) db.addChat(key, own);
     notifyListeners();
   }
 
@@ -692,6 +704,7 @@ class AppController extends ChangeNotifier {
     if (c.rec.duration.inMilliseconds < 300) return;
     today.add(c.rec);
     lastCall = c.rec;
+    if (!demo) db.addCall(c.rec);
   }
 
   void _stopTxLocal() {
@@ -1062,6 +1075,102 @@ class AppController extends ChangeNotifier {
     settings.radioSkin = id;
     radioSkin = RadioSkin.byId(id);
     await saveSettings();
+  }
+
+  // ------------------------------------------------------------ Cache (SQLite), Avatare, FreeRadioID
+  Future<void> _openCache() async {
+    await db.open();
+    if (!db.ready) {
+      log.warn('Cache nicht verfügbar: ${db.error}');
+      return;
+    }
+    db.prune(settings.cacheDays);
+    // Statistik von heute wiederherstellen (übersteht Neustart und Update)
+    final now = DateTime.now();
+    for (final c in db.callsSince(DateTime(now.year, now.month, now.day))) {
+      today.add(c);
+    }
+    if (today.calls.isNotEmpty) lastCall = today.calls.last;
+    if (settings.cacheChat) {
+      for (final e in db.chatHistory().entries) {
+        chat[e.key] = [...e.value, ...?chat[e.key]];
+      }
+    }
+    unawaited(_loadFrid());
+  }
+
+  /// Stammdaten von FreeRadioID.net (DMR-ID, Vorname, Ort, Land) – einmal am Tag in den Cache.
+  Future<void> _loadFrid({bool force = false}) async {
+    if (!settings.fridLookup || !db.ready || demo) return;
+    final last = int.tryParse(db.meta('frid_loaded')) ?? 0;
+    if (!force && DateTime.now().millisecondsSinceEpoch - last < const Duration(hours: 24).inMilliseconds) return;
+    try {
+      final r = await http.get(Uri.parse('https://freeradioid.net/api/local_subscriber_ids.json')).timeout(const Duration(seconds: 20));
+      if (r.statusCode != 200) return;
+      final j = jsonDecode(utf8.decode(r.bodyBytes));
+      final list = <FridEntry>[
+        for (final x in (j['results'] as List? ?? const []))
+          if (x is Map && '${x['callsign'] ?? ''}'.trim().isNotEmpty)
+            FridEntry('${x['callsign']}'.trim(), (x['id'] as num?)?.toInt() ?? 0, '${x['fname'] ?? ''}', '${x['city'] ?? ''}', '${x['country'] ?? ''}'),
+      ];
+      db.putFrid(list);
+      db.setMeta('frid_loaded', '${DateTime.now().millisecondsSinceEpoch}');
+      log.info('FreeRadioID.net: ${list.length} Einträge im Cache');
+      notifyListeners();
+    } catch (e) {
+      log.warn('FreeRadioID.net nicht erreichbar: $e');
+    }
+  }
+
+  Future<void> reloadFrid() => _loadFrid(force: true);
+
+  final Map<String, Uint8List?> _avatarMem = {};
+  final Set<String> _avatarLoading = {};
+
+  /// Avatar eines Rufzeichens: aus dem Speicher, sonst aus SQLite, sonst (falls eine Bildquelle eingestellt ist)
+  /// einmal laden und im Cache ablegen. Gibt es keins, wird das 7 Tage lang vermerkt (kein erneutes Nachfragen).
+  Uint8List? avatarFor(String callsign) {
+    final c = callsign.trim().toUpperCase();
+    if (c.isEmpty || demo) return null;
+    if (_avatarMem.containsKey(c)) return _avatarMem[c];
+    final (data, t) = db.avatar(c);
+    final fresh = t != null && DateTime.now().difference(t) < Duration(days: data == null || data.isEmpty ? 7 : 30);
+    if (data != null && fresh) {
+      _avatarMem[c] = data.isEmpty ? null : data;
+      return _avatarMem[c];
+    }
+    _avatarMem[c] = data != null && data.isNotEmpty ? data : null;
+    if (settings.avatarUrl.contains('{call}') && !_avatarLoading.contains(c)) unawaited(_fetchAvatar(c));
+    return _avatarMem[c];
+  }
+
+  Future<void> _fetchAvatar(String c) async {
+    _avatarLoading.add(c);
+    try {
+      final url = settings.avatarUrl.replaceAll('{call}', Uri.encodeComponent(c)).replaceAll('{id}', '${db.frid(c)?.dmrId ?? ''}');
+      final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
+      final ct = r.headers['content-type'] ?? '';
+      final ok = r.statusCode == 200 && r.bodyBytes.length > 64 && r.bodyBytes.length < 2 * 1024 * 1024 && ct.startsWith('image/');
+      db.putAvatar(c, ok ? r.bodyBytes : null);
+      _avatarMem[c] = ok ? r.bodyBytes : null;
+      if (ok) notifyListeners();
+    } catch (_) {
+      db.putAvatar(c, null);
+    } finally {
+      _avatarLoading.remove(c);
+    }
+  }
+
+  /// Cache leeren (System → Daten & Cache).
+  void purgeCache(String what) {
+    db.purge(what);
+    if (what == 'avatars' || what == 'all') _avatarMem.clear();
+    if (what == 'chat' || what == 'all') {
+      chat.clear();
+      unread.clear();
+    }
+    log.info('Cache geleert: $what');
+    notifyListeners();
   }
 
   /// Oberfläche neu zeichnen (für Änderungen von außen, z. B. aus Einstellungsseiten).

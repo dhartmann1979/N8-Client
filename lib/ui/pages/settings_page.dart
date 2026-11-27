@@ -49,6 +49,7 @@ const List<TreeGroup> settingsTree = [
   TreeGroup('system', 'System', Icons.settings_suggest_outlined, [
     TreeLeaf('update', 'Update & Version', Icons.system_update_alt),
     TreeLeaf('perm', 'Berechtigungen', Icons.verified_user_outlined),
+    TreeLeaf('cache', 'Daten & Cache', Icons.storage_outlined),
     TreeLeaf('background', 'Hintergrundbetrieb', Icons.layers_outlined),
     TreeLeaf('log', 'Protokoll', Icons.receipt_long_outlined),
     TreeLeaf('about', 'Über', Icons.info_outline),
@@ -317,6 +318,8 @@ class _SettingsPageState extends State<SettingsPage> {
         ]);
       case 'update':
         return _UpdateSettings(app);
+      case 'cache':
+        return _CacheSettings(app);
       case 'perm':
         return _PermSettings(app);
       case 'background':
@@ -1439,5 +1442,143 @@ class _BleLedBlockState extends State<_BleLedBlock> {
         ]),
       ]),
     );
+  }
+}
+
+
+/// System → Daten & Cache: SQLite-Cache mit Übersicht, Aufbewahrung, FreeRadioID-Daten, Avatar-Quelle und Löschen.
+class _CacheSettings extends StatefulWidget {
+  final AppController app;
+  const _CacheSettings(this.app);
+  @override
+  State<_CacheSettings> createState() => _CacheSettingsState();
+}
+
+class _CacheSettingsState extends State<_CacheSettings> {
+  bool loading = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final app = widget.app;
+    final s = app.settings;
+    final st = app.db.stats();
+    String mb(int b) => b > 1048576 ? '${(b / 1048576).toStringAsFixed(1)} MB' : '${(b / 1024).toStringAsFixed(0)} kB';
+    Future<void> purge(String what, String label) async {
+      if (!await confirmN8(context, '$label löschen?', 'Das lässt sich nicht rückgängig machen. Auf dem Server bleibt alles erhalten.',
+          yes: 'Löschen')) {
+        return;
+      }
+      app.purgeCache(what);
+      if (mounted) setState(() {});
+    }
+
+    Widget stat(String k, String v, IconData i) => Container(
+          width: 150,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: l.light ? Colors.black.withValues(alpha: .03) : Colors.white.withValues(alpha: .05),
+            border: Border.all(color: l.glassBorder),
+          ),
+          child: Row(children: [
+            Icon(i, size: 18, color: l.textDim),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(k, style: TextStyle(fontSize: 11, color: l.textDim)),
+                Text(v, style: TextStyle(fontFamily: n8Mono, fontWeight: FontWeight.w700, color: l.text)),
+              ]),
+            ),
+          ]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _Hint(l, N8Colors.blue, Icons.storage_outlined, 'Der Client speichert gehörte Stationen, Durchgänge (die Statistik übersteht so Neustarts und Updates), '
+          'den Chat-Verlauf, Avatare und die Stammdaten von FreeRadioID.net in einer lokalen SQLite-Datenbank. '
+          'Nichts davon verlässt das Gerät.'),
+      const SizedBox(height: 14),
+      if (!app.db.ready)
+        Text('Cache nicht verfügbar: ${app.db.error}', style: const TextStyle(color: N8Colors.orange))
+      else ...[
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          stat('Stationen', '${st.stations}', Icons.people_alt_outlined),
+          stat('Durchgänge', '${st.calls}', Icons.history),
+          stat('Chat', '${st.chat}', Icons.forum_outlined),
+          stat('Avatare', '${st.avatars}', Icons.account_circle_outlined),
+          stat('FreeRadioID', '${st.frid}', Icons.verified_outlined),
+          stat('Größe', mb(st.bytes), Icons.storage_outlined),
+        ]),
+        const SizedBox(height: 6),
+        SelectableText(app.db.path, style: TextStyle(fontFamily: n8Mono, fontSize: 11, color: l.textFaint)),
+      ],
+      const SizedBox(height: 16),
+      N8Slider(
+        label: 'Durchgänge und Chat aufheben',
+        valueText: '${s.cacheDays} Tage',
+        value: s.cacheDays.toDouble(),
+        min: 7,
+        max: 365,
+        divisions: 51,
+        help: 'Ältere Einträge löscht der Client beim Start selbst.',
+        onChanged: (v) => setState(() => s.cacheDays = v.round()),
+        onChangeEnd: (_) => unawaited(app.saveSettings()),
+      ),
+      N8Switch(
+        label: 'Chat-Verlauf speichern',
+        help: 'Aus: Nachrichten gibt es nur bis zum Beenden des Clients.',
+        value: s.cacheChat,
+        onChanged: (v) => setState(() {
+          s.cacheChat = v;
+          unawaited(app.saveSettings());
+        }),
+      ),
+      const SizedBox(height: 8),
+      N8Switch(
+        label: 'Stammdaten von FreeRadioID.net laden',
+        help: 'Einmal am Tag die öffentliche Liste der bei FreeRadioID.net registrierten Rufzeichen (DMR-ID, Vorname, Ort, Land) – '
+            'erscheint bei bekannten Stationen im Stations-Fenster.',
+        value: s.fridLookup,
+        onChanged: (v) => setState(() {
+          s.fridLookup = v;
+          unawaited(app.saveSettings());
+        }),
+      ),
+      if (s.fridLookup)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: N8Button(loading ? 'Lädt …' : 'Jetzt neu laden', small: true, icon: Icons.refresh, onPressed: loading
+              ? null
+              : () async {
+                  setState(() => loading = true);
+                  await app.reloadFrid();
+                  if (mounted) setState(() => loading = false);
+                }),
+        ),
+      const SizedBox(height: 14),
+      N8Field(
+        label: 'Avatar-Quelle (Adresse, {call} = Rufzeichen, {id} = DMR-ID)',
+        hint: 'https://…/{call}.jpg',
+        icon: Icons.account_circle_outlined,
+        value: s.avatarUrl,
+        help: 'Bilder werden einmal geladen und im Cache gehalten (30 Tage, ohne Bild 7 Tage bis zur nächsten Nachfrage). '
+            'FreeRadioID.net bietet derzeit keine Profilbilder an – sobald es dort eine Adresse gibt, hier eintragen. '
+            'Leer: farbige Initialen.',
+        onChanged: (v) {
+          s.avatarUrl = v.trim();
+          unawaited(app.saveSettings());
+        },
+      ),
+      const SizedBox(height: 18),
+      Text('LÖSCHEN', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        N8Button('Avatare', icon: Icons.account_circle_outlined, onPressed: () => purge('avatars', 'Avatare')),
+        N8Button('Durchgänge', icon: Icons.history, onPressed: () => purge('calls', 'Durchgänge')),
+        N8Button('Chat-Verlauf', icon: Icons.forum_outlined, onPressed: () => purge('chat', 'Chat-Verlauf')),
+        N8Button('Stationen', icon: Icons.people_alt_outlined, onPressed: () => purge('stations', 'Gehörte Stationen')),
+        N8Button('FreeRadioID-Daten', icon: Icons.verified_outlined, onPressed: () => purge('frid', 'FreeRadioID-Daten')),
+        N8Button('Alles löschen (Purge)', icon: Icons.delete_forever_outlined, kind: N8BtnKind.danger, onPressed: () => purge('all', 'Den gesamten Cache')),
+      ]),
+    ]);
   }
 }

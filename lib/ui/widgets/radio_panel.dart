@@ -926,6 +926,7 @@ class _Slot extends StatelessWidget {
           callsign.length >= 2 ? callsign.substring(0, 2).toUpperCase() : callsign,
           size: compact ? 30 : 36,
           colors: tx ? const [Color(0xFFFF5FDF), Color(0xFFB0189A)] : const [Color(0xFF5AB0FF), Color(0xFF1F5FD6)],
+          image: template ? null : app.avatarFor(callsign),
         ),
         const SizedBox(width: 10),
         Expanded(

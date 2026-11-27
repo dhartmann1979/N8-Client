@@ -27,6 +27,7 @@ dependencies:
   flutter_foreground_task: ^11.0.3
   ffi: ^2.2.0
   archive: ^4.7.1
+  sqlite3: ^3.9.2
 
 dev_dependencies:
   flutter_test:

@@ -110,7 +110,12 @@ class AppSettings {
   String blePressedHex = '';
   String bleReleasedHex = '';
   PttMode blePttMode = PttMode.hold;
-  String radioSkin = 'n8'; // Design des Funkgeräts (lib/theme/radio_skins.dart)
+  String radioSkin = 'n8';
+  // Cache (SQLite)
+  int cacheDays = 90; // Durchgänge und Chat so lange aufheben
+  bool cacheChat = true; // Chat-Verlauf speichern
+  bool fridLookup = true; // Stammdaten von FreeRadioID.net laden (DMR-ID, Ort, Land)
+  String avatarUrl = ''; // Bildquelle für Avatare, {call} = Rufzeichen; leer = nur Initialen // Design des Funkgeräts (lib/theme/radio_skins.dart)
   bool hidePttWithBle = true; // Handy/Tablet: PTT-Taste ausblenden, solange die Bluetooth-Taste verbunden ist
 
   // Darstellung
@@ -234,6 +239,10 @@ class AppSettings {
         'blePttMode': blePttMode.name,
         'hidePttWithBle': hidePttWithBle,
         'radioSkin': radioSkin,
+        'cacheDays': cacheDays,
+        'cacheChat': cacheChat,
+        'fridLookup': fridLookup,
+        'avatarUrl': avatarUrl,
         'preset': preset,
         'font': font,
         'uiScale': uiScale,
@@ -310,6 +319,10 @@ class AppSettings {
     blePttMode = j['blePttMode'] == 'toggle' ? PttMode.toggle : PttMode.hold;
     hidePttWithBle = v('hidePttWithBle', true);
     radioSkin = v('radioSkin', 'n8');
+    cacheDays = v('cacheDays', 90);
+    cacheChat = v('cacheChat', true);
+    fridLookup = v('fridLookup', true);
+    avatarUrl = v('avatarUrl', '');
     preset = v('preset', 'n8');
     font = v('font', 'plex');
     uiScale = (j['uiScale'] ?? 1.0).toDouble();

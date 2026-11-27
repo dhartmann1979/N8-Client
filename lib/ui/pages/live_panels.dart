@@ -332,7 +332,7 @@ class StationsPanel extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
               child: Row(children: [
                 Stack(clipBehavior: Clip.none, children: [
-                  N8Avatar(s.initials, size: 32),
+                  N8Avatar(s.initials, size: 32, image: app.avatarFor(s.callsign)),
                   Positioned(right: -1, bottom: -1, child: StatusDot(tone, size: 9)),
                 ]),
                 const SizedBox(width: 10),
@@ -393,6 +393,20 @@ Future<void> showStationMenu(BuildContext context, AppController app, FrnStation
     title: s.callsign,
     subtitle: [s.name, s.city, s.country, s.band, s.type, s.statusLabel].where((e) => e.isNotEmpty).join(' · '),
     body: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Center(child: N8Avatar(s.initials, size: 64, image: app.avatarFor(s.callsign))),
+      const SizedBox(height: 10),
+      // Stammdaten von FreeRadioID.net (aus dem Cache)
+      if (app.db.frid(s.callsign) case final f?) ...[
+        Center(
+          child: N8Chip(
+            'FreeRadioID · DMR-ID ${f.dmrId}${f.country.isNotEmpty ? ' · ${f.country}' : ''}',
+            small: true,
+            tone: N8Tone.info,
+            icon: Icons.verified_outlined,
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
       if (s.description.isNotEmpty) ...[
         Text(s.description, textAlign: TextAlign.center, style: TextStyle(color: N8Scope.of(context).textDim, fontSize: 12.5)),
         const SizedBox(height: 12),
