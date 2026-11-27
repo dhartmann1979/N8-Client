@@ -44,6 +44,8 @@ void main() {
         app.settings.status = q;
         app.audio.muted = q == 2;
       }
+      final viz = env['N8_VIZ'];
+      if (viz != null && viz.isNotEmpty) app.settings.vizStyle = viz;
       final skin = env['N8_SKIN'];
       if (skin != null && skin.isNotEmpty) {
         app.settings.radioSkin = skin;

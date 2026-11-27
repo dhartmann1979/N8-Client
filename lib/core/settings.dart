@@ -111,6 +111,7 @@ class AppSettings {
   String bleReleasedHex = '';
   PttMode blePttMode = PttMode.hold;
   String radioSkin = 'n8';
+  String vizStyle = 'wave'; // Anzeige „Pegel live“: wave · spectrum · waterfall · vu · scope
   // Cache (SQLite)
   int cacheDays = 90; // Durchgänge und Chat so lange aufheben
   bool cacheChat = true; // Chat-Verlauf speichern
@@ -239,6 +240,7 @@ class AppSettings {
         'blePttMode': blePttMode.name,
         'hidePttWithBle': hidePttWithBle,
         'radioSkin': radioSkin,
+        'vizStyle': vizStyle,
         'cacheDays': cacheDays,
         'cacheChat': cacheChat,
         'fridLookup': fridLookup,
@@ -319,6 +321,7 @@ class AppSettings {
     blePttMode = j['blePttMode'] == 'toggle' ? PttMode.toggle : PttMode.hold;
     hidePttWithBle = v('hidePttWithBle', true);
     radioSkin = v('radioSkin', 'n8');
+    vizStyle = v('vizStyle', 'wave');
     cacheDays = v('cacheDays', 90);
     cacheChat = v('cacheChat', true);
     fridLookup = v('fridLookup', true);

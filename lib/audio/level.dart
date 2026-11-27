@@ -33,6 +33,8 @@ double peakDb(Int16List pcm) {
 
 class LevelSource {
   final Queue<(int, double)> _due = Queue(); // (Zeitpunkt µs, dB)
+  final Queue<(int, Int16List)> _duePcm = Queue(); // (Zeitpunkt µs, 20-ms-Rahmen) für Spektrum/Oszilloskop
+  final List<Int16List> _pcmHist = []; // bereits hörbare Rahmen (neueste zuletzt)
   double _instant = -90;
   int _instantAt = 0;
   int _lastDue = 0;
@@ -50,6 +52,7 @@ class LevelSource {
     var t = math.max(now + delay.inMicroseconds, _lastDue);
     for (var i = 0; i + levelFrameSamples <= pcm.length; i += levelFrameSamples) {
       _due.add((t, frameDb(pcm, i, levelFrameSamples)));
+      _duePcm.add((t, Int16List.fromList(pcm.sublist(i, i + levelFrameSamples))));
       t += 20000;
     }
     final rest = pcm.length % levelFrameSamples;
@@ -60,6 +63,9 @@ class LevelSource {
     _lastDue = t;
     while (_due.length > 600) {
       _due.removeFirst();
+    }
+    while (_duePcm.length > 600) {
+      _duePcm.removeFirst();
     }
   }
 
@@ -75,6 +81,28 @@ class LevelSource {
       history.add(f);
     }
     if (history.length > 1200) history.removeRange(0, history.length - 1000);
+    while (_duePcm.isNotEmpty && _duePcm.first.$1 <= now) {
+      _lastPcmAt = _duePcm.first.$1;
+      _pcmHist.add(_duePcm.removeFirst().$2);
+    }
+    if (_pcmHist.length > 60) _pcmHist.removeRange(0, _pcmHist.length - 50);
+  }
+
+  int _lastPcmAt = 0;
+
+  /// Die letzten [n] hörbaren Samples (älteste zuerst) – leer, wenn seit 150 ms nichts mehr kam.
+  Float64List samples(int n) {
+    _advance();
+    final out = Float64List(n);
+    if (_now - _lastPcmAt > 150000) return out;
+    var k = n;
+    for (var f = _pcmHist.length - 1; f >= 0 && k > 0; f--) {
+      final fr = _pcmHist[f];
+      for (var i = fr.length - 1; i >= 0 && k > 0; i--) {
+        out[--k] = fr[i] / 32768.0;
+      }
+    }
+    return out;
   }
 
   /// Aktueller Pegel (dBFS) – fällt auf −90, wenn 120 ms nichts kam.
@@ -98,6 +126,7 @@ class LevelSource {
   /// Neuer Durchgang: Warteschlange leeren, die Wellenform läuft weiter aus.
   void reset() {
     _due.clear();
+    _duePcm.clear();
     _instant = -90;
     _instantAt = 0;
     _lastDue = 0;

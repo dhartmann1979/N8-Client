@@ -15,6 +15,7 @@ import '../../theme/n8_theme.dart';
 import '../../theme/radio_skins.dart';
 import '../pages/live_panels.dart' show showRoomMenu;
 import 'n8_widgets.dart';
+import 'viz.dart';
 
 /// full/medium: Desktop, Tablet, Handy hochkant · landscape: Handy quer (Display + Wellenform über die ganze Höhe) ·
 /// mini: PoC-Geräte und sehr kleine Displays.
@@ -1171,7 +1172,7 @@ class _LevelLcd extends StatelessWidget {
           Row(
             children: [
               Text(
-                'PEGEL LIVE',
+                vizById(app.settings.vizStyle).title,
                 style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w800, color: _lcdBright, letterSpacing: 1),
               ),
               const SizedBox(width: 10),
@@ -1192,7 +1193,7 @@ class _LevelLcd extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 5),
-          Expanded(child: LiveWave(app)),
+          Expanded(child: LiveViz(app, style: app.settings.vizStyle, key: ValueKey(app.settings.vizStyle))),
         ],
       ),
     );
@@ -1210,6 +1211,12 @@ class LiveWave extends StatefulWidget {
 
 class _LiveWaveState extends State<LiveWave> with SingleTickerProviderStateMixin {
   late final Ticker _t = createTicker((_) => setState(() {}))..start();
+
+  @override
+  void initState() {
+    super.initState();
+    _t; // Ticker sofort starten (late-Feld würde sonst nie angelegt)
+  }
   @override
   void dispose() {
     _t.dispose();

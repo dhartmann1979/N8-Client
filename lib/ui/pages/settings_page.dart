@@ -19,6 +19,7 @@ import '../../ptt/ble_ptt.dart';
 import '../../theme/n8_theme.dart';
 import '../../theme/radio_skins.dart';
 import '../widgets/radio_panel.dart';
+import '../widgets/viz.dart';
 import '../widgets/n8_widgets.dart';
 import 'live_panels.dart';
 import '../../audio/bt_audio.dart';
@@ -829,6 +830,12 @@ class _RadioSkinSettings extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 20),
+      Text('ANZEIGE „PEGEL LIVE“', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim)),
+      const SizedBox(height: 4),
+      Text('Wie der Ton im Funkdisplay dargestellt wird – passt sich dem gewählten Design an.', style: TextStyle(fontSize: 12.5, color: l.textDim)),
+      const SizedBox(height: 10),
+      _VizChooser(app),
+      const SizedBox(height: 20),
       Text('DESIGN WÄHLEN', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim)),
       const SizedBox(height: 4),
       Text('Gehäuse, Display und Schrift des Funkgeräts – die Signalfarben bleiben: Empfang blau, Senden magenta.',
@@ -883,6 +890,64 @@ class _RadioSkinSettings extends StatelessWidget {
         ]);
       }),
     ]);
+  }
+}
+
+/// Auswahl der Anzeige „Pegel live“ mit Vorschaubildern (assets/viz, erzeugt mit tool/skin-thumbs.sh).
+class _VizChooser extends StatelessWidget {
+  final AppController app;
+  const _VizChooser(this.app);
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final cur = app.settings.vizStyle;
+    return LayoutBuilder(builder: (_, c) {
+      final cols = c.maxWidth >= 900 ? 5 : (c.maxWidth >= 560 ? 3 : 2);
+      final w = (c.maxWidth - (cols - 1) * 10) / cols;
+      return Wrap(spacing: 10, runSpacing: 10, children: [
+        for (final v in vizStyles)
+          SizedBox(
+            width: w,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () {
+                  app.settings.vizStyle = v.id;
+                  unawaited(app.saveSettings());
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    color: cur == v.id ? l.accentSoft : (l.light ? Colors.black.withValues(alpha: .03) : Colors.white.withValues(alpha: .04)),
+                    border: Border.all(color: cur == v.id ? l.accent : l.glassBorder, width: cur == v.id ? 2 : 1),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: AspectRatio(
+                        aspectRatio: 4 / 3,
+                        child: Image.asset('assets/viz/${v.id}.webp',
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(color: Colors.black26, child: Icon(v.icon, color: l.textDim))),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(children: [
+                      Icon(v.icon, size: 15, color: cur == v.id ? l.accent : l.textDim),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text(v.name, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: l.text))),
+                    ]),
+                    Text(v.note, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: l.textDim, height: 1.3)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+      ]);
+    });
   }
 }
 
