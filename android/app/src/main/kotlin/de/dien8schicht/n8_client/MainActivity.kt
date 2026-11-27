@@ -197,8 +197,6 @@ class MainActivity : FlutterActivity() {
         )
     }
 
-    /** Mikrofon und Ton über das Bluetooth-Headset (Freisprechprofil) – oder zurück aufs Gerät. */
-    @Suppress("DEPRECATION")
     /**
      * Bluetooth-Route:
      *  • Headset-Modus (on): Telefonie-Modus, Kommunikationsgerät = Bluetooth-Headset (SCO bzw. LE-Audio). Die App spielt
@@ -231,7 +229,6 @@ class MainActivity : FlutterActivity() {
         return am.isBluetoothScoAvailableOffCall
     }
 
-    /** Selbst-Update: APK an den System-Installer geben (Android fragt einmal nach Bestätigung). */
     // ------------------------------------------------------------ Selbst-Update
     /** SHA-256 der Signierzertifikate einer APK bzw. der installierten App. */
     @Suppress("DEPRECATION")

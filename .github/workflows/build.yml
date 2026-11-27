@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Pakete für native Teile (miniaudio)
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config libsecret-1-dev
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/microsoft*.sources; sudo apt-get update || true; sudo apt-get install -y libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config libsecret-1-dev
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config libsecret-1-dev
+      - run: sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/microsoft*.sources; sudo apt-get update || true; sudo apt-get install -y libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config libsecret-1-dev
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
