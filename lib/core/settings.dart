@@ -106,6 +106,7 @@ class AppSettings {
   String blePressedHex = '';
   String bleReleasedHex = '';
   PttMode blePttMode = PttMode.hold;
+  bool hidePttWithBle = true; // Handy/Tablet: PTT-Taste ausblenden, solange die Bluetooth-Taste verbunden ist
 
   // Darstellung
   String preset = 'n8';
@@ -219,6 +220,7 @@ class AppSettings {
         'blePressedHex': blePressedHex,
         'bleReleasedHex': bleReleasedHex,
         'blePttMode': blePttMode.name,
+        'hidePttWithBle': hidePttWithBle,
         'preset': preset,
         'font': font,
         'uiScale': uiScale,
@@ -286,6 +288,7 @@ class AppSettings {
     blePressedHex = v('blePressedHex', '');
     bleReleasedHex = v('bleReleasedHex', '');
     blePttMode = j['blePttMode'] == 'toggle' ? PttMode.toggle : PttMode.hold;
+    hidePttWithBle = v('hidePttWithBle', true);
     preset = v('preset', 'n8');
     font = v('font', 'plex');
     uiScale = (j['uiScale'] ?? 1.0).toDouble();

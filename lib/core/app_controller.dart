@@ -939,6 +939,14 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Vorführmodus: Bluetooth-PTT-Taste als verbunden darstellen (Screenshots).
+  bool demoBlePtt = false;
+
+  /// Bluetooth-PTT-Taste verbunden und einsatzbereit – dann blendet die Handy-Ansicht die PTT-Taste aus und zeigt
+  /// stattdessen Leistungswerte und Grafen.
+  bool get blePttReady => demo ? demoBlePtt : (settings.blePtt && ble.connected);
+  bool get hidePttButton => settings.hidePttWithBle && blePttReady;
+
   /// Oberfläche neu zeichnen (für Änderungen von außen, z. B. aus Einstellungsseiten).
   void notify() => notifyListeners();
 

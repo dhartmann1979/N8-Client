@@ -2,6 +2,33 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.8.0] – 2026-11-27
+
+### 📊 Bluetooth-PTT-Taste verbunden: Leistungs-Panel statt Bildschirm-PTT
+
+**PTT-Taste verschwindet, wenn eine Bluetooth-Taste bereit ist**
+- Ist eine angelernte Bluetooth-PTT-Taste verbunden, blendet der Client die große PTT-Taste aus. Das gilt auf Handy hochkant, Handy quer (auch auf kleinen 360-px-Handys) und Tablet.
+- Trennt sich die Taste, erscheint die Bildschirm-PTT sofort wieder.
+- Am Desktop und auf PoC-Geräten mit sehr kleinem Display bleibt die PTT-Taste wie gewohnt.
+- Abschaltbar unter *PTT & Tasten → Bluetooth-Taste → „PTT-Taste auf dem Bildschirm ausblenden, solange die Bluetooth-Taste verbunden ist“* (Standard: an).
+
+**Neues Leistungs-Panel an ihrer Stelle**
+- **Kopf:** Zustand der Taste mit Name, Signalstärke, Tastendrücken und Akku. Beim Senden wird er **magenta** mit „SENDET“ und Laufzeit; das ersetzt die Rückmeldung der Bildschirm-Taste.
+- **Grafen**, so viele wie Platz ist (Kacheln mind. ~112 px hoch, nichts blättert):
+  - **Ping**: Antwortzeit des Servers, letzte 40 Messungen,
+  - **Jitter** je Durchgang,
+  - **Verlust je Durchgang**,
+  - **Qualität**: Anteil sauber/hörbar/gestört mit den Werten, die hineinpassen,
+  - **Heute**: Durchgänge, Sprechzeit, Ø Verlust.
+- Hochkant bis zu fünf Kacheln in zwei Spalten, quer vier (die rechte Spalte ist dafür breiter).
+
+**Verbessert**
+- Die Kachel *Sprachqualität* zeigt nur so viele Wertezeilen, wie hineinpassen; vorher wurde Text unten abgeschnitten.
+- Instrumente mit kürzeren Titeln für schmale Kacheln.
+
+**Doku**
+- Anleitung (Auf dem Handy) und README mit neuen Bildern „Handy mit Bluetooth-PTT-Taste“ (hochkant und quer). Alle Screenshots neu.
+
 ## [1.7.1] – 2026-11-27
 
 ### 🍎 macOS: Mikrofon-Freigabe wird jetzt angefragt

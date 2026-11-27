@@ -1153,14 +1153,15 @@ class Inst extends StatelessWidget {
 
 class JitterInst extends StatelessWidget {
   final AppController app;
-  const JitterInst(this.app, {super.key});
+  final String title;
+  const JitterInst(this.app, {super.key, this.title = 'Jitter (Netz)'});
   @override
   Widget build(BuildContext context) {
     final rx = app.today.rx.where((c) => c.packets > 1).toList();
     final pts = rx.length > 24 ? rx.sublist(rx.length - 24) : rx;
     final avg = app.today.jitterAvg;
     return Inst(
-      'Jitter (Netz)',
+      title,
       trailing: Text(
         avg == null ? '–' : 'Ø ${avg.toStringAsFixed(0)} ms',
         style: _mono.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
@@ -1218,7 +1219,8 @@ class LinePainter extends CustomPainter {
 
 class QualityInst extends StatelessWidget {
   final AppController app;
-  const QualityInst(this.app, {super.key});
+  final String title;
+  const QualityInst(this.app, {super.key, this.title = 'Sprachqualität heute'});
   @override
   Widget build(BuildContext context) {
     final t = app.today;
@@ -1257,7 +1259,7 @@ class QualityInst extends StatelessWidget {
       ],
     );
     return Inst(
-      'Sprachqualität heute',
+      title,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1282,25 +1284,32 @@ class QualityInst extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (final pair in [
+            // so viele Wertezeilen, wie in die Kachel passen (je ~32 px) – nichts wird abgeschnitten
+            child: LayoutBuilder(
+              builder: (_, c) {
+                final pairs = [
                   [kv('Ø Verlust (Netz)', f(t.lossAvg, '%')), kv('max. Verlust', f(t.lossMax, '%'))],
                   [
                     kv('Ø Jitter', f(t.jitterAvg, 'ms', 0)),
                     kv('Ø Pegel RX / TX', '${t.rxLevelAvg?.toStringAsFixed(0) ?? '–'} / ${t.txLevelAvg?.toStringAsFixed(0) ?? '–'} dB'),
                   ],
                   [kv('Pakete emp. / ges.', '${t.packetsRx} / ${t.packetsTx}'), kv('im Netz verloren', '≈ ${t.packetsLost}')],
-                ])
-                  Row(
-                    children: [
-                      Expanded(child: pair[0]),
-                      const SizedBox(width: 8),
-                      Expanded(child: pair[1]),
-                    ],
-                  ),
-              ],
+                ];
+                final n = ((c.maxHeight + 4) / 33).floor().clamp(0, pairs.length);
+                return Column(
+                  mainAxisAlignment: n > 1 ? MainAxisAlignment.spaceBetween : MainAxisAlignment.start,
+                  children: [
+                    for (final pair in pairs.take(n))
+                      Row(
+                        children: [
+                          Expanded(child: pair[0]),
+                          const SizedBox(width: 8),
+                          Expanded(child: pair[1]),
+                        ],
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -1311,11 +1320,14 @@ class QualityInst extends StatelessWidget {
 
 class RecentInst extends StatelessWidget {
   final AppController app;
-  const RecentInst(this.app, {super.key});
+  final String title;
+  final int max;
+  final bool legend;
+  const RecentInst(this.app, {super.key, this.title = 'Letzte Durchgänge · Verlust', this.max = 40, this.legend = true});
   @override
   Widget build(BuildContext context) {
     final calls = app.today.calls;
-    final list = calls.length > 40 ? calls.sublist(calls.length - 40) : calls;
+    final list = calls.length > max ? calls.sublist(calls.length - max) : calls;
     Widget lg(Color c, String t) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1332,8 +1344,8 @@ class RecentInst extends StatelessWidget {
       ],
     );
     return Inst(
-      'Letzte Durchgänge · Verlust',
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [lg(N8Colors.green, 'RX gut'), const SizedBox(width: 8), lg(txColor, 'TX')]),
+      title,
+      trailing: legend ? Row(mainAxisSize: MainAxisSize.min, children: [lg(N8Colors.green, 'RX gut'), const SizedBox(width: 8), lg(txColor, 'TX')]) : null,
       child: list.isEmpty
           ? Center(
               child: Text('noch keine Durchgänge', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: .4))),

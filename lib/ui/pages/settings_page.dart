@@ -724,6 +724,18 @@ class _BleSettingsState extends State<_BleSettings> {
         value: s.blePttMode,
         onChanged: (v) => setState(() { s.blePttMode = v; unawaited(app.saveSettings()); }),
       ),
+      const SizedBox(height: 10),
+      N8Switch(
+        label: 'PTT-Taste auf dem Bildschirm ausblenden, solange die Bluetooth-Taste verbunden ist',
+        help: 'Handy und Tablet zeigen stattdessen Leistungswerte und Grafen (Antwortzeit, Jitter, Verlust, Qualität). '
+            'Trennt sich die Taste, erscheint die PTT-Taste sofort wieder.',
+        value: s.hidePttWithBle,
+        onChanged: (v) => setState(() {
+          s.hidePttWithBle = v;
+          unawaited(app.saveSettings());
+          app.notify();
+        }),
+      ),
       if (s.bleDeviceId.isNotEmpty || app.demo) ...[
         const SizedBox(height: 14),
         Glass(blur: false, radius: 16, padding: const EdgeInsets.all(12), child: DevicesCard(app)),

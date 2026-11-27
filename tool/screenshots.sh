@@ -60,6 +60,8 @@ shot poc-320x480          320 480
 shot poc-quer-480x320     480 320
 shot poc-senden-320x480   320 480 N8_DEMO_TX=1
 shot handy-quer           892 412
+shot handy-bt             412 892 N8_DEMO_BTPTT=1
+shot handy-quer-bt        892 412 N8_DEMO_BTPTT=1
 shot tablet               1024 768
 shot desktop-gross        1920 1080
 shot desktop-statistik    1440 900 N8_TAB=stats

@@ -16,6 +16,7 @@ import 'admin_page.dart';
 import 'live_panels.dart';
 import 'settings_page.dart';
 import 'stats_page.dart';
+import '../widgets/perf_panel.dart';
 
 class HomeShell extends StatefulWidget {
   final AppController app;
@@ -387,7 +388,10 @@ class _HomeShellState extends State<HomeShell> {
         RadioPanel(app, statsInline: false),
         const SizedBox(height: 10),
         Expanded(
-          child: LayoutBuilder(builder: (_, c) => PttCard(app, size: math.min(c.maxWidth * .5, c.maxHeight - 90).clamp(90.0, 200.0))),
+          // Bluetooth-PTT-Taste verbunden: statt der Bildschirm-Taste Leistungswerte und Grafen
+          child: app.hidePttButton
+              ? PerfPanel(app)
+              : LayoutBuilder(builder: (_, c) => PttCard(app, size: math.min(c.maxWidth * .5, c.maxHeight - 90).clamp(90.0, 200.0))),
         ),
       ],
     );
@@ -398,7 +402,8 @@ class _HomeShellState extends State<HomeShell> {
     final landscape = size.width > size.height;
     if (landscape && size.width >= 640) {
       // Handy quer: links das Funkgerät über die volle Höhe, rechts eine PTT-Karte, die genau hineinpasst
-      final side = (size.width * .34).clamp(230.0, 330.0);
+      // mit Leistungs-Panel etwas breiter, damit zwei Grafen nebeneinander passen
+      final side = app.hidePttButton ? (size.width * .44).clamp(300.0, 440.0) : (size.width * .34).clamp(230.0, 330.0);
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Row(
@@ -408,7 +413,9 @@ class _HomeShellState extends State<HomeShell> {
             const SizedBox(width: 12),
             SizedBox(
               width: side,
-              child: LayoutBuilder(builder: (_, c) => PttCard(app, size: math.min(side - 70, c.maxHeight - 96).clamp(80.0, 200.0))),
+              child: app.hidePttButton
+                  ? PerfPanel(app)
+                  : LayoutBuilder(builder: (_, c) => PttCard(app, size: math.min(side - 70, c.maxHeight - 96).clamp(80.0, 200.0))),
             ),
           ],
         ),
@@ -434,11 +441,14 @@ class _HomeShellState extends State<HomeShell> {
       children: [
         RadioPanel(app, size: RadioSize.mini),
         const SizedBox(height: 6),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (_, c) => Center(child: PttButton(app, size: math.min(ptt, c.maxHeight - 8).clamp(60.0, 200.0))),
+        if (app.hidePttButton && size.height >= 560)
+          Expanded(child: PerfPanel(app))
+        else
+          Expanded(
+            child: LayoutBuilder(
+              builder: (_, c) => Center(child: PttButton(app, size: math.min(ptt, c.maxHeight - 8).clamp(60.0, 200.0))),
+            ),
           ),
-        ),
       ],
     );
   }

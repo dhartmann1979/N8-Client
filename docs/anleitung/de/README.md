@@ -293,7 +293,19 @@ Auf schmalen Bildschirmen gibt es eigene Reiter für **Funk** (Funkdisplay und g
 und rechts eine PTT-Karte, deren Taste genau hineinpasst. Auf sehr niedrigen Displays (unter 400 px Höhe) entfallen die Zeilen
 ZULETZT und Bluetooth zugunsten der Wellenform.
 
-<img src="bilder/handy-quer.webp" width="620" alt="Handy quer"> Auf dem Tablet stehen Funkgerät und Chat nebeneinander:
+<img src="bilder/handy-quer.webp" width="620" alt="Handy quer">
+
+**Mit Bluetooth-PTT-Taste:** Ist eine angelernte Bluetooth-Taste verbunden, verschwindet auf Handy und Tablet die PTT-Taste
+vom Bildschirm – gesendet wird ja über die Taste. An ihrer Stelle zeigt der Client ein **Leistungs-Panel**: oben der Zustand
+der Taste (Name, Signal, Akku, Tastendrücke; beim Senden magenta mit „SENDET“ und Laufzeit), darunter so viele Grafen, wie
+Platz ist – **Ping** (Antwortzeit des Servers), **Jitter**, **Verlust je Durchgang**, **Qualität** und **Heute**
+(Durchgänge, Sprechzeit, Ø Verlust). Hochkant sind es bis zu fünf Kacheln, quer vier. Trennt sich die Taste, ist die
+PTT-Taste sofort wieder da. Abschalten: *PTT & Tasten → Bluetooth-Taste → PTT-Taste auf dem Bildschirm ausblenden …*
+
+<p>
+<img src="bilder/handy-bt.webp" width="200" alt="Handy mit Bluetooth-PTT-Taste: Leistungs-Panel statt PTT-Taste">
+<img src="bilder/handy-quer-bt.webp" width="420" alt="Handy quer mit Bluetooth-PTT-Taste">
+</p> Auf dem Tablet stehen Funkgerät und Chat nebeneinander:
 
 ![Tablet](bilder/13-tablet.webp)
  Das Baum-Menü der Einstellungen klappt oben über „Menü“ auf.
