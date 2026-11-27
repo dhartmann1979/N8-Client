@@ -121,6 +121,7 @@ class AppSettings {
   bool backgroundMode = true;
   bool reduceEffects = false; // Glas-Unschärfe aus (schwache Geräte, PoC)
   bool btAudioRoute = false; // Mikrofon/Ton über Bluetooth-Headset (Freisprechprofil)
+  bool btMedia = false; // Ton über Bluetooth als Medien (A2DP, volle Qualität), Mikrofon am Gerät
   String pocDown = ''; // zusätzliche PTT-Broadcasts (Android, PoC), durch Komma getrennt
   String pocUp = '';
 
@@ -231,6 +232,7 @@ class AppSettings {
         'backgroundMode': backgroundMode,
         'reduceEffects': reduceEffects,
         'btAudioRoute': btAudioRoute,
+        'btMedia': btMedia,
         'pocDown': pocDown,
         'pocUp': pocUp,
         'updateCheck': updateCheck,
@@ -297,6 +299,7 @@ class AppSettings {
     backgroundMode = v('backgroundMode', true);
     reduceEffects = v('reduceEffects', false);
     btAudioRoute = v('btAudioRoute', false);
+    btMedia = v('btMedia', false);
     pocDown = v('pocDown', '');
     pocUp = v('pocUp', '');
     updateCheck = v('updateCheck', true);

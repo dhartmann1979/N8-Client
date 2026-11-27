@@ -358,6 +358,47 @@ Future<void> showStationMenu(BuildContext context, AppController app, FrnStation
 /// Wird von der Oberfläche gesetzt, um nach „Private Nachricht“ zum Chat zu springen.
 VoidCallback? onOpenChat;
 
+/// Menü „Chat leeren“ in der Kopfzeile des Chats.
+Widget _clearMenu(BuildContext context, N8Look l, AppController app) {
+  final any = app.chat.values.any((v) => v.isNotEmpty) || app.chat.keys.any((k) => k.startsWith('@'));
+  return PopupMenuButton<String>(
+    tooltip: 'Chat leeren',
+    enabled: any,
+    position: PopupMenuPosition.under,
+    color: l.light ? Colors.white : const Color(0xFF1A2030),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: l.glassBorder)),
+    constraints: const BoxConstraints(minWidth: 230),
+    onSelected: (v) async {
+      if (v == 'all' && !await confirmN8(context, 'Alle Chats leeren?', 'Raum-Chat und alle privaten Unterhaltungen werden hier gelöscht. Auf dem Server und bei den anderen Stationen bleibt alles erhalten.', yes: 'Alle leeren')) {
+        return;
+      }
+      app.clearChat(all: v == 'all');
+    },
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        value: 'this',
+        child: Row(children: [
+          Icon(app.chatTarget.isEmpty ? Icons.cleaning_services_outlined : Icons.close, size: 18, color: l.textDim),
+          const SizedBox(width: 10),
+          Text(app.chatTarget.isEmpty ? 'Diesen Raum-Chat leeren' : 'Private Unterhaltung schließen', style: TextStyle(color: l.text)),
+        ]),
+      ),
+      PopupMenuItem(
+        value: 'all',
+        child: Row(children: [
+          Icon(Icons.delete_sweep_outlined, size: 18, color: N8Colors.red),
+          const SizedBox(width: 10),
+          Text('Alle Chats leeren', style: TextStyle(color: l.text)),
+        ]),
+      ),
+    ],
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Icon(Icons.delete_sweep_outlined, size: 19, color: any ? l.textDim : l.textFaint),
+    ),
+  );
+}
+
 Future<bool> confirmN8(BuildContext context, String title, String text, {String yes = 'Ja, ausführen'}) async {
   final r = await showN8Dialog<bool>(
     context,
@@ -461,7 +502,12 @@ class _ChatPanelState extends State<ChatPanel> {
     });
     final target = app.chatTarget.isEmpty ? null : app.stationById(app.chatTarget);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SectionHeader('Chat', icon: Icons.forum_outlined, count: app.unreadTotal > 0 ? '${app.unreadTotal} neu' : null),
+      SectionHeader(
+        'Chat',
+        icon: Icons.forum_outlined,
+        count: app.unreadTotal > 0 ? '${app.unreadTotal} neu' : null,
+        trailing: _clearMenu(context, l, app),
+      ),
       SizedBox(
         height: 34,
         child: ListView(scrollDirection: Axis.horizontal, children: [

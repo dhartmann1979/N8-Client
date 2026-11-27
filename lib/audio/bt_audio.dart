@@ -90,12 +90,14 @@ class BtAudioMonitor {
     } catch (_) {}
   }
 
-  /// Mikrofon und Ton über das Bluetooth-Headset (Freisprechprofil).
-  Future<bool> setBluetoothRoute(bool on) async {
+  /// Bluetooth-Route: [on] = Headset-Modus (Mikrofon und Ton über das Freisprechprofil); sonst normale Medien-Route,
+  /// bei der Android den Ton von selbst an ein verbundenes A2DP-Gerät gibt ([media]: Lautsprecher-Zwang aufheben).
+  Future<bool> setBluetoothRoute(bool on, {bool media = false}) async {
     if (!nativeBridge) return false;
     try {
-      final ok = await n8System.invokeMethod<bool>('setBluetoothRoute', {'on': on}) ?? false;
-      await Future<void>.delayed(const Duration(milliseconds: 600));
+      final ok = await n8System.invokeMethod<bool>('setBluetoothRoute', {'on': on, 'media': media}) ?? false;
+      // die Funkverbindung zum Headset (SCO) braucht einen Moment
+      await Future<void>.delayed(Duration(milliseconds: on ? 900 : 300));
       await refresh();
       return ok;
     } catch (_) {

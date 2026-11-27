@@ -2,6 +2,7 @@
 // Mikrofon mit 8 kHz mono 16 Bit (miniaudio rechnet von der Gerätefrequenz um), Wiedergabe als PCM-Strom.
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -66,6 +67,23 @@ class AudioEngine {
     }
   }
 
+  /// Android: Wiedergabe als Sprachanruf und Mikrofon mit Sprach-Preset (Bluetooth-Headset-Modus) statt als Medien.
+  bool voiceRoute = false;
+
+  /// Schaltet zwischen Medien- und Sprach-Route um und öffnet Ausgabe bzw. Mikrofon mit den passenden Attributen neu.
+  Future<void> setVoiceRoute(bool on, {int inputDevice = -1}) async {
+    if (!Platform.isAndroid) return;
+    voiceRoute = on;
+    try {
+      if (SoLoud.instance.isInitialized) {
+        await SoLoud.instance.setAndroidAAudioAttributes(on ? AndroidAAudioAttributes.voiceCommunication : AndroidAAudioAttributes.mediaMusic);
+      }
+    } catch (e) {
+      outputError = '$e';
+    }
+    if (inputReady) await initInput(deviceId: inputDevice);
+  }
+
   // ------------------------------------------------------------ Ausgabe
   Future<void> initOutput({int deviceId = -1}) async {
     try {
@@ -83,6 +101,10 @@ class AudioEngine {
           sampleRate: 48000,
           channels: Channels.stereo,
           bufferSize: 1024,
+          // Android: kein Low-Latency-Pfad – dort ignoriert Android die Audio-Attribute, und solche Streams bleiben bei
+          // Bluetooth gern am Lautsprecher. 250 ms Jitterpuffer machen die paar ms ohnehin bedeutungslos.
+          lowLatency: !Platform.isAndroid,
+          androidAAudioAttributes: voiceRoute ? AndroidAAudioAttributes.voiceCommunication : AndroidAAudioAttributes.mediaMusic,
         );
       }
       outputReady = true;
@@ -187,7 +209,8 @@ class AudioEngine {
         format: PCMFormat.s16le,
         sampleRate: rate,
         channels: RecorderChannels.mono,
-        androidInputPreset: AndroidInputPreset.generic,
+        // Headset-Modus: Sprach-Preset, nur damit holt Android das Mikrofon über das Bluetooth-Freisprechprofil
+        androidInputPreset: voiceRoute ? AndroidInputPreset.voiceCommunication : AndroidInputPreset.generic,
         iosInputPreset: IosInputPreset.generic,
       );
       _micSub?.cancel();

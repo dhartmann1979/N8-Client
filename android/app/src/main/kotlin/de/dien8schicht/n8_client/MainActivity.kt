@@ -57,8 +57,14 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "moveToBack" -> result.success(moveTaskToBack(true))
                     "installApk" -> result.success(installApk(call.argument<String>("path") ?: ""))
+                    "apkInfo" -> result.success(apkInfo(call.argument<String>("path") ?: ""))
+                    "saveApkToDownloads" -> result.success(saveApkToDownloads(call.argument<String>("path") ?: ""))
+                    "uninstallSelf" -> {
+                        startActivity(Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        result.success(true)
+                    }
                     "audioRoute" -> result.success(audioRoute())
-                    "setBluetoothRoute" -> result.success(setBluetoothRoute(call.argument<Boolean>("on") ?: false))
+                    "setBluetoothRoute" -> result.success(setBluetoothRoute(call.argument<Boolean>("on") ?: false, call.argument<Boolean>("media") ?: false))
                     "setPttActions" -> {
                         val d = call.argument<List<String>>("down") ?: emptyList()
                         val u = call.argument<List<String>>("up") ?: emptyList()
@@ -193,27 +199,115 @@ class MainActivity : FlutterActivity() {
 
     /** Mikrofon und Ton über das Bluetooth-Headset (Freisprechprofil) – oder zurück aufs Gerät. */
     @Suppress("DEPRECATION")
-    private fun setBluetoothRoute(on: Boolean): Boolean {
+    /**
+     * Bluetooth-Route:
+     *  • Headset-Modus (on): Telefonie-Modus, Kommunikationsgerät = Bluetooth-Headset (SCO bzw. LE-Audio). Die App spielt
+     *    dann als Sprachanruf ab und nimmt mit dem Sprach-Preset auf – nur so laufen Ton UND Mikrofon über das Headset.
+     *  • sonst: normaler Modus ohne erzwungenes Gerät – Android gibt Medien-Ton von selbst an ein A2DP-Headset.
+     *    Ein evtl. eingeschalteter Lautsprecher-Zwang wird aufgehoben.
+     */
+    @Suppress("DEPRECATION")
+    private fun setBluetoothRoute(on: Boolean, @Suppress("UNUSED_PARAMETER") media: Boolean): Boolean {
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (!on) {
-            if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice() else {
-                am.stopBluetoothSco(); am.isBluetoothScoOn = false
-            }
+            if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice()
+            runCatching { am.stopBluetoothSco(); am.isBluetoothScoOn = false }
+            am.isSpeakerphoneOn = false
             am.mode = AudioManager.MODE_NORMAL
             return true
         }
         am.mode = AudioManager.MODE_IN_COMMUNICATION
+        am.isSpeakerphoneOn = false
         if (Build.VERSION.SDK_INT >= 31) {
-            val dev = am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || it.type == 26 }
+            val devs = am.availableCommunicationDevices
+            val dev = devs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLE_HEADSET }
+                ?: devs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
                 ?: return false
             return am.setCommunicationDevice(dev)
         }
+        // Android 7–11: SCO-Verbindung aufbauen
         am.startBluetoothSco()
         am.isBluetoothScoOn = true
-        return true
+        return am.isBluetoothScoAvailableOffCall
     }
 
     /** Selbst-Update: APK an den System-Installer geben (Android fragt einmal nach Bestätigung). */
+    // ------------------------------------------------------------ Selbst-Update
+    /** SHA-256 der Signierzertifikate einer APK bzw. der installierten App. */
+    @Suppress("DEPRECATION")
+    private fun certs(info: android.content.pm.PackageInfo?): List<String> {
+        if (info == null) return emptyList()
+        val sigs = if (Build.VERSION.SDK_INT >= 28) {
+            val si = info.signingInfo ?: return emptyList()
+            if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory
+        } else info.signatures
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        return sigs?.map { sig -> md.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) } } ?: emptyList()
+    }
+
+    private fun subjectOf(info: android.content.pm.PackageInfo?): String {
+        @Suppress("DEPRECATION")
+        val sig = (if (Build.VERSION.SDK_INT >= 28) info?.signingInfo?.let {
+            if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory
+        } else info?.signatures)?.firstOrNull() ?: return ""
+        return runCatching {
+            val cf = java.security.cert.CertificateFactory.getInstance("X.509")
+            (cf.generateCertificate(sig.toByteArray().inputStream()) as java.security.cert.X509Certificate).subjectX500Principal.name
+        }.getOrDefault("")
+    }
+
+    /** Prüft vor dem Update: Versionscode und ob die APK mit demselben Schlüssel signiert ist wie die installierte App. */
+    @Suppress("DEPRECATION")
+    private fun apkInfo(path: String): Map<String, Any?> {
+        val flags = if (Build.VERSION.SDK_INT >= 28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES else android.content.pm.PackageManager.GET_SIGNATURES
+        val own = packageManager.getPackageInfo(packageName, flags)
+        val apk = if (path.isEmpty()) null else packageManager.getPackageArchiveInfo(path, flags)
+        val ownCerts = certs(own)
+        val apkCerts = certs(apk)
+        val ownCode = if (Build.VERSION.SDK_INT >= 28) own.longVersionCode else own.versionCode.toLong()
+        val apkCode = apk?.let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong() } ?: -1L
+        return mapOf(
+            "ok" to (apk != null),
+            "package" to apk?.packageName,
+            "versionCode" to apkCode,
+            "versionName" to apk?.versionName,
+            "ownVersionCode" to ownCode,
+            "ownSubject" to subjectOf(own),
+            "apkSubject" to subjectOf(apk),
+            "ownCert" to ownCerts.firstOrNull(),
+            "apkCert" to apkCerts.firstOrNull(),
+            "sameKey" to (apk != null && apkCerts.isNotEmpty() && apkCerts.any { it in ownCerts }),
+            "canInstall" to (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()),
+        )
+    }
+
+    /** Legt die APK zusätzlich unter „Downloads“ ab – dort bleibt sie auch nach dem Deinstallieren der App. */
+    private fun saveApkToDownloads(path: String): String {
+        val f = java.io.File(path)
+        if (!f.exists()) return ""
+        if (Build.VERSION.SDK_INT >= 29) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, f.name)
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
+                put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return ""
+            contentResolver.openOutputStream(uri)?.use { out -> f.inputStream().use { it.copyTo(out) } }
+            values.clear(); values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+            contentResolver.update(uri, values, null, null)
+            return "Downloads/${f.name}"
+        }
+        @Suppress("DEPRECATION")
+        val dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+        return runCatching { f.copyTo(java.io.File(dir, f.name), overwrite = true); "Downloads/${f.name}" }.getOrDefault("")
+    }
+
+    private var installReceiver: BroadcastReceiver? = null
+
+    /**
+     * Update über die PackageInstaller-Schnittstelle: liefert im Gegensatz zum einfachen Installer-Intent einen Status
+     * zurück (Erfolg, abgebrochen, Signatur passt nicht, zu wenig Speicher …), den die App anzeigen kann.
+     */
     private fun installApk(path: String): Boolean {
         val f = java.io.File(path)
         if (!f.exists()) return false
@@ -224,18 +318,61 @@ class MainActivity : FlutterActivity() {
             )
             return false
         }
-        val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.updates", f)
-        val i = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        val action = "$packageName.INSTALL_STATUS"
+        if (installReceiver == null) {
+            val r = object : BroadcastReceiver() {
+                override fun onReceive(c: Context?, i: Intent?) {
+                    val status = i?.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -999) ?: -999
+                    val msg = i?.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
+                    if (status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                        @Suppress("DEPRECATION")
+                        val confirm = if (Build.VERSION.SDK_INT >= 33) i?.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                        else i?.getParcelableExtra(Intent.EXTRA_INTENT)
+                        confirm?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        emit(mapOf("type" to "install", "status" to "confirm", "message" to msg))
+                        return
+                    }
+                    val name = when (status) {
+                        android.content.pm.PackageInstaller.STATUS_SUCCESS -> "success"
+                        android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED -> "aborted"
+                        android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT -> "conflict"
+                        android.content.pm.PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "incompatible"
+                        android.content.pm.PackageInstaller.STATUS_FAILURE_INVALID -> "invalid"
+                        android.content.pm.PackageInstaller.STATUS_FAILURE_STORAGE -> "storage"
+                        android.content.pm.PackageInstaller.STATUS_FAILURE_BLOCKED -> "blocked"
+                        else -> "failure"
+                    }
+                    emit(mapOf("type" to "install", "status" to name, "message" to msg))
+                }
+            }
+            androidx.core.content.ContextCompat.registerReceiver(this, r, IntentFilter(action), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+            installReceiver = r
         }
-        startActivity(i)
+        val pi = packageManager.packageInstaller
+        val params = android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(packageName)
+            if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(android.content.pm.PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            if (Build.VERSION.SDK_INT >= 34) setRequestUpdateOwnership(true)
+        }
+        val id = pi.createSession(params)
+        pi.openSession(id).use { session ->
+            session.openWrite("n8-client.apk", 0, f.length()).use { out ->
+                f.inputStream().use { it.copyTo(out) }
+                session.fsync(out)
+            }
+            val intent = Intent(action).setPackage(packageName)
+            val flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                (if (Build.VERSION.SDK_INT >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0)
+            val sender = android.app.PendingIntent.getBroadcast(this, id, intent, flags)
+            session.commit(sender.intentSender)
+        }
         return true
     }
 
     override fun onDestroy() {
         pttReceiver?.let { runCatching { unregisterReceiver(it) } }
         btReceiver?.let { runCatching { unregisterReceiver(it) } }
+        installReceiver?.let { runCatching { unregisterReceiver(it) } }
         audioCallback?.let { runCatching { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).unregisterAudioDeviceCallback(it) } }
         super.onDestroy()
     }

@@ -238,20 +238,28 @@ class N8TopBar extends StatelessWidget {
       color: l.headerBg,
       padding: EdgeInsets.symmetric(horizontal: tiny ? 6 : (compact ? 10 : 16), vertical: tiny ? 4 : (compact ? 8 : 10)),
       child: tiny
-          ? Row(children: [brand, const SizedBox(width: 6), Expanded(child: menu), ...actions])
+          ? Row(children: [brand, const SizedBox(width: 6), Expanded(child: Center(child: menu)), ...actions])
           : compact
           ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [Expanded(child: brand), ...actions]),
               SizedBox(height: tiny ? 4 : 8),
-              menu,
+              Center(child: menu),
             ])
-          : Row(children: [
-              brand,
-              const SizedBox(width: 18),
-              Expanded(child: Align(alignment: Alignment.centerLeft, child: menu)),
-              const SizedBox(width: 12),
-              ...actions,
-            ]),
+          // Menü genau in der Mitte der Kopfzeile: links Marke, rechts Aktionen, beide Seiten gleich breit
+          : LayoutBuilder(
+              builder: (_, c) => Row(children: [
+                Expanded(child: Align(alignment: Alignment.centerLeft, child: brand)),
+                const SizedBox(width: 12),
+                ConstrainedBox(constraints: BoxConstraints(maxWidth: c.maxWidth * .56), child: menu),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+                  ),
+                ),
+              ]),
+            ),
     );
     Widget item(StripItem s) {
       final t = Row(mainAxisSize: MainAxisSize.min, children: [
@@ -336,7 +344,7 @@ class N8Menu extends StatelessWidget {
     Widget pill(N8MenuItem m) {
       final on = m.key == active;
       return Padding(
-        padding: EdgeInsets.only(right: tiny ? 2 : 6),
+        padding: EdgeInsets.symmetric(horizontal: tiny ? 1 : 3),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
@@ -365,7 +373,12 @@ class N8Menu extends StatelessWidget {
       );
     }
 
-    return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: items.map(pill).toList()));
+    // letzte Pille ohne Abstand rechts, damit das Menü genau mittig sitzt
+    final pills = items.map(pill).toList();
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(mainAxisSize: MainAxisSize.min, children: pills),
+    );
   }
 }
 
@@ -432,6 +445,27 @@ class N8Button extends StatelessWidget {
       _ => (null, l.glassStrong, l.text, l.glassBorder),
     };
     final disabled = onPressed == null;
+    // nur Symbol: runder, symmetrischer Knopf (gleiche Abstände auf allen Seiten)
+    if (label.isEmpty && icon != null) {
+      final d = small ? 34.0 : 38.0;
+      return Opacity(
+        opacity: disabled ? .45 : 1,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: Container(
+              width: d,
+              height: d,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(gradient: g, color: g == null ? bg : null, shape: BoxShape.circle, border: Border.all(color: bd)),
+              child: Icon(icon, size: small ? 17 : 19, color: fg),
+            ),
+          ),
+        ),
+      );
+    }
     final child = Container(
       padding: EdgeInsets.symmetric(horizontal: small ? 11 : 15, vertical: small ? 5 : 8),
       decoration: BoxDecoration(gradient: g, color: g == null ? bg : null, borderRadius: BorderRadius.circular(999), border: Border.all(color: bd)),

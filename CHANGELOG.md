@@ -2,6 +2,65 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.7.0] – 2026-11-27
+
+### 🎧 Bluetooth-Audio richtig geroutet, Chat leeren, RX endet sicher, Android-Update mit klaren Meldungen, Querformat
+
+**Bluetooth-Audio (Android, iOS)**
+- Behoben: Mit Bluetooth-Headset kam der Ton weiter aus dem Lautsprecher, und das Mikrofon war nicht das des Headsets. Drei Ursachen:
+  1. Bei Auswahl des Headsets schaltete der Client Android in den Telefonie-Modus (SCO). Die Wiedergabe lief aber als **Medien**-Stream weiter, und Android gibt Medien in diesem Modus an den Lautsprecher.
+  2. Das Mikrofon nutzte das Preset „generic“. Nur mit dem **Voice-Communication**-Preset holt Android das Mikrofon über das Freisprechprofil.
+  3. Die Ausgabe lief im **Low-Latency**-Pfad. Dort ignoriert Android die Audio-Attribute, und solche Streams bleiben bei Bluetooth gern am Lautsprecher. Auf Android ist er jetzt aus; der 250-ms-Jitterpuffer macht den Unterschied ohnehin bedeutungslos.
+- Neu: **Bluetooth-Modus** mit drei Stufen. Wählbar als Umschalter unter *Audio → Wiedergabe → Bluetooth-Audio* und direkt in den Gerätelisten:
+  - **Aus**: das System entscheidet.
+  - **Ton (Medien)**: Ton in voller Qualität über A2DP, Mikrofon am Gerät.
+  - **Headset: Ton + Mikrofon**: Freisprechprofil. Die Wiedergabe läuft als Sprachanruf (`voiceCommunication`), das Mikrofon mit Sprach-Preset. Kommunikationsgerät ist LE-Audio bzw. SCO, der Lautsprecher-Zwang ist aus.
+- Reihenfolge beim Umschalten: erst die Route im System aufbauen, kurz warten, bis die Headset-Verbindung steht, dann Ausgabe und Mikrofon mit den passenden Attributen neu öffnen.
+- Anzeige „Aktiv über …“ bzw. ein Hinweis, wenn die Headset-Verbindung noch nicht steht.
+- Geht das Headset verloren und kommt zurück, stellt der Client den Headset-Modus selbst wieder her (höchstens alle 5 s).
+- **iOS**: Headset-Modus = Audio-Sitzung `voiceChat` mit Freisprechprofil und Headset-Mikrofon. Medien-Modus = nur A2DP.
+
+**Chat leeren**
+- Neues Besen-Symbol im Chat mit drei Möglichkeiten:
+  - **Diesen Raum-Chat leeren**,
+  - **Private Unterhaltung schließen**,
+  - **Alle Chats leeren** (mit Rückfrage).
+- Das betrifft nur die Anzeige im Client, nicht den Server.
+
+**RX endet zuverlässig**
+- Behoben: Ab und zu blieb nach Empfangsschluss „RX“ stehen. Der Sprecher wurde erst am Ende der Empfangsende-Behandlung zurückgesetzt. Warf vorher ein Schritt einen Fehler (Audio-Stopp, Statistik, Hintergrunddienst), blieb die Anzeige hängen.
+  - Jetzt wird zuerst der Zustand zurückgesetzt, jeder weitere Schritt ist einzeln abgesichert.
+- Zusätzlich beendet der Client einen Durchgang auch, wenn:
+  - der Server in der Stationsliste „niemand spricht“ meldet und seit 400 ms kein Sprachpaket kam,
+  - ein Wächter jede Sekunde feststellt, dass die Oberfläche noch „RX“ zeigt, der Empfang aber vorbei oder die Verbindung weg ist.
+
+**Android-Selbst-Update**
+- Ursache, warum das Update bisher nicht klappte: Solange kein fester Signierschlüssel hinterlegt ist, signiert die CI **jede Version mit einem anderen Test-Schlüssel**. Android lehnt ein Update mit fremdem Schlüssel grundsätzlich ab. Das löst nur der feste Schlüssel (`tool/android-signing.sh` bzw. `.ps1`, siehe `docs/signieren.md`).
+- Der Client prüft jetzt vor der Installation Versionscode und Signierschlüssel der geladenen APK gegen die installierte App. Passt der Schlüssel nicht:
+  - erklärt er das unter *System → Update* (installierter und neuer Schlüssel),
+  - legt die APK unter **Downloads** ab, wo sie auch nach dem Deinstallieren bleibt,
+  - bietet **App deinstallieren** an,
+  - und versucht es nicht endlos erneut.
+- Die Installation läuft jetzt über die **PackageInstaller-Schnittstelle** statt über den einfachen Installer-Aufruf. Der Client bekommt so eine echte Rückmeldung (bestätigen, abgebrochen, Signatur passt nicht, zu wenig Speicher, blockiert …) und zeigt sie an.
+  - Ab Android 12 ohne erneute Rückfrage, wenn das System es zulässt; ab Android 14 mit Update-Zuständigkeit.
+- Hinweis unter *System → Update*, wenn die installierte App mit dem Test-Schlüssel signiert ist.
+
+**Kopfzeile**
+- **Trennen/Verbinden symmetrisch**: auf Handy und PoC ein runder Knopf mit mittigem Symbol (vorher eine breite Pille mit verschobenem Symbol). Am Desktop sind „Verfügbar“ und „Trennen“ gleich hoch (36 px).
+- **Tab-Menü zentriert**: am Desktop genau in der Mitte der Kopfzeile, auf Handy und PoC mittig unter dem Titel bzw. in der Zeile. Gleichmäßige Abstände zwischen den Tabs.
+
+**Handy quer**
+- Eigene Querformat-Ansicht:
+  - links das Funkgerät über die volle Höhe (LED-Leiste, Display mit Raum-Dropdown, Sprecher, ZULETZT, Bluetooth, darunter die Wellenform als Rest der Höhe),
+  - rechts eine PTT-Karte, deren Taste genau hineinpasst, mit Hinweisen und Abstand zum Rand.
+- Vorher hing das Display klein oben links, darunter war alles leer, und die PTT-Taste war rechts angeschnitten.
+- Auf sehr niedrigen Displays (unter 400 px Höhe) entfallen ZULETZT und Bluetooth zugunsten der Wellenform.
+- PoC-Geräte quer (z. B. 480×320) behalten ihre kompakte Ansicht.
+
+**Doku**
+- Anleitung: Chat leeren, Bluetooth-Modi als Tabelle, Android-Update bei anderem Schlüssel, Handy quer mit Bild.
+- README angepasst; alle Screenshots und Anleitungsbilder neu.
+
 ## [1.6.0] – 2026-11-27
 
 ### 🏠 Raum-Dropdown, weicher Farbverlauf im Funkdisplay, Signieren von APK und EXE

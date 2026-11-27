@@ -114,12 +114,40 @@ class SelfUpdater {
     }
   }
 
+  /// Android: Prüfdaten der geladenen APK (Versionscode, Signierschlüssel im Vergleich zur installierten App).
+  Future<ApkCheck?> apkCheck([String? path]) async {
+    if (!Platform.isAndroid) return null;
+    try {
+      final m = await _sys.invokeMapMethod<String, dynamic>('apkInfo', {'path': path ?? readyPath ?? ''});
+      return m == null ? null : ApkCheck(m);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Android: APK zusätzlich unter „Downloads“ ablegen; Rückgabe: Anzeige-Pfad oder leer.
+  Future<String> saveApkToDownloads() async {
+    final p = readyPath;
+    if (!Platform.isAndroid || p == null) return '';
+    try {
+      return await _sys.invokeMethod<String>('saveApkToDownloads', {'path': p}) ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<void> uninstallSelf() async {
+    if (Platform.isAndroid) await _sys.invokeMethod('uninstallSelf');
+  }
+
   /// Installiert das vorbereitete Update. Auf dem Desktop beendet sich der Client danach selbst und startet neu.
   /// Rückgabe: true, wenn das Programm jetzt beendet werden soll.
   Future<bool> install() async {
     final src = readyPath;
     if (src == null) throw 'Kein Update vorbereitet';
     if (Platform.isAndroid) {
+      final chk = await apkCheck(src);
+      if (chk != null && chk.ok && !chk.sameKey) throw KeyMismatch(chk);
       final ok = await _sys.invokeMethod<bool>('installApk', {'path': src}) ?? false;
       if (!ok) throw 'Installation bitte erlauben: „Apps aus dieser Quelle zulassen“ für den N8 Client aktivieren und erneut versuchen';
       return false;
@@ -220,4 +248,27 @@ nohup "$dst/n8_client" >/dev/null 2>&1 &
     await Process.start('/bin/sh', [script.path], mode: ProcessStartMode.detached);
     return true;
   }
+}
+
+
+/// Ergebnis der APK-Prüfung (Android).
+class ApkCheck {
+  final Map<String, dynamic> raw;
+  ApkCheck(this.raw);
+  bool get ok => raw['ok'] == true;
+  bool get sameKey => raw['sameKey'] == true;
+  String get ownSubject => '${raw['ownSubject'] ?? ''}';
+  String get apkSubject => '${raw['apkSubject'] ?? ''}';
+  bool get ownDebug => ownSubject.contains('Android Debug');
+  bool get apkDebug => apkSubject.contains('Android Debug');
+  String get ownCert => '${raw['ownCert'] ?? ''}';
+  String get apkCert => '${raw['apkCert'] ?? ''}';
+}
+
+/// Die neue APK ist mit einem anderen Schlüssel signiert als die installierte App – Android lehnt das Update ab.
+class KeyMismatch implements Exception {
+  final ApkCheck check;
+  KeyMismatch(this.check);
+  @override
+  String toString() => 'Signierschlüssel passt nicht';
 }

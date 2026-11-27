@@ -315,6 +315,8 @@ class FrnClient {
         case 3:
           final head = await r.readExactly(2);
           talkerFromList = (head[0] << 8) | head[1];
+          // Server meldet „niemand spricht“, aber der Durchgang läuft hier noch: beenden, wenn seit 400 ms nichts kam
+          if (talkerFromList == 0 && rxActive && DateTime.now().difference(_rxLast) > const Duration(milliseconds: 400)) _rxStop();
           final lines = await _readList(r);
           stations = [for (var i = 0; i < lines.length; i++) FrnStation.parse(i + 1, lines[i])];
           _emit(FrnClientsEvent(stations));

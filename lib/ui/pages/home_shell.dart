@@ -53,7 +53,9 @@ class _HomeShellState extends State<HomeShell> {
         constraints: const BoxConstraints(maxHeight: 220),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(color: Colors.black.withValues(alpha: .3), borderRadius: BorderRadius.circular(12)),
-        child: SingleChildScrollView(child: SelectableText(r, style: const TextStyle(fontFamily: n8Mono, fontSize: 11))),
+        child: SingleChildScrollView(
+          child: SelectableText(r, style: const TextStyle(fontFamily: n8Mono, fontSize: 11)),
+        ),
       ),
     );
   }
@@ -98,52 +100,76 @@ class _HomeShellState extends State<HomeShell> {
       if (online && frn.connectedHost.isNotEmpty) StripItem(N8Tone.plain, 'Server', value: frn.connectedHost, long: true),
       StripItem(app.audio.inputReady || app.demo ? N8Tone.ok : N8Tone.bad, 'Mikrofon', long: true),
       if (app.settings.blePtt)
-        StripItem(app.ble.connected ? N8Tone.ok : N8Tone.warn, 'BT-Taste',
-            value: app.ble.connected && app.ble.battery >= 0 ? '${app.ble.battery} %' : app.ble.status, long: true),
+        StripItem(
+          app.ble.connected ? N8Tone.ok : N8Tone.warn,
+          'BT-Taste',
+          value: app.ble.connected && app.ble.battery >= 0 ? '${app.ble.battery} %' : app.ble.status,
+          long: true,
+        ),
       if (app.btAudio.active) StripItem(N8Tone.info, 'BT-Audio', value: app.btAudio.summary, long: true),
       if (app.pttActive) const StripItem(N8Tone.bad, 'Sendet'),
     ];
     final stripRight = <StripItem>[
-      if (app.updateAvailable)
-        StripItem(N8Tone.warn, 'Update', value: app.latest!.version, onTap: () => setState(() => this.tab = 'settings')),
+      if (app.updateAvailable) StripItem(N8Tone.warn, 'Update', value: app.latest!.version, onTap: () => setState(() => this.tab = 'settings')),
       StripItem(N8Tone.plain, 'v${app.version}', long: true),
     ];
 
     final brand = tiny
         ? const N8Logo(size: 28)
-        : Row(mainAxisSize: MainAxisSize.min, children: [
-      N8Logo(size: compact ? 40 : 52),
-      SizedBox(width: compact ? 10 : 14),
-      Flexible(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          GradientText('N8 Client', gradient: l.titleGradient, style: TextStyle(fontSize: compact ? 19 : 23, fontWeight: FontWeight.w700, letterSpacing: -.4)),
-          Text(
-            app.settings.account.callsign.isEmpty ? 'FreeRadioNetwork · Die N8schicht' : '${app.settings.account.callsign} · ${app.settings.server.label}',
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: compact ? 11.5 : 12.5, color: l.textDim),
-          ),
-        ]),
-      ),
-    ]);
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              N8Logo(size: compact ? 40 : 52),
+              SizedBox(width: compact ? 10 : 14),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GradientText(
+                      'N8 Client',
+                      gradient: l.titleGradient,
+                      style: TextStyle(fontSize: compact ? 19 : 23, fontWeight: FontWeight.w700, letterSpacing: -.4),
+                    ),
+                    Text(
+                      app.settings.account.callsign.isEmpty
+                          ? 'FreeRadioNetwork · Die N8schicht'
+                          : '${app.settings.account.callsign} · ${app.settings.server.label}',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: compact ? 11.5 : 12.5, color: l.textDim),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
 
     final actions = <Widget>[
       if (online && !compact) ...[_statusMenu(l), const SizedBox(width: 8)],
       if (online)
-        N8Button(compact ? '' : 'Trennen', icon: Icons.power_settings_new, kind: N8BtnKind.danger, small: compact, onPressed: app.disconnect)
+        compact
+            ? N8Button('', icon: Icons.power_settings_new, kind: N8BtnKind.danger, small: tiny, onPressed: app.disconnect)
+            : SizedBox(
+                height: 36,
+                child: N8Button('Trennen', icon: Icons.power_settings_new, kind: N8BtnKind.danger, onPressed: app.disconnect),
+              )
       else
-        N8Button(
-          frn.state == FrnState.connecting || frn.state == FrnState.loggingIn ? (compact ? '' : 'Abbrechen') : (compact ? '' : 'Verbinden'),
-          icon: Icons.power_settings_new,
-          kind: frn.state == FrnState.connecting || frn.state == FrnState.loggingIn ? N8BtnKind.normal : N8BtnKind.good,
-          small: compact,
-          onPressed: frn.state == FrnState.connecting || frn.state == FrnState.loggingIn
-              ? app.disconnect
-              : () {
-                  if (!app.settings.account.complete) {
-                    setState(() => this.tab = 'settings');
-                  }
-                  unawaited(app.connect());
-                },
+        SizedBox(
+          height: compact ? null : 36,
+          child: N8Button(
+            frn.state == FrnState.connecting || frn.state == FrnState.loggingIn ? (compact ? '' : 'Abbrechen') : (compact ? '' : 'Verbinden'),
+            icon: Icons.power_settings_new,
+            kind: frn.state == FrnState.connecting || frn.state == FrnState.loggingIn ? N8BtnKind.normal : N8BtnKind.good,
+            small: tiny,
+            onPressed: frn.state == FrnState.connecting || frn.state == FrnState.loggingIn
+                ? app.disconnect
+                : () {
+                    if (!app.settings.account.complete) {
+                      setState(() => this.tab = 'settings');
+                    }
+                    unawaited(app.connect());
+                  },
+          ),
         ),
     ];
 
@@ -158,11 +184,13 @@ class _HomeShellState extends State<HomeShell> {
       case 'chat':
         body = Glass(child: ChatPanel(app));
       case 'stations':
-        body = ListView(children: [
-          Glass(child: RoomsPanel(app)),
-          const SizedBox(height: 14),
-          Glass(child: StationsPanel(app, scroll: false)),
-        ]);
+        body = ListView(
+          children: [
+            Glass(child: RoomsPanel(app)),
+            const SizedBox(height: 14),
+            Glass(child: StationsPanel(app, scroll: false)),
+          ],
+        );
       default:
         body = tiny ? _funkTiny(size) : (wide ? _funkWide(size) : (medium ? _funkMedium(size) : _funkNarrow(size)));
     }
@@ -174,35 +202,47 @@ class _HomeShellState extends State<HomeShell> {
         child: SafeArea(
           child: Padding(
             padding: EdgeInsets.fromLTRB(pad, pad * .6, pad, pad),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              N8TopBar(
-                compact: compact,
-                tiny: tiny,
-                brand: brand,
-                menu: N8Menu(items: items, active: tab, compact: compact, tiny: tiny, onSelect: (k) => setState(() => this.tab = k)),
-                actions: actions,
-                strip: strip,
-                stripRight: stripRight,
-              ),
-              if (!app.settings.account.complete && !app.demo && tab != 'settings') ...[
-                const SizedBox(height: 12),
-                _banner(l, 'Willkommen! Trage zuerst dein FRN-Konto ein – oder fordere ein Passwort an.', 'Zum FRN-Konto', () => setState(() => this.tab = 'settings')),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                N8TopBar(
+                  compact: compact,
+                  tiny: tiny,
+                  brand: brand,
+                  menu: N8Menu(items: items, active: tab, compact: compact, tiny: tiny, onSelect: (k) => setState(() => this.tab = k)),
+                  actions: actions,
+                  strip: strip,
+                  stripRight: stripRight,
+                ),
+                if (!app.settings.account.complete && !app.demo && tab != 'settings') ...[
+                  const SizedBox(height: 12),
+                  _banner(
+                    l,
+                    'Willkommen! Trage zuerst dein FRN-Konto ein – oder fordere ein Passwort an.',
+                    'Zum FRN-Konto',
+                    () => setState(() => this.tab = 'settings'),
+                  ),
+                ],
+                if (app.updater.readyPath != null && app.updateProgress?.phase == 'bereit' && !app.demo) ...[
+                  SizedBox(height: tiny ? 6 : 12),
+                  _banner(
+                    l,
+                    'Version ${app.updater.readyVersion} ist geladen und wird in einer ruhigen Minute installiert.',
+                    'Jetzt installieren',
+                    app.installUpdate,
+                  ),
+                ] else if (app.updater.busy && app.updateProgress != null && !app.demo) ...[
+                  SizedBox(height: tiny ? 6 : 12),
+                  _banner(l, app.updateProgress!.text, 'Details', () => setState(() => this.tab = 'settings')),
+                ],
+                if (frn.state == FrnState.error && !app.demo) ...[
+                  const SizedBox(height: 12),
+                  _banner(l, frn.stateDetail, 'Konto prüfen', () => setState(() => this.tab = 'settings'), warn: true),
+                ],
+                SizedBox(height: tiny ? 6 : (compact ? 10 : 16)),
+                Expanded(child: body),
               ],
-              if (app.updater.readyPath != null && app.updateProgress?.phase == 'bereit' && !app.demo) ...[
-                SizedBox(height: tiny ? 6 : 12),
-                _banner(l, 'Version ${app.updater.readyVersion} ist geladen und wird in einer ruhigen Minute installiert.', 'Jetzt installieren',
-                    app.installUpdate),
-              ] else if (app.updater.busy && app.updateProgress != null && !app.demo) ...[
-                SizedBox(height: tiny ? 6 : 12),
-                _banner(l, app.updateProgress!.text, 'Details', () => setState(() => this.tab = 'settings')),
-              ],
-              if (frn.state == FrnState.error && !app.demo) ...[
-                const SizedBox(height: 12),
-                _banner(l, frn.stateDetail, 'Konto prüfen', () => setState(() => this.tab = 'settings'), warn: true),
-              ],
-              SizedBox(height: tiny ? 6 : (compact ? 10 : 16)),
-              Expanded(child: body),
-            ]),
+            ),
           ),
         ),
       ),
@@ -223,23 +263,28 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _banner(N8Look l, String text, String action, VoidCallback onTap, {bool warn = false}) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-              colors: warn
-                  ? [N8Colors.orange.withValues(alpha: .25), N8Colors.amber.withValues(alpha: .10)]
-                  : [N8Colors.blue.withValues(alpha: .25), N8Colors.indigo.withValues(alpha: .12)]),
-          border: Border.all(color: (warn ? N8Colors.amber : N8Colors.blue).withValues(alpha: .45)),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(16),
+      gradient: LinearGradient(
+        colors: warn
+            ? [N8Colors.orange.withValues(alpha: .25), N8Colors.amber.withValues(alpha: .10)]
+            : [N8Colors.blue.withValues(alpha: .25), N8Colors.indigo.withValues(alpha: .12)],
+      ),
+      border: Border.all(color: (warn ? N8Colors.amber : N8Colors.blue).withValues(alpha: .45)),
+    ),
+    child: Row(
+      children: [
+        Icon(warn ? Icons.warning_amber_rounded : Icons.info_outline, color: l.text, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(text, style: TextStyle(color: l.text, fontSize: 13.5)),
         ),
-        child: Row(children: [
-          Icon(warn ? Icons.warning_amber_rounded : Icons.info_outline, color: l.text, size: 20),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text, style: TextStyle(color: l.text, fontSize: 13.5))),
-          const SizedBox(width: 10),
-          N8Button(action, small: true, onPressed: onTap),
-        ]),
-      );
+        const SizedBox(width: 10),
+        N8Button(action, small: true, onPressed: onTap),
+      ],
+    ),
+  );
 
   Widget _statusMenu(N8Look l) {
     const labels = ['Verfügbar', 'Nicht verfügbar', 'Abwesend'];
@@ -249,17 +294,31 @@ class _HomeShellState extends State<HomeShell> {
       onSelected: app.setStatus,
       itemBuilder: (_) => [
         for (var i = 0; i < 3; i++)
-          PopupMenuItem(value: i, child: Row(children: [StatusDot(tones[i], size: 8), const SizedBox(width: 10), Text(labels[i])])),
+          PopupMenuItem(
+            value: i,
+            child: Row(children: [StatusDot(tones[i], size: 8), const SizedBox(width: 10), Text(labels[i])]),
+          ),
       ],
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(color: l.glassStrong, borderRadius: BorderRadius.circular(999), border: Border.all(color: l.glassBorder)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          StatusDot(tones[app.settings.status.clamp(0, 2)], size: 8),
-          const SizedBox(width: 8),
-          Text(labels[app.settings.status.clamp(0, 2)], style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: l.text)),
-          Icon(Icons.arrow_drop_down, size: 18, color: l.textDim),
-        ]),
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: l.glassStrong,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: l.glassBorder),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            StatusDot(tones[app.settings.status.clamp(0, 2)], size: 8),
+            const SizedBox(width: 8),
+            Text(
+              labels[app.settings.status.clamp(0, 2)],
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: l.text),
+            ),
+            Icon(Icons.arrow_drop_down, size: 18, color: l.textDim),
+          ],
+        ),
       ),
     );
   }
@@ -268,74 +327,119 @@ class _HomeShellState extends State<HomeShell> {
   /// die Instrumente klappen nur auf, wenn genug Höhe da ist (sonst als Fenster).
   Widget _funkWide(Size size) {
     final centerFlex = size.width >= 1500 ? 8 : (size.width >= 1280 ? 7 : 6);
-    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(
-        flex: 3,
-        child: Glass(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            RoomsPanel(app),
-            const SizedBox(height: 10),
-            Expanded(child: StationsPanel(app)),
-          ]),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          flex: 3,
+          child: Glass(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                RoomsPanel(app),
+                const SizedBox(height: 10),
+                Expanded(child: StationsPanel(app)),
+              ],
+            ),
+          ),
         ),
-      ),
-      const SizedBox(width: 16),
-      Expanded(
-        flex: centerFlex,
-        child: LayoutBuilder(builder: (_, c) {
-          // festes Display oben, darunter füllt die PTT-Taste den Rest – nichts blättert
-          final ptt = ((c.maxHeight - 260) * .55).clamp(96.0, 190.0);
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            RadioPanel(app, statsInline: false),
-            const SizedBox(height: 16),
-            Expanded(child: PttCard(app, size: ptt)),
-          ]);
-        }),
-      ),
-      const SizedBox(width: 16),
-      Expanded(flex: 4, child: Glass(child: ChatPanel(app))),
-    ]);
+        const SizedBox(width: 16),
+        Expanded(
+          flex: centerFlex,
+          child: LayoutBuilder(
+            builder: (_, c) {
+              // festes Display oben, darunter füllt die PTT-Taste den Rest – nichts blättert
+              final ptt = ((c.maxHeight - 260) * .55).clamp(96.0, 190.0);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  RadioPanel(app, statsInline: false),
+                  const SizedBox(height: 16),
+                  Expanded(child: PttCard(app, size: ptt)),
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(flex: 4, child: Glass(child: ChatPanel(app))),
+      ],
+    );
   }
 
   /// Mittlere Breite (Tablet): Funkgerät mit PTT links, Chat rechts – gleich hoch.
   Widget _funkMedium(Size size) {
-    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(flex: 6, child: _funkNarrow(size)),
-      const SizedBox(width: 14),
-      Expanded(flex: 5, child: Glass(child: ChatPanel(app))),
-    ]);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(flex: 6, child: _funkNarrow(size)),
+        const SizedBox(width: 14),
+        Expanded(flex: 5, child: Glass(child: ChatPanel(app))),
+      ],
+    );
   }
 
   /// Schmale Ansicht (Handy): festes Display oben, zuletzt gehört dazwischen, PTT unten – nichts blättert außer der Liste.
   Widget _funkNarrow(Size size) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      RadioPanel(app, statsInline: false),
-      const SizedBox(height: 10),
-      Expanded(
-        child: LayoutBuilder(
-          builder: (_, c) => PttCard(app, size: math.min(c.maxWidth * .5, c.maxHeight - 90).clamp(90.0, 200.0)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RadioPanel(app, statsInline: false),
+        const SizedBox(height: 10),
+        Expanded(
+          child: LayoutBuilder(builder: (_, c) => PttCard(app, size: math.min(c.maxWidth * .5, c.maxHeight - 90).clamp(90.0, 200.0))),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 
   /// PoC-Funkgeräte und sehr kleine Displays: nur Display und PTT – im Querformat nebeneinander.
   Widget _funkTiny(Size size) {
     final landscape = size.width > size.height;
+    if (landscape && size.width >= 640) {
+      // Handy quer: links das Funkgerät über die volle Höhe, rechts eine PTT-Karte, die genau hineinpasst
+      final side = (size.width * .34).clamp(230.0, 330.0);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: RadioPanel(app, size: RadioSize.landscape)),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: side,
+              child: LayoutBuilder(builder: (_, c) => PttCard(app, size: math.min(side - 70, c.maxHeight - 96).clamp(80.0, 200.0))),
+            ),
+          ],
+        ),
+      );
+    }
     if (landscape) {
       final ptt = (size.height * .42).clamp(72.0, 150.0);
-      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(child: SingleChildScrollView(child: RadioPanel(app, size: RadioSize.mini))),
-        const SizedBox(width: 6),
-        Center(child: PttButton(app, size: ptt)),
-        const SizedBox(width: 4),
-      ]);
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SingleChildScrollView(child: RadioPanel(app, size: RadioSize.mini)),
+          ),
+          const SizedBox(width: 6),
+          Center(child: PttButton(app, size: ptt)),
+          const SizedBox(width: 4),
+        ],
+      );
     }
     final ptt = (size.width * .46).clamp(80.0, 160.0);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      RadioPanel(app, size: RadioSize.mini),
-      const SizedBox(height: 6),
-      Expanded(child: LayoutBuilder(builder: (_, c) => Center(child: PttButton(app, size: math.min(ptt, c.maxHeight - 8).clamp(60.0, 200.0))))),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RadioPanel(app, size: RadioSize.mini),
+        const SizedBox(height: 6),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (_, c) => Center(child: PttButton(app, size: math.min(ptt, c.maxHeight - 8).clamp(60.0, 200.0))),
+          ),
+        ),
+      ],
+    );
   }
 }

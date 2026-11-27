@@ -32,9 +32,9 @@ Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und lä
 | 📈 **Statistik** | Eigener Reiter mit Grafen zu **Audio** (Wellenform, Pegel je Durchgang), **Netzwerk** (Antwortzeit, Jitter, Neuverbindungen, Datenmenge) und **Qualität** sowie allen Durchgängen des Tages mit Messwerten |
 | 🎙️ **Sprechen** | Große PTT-Taste (halten oder umschalten), Tastatur-PTT mit frei anlernbarer Taste, **Bluetooth-PTT-Tasten** (BLE anlernen; Tasten, die als Tastatur/Medientaste melden, über „Tastatur & Medientasten“) |
 | 🔊 **Audio** | Mikrofon und Lautsprecher **wählbar**, Verstärkung, automatische Pegelregelung (AGC), Rauschsperre, Lautstärke, schnelle Pegelanzeigen (20 ms, Spitzenwert), Mikrofon-Test, Freigabeton und Roger-Piep |
-| 🎧 **Bluetooth** | **Überwachte BT-PTT-Taste** mit Name, Modell, **Akku**, Signalstärke und Tastendrücken; **Bluetooth-Headsets** mit Akku (Android) direkt in den Gerätelisten für Mikrofon und Wiedergabe, Mikrofon wahlweise über das Headset |
-| 📟 **PoC & jede Bildschirmgröße** | Eigene Ansichten für Desktop, Tablet, Handy und **PoC-Funkgeräte** ab 240×320; PTT-Taste von PoC-Geräten (Hersteller-Nachrichten, auch im Hintergrund), Bedienung per Steuerkreuz, Effekte reduzierbar |
-| 💬 **Chat** | Raum-Chat und **private Nachrichten** an einzelne Stationen, Zähler für ungelesene Nachrichten, Server-Meldungen |
+| 🎧 **Bluetooth** | **Überwachte BT-PTT-Taste** mit Name, Modell, **Akku**, Signalstärke und Tastendrücken; **Bluetooth-Headsets** mit Akku (Android) direkt in den Gerätelisten; Modus **Ton (Medien, A2DP)** oder **Headset: Ton + Mikrofon** (Freisprechprofil, Wiedergabe als Sprachanruf, Mikrofon am Headset) |
+| 📟 **PoC & jede Bildschirmgröße** | Eigene Ansichten für Desktop, Tablet, Handy hochkant und **quer** und **PoC-Funkgeräte** ab 240×320; PTT-Taste von PoC-Geräten (Hersteller-Nachrichten, auch im Hintergrund), Bedienung per Steuerkreuz, Effekte reduzierbar |
+| 💬 **Chat** | Raum-Chat und **private Nachrichten** an einzelne Stationen, Zähler für ungelesene Nachrichten, Server-Meldungen, **Chat leeren** (Raum, privat oder alle) |
 | 🏠 **Räume** | Raum-Auswahl als **Dropdown** – links über der Stationsliste und direkt im Funkdisplay (Raumname antippen), Stationszahl je Raum (bei Servern mit ADN-FRN-Dashboard), ungelesene Nachrichten anderer Räume |
 | 👥 **Stationen** | Rufzeichen, Name, Ort, Band, Typ (PC/Gateway/Crosslink), Status, stumm geschaltet, wer gerade spricht |
 | 🛡️ **Verwalten** | Für Admins/Owner: Stationen **stumm schalten / aufheben, sperren / entsperren, Admins vergeben / entfernen**, Zugangsliste pflegen |
@@ -73,6 +73,10 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 |---|---|---|---|---|
 | <img src="docs/screenshots/handy-funk.png" width="170" alt="Funk"> | <img src="docs/screenshots/handy-senden.png" width="170" alt="Senden"> | <img src="docs/screenshots/handy-chat.png" width="170" alt="Chat"> | <img src="docs/screenshots/handy-stationen.png" width="170" alt="Stationen"> | <img src="docs/screenshots/handy-statistik.png" width="170" alt="Statistik"> |
 | Funk | Senden | Chat | Räume & Stationen | Statistik |
+
+| Handy quer |
+|---|
+| <img src="docs/screenshots/handy-quer.png" width="620" alt="Handy quer: Funkgerät links, PTT rechts"> |
 
 ## Download & Installation
 

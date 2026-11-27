@@ -15,7 +15,9 @@ import '../../theme/n8_theme.dart';
 import '../pages/live_panels.dart' show showRoomMenu;
 import 'n8_widgets.dart';
 
-enum RadioSize { full, medium, mini }
+/// full/medium: Desktop, Tablet, Handy hochkant · landscape: Handy quer (Display + Wellenform über die ganze Höhe) ·
+/// mini: PoC-Geräte und sehr kleine Displays.
+enum RadioSize { full, medium, landscape, mini }
 
 const _lcdText = Color(0xFFCFEFFF);
 const _lcdBright = Color(0xFFF4FBFF);
@@ -56,6 +58,32 @@ class RadioPanel extends StatelessWidget {
     final l = N8Scope.of(context);
     final mini = size == RadioSize.mini;
     if (mini) return MiniRadio(app);
+    if (size == RadioSize.landscape) {
+      // Handy quer: Gehäuse über die volle Höhe – LED-Leiste, Display, darunter die Wellenform als „Rest“
+      return Container(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: l.light
+                ? [const Color(0xFF2E3548), const Color(0xFF1A1F2E)]
+                : [const Color(0xFF2A3042).withValues(alpha: .92), const Color(0xFF141824).withValues(alpha: .96)],
+          ),
+          border: Border.all(color: Colors.white.withValues(alpha: .10)),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .40), blurRadius: 30, offset: const Offset(0, 10))],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _RadioBar(app, compact: true),
+          const SizedBox(height: 6),
+          // sehr niedrige Displays: ZULETZT/Bluetooth weglassen, damit die Wellenform Platz hat
+          _Lcd(app, compact: true, extras: MediaQuery.sizeOf(context).height >= 400),
+          const SizedBox(height: 6),
+          Expanded(child: _LevelLcd(app, slim: true)),
+        ]),
+      );
+    }
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       decoration: BoxDecoration(
@@ -488,7 +516,8 @@ const _mono = TextStyle(fontFamily: n8Mono, fontFeatures: [FontFeature.tabularFi
 class _Lcd extends StatefulWidget {
   final AppController app;
   final bool compact;
-  const _Lcd(this.app, {this.compact = false});
+  final bool extras; // Zeilen ZULETZT und Bluetooth
+  const _Lcd(this.app, {this.compact = false, this.extras = true});
   @override
   State<_Lcd> createState() => _LcdState();
 }
@@ -589,10 +618,12 @@ class _LcdState extends State<_Lcd> {
           const SizedBox(height: 6),
           _Slot(app, compact: widget.compact),
           // beide Zeilen immer zeigen (notfalls mit Platzhalter), damit die Höhe des Displays gleich bleibt
-          const SizedBox(height: 5),
-          _LastLine(app),
-          const SizedBox(height: 4),
-          _BtLine(app),
+          if (widget.extras) ...[
+            const SizedBox(height: 5),
+            _LastLine(app),
+            const SizedBox(height: 4),
+            _BtLine(app),
+          ],
         ],
       ),
     );

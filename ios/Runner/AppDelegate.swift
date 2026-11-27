@@ -29,7 +29,9 @@ import UIKit
       case "configureSession": self.configureSession(); result(true)
       case "setBluetoothRoute":
         let on = (call.arguments as? [String: Any])?["on"] as? Bool ?? false
-        result(self.setBluetoothRoute(on))
+        let media = (call.arguments as? [String: Any])?["media"] as? Bool ?? false
+        result(self.setBluetoothRoute(on, media: media))
+        self.routeChanged()
       case "moveToBack", "setPttActions": result(false)
       default: result(FlutterMethodNotImplemented)
       }
@@ -87,17 +89,27 @@ import UIKit
             "commBt": commBt, "mode": 0]
   }
 
-  private func setBluetoothRoute(_ on: Bool) -> Bool {
+  /// Bluetooth-Route: Headset-Modus = Sprachmodus mit Freisprechprofil (Ton und Mikrofon über das Headset);
+  /// sonst nur A2DP erlauben – Ton in voller Qualität über das Headset, Mikrofon am Gerät.
+  private func setBluetoothRoute(_ on: Bool, media: Bool) -> Bool {
     let s = AVAudioSession.sharedInstance()
     do {
       if on {
+        try s.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .defaultToSpeaker, .mixWithOthers])
+        try s.setActive(true)
         guard let hfp = s.availableInputs?.first(where: { $0.portType == .bluetoothHFP || $0.portType == .bluetoothLE }) else { return false }
         try s.setPreferredInput(hfp)
+      } else if media {
+        try s.setCategory(.playAndRecord, mode: .default, options: [.allowBluetoothA2DP, .defaultToSpeaker, .mixWithOthers])
+        try s.setPreferredInput(nil)
+        try s.setActive(true)
       } else {
         try s.setPreferredInput(nil)
+        configureSession()
       }
       return true
     } catch {
+      NSLog("N8 Client: Bluetooth-Route: \(error)")
       return false
     }
   }

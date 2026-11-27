@@ -96,7 +96,9 @@ Zugang (OK, ADMIN, OWNER …), den Server und ob das Mikrofon bereit ist. Danebe
 - **② PTT:** gedrückt halten und sprechen, loslassen zum Hören. Die Taste füllt den Platz unter dem Funkdisplay und wird beim
   Senden **magenta**; „Warte auf Freigabe“ heißt, der Server hat noch nicht freigegeben (z. B. weil gerade jemand spricht).
   Statt der Maus geht auch die **Leertaste** (nicht beim Tippen im Chat) oder eine Bluetooth-Taste.
-- **③ Chat:** Nachricht an den Raum; private Unterhaltungen erscheinen als eigene Reiter mit Zähler.
+- **③ Chat:** Nachricht an den Raum; private Unterhaltungen erscheinen als eigene Reiter mit Zähler. Das Besen-Symbol oben
+  rechts im Chat leert den offenen Raum-Chat, schließt eine private Unterhaltung oder leert alle Chats (mit Rückfrage) –
+  nur hier im Client, auf dem Server bleibt alles erhalten.
 - Die Funk-Ansicht blättert nicht: Funkdisplay oben, PTT darunter. Die letzten Sprecher stehen direkt im Display (Zeile
   *ZULETZT*), die vollständige Liste aller Durchgänge im Reiter **Statistik** (Abschnitt 14).
 
@@ -164,7 +166,11 @@ Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System �
   - **Windows:** Download-Sperre der Dateien aufheben, Schreibrechte für künftige Updates, Startmenü-Verknüpfung „N8 Client“
     (und eine vorhandene Desktop-Verknüpfung) mit Icon anlegen bzw. erneuern.
   - **macOS:** Quarantäne-Kennzeichen entfernen, Rechte setzen, Icon in Finder, Dock und Launchpad auffrischen.
-  Android zeigt einmal den System-Dialog „Installieren“ (beim ersten Mal „Apps aus dieser Quelle zulassen“ erlauben).
+  Android zeigt einmal den System-Dialog „Installieren“ (beim ersten Mal „Apps aus dieser Quelle zulassen“ erlauben);
+  der Client meldet danach, ob die Installation geklappt hat oder warum nicht. Android installiert ein Update nur, wenn es mit
+  **demselben Schlüssel** signiert ist wie die installierte App. Ist das nicht so (z. B. beim Wechsel vom Test-Schlüssel auf den
+  festen N8-Schlüssel), erklärt der Client das, legt die neue APK unter *Downloads* ab und bietet **App deinstallieren** an –
+  danach die APK aus *Downloads* installieren. Das ist nur einmal nötig.
   iOS erlaubt keine Selbst-Updates – dort bleibt der Link. **Jetzt installieren** erzwingt das Update sofort.
 - **Protokoll:** Verbindungen, Abbrüche, Moderation, Fehler – mit „Kopieren“ für Fehlermeldungen.
 - **Über:** Version, Lizenzen.
@@ -210,13 +216,20 @@ Der Verlust ergibt sich aus Lücken zwischen den 200-ms-Sprachpaketen des Server
 ## 12. Bluetooth-Audio (Headsets)
 
 Unter **Audio → Wiedergabe** zeigt der Block *Bluetooth-Audio* alle verbundenen Bluetooth-Headsets und -Lautsprecher mit
-**Akkustand** (Android; iOS gibt den Akku an Apps nicht weiter) sowie die aktuelle Ein- und Ausgabe. Der Schalter
-**Mikrofon und Ton über das Bluetooth-Headset** schaltet auf das Freisprechprofil um, damit auch das Mikrofon des Headsets
-benutzt wird. Ohne den Schalter läuft der Ton in voller Qualität (A2DP) übers Headset, gesprochen wird ins Gerät.
-In den Gerätelisten **Ausgabegerät** und **Mikrofon** stehen verbundene Bluetooth-Geräte als eigener Eintrag
-(„Bluetooth: Name · Akku …“); die Auswahl schaltet die Wiedergabe bzw. das Mikrofon auf das Headset. Am Rechner erscheinen
-Bluetooth-Headsets ohnehin als normale Audiogeräte in beiden Listen. Auf dem Hauptbildschirm steht nur noch die kleine
-Info-Zeile im Funkdisplay.
+**Akkustand** (Android; iOS gibt den Akku an Apps nicht weiter) sowie die aktuelle Ein- und Ausgabe. Darunter der
+**Bluetooth-Modus**:
+
+| Modus | Ton | Mikrofon | Wann |
+|---|---|---|---|
+| **Aus** | Android/iOS entscheidet (mit Headset meist darüber) | Gerät | Standard |
+| **Ton (Medien)** | Headset in voller Qualität (A2DP) | Gerät | Kopfhörer, Lautsprecher, Autoradio |
+| **Headset: Ton + Mikrofon** | Headset (Freisprechprofil, Telefonqualität) | **Headset** | Sprechen übers Headset, Hände frei |
+
+Im Headset-Modus zeigt der Block, ob die Headset-Verbindung aktiv ist („Aktiv über …“). Geht das Headset kurz verloren und
+kommt zurück, stellt der Client den Modus selbst wieder her. Dieselben Modi stehen auch direkt in den Gerätelisten
+**Ausgabegerät** („Bluetooth-Ton: … – Medien“, „Bluetooth-Headset: … – Ton und Mikrofon“) und **Mikrofon**
+(„Bluetooth-Headset: … – Mikrofon am Headset“). Am Rechner erscheinen Bluetooth-Headsets als normale Audiogeräte in beiden
+Listen. Auf dem Hauptbildschirm steht nur die kleine Info-Zeile im Funkdisplay.
 
 Bei **Bluetooth-PTT-Tasten** (Schritt 8) liest der Client zusätzlich den Gerätenamen, das Modell und den **Akkustand**
 (Battery Service), misst alle 15 s die Signalstärke und zählt die Tastendrücke. Schon gekoppelte Tasten stehen beim Suchen oben
@@ -270,7 +283,13 @@ Der Reiter **Statistik** (Kopfzeile bzw. Symbol mit Kurve) sammelt alles, was fr
 </p>
 
 Auf schmalen Bildschirmen gibt es eigene Reiter für **Funk** (Funkdisplay und große PTT-Taste, ohne Blättern),
-**Chat**, **Stationen** (Räume und Stationen) und **Statistik**. Auf dem Tablet stehen Funkgerät und Chat nebeneinander:
+**Chat**, **Stationen** (Räume und Stationen) und **Statistik**; die Reiter stehen mittig unter dem Titel.
+
+**Quer gehalten** zeigt das Handy links das Funkgerät über die volle Höhe – Display mit Sprecher, darunter die Wellenform –
+und rechts eine PTT-Karte, deren Taste genau hineinpasst. Auf sehr niedrigen Displays (unter 400 px Höhe) entfallen die Zeilen
+ZULETZT und Bluetooth zugunsten der Wellenform.
+
+<img src="bilder/handy-quer.webp" width="620" alt="Handy quer"> Auf dem Tablet stehen Funkgerät und Chat nebeneinander:
 
 ![Tablet](bilder/13-tablet.webp)
  Das Baum-Menü der Einstellungen klappt oben über „Menü“ auf.

@@ -25,5 +25,5 @@ ann /tmp/n8-radio.png $B/11-funkgeraet.webp "462,18,688,46,1" "24,52,440,180,2" 
 ann $S/desktop-statistik.png $B/14-statistik.webp "30,128,1415,192,1" "30,230,1415,465,2" "30,490,1415,724,3" "30,750,1415,895,4"
 montage $S/poc-240x320.png $S/poc-320x480.png $S/poc-senden-320x480.png $S/poc-quer-480x320.png -tile 4x1 -geometry +8+0 -background none $B/12-poc.webp
 convert $S/tablet.png -resize 70% -quality 82 $B/13-tablet.webp
-for f in handy-funk handy-chat handy-stationen handy-statistik; do convert $S/$f.png -quality 82 $B/$f.webp; done
+for f in handy-funk handy-chat handy-stationen handy-statistik handy-quer; do convert $S/$f.png -quality 82 $B/$f.webp; done
 echo "Anleitungsbilder erzeugt."

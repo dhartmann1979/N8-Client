@@ -82,6 +82,13 @@ class AppController extends ChangeNotifier {
   String? crashReport;
   ReleaseInfo? latest;
   String updateStatus = '';
+
+  /// Android: geladene Version ist mit einem anderen Schlüssel signiert – Update nur per Neuinstallation möglich.
+  ApkCheck? keyMismatch;
+  String keyMismatchSaved = '';
+
+  /// Android: Signatur der installierten App (für die Anzeige unter System → Update).
+  ApkCheck? ownSigning;
   List<PermissionInfo> permissions = [];
 
   StreamSubscription<FrnEvent>? _frnSub;
@@ -118,13 +125,23 @@ class AppController extends ChangeNotifier {
       }
       notifyListeners();
     };
-    btAudio.onChanged = notifyListeners;
+    btAudio.onChanged = () {
+      _checkBtRoute();
+      notifyListeners();
+    };
     btAudio.onNativeEvent = (e) {
       if (e is Map && e['type'] == 'ptt') {
         lastPocAction = '${e['action']}';
         e['down'] == true ? pttDown('poc') : pttUp('poc');
       }
+      if (e is Map && e['type'] == 'install') _onInstallStatus('${e['status']}', '${e['message'] ?? ''}');
     };
+    if (Platform.isAndroid) {
+      unawaited(updater.apkCheck('').then((c) {
+        ownSigning = c;
+        notifyListeners();
+      }));
+    }
     _applyAudioSettings();
     ready = true;
     notifyListeners();
@@ -143,6 +160,7 @@ class AppController extends ChangeNotifier {
     if ((settings.autoConnect || resume) && settings.account.complete) unawaited(connect());
     _scheduleUpdateCheck();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      _rxWatchdog();
       if (talker != null || pttActive) notifyListeners();
     });
     unawaited(checkPermissions());
@@ -163,7 +181,7 @@ class AppController extends ChangeNotifier {
       ...audio.outputDevices().map((d) => d.name),
       ...audio.inputDevices().map((d) => d.name),
     ]);
-    if (settings.btAudioRoute) await btAudio.setBluetoothRoute(true);
+    if (settings.btAudioRoute || settings.btMedia) await _applyBtRoute();
     await setPocActions(_split(settings.pocDown), _split(settings.pocUp));
     notifyListeners();
   }
@@ -172,12 +190,38 @@ class AppController extends ChangeNotifier {
 
   Future<void> applyPocActions() => setPocActions(_split(settings.pocDown), _split(settings.pocUp));
 
-  Future<void> setBtAudioRoute(bool on) async {
-    settings.btAudioRoute = on;
+  /// Bluetooth-Audio: [mode] 'headset' (Ton und Mikrofon über das Freisprechprofil), 'media' (Ton in voller Qualität
+  /// über A2DP, Mikrofon am Gerät) oder 'off'.
+  Future<void> setBtMode(String mode) async {
+    settings.btAudioRoute = mode == 'headset';
+    settings.btMedia = mode == 'media';
     await saveSettings();
-    final ok = await btAudio.setBluetoothRoute(on);
-    if (on && !ok) log.warn('Kein Bluetooth-Headset mit Freisprechprofil gefunden – Mikrofon bleibt am Gerät');
+    await _applyBtRoute();
     notifyListeners();
+  }
+
+  /// Kompatibel zum Schalter „Mikrofon und Ton über das Bluetooth-Headset“.
+  Future<void> setBtAudioRoute(bool on) => setBtMode(on ? 'headset' : 'off');
+
+  DateTime _btApplied = DateTime(2000);
+
+  Future<void> _applyBtRoute() async {
+    _btApplied = DateTime.now();
+    final headset = settings.btAudioRoute;
+    // Reihenfolge: erst die Route im System (SCO aufbauen), dann Ausgabe/Mikrofon mit passenden Attributen neu öffnen
+    final ok = await btAudio.setBluetoothRoute(headset, media: settings.btMedia);
+    await audio.setVoiceRoute(headset && ok, inputDevice: settings.inputDevice);
+    if (headset && !ok) log.warn('Kein Bluetooth-Headset mit Freisprechprofil gefunden – Mikrofon bleibt am Gerät');
+    if (headset && ok) log.info('Bluetooth-Headset-Modus: ${btAudio.communication} (Mikrofon über BT: ${btAudio.micOverBt})');
+    if (settings.btMedia) log.info('Bluetooth-Ton als Medien (A2DP)');
+  }
+
+  /// Headset neu verbunden oder Route verloren: Headset-Modus erneut herstellen (höchstens alle 5 s).
+  void _checkBtRoute() {
+    if (!settings.btAudioRoute || !nativeBridge) return;
+    if (btAudio.micOverBt || btAudio.devices.isEmpty) return;
+    if (DateTime.now().difference(_btApplied) < const Duration(seconds: 5)) return;
+    unawaited(_applyBtRoute());
   }
 
   Future<void> _initInput() async {
@@ -346,19 +390,7 @@ class AppController extends ChangeNotifier {
         audio.rxAudio(e.pcm);
         rxCall?.addPcm(e.pcm);
       case FrnRxEndEvent():
-        _lastActivity = DateTime.now();
-        audio.rxStop();
-        final c = rxCall;
-        rxCall = null;
-        if (c != null) {
-          c.finish();
-          today.add(c.rec);
-          lastCall = c.rec;
-        }
-        unawaited(_updateBackground());
-        if (talker != null && heard.isNotEmpty) heard.first.duration = DateTime.now().difference(talker!.start);
-        lastTalker = talker;
-        talker = null;
+        _endRx();
       case FrnTxEvent():
         if (e.state == TxState.tx && settings.grantBeep) unawaited(audio.beep(freq: 1200, ms: 70, level: .18));
         if (e.state == TxState.idle && pttActive) {
@@ -369,6 +401,45 @@ class AppController extends ChangeNotifier {
         log.add(e.level, e.text);
     }
     notifyListeners();
+  }
+
+  /// Empfang beenden – zuerst den Zustand zurücksetzen, dann Statistik und Audio. Wirft ein späterer Schritt eine
+  /// Ausnahme, bleibt die Anzeige trotzdem nicht auf „RX“ hängen.
+  void _endRx() {
+    _lastActivity = DateTime.now();
+    final t = talker;
+    final c = rxCall;
+    talker = null;
+    rxCall = null;
+    lastTalker = t;
+    try {
+      if (t != null && heard.isNotEmpty) heard.first.duration = DateTime.now().difference(t.start);
+    } catch (_) {}
+    try {
+      audio.rxStop();
+    } catch (e) {
+      log.warn('Audio-Stopp: $e');
+    }
+    try {
+      if (c != null) {
+        c.finish();
+        today.add(c.rec);
+        lastCall = c.rec;
+      }
+    } catch (e) {
+      log.warn('Statistik: $e');
+    }
+    unawaited(_updateBackground().catchError((_) {}));
+  }
+
+  /// Wächter: zeigt die Oberfläche noch „RX“, obwohl der Client keinen Empfang mehr hat (z. B. Ereignis verloren,
+  /// Verbindungsabbruch mitten im Durchgang), wird der Durchgang hier beendet.
+  void _rxWatchdog() {
+    if (demo || talker == null) return;
+    if (!frn.rxActive || frn.state != FrnState.online) {
+      _endRx();
+      notifyListeners();
+    }
   }
 
   void _onText(FrnTextEvent e) {
@@ -406,6 +477,23 @@ class AppController extends ChangeNotifier {
 
   void markRead() {
     if (unread.remove(chatKey) != null) notifyListeners();
+  }
+
+  /// Chat leeren: nur die gerade offene Unterhaltung (Raum bzw. privat – eine private wird dabei geschlossen)
+  /// oder mit [all] alle Unterhaltungen. Betrifft nur die Anzeige hier, nicht den Server.
+  void clearChat({bool all = false}) {
+    if (all) {
+      chat.clear();
+      unread.clear();
+      chatTarget = '';
+    } else {
+      final k = chatKey;
+      chat.remove(k);
+      unread.remove(k);
+      if (k.startsWith('@')) chatTarget = '';
+    }
+    log.info(all ? 'Alle Chats geleert' : 'Chat „${all ? '' : chatKey}“ geleert');
+    notifyListeners();
   }
 
   void openPrivate(String id) {
@@ -819,12 +907,39 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Oberfläche neu zeichnen (für Änderungen von außen, z. B. aus Einstellungsseiten).
+  void notify() => notifyListeners();
+
+  /// Rückmeldung des Android-Installers.
+  void _onInstallStatus(String status, String msg) {
+    final text = switch (status) {
+      'confirm' => 'Bitte die Installation im Android-Dialog bestätigen …',
+      'success' => 'Update installiert.',
+      'aborted' => 'Installation abgebrochen – über „Jetzt installieren“ erneut starten.',
+      'conflict' => 'Android lehnt das Update ab: anderer Signierschlüssel als die installierte App (siehe unten).',
+      'storage' => 'Zu wenig Speicher für das Update.',
+      'incompatible' => 'Diese Version passt nicht zu diesem Gerät.',
+      'blocked' => 'Installation wurde vom System blockiert (z. B. Geräteverwaltung).',
+      _ => 'Installation fehlgeschlagen${msg.isNotEmpty ? ': $msg' : ''}.',
+    };
+    updateProgress = UpdateProgress(status == 'confirm' || status == 'success' ? 'installieren' : 'fehler', 1, text);
+    log.info('Android-Installer: $status $msg');
+    if (status == 'conflict') {
+      unawaited(updater.apkCheck().then((c) async {
+        if (c != null) keyMismatch = c;
+        keyMismatchSaved = await updater.saveApkToDownloads();
+        notifyListeners();
+      }));
+    }
+    notifyListeners();
+  }
+
   /// Ruhiger Moment: nicht senden, niemand spricht, 2 Minuten keine Aktivität (oder gar nicht verbunden).
   bool get _quiet =>
       !pttActive && talker == null && (!frn.online || DateTime.now().difference(_lastActivity) > const Duration(minutes: 2));
 
   void _maybeInstall() {
-    if (updater.readyPath == null || !settings.autoUpdate) return;
+    if (updater.readyPath == null || !settings.autoUpdate || keyMismatch != null) return;
     if (Platform.isAndroid && !_foreground) return; // Installer darf nur aus dem Vordergrund starten
     if (_quiet) {
       unawaited(installUpdate());
@@ -849,7 +964,19 @@ class AppController extends ChangeNotifier {
         settings.resumeAfterUpdate = frn.state != FrnState.offline;
         await settings.save();
       }
-      final quit = await updater.install();
+      final bool quit;
+      try {
+        quit = await updater.install();
+      } on KeyMismatch catch (k) {
+        // Android: neue Version mit anderem Schlüssel – nicht endlos versuchen, sondern erklären und APK sichern
+        keyMismatch = k.check;
+        keyMismatchSaved = await updater.saveApkToDownloads();
+        updateProgress = UpdateProgress('fehler', 1,
+            'Version ${updater.readyVersion} ist mit einem anderen Schlüssel signiert – Android erlaubt dafür kein Update, nur eine Neuinstallation.');
+        log.warn('Update: anderer Signierschlüssel (installiert: ${k.check.ownSubject}, neu: ${k.check.apkSubject})');
+        notifyListeners();
+        return;
+      }
       if (quit) {
         log.info('Update wird installiert – Neustart');
         await frn.disconnect(silent: true);

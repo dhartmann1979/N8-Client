@@ -537,7 +537,7 @@ class _AudioOutState extends State<_AudioOut> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       N8Select<int>(
         label: 'Ausgabegerät',
-        value: s.btAudioRoute && btDevItems(widget.app, output: true).isNotEmpty ? -2 : s.outputDevice,
+        value: btDropdownValue(widget.app, output: true, fallback: s.outputDevice),
         items: [
           (-1, 'Standard des Systems'),
           ...btDevItems(widget.app, output: true),
@@ -612,7 +612,7 @@ class _AudioInState extends State<_AudioIn> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       N8Select<int>(
         label: 'Mikrofon',
-        value: s.btAudioRoute && btDevItems(widget.app, output: false).isNotEmpty ? -2 : s.inputDevice,
+        value: btDropdownValue(widget.app, output: false, fallback: s.inputDevice),
         items: [
           (-1, 'Standard des Systems'),
           ...btDevItems(widget.app, output: false),
@@ -914,10 +914,44 @@ class _UpdateSettings extends StatelessWidget {
           ),
         ],
       ],
+      if (app.ownSigning != null && app.ownSigning!.ownDebug && app.keyMismatch == null) ...[
+        const SizedBox(height: 10),
+        _Hint(
+          l,
+          N8Colors.amber,
+          Icons.key_outlined,
+          'Diese Installation ist mit einem Test-Schlüssel (Android Debug) signiert. Jede so gebaute Version hat einen anderen '
+          'Schlüssel – Android lässt Updates darüber nicht zu. Sobald die Versionen mit dem festen N8-Schlüssel erscheinen, '
+          'die App einmal neu installieren; danach laufen Updates automatisch.',
+        ),
+      ],
+      if (app.keyMismatch != null) ...[
+        const SizedBox(height: 10),
+        _Hint(
+          l,
+          N8Colors.orange,
+          Icons.gpp_maybe_outlined,
+          'Android installiert ein Update nur, wenn es mit demselben Schlüssel signiert ist wie die installierte App.\n'
+          'Installiert: ${app.keyMismatch!.ownDebug ? 'Test-Schlüssel (Android Debug)' : app.keyMismatch!.ownSubject}\n'
+          'Neue Version: ${app.keyMismatch!.apkDebug ? 'Test-Schlüssel (Android Debug)' : app.keyMismatch!.apkSubject}\n\n'
+          'Einmalig neu installieren: ${app.keyMismatchSaved.isNotEmpty ? 'Die neue APK liegt unter ${app.keyMismatchSaved}. ' : ''}'
+          '1. „App deinstallieren“ tippen. 2. Die APK aus „Downloads“ öffnen und installieren. '
+          'Konto und Server bitte danach neu eintragen (Android löscht beim Deinstallieren die Einstellungen).',
+        ),
+      ],
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
         N8Button('Jetzt prüfen', icon: Icons.refresh, onPressed: () => app.checkUpdate(manual: true)),
-        if (app.updateAvailable && app.updater.readyPath != null)
+        if (app.keyMismatch != null && app.keyMismatchSaved.isEmpty)
+          N8Button('APK unter Downloads sichern', icon: Icons.save_alt, onPressed: () async {
+            app.keyMismatchSaved = await app.updater.saveApkToDownloads();
+            app.notify();
+          }),
+        if (app.keyMismatch != null)
+          N8Button('App deinstallieren', icon: Icons.delete_outline, kind: N8BtnKind.danger, onPressed: app.updater.uninstallSelf),
+        if (app.keyMismatch != null)
+          const SizedBox.shrink()
+        else if (app.updateAvailable && app.updater.readyPath != null)
           N8Button('Jetzt installieren und neu starten', icon: Icons.system_update_alt, kind: N8BtnKind.primary, onPressed: app.installUpdate)
         else if (app.updateAvailable && SelfUpdater.supported && asset != null)
           N8Button(app.updater.busy ? 'Lädt …' : 'Jetzt aktualisieren', icon: Icons.download, kind: N8BtnKind.primary,
@@ -1076,12 +1110,36 @@ class _BtAudioBlock extends StatelessWidget {
         ],
         if (mobile || app.demo) ...[
           const SizedBox(height: 8),
-          N8Switch(
-            label: 'Mikrofon und Ton über das Bluetooth-Headset',
-            help: 'Nutzt das Freisprechprofil des Headsets (auch für das Mikrofon). Aus: Ton per A2DP, Mikrofon am Gerät.',
-            value: app.settings.btAudioRoute,
-            onChanged: app.setBtAudioRoute,
+          Text('Bluetooth-Modus', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: l.text)),
+          const SizedBox(height: 6),
+          N8Seg<String>(
+            items: const [('off', 'Aus'), ('media', 'Ton (Medien)'), ('headset', 'Headset: Ton + Mikrofon')],
+            value: app.settings.btAudioRoute ? 'headset' : (app.settings.btMedia ? 'media' : 'off'),
+            onChanged: app.setBtMode,
           ),
+          const SizedBox(height: 6),
+          Text(
+            app.settings.btAudioRoute
+                ? 'Freisprechprofil: Wiedergabe als Sprachanruf und Mikrofon am Headset. Klingt schmaler (Telefonqualität) – '
+                    'für FRN mit 8 kHz ohnehin passend.'
+                : app.settings.btMedia
+                    ? 'Ton in voller Qualität über das Headset (A2DP), gesprochen wird ins Mikrofon des Geräts.'
+                    : 'Android entscheidet selbst; mit verbundenem Headset läuft der Ton meist darüber, das Mikrofon bleibt am Gerät.',
+            style: TextStyle(fontSize: 12, color: l.textDim, height: 1.4),
+          ),
+          if (app.settings.btAudioRoute && !app.demo) ...[
+            const SizedBox(height: 6),
+            Row(children: [
+              Icon(bt.micOverBt ? Icons.check_circle : Icons.error_outline, size: 16, color: bt.micOverBt ? N8Colors.green : N8Colors.amber),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  bt.micOverBt ? 'Aktiv über ${bt.communication}' : 'Headset-Verbindung (SCO) noch nicht aktiv – Headset eingeschaltet und verbunden?',
+                  style: TextStyle(fontSize: 12, color: l.text),
+                ),
+              ),
+            ]),
+          ],
         ],
       ]),
     );
@@ -1106,15 +1164,56 @@ List<(int, String)> btDevItems(AppController app, {required bool output}) {
   final bat = {for (final d in bt.devices) d.name: d.battery};
   final n = names.first;
   final b = bat[n] ?? (app.demo ? 64 : -1);
-  return [(-2, 'Bluetooth: $n${b >= 0 ? ' · Akku $b %' : ''}${names.length > 1 ? ' (+${names.length - 1})' : ''}')];
+  final label = '$n${b >= 0 ? ' · Akku $b %' : ''}${names.length > 1 ? ' (+${names.length - 1})' : ''}';
+  // Am Rechner sind Headsets normale Systemgeräte (eigene Einträge); die Modi gibt es nur auf Handy/Tablet.
+  if (!nativeBridge) return [(-3, 'Bluetooth: $label')];
+  return output
+      ? [(-2, 'Bluetooth-Ton: $label – Medien, beste Qualität'), (-3, 'Bluetooth-Headset: $label – Ton und Mikrofon')]
+      : [(-3, 'Bluetooth-Headset: $label – Mikrofon am Headset')];
+}
+
+/// Wert der Gerätelisten passend zum Bluetooth-Modus (-2 = BT-Medien, -3 = BT-Headset).
+int btDropdownValue(AppController app, {required bool output, required int fallback}) {
+  final has = btDevItems(app, output: output).isNotEmpty;
+  if (!has) return fallback;
+  if (app.settings.btAudioRoute) return -3;
+  if (output && app.settings.btMedia) return -2;
+  return fallback;
 }
 
 Future<void> selectAudio(AppController app, int? v, List<AudioDevice> devs, {required bool output}) async {
-  if (v == -2) {
-    await app.setBtAudioRoute(true);
-    return;
+  if (v == -2) return app.setBtMode('media');
+  if (v == -3) return app.setBtMode('headset');
+  // anderes Gerät gewählt: Headset-Modus aufheben; wer nur das Mikrofon wechselt, behält den BT-Ton als Medien
+  if (app.settings.btAudioRoute) {
+    await app.setBtMode(output ? 'off' : 'media');
+  } else if (output && app.settings.btMedia) {
+    await app.setBtMode('off');
   }
-  if (app.settings.btAudioRoute) await app.setBtAudioRoute(false);
   final d = v == null || v < 0 ? null : devs.firstWhere((d) => d.id == v);
   output ? await app.setOutputDevice(d) : await app.setInputDevice(d);
+}
+
+
+/// Hinweis-Kasten (farbiger Rand, Symbol, Text).
+class _Hint extends StatelessWidget {
+  final N8Look l;
+  final Color color;
+  final IconData icon;
+  final String text;
+  const _Hint(this.l, this.color, this.icon, this.text);
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          color: color.withValues(alpha: .10),
+          border: Border.all(color: color.withValues(alpha: .45)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: TextStyle(fontSize: 12.5, color: l.text, height: 1.45))),
+        ]),
+      );
 }
