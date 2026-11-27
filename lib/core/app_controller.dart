@@ -22,6 +22,7 @@ import '../theme/n8_theme.dart';
 import 'background.dart';
 import 'log.dart';
 import 'power.dart';
+import '../theme/radio_skins.dart';
 import 'mac_permissions.dart';
 import 'self_update.dart';
 import 'settings.dart';
@@ -109,6 +110,7 @@ class AppController extends ChangeNotifier {
   Future<void> init() async {
     await log.init();
     await settings.load();
+    radioSkin = RadioSkin.byId(settings.radioSkin);
     crashReport = await log.takeCrashReport();
     try {
       final p = await PackageInfo.fromPlatform();
@@ -268,6 +270,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> saveSettings() async {
     await settings.save();
+    radioSkin = RadioSkin.byId(settings.radioSkin);
     _applyAudioSettings();
     notifyListeners();
   }
@@ -946,6 +949,13 @@ class AppController extends ChangeNotifier {
   /// stattdessen Leistungswerte und Grafen.
   bool get blePttReady => demo ? demoBlePtt : (settings.blePtt && ble.connected);
   bool get hidePttButton => settings.hidePttWithBle && blePttReady;
+
+  /// Funkgerät-Design wählen (Darstellung → Funkgerät-Design).
+  Future<void> setRadioSkin(String id) async {
+    settings.radioSkin = id;
+    radioSkin = RadioSkin.byId(id);
+    await saveSettings();
+  }
 
   /// Oberfläche neu zeichnen (für Änderungen von außen, z. B. aus Einstellungsseiten).
   void notify() => notifyListeners();

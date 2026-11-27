@@ -8,7 +8,8 @@ Schritt für Schritt vom Download bis zum ersten Durchgang. Gelbe Rahmen mit Zif
 [7 Tastatur & Medientasten](#7-tastatur-und-medientasten) · [8 Bluetooth-Taste](#8-bluetooth-ptt-taste-anlernen) ·
 [9 Verwalten](#9-verwalten-nur-admins) · [10 System & Updates](#10-system-berechtigungen-und-updates) ·
 [11 Funkgerät-Anzeige](#11-die-funkgerät-anzeige-lesen) · [12 Bluetooth-Audio](#12-bluetooth-audio-headsets) ·
-[13 PoC-Funkgeräte](#13-poc-funkgeräte-und-kleine-displays) · [Handy & Tablet](#auf-dem-handy) ·
+[13 PoC-Funkgeräte](#13-poc-funkgeräte-und-kleine-displays) · [14 Statistik](#14-statistik) ·
+[15 Funkgerät-Design](#15-funkgerät-design) · [Handy & Tablet](#auf-dem-handy) ·
 [Fehlerbehebung](#fehlerbehebung)
 
 ---
@@ -276,6 +277,32 @@ Der Reiter **Statistik** (Kopfzeile bzw. Symbol mit Kurve) sammelt alles, was fr
 - **④ Qualität:** Anteil sauberer, hörbarer und gestörter Durchgänge, Verlust der letzten Durchgänge und die Bewertungsregeln.
 - **Durchgänge heute:** darunter die komplette Liste mit Uhrzeit, RX/TX, Rufzeichen und Name, Dauer, Ø-Pegel, Jitter, Verlust
   (beim Senden: Übersteuerung) und Qualität – filterbar nach *Alle*, *Empfangen* und *Gesendet*.
+
+## 15. Funkgerät-Design
+
+![Funkgerät-Design wählen](bilder/15-design.webp)
+
+Unter **Darstellung → Funkgerät-Design ①** lässt sich das Funkgerät gestalten, wie man mag. Oben zeigt die **Vorschau ②**
+das gewählte Design live mit den aktuellen Werten, darunter stehen alle Designs als **Vorschaubild ③** – antippen genügt,
+die Funk-Ansicht ändert sich sofort.
+
+| Design | Vorbild |
+|---|---|
+| **N8 Nacht** | Glas-Optik der N8-Portale, cyanfarbenes Display (Standard) |
+| **Bernstein-LCD** | klassisches Funkgerät mit orange beleuchtetem Display und 7-Segment-Ziffern |
+| **Grün-LCD** | Handfunkgerät der 90er mit grün hinterleuchtetem Display |
+| **OLED Schwarz** | modernes Digitalfunkgerät, tiefschwarzes Display, gebürstetes Gehäuse |
+| **Feldfunk Oliv** | robustes Feldfunkgerät, olivgrünes Gehäuse, Phosphor-Display mit Rasterzeilen |
+| **Arktis Weiß** | helles Mobilgerät mit blau-grauem Display |
+| **Röhre & Holz** | Nostalgie: Nussbaum-Gehäuse und orange glühende Anzeige |
+
+Die Geräte-Designs haben ein Gehäuse mit Struktur (gebürstetes Metall, gummierte Noppen oder Holzmaserung), Schrauben in
+den Ecken und ein Display hinter einer Scheibe – mit Einfassung, Innenschatten und Glasreflexion. Uhr und Laufzeit stehen
+dort in **7-Segment-Ziffern** mit schwach sichtbaren unbeleuchteten Segmenten, das Rufzeichen in einer schmalen
+Display-Schrift. Die Signalfarben bleiben in jedem Design gleich: **Empfang blau, Senden magenta**, Grün/Gelb/Rot nur für
+Zustände. Das Design gilt überall – Desktop, Tablet, Handy hochkant und quer sowie PoC-Geräte.
+
+![Alle Designs](bilder/15-designs.png)
 
 ## Auf dem Handy
 

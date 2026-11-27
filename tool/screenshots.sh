@@ -48,6 +48,9 @@ shot desktop-audio       1440 900 N8_TAB=settings N8_SETTINGS=input
 shot desktop-bluetooth   1440 900 N8_TAB=settings N8_SETTINGS=ble
 shot desktop-tasten      1440 900 N8_TAB=settings N8_SETTINGS=keys
 shot desktop-darstellung 1440 900 N8_TAB=settings N8_SETTINGS=theme
+shot desktop-design      1440 900 N8_TAB=settings N8_SETTINGS=radio N8_SKIN=amber
+shot handy-design         412 892 N8_SKIN=field
+shot handy-design-tx      412 892 N8_SKIN=nixie N8_DEMO_TX=1
 shot desktop-system      1440 900 N8_TAB=settings N8_SETTINGS=perm
 shot desktop-daylight    1440 900 N8_PRESET=daylight
 shot handy-funk           412 892

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_controller.dart';
+import 'theme/radio_skins.dart';
 import 'core/log.dart';
 import 'theme/n8_theme.dart';
 import 'ui/pages/home_shell.dart';
@@ -25,7 +26,7 @@ void main() {
     };
     LicenseRegistry.addLicense(() async* {
       yield LicenseEntryWithLineBreaks(['libgsm (GSM 06.10)'], _libgsmNotice);
-      for (final f in ['IBMPlexSans', 'Inter', 'Barlow', 'Exo2', 'Rajdhani', 'JetBrainsMono']) {
+      for (final f in ['IBMPlexSans', 'Inter', 'Barlow', 'Exo2', 'Rajdhani', 'JetBrainsMono', 'DSEG']) {
         yield LicenseEntryWithLineBreaks([f], await rootBundle.loadString('assets/fonts/$f-LICENSE.txt'));
       }
     });
@@ -38,6 +39,11 @@ void main() {
       if (env['N8_STATS'] == '1') app.settings.radioStats = true;
       if (env['N8_DEMO_IDLE'] == '1') app.talker = null;
       if (env['N8_DEMO_BTPTT'] == '1') app.demoBlePtt = true;
+      final skin = env['N8_SKIN'];
+      if (skin != null && skin.isNotEmpty) {
+        app.settings.radioSkin = skin;
+        radioSkin = RadioSkin.byId(skin);
+      }
     }
     // Prüfung des Selbst-Updates (Entwicklung/CI): N8_UPDATE_TEST=<URL eines Pakets>
     final ut = env['N8_UPDATE_TEST'];

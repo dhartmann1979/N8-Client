@@ -46,7 +46,7 @@ Carsten Bormann
 
 ## Schriften – `assets/fonts/`
 
-IBM Plex Sans, Inter, Barlow, Exo 2, Rajdhani und JetBrains Mono, jeweils unter der **SIL Open Font License 1.1**
+IBM Plex Sans, Inter, Barlow, Exo 2, Rajdhani, JetBrains Mono und DSEG7 (7-Segment-Schrift von keshikan, https://github.com/keshikan/DSEG), jeweils unter der **SIL Open Font License 1.1**
 (Lizenztexte daneben als `*-LICENSE.txt`). Aus den Fontsource-Paketen der N8-Portale (Latin + Latin-Extended) zu TTF zusammengeführt.
 
 ## Flutter-Pakete

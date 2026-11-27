@@ -106,6 +106,7 @@ class AppSettings {
   String blePressedHex = '';
   String bleReleasedHex = '';
   PttMode blePttMode = PttMode.hold;
+  String radioSkin = 'n8'; // Design des Funkgeräts (lib/theme/radio_skins.dart)
   bool hidePttWithBle = true; // Handy/Tablet: PTT-Taste ausblenden, solange die Bluetooth-Taste verbunden ist
 
   // Darstellung
@@ -221,6 +222,7 @@ class AppSettings {
         'bleReleasedHex': bleReleasedHex,
         'blePttMode': blePttMode.name,
         'hidePttWithBle': hidePttWithBle,
+        'radioSkin': radioSkin,
         'preset': preset,
         'font': font,
         'uiScale': uiScale,
@@ -289,6 +291,7 @@ class AppSettings {
     bleReleasedHex = v('bleReleasedHex', '');
     blePttMode = j['blePttMode'] == 'toggle' ? PttMode.toggle : PttMode.hold;
     hidePttWithBle = v('hidePttWithBle', true);
+    radioSkin = v('radioSkin', 'n8');
     preset = v('preset', 'n8');
     font = v('font', 'plex');
     uiScale = (j['uiScale'] ?? 1.0).toDouble();

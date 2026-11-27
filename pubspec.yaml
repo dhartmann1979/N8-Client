@@ -2,7 +2,7 @@ name: n8_client
 description: "N8 Client – FRN-Client (FreeRadioNetwork) im Die-N8schicht-Design für Windows, macOS, Linux, Android und iOS"
 publish_to: 'none'
 
-version: 1.8.0+10
+version: 1.9.0+11
 
 environment:
   sdk: ^3.14.0
@@ -39,6 +39,7 @@ flutter:
   assets:
     - assets/brand/
     - assets/fonts/
+    - assets/skins/
   fonts:
     - family: IBMPlexSans
       fonts:
@@ -82,3 +83,7 @@ flutter:
           weight: 600
         - asset: assets/fonts/JetBrainsMono-700.ttf
           weight: 700
+    # 7-Segment-Schrift für die LCD-Anzeigen der Funkgerät-Designs (DSEG, SIL OFL 1.1)
+    - family: DSEG7
+      fonts:
+        - asset: assets/fonts/DSEG7Classic-Bold.ttf

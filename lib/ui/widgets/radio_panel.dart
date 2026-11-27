@@ -12,6 +12,7 @@ import '../../core/app_controller.dart';
 import '../../core/stats.dart';
 import '../../frn/frn_client.dart';
 import '../../theme/n8_theme.dart';
+import '../../theme/radio_skins.dart';
 import '../pages/live_panels.dart' show showRoomMenu;
 import 'n8_widgets.dart';
 
@@ -19,9 +20,20 @@ import 'n8_widgets.dart';
 /// mini: PoC-Geräte und sehr kleine Displays.
 enum RadioSize { full, medium, landscape, mini }
 
-const _lcdText = Color(0xFFCFEFFF);
-const _lcdBright = Color(0xFFF4FBFF);
-const _lcdAccent = Color(0xFF8FDCFF);
+// Farben des Displays kommen aus dem gewählten Funkgerät-Design (lib/theme/radio_skins.dart)
+Color get _lcdText => radioSkin.text;
+Color get _lcdBright => radioSkin.bright;
+Color get _lcdAccent => radioSkin.accent;
+Color get _lcdTint => radioSkin.id == 'n8' ? const Color(0xFF5AC8FA) : radioSkin.accent;
+bool get _lightLcd => radioSkin.lightLcd;
+// Schrift auf dem Gehäuse (LED-Beschriftung, Statistik-Zeile): auf hellem Gehäuse dunkel
+Color get _bodyStrong => radioSkin.lightBody ? const Color(0xFF17202B) : Colors.white;
+// RX/TX- und Status-Schrift im Display: auf hellen Displays dunkler, damit sie lesbar bleibt
+Color get _rxText => _lightLcd ? const Color(0xFF0B4F9E) : const Color(0xFF8CC4FF);
+Color get _txText => _lightLcd ? const Color(0xFF8E0D72) : const Color(0xFFFF7AE4);
+Color get _okText => _lightLcd ? const Color(0xFF0F6B2E) : const Color(0xFF6FF0A0);
+Color get _warnText => _lightLcd ? const Color(0xFF7A5200) : const Color(0xFFFFE066);
+Color get _badText => _lightLcd ? const Color(0xFF9E1B12) : const Color(0xFFFF8A80);
 
 /// Farben im Funkdisplay: Empfang blau, Senden magenta; Grün/Rot/Gelb nur für Status und Betriebsart.
 const rxColor = Color(0xFF3D9BFF);
@@ -30,6 +42,49 @@ const _rxCol = rxColor;
 const _txCol = txColor;
 const _okCol = N8Colors.green;
 const _badCol = N8Colors.red;
+
+/// Zahl bzw. Rufzeichen im Display: bei den Geräte-Designs in 7- bzw. 14-Segment-Schrift (DSEG), mit den
+/// unbeleuchteten Segmenten schwach dahinter wie bei einem echten LCD; sonst in der Monospace-Schrift.
+Widget _lcdText2(String text, {required double size, Color? color, bool alpha = false, FontWeight weight = FontWeight.w800, bool right = false, double spacing = 0, List<Shadow>? shadows}) {
+  final c = color ?? _lcdBright;
+  if (radioSkin.segment && alpha) {
+    // Rufzeichen: schmale Display-Schrift in Großbuchstaben (14-Segment wäre bei X/Y/Z schwer lesbar)
+    return Text(text.toUpperCase(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+            fontFamily: 'Rajdhani',
+            fontSize: size * 1.12,
+            height: 1.05,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.6,
+            color: c,
+            shadows: radioSkin.lightLcd ? null : [Shadow(color: c.withValues(alpha: .45), blurRadius: 8)]));
+  }
+  final ok = RegExp(r'^[0-9 :.-]+$').hasMatch(text);
+  if (!radioSkin.segment || !ok) {
+    return Text(text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: right ? TextAlign.right : TextAlign.left,
+        style: _mono.copyWith(fontSize: size, fontWeight: weight, color: c, letterSpacing: spacing, shadows: shadows));
+  }
+  final t = text.replaceAll(' ', '!');
+  final ghost = t.replaceAll(RegExp(r'[0-9!-]'), '8');
+  final st = TextStyle(
+    fontFamily: 'DSEG7',
+    fontSize: size * .78,
+    height: 1.15,
+    letterSpacing: 1,
+    color: c,
+    // leuchtende Displays: Ziffern glühen leicht
+    shadows: radioSkin.lightLcd ? null : [Shadow(color: c.withValues(alpha: .45), blurRadius: 8)],
+  );
+  return Stack(alignment: right ? Alignment.centerRight : Alignment.centerLeft, children: [
+    Text(ghost, maxLines: 1, overflow: TextOverflow.clip, style: st.copyWith(color: c.withValues(alpha: radioSkin.lightLcd ? .10 : .07), shadows: const [])),
+    Text(t, maxLines: 1, overflow: TextOverflow.clip, style: st),
+  ]);
+}
 
 String _clock(Duration d) {
   final m = d.inMinutes, s = d.inSeconds % 60;
@@ -55,25 +110,12 @@ class RadioPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l = N8Scope.of(context);
     final mini = size == RadioSize.mini;
     if (mini) return MiniRadio(app);
     if (size == RadioSize.landscape) {
       // Handy quer: Gehäuse über die volle Höhe – LED-Leiste, Display, darunter die Wellenform als „Rest“
-      return Container(
+      return _Body(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: l.light
-                ? [const Color(0xFF2E3548), const Color(0xFF1A1F2E)]
-                : [const Color(0xFF2A3042).withValues(alpha: .92), const Color(0xFF141824).withValues(alpha: .96)],
-          ),
-          border: Border.all(color: Colors.white.withValues(alpha: .10)),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .40), blurRadius: 30, offset: const Offset(0, 10))],
-        ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _RadioBar(app, compact: true),
           const SizedBox(height: 6),
@@ -84,20 +126,8 @@ class RadioPanel extends StatelessWidget {
         ]),
       );
     }
-    return Container(
+    return _Body(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: l.light
-              ? [const Color(0xFF2E3548), const Color(0xFF1A1F2E)]
-              : [const Color(0xFF2A3042).withValues(alpha: .92), const Color(0xFF141824).withValues(alpha: .96)],
-        ),
-        border: Border.all(color: Colors.white.withValues(alpha: .10)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .40), blurRadius: 36, offset: const Offset(0, 12))],
-      ),
       child: LayoutBuilder(
         builder: (context, c) {
           final w = c.maxWidth;
@@ -131,6 +161,98 @@ class RadioPanel extends StatelessWidget {
   }
 }
 
+/// Gehäuse im gewählten Design: Verlauf, Rand, Struktur (Metall, Gummi, Holz) und Schrauben in den Ecken.
+class _Body extends StatelessWidget {
+  final EdgeInsets padding;
+  final Widget child;
+  const _Body({required this.padding, required this.child});
+  @override
+  Widget build(BuildContext context) {
+    final k = radioSkin;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(k.radius),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: k.body),
+        border: Border.all(color: k.bodyBorder, width: k.id == 'n8' ? 1 : 1.5),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: .40), blurRadius: 30, offset: const Offset(0, 10)),
+          // Kante oben hell, unten dunkel – wirkt wie ein gegossenes Gehäuse
+          if (k.id != 'n8') BoxShadow(color: Colors.white.withValues(alpha: .06), blurRadius: 0, offset: const Offset(0, -1)),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(k.radius),
+        child: Stack(children: [
+          Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _BodyPainter(k)))),
+          Padding(padding: padding, child: child),
+        ]),
+      ),
+    );
+  }
+}
+
+class _BodyPainter extends CustomPainter {
+  final RadioSkin k;
+  _BodyPainter(this.k);
+  @override
+  void paint(Canvas c, Size s) {
+    switch (k.texture) {
+      case BodyTexture.brushed:
+        // gebürstetes Metall: feine waagerechte Linien
+        final p = Paint()..strokeWidth = 1;
+        for (var y = 0.0; y < s.height; y += 2) {
+          p.color = (y ~/ 2).isEven ? Colors.white.withValues(alpha: .025) : Colors.black.withValues(alpha: .03);
+          c.drawLine(Offset(0, y), Offset(s.width, y), p);
+        }
+      case BodyTexture.rubber:
+        // gummierte Oberfläche: feines Noppenraster
+        final p = Paint()..color = Colors.white.withValues(alpha: .035);
+        for (var y = 3.0; y < s.height; y += 6) {
+          for (var x = ((y ~/ 6).isEven ? 3.0 : 6.0); x < s.width; x += 6) {
+            c.drawCircle(Offset(x, y), .9, p);
+          }
+        }
+      case BodyTexture.wood:
+        // Holzmaserung: leicht gewellte Linien in zwei Tönen
+        for (var i = 0; i < 26; i++) {
+          final y0 = s.height * i / 26;
+          final path = Path()..moveTo(0, y0);
+          for (var x = 0.0; x <= s.width; x += 24) {
+            path.lineTo(x, y0 + math.sin((x + i * 37) / 70) * 4 + math.sin((x + i * 11) / 23) * 1.2);
+          }
+          c.drawPath(
+              path,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = i.isEven ? 1.4 : .8
+                ..color = (i % 3 == 0 ? Colors.black : const Color(0xFFFFE0B8)).withValues(alpha: i % 3 == 0 ? .10 : .05));
+        }
+      case BodyTexture.none:
+        break;
+    }
+    if (k.id == 'n8') return;
+    // Schrauben in den Ecken (Kreuzschlitz)
+    const inset = 8.0, r = 3.6;
+    for (final o in [Offset(inset, inset), Offset(s.width - inset, inset), Offset(inset, s.height - inset), Offset(s.width - inset, s.height - inset)]) {
+      c.drawCircle(o + const Offset(0, .8), r, Paint()..color = Colors.black.withValues(alpha: .45));
+      c.drawCircle(
+          o,
+          r,
+          Paint()
+            ..shader = RadialGradient(colors: [Color.lerp(k.screw, Colors.white, .45)!, k.screw, Color.lerp(k.screw, Colors.black, .45)!], stops: const [0, .55, 1])
+                .createShader(Rect.fromCircle(center: o - const Offset(1, 1), radius: r * 1.4)));
+      final sl = Paint()
+        ..color = Colors.black.withValues(alpha: .55)
+        ..strokeWidth = .9;
+      c.drawLine(o - const Offset(2, 0), o + const Offset(2, 0), sl);
+      c.drawLine(o - const Offset(0, 2), o + const Offset(0, 2), sl);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BodyPainter o) => o.k.id != k.id;
+}
+
 /// Wird von der Oberfläche gesetzt: Klick auf die Statistik-Zeile öffnet den Reiter „Statistik“.
 VoidCallback? onOpenStats;
 
@@ -152,11 +274,11 @@ class _StatsToggle extends StatelessWidget {
           children: [
             TextSpan(
               text: '$k ',
-              style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: .45), fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 11, color: _bodyStrong.withValues(alpha: .55), fontWeight: FontWeight.w600),
             ),
             TextSpan(
               text: v,
-              style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: c ?? Colors.white),
+              style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: c ?? _bodyStrong),
             ),
           ],
         ),
@@ -180,11 +302,11 @@ class _StatsToggle extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         child: Row(
           children: [
-            Icon(onOpenStats != null ? Icons.insights : Icons.chevron_right, size: 15, color: Colors.white.withValues(alpha: .6)),
+            Icon(onOpenStats != null ? Icons.insights : Icons.chevron_right, size: 15, color: _bodyStrong.withValues(alpha: .65)),
             const SizedBox(width: 4),
             Text(
               'STATISTIK',
-              style: TextStyle(fontSize: 10.5, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: .6)),
+              style: TextStyle(fontSize: 10.5, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: _bodyStrong.withValues(alpha: .65)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -350,18 +472,22 @@ class _RadioBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(7),
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [l.accent, const Color(0xFF2A8BD8)]),
-                  boxShadow: [BoxShadow(color: l.accent.withValues(alpha: .35), blurRadius: 14)],
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: radioSkin.id == 'n8' ? [l.accent, const Color(0xFF2A8BD8)] : radioSkin.badge,
+                  ),
+                  boxShadow: [BoxShadow(color: (radioSkin.id == 'n8' ? l.accent : radioSkin.badge.first).withValues(alpha: .35), blurRadius: 14)],
                 ),
-                child: const Text(
+                child: Text(
                   'N8',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, letterSpacing: 1, color: Color(0xFF0B1224)),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, letterSpacing: 1, color: radioSkin.badgeText),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 'CLIENT · FRN',
-                style: TextStyle(fontSize: 11.5, letterSpacing: 1.6, color: Colors.white.withValues(alpha: .62), fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 11.5, letterSpacing: 1.6, color: radioSkin.label, fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -449,7 +575,7 @@ class _LedState extends State<Led> with SingleTickerProviderStateMixin {
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.3,
-                color: on ? const Color(0xFFF5F7FB) : const Color(0x61EBF0FA),
+                color: on ? (radioSkin.lightBody ? const Color(0xFF17202B) : const Color(0xFFF5F7FB)) : (radioSkin.lightBody ? const Color(0x5917202B) : const Color(0x61EBF0FA)),
               ),
             ),
           ],
@@ -462,53 +588,114 @@ class _LedState extends State<Led> with SingleTickerProviderStateMixin {
 
 // ------------------------------------------------------------------ LCD
 BoxDecoration _lcdBox() => BoxDecoration(
-  borderRadius: BorderRadius.circular(16),
-  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0A1A24), Color(0xFF07121B)]),
-  border: Border.all(color: const Color(0xFF5AC8FA).withValues(alpha: .25)),
-  boxShadow: [BoxShadow(color: const Color(0xFF5AC8FA).withValues(alpha: .08), blurRadius: 30)],
+  borderRadius: BorderRadius.circular(radioSkin.id == 'n8' ? 16 : 10),
+  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: radioSkin.lcd),
+  border: Border.all(color: radioSkin.id == 'n8' ? _lcdTint.withValues(alpha: .25) : radioSkin.lcdBorder, width: radioSkin.id == 'n8' ? 1 : 2),
+  boxShadow: [
+    if (radioSkin.id == 'n8') BoxShadow(color: _lcdTint.withValues(alpha: .08), blurRadius: 30),
+    // leuchtende Displays strahlen etwas ins Gehäuse
+    if (radioSkin.id != 'n8' && radioSkin.glow.a > 0) BoxShadow(color: radioSkin.glow.withValues(alpha: radioSkin.glow.a * .6), blurRadius: 18),
+  ],
 );
 
+/// Display im gewählten Design: Hintergrund, Lichthof, Rasterzeilen, Glasreflexion und – bei den Geräte-Designs –
+/// ein dunkler Einfassungsrahmen mit Innenschatten wie bei einem echten LCD hinter Kunststoffscheibe.
 class LcdFrame extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
   const LcdFrame({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(14, 10, 14, 9)});
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: _lcdBox(),
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(-.4, -1.2),
-                  radius: 1.3,
-                  colors: [const Color(0xFF5AC8FA).withValues(alpha: .16), Colors.transparent],
+  Widget build(BuildContext context) {
+    final k = radioSkin;
+    final n8 = k.id == 'n8';
+    final r = n8 ? 16.0 : 10.0;
+    final lcd = Container(
+      decoration: _lcdBox(),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(r - 1),
+        child: Stack(
+          children: [
+            if (k.glow.a > 0)
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(-.4, -1.2),
+                      radius: 1.3,
+                      colors: [n8 ? _lcdTint.withValues(alpha: .16) : k.glow, k.glow.withValues(alpha: 0)],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          Positioned.fill(child: CustomPaint(painter: _ScanLines())),
-          Padding(padding: padding, child: child),
-        ],
+            if (k.scan > 0) Positioned.fill(child: CustomPaint(painter: _ScanLines(k.scan, k.lightLcd))),
+            if (!n8) ...[
+              // Innenschatten oben: das Display liegt etwas tiefer als die Scheibe
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: 10,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.black.withValues(alpha: k.lightLcd ? .22 : .5), Colors.transparent],
+                    ),
+                  ),
+                ),
+              ),
+              // Glasreflexion schräg über die linke Hälfte
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: const Alignment(.2, .4),
+                      colors: [Colors.white.withValues(alpha: k.lightLcd ? .22 : .07), Colors.white.withValues(alpha: 0)],
+                      stops: const [0, .7],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            Padding(padding: padding, child: child),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+    if (n8) return lcd;
+    // Einfassung (Bezel) um das Display
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(r + 3),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.black.withValues(alpha: .55), Colors.black.withValues(alpha: .25)],
+        ),
+        border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: .10))),
+      ),
+      child: lcd,
+    );
+  }
 }
 
 class _ScanLines extends CustomPainter {
+  final double alpha;
+  final bool dark;
+  _ScanLines([this.alpha = .025, this.dark = false]);
   @override
   void paint(Canvas c, Size s) {
-    final p = Paint()..color = Colors.white.withValues(alpha: .025);
+    final p = Paint()..color = (dark ? Colors.black : Colors.white).withValues(alpha: alpha);
     for (var y = 0.0; y < s.height; y += 3) {
       c.drawRect(Rect.fromLTWH(0, y, s.width, 1), p);
     }
   }
 
   @override
-  bool shouldRepaint(_ScanLines o) => false;
+  bool shouldRepaint(_ScanLines o) => o.alpha != alpha || o.dark != dark;
 }
 
 const _mono = TextStyle(fontFamily: n8Mono, fontFeatures: [FontFeature.tabularFigures()]);
@@ -544,10 +731,10 @@ class _LcdState extends State<_Lcd> {
     final now = DateTime.now();
     final clock = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
     final (stTxt, stCol) = online
-        ? ('verbunden', const Color(0xFF6FF0A0))
+        ? ('verbunden', _okText)
         : (f.state == FrnState.connecting || f.state == FrnState.loggingIn
-              ? ('verbinde', const Color(0xFFFFE066))
-              : (f.state == FrnState.error ? ('abgelehnt', const Color(0xFFFF8A80)) : ('getrennt', const Color(0xFFFF8A80))));
+              ? ('verbinde', _warnText)
+              : (f.state == FrnState.error ? ('abgelehnt', _badText) : ('getrennt', _badText)));
     final room = app.currentRoom.isEmpty ? '–' : app.currentRoom;
     final top = DefaultTextStyle(
       style: _mono.copyWith(fontSize: 12, color: _lcdText.withValues(alpha: .78)),
@@ -559,7 +746,7 @@ class _LcdState extends State<_Lcd> {
                 '${f.access.isNotEmpty ? ' · Zugang ${f.access}' : ''}${f.serverVersion.isNotEmpty ? ' · Server ${f.serverVersion}' : ''}',
             child: Text(
               app.settings.account.callsign.isEmpty ? 'NOCALL' : app.settings.account.callsign,
-              style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFEAF8FF), letterSpacing: 1),
+              style: TextStyle(fontWeight: FontWeight.w800, color: _lcdBright, letterSpacing: 1),
             ),
           ),
           const SizedBox(width: 12),
@@ -601,10 +788,7 @@ class _LcdState extends State<_Lcd> {
             child: Text(stTxt, style: TextStyle(fontSize: 10, color: stCol)),
           ),
           const Spacer(),
-          Text(
-            clock,
-            style: const TextStyle(color: Color(0xFFEAF8FF), fontWeight: FontWeight.w700),
-          ),
+          _lcdText2(clock, size: 13, weight: FontWeight.w700, right: true),
         ],
       ),
     );
@@ -671,7 +855,7 @@ class _Slot extends StatelessWidget {
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.2,
-              color: tx ? const Color(0xFFFF7AE4) : const Color(0xFF8CC4FF),
+              color: tx ? _txText : _rxText,
             ),
           ),
       ],
@@ -682,8 +866,8 @@ class _Slot extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          color: const Color(0xFF5AC8FA).withValues(alpha: .04),
-          border: Border.all(color: const Color(0xFF5AC8FA).withValues(alpha: .10)),
+          color: _lcdTint.withValues(alpha: .04),
+          border: Border.all(color: _lcdTint.withValues(alpha: .10)),
         ),
         child: Row(
           children: [
@@ -735,16 +919,12 @@ class _Slot extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              _lcdText2(
                 callsign,
-                overflow: TextOverflow.ellipsis,
-                style: _mono.copyWith(
-                  fontSize: compact ? 18 : 20,
-                  fontWeight: FontWeight.w800,
-                  color: _lcdBright,
-                  letterSpacing: .8,
-                  shadows: [Shadow(color: _lcdAccent.withValues(alpha: .35), blurRadius: 12)],
-                ),
+                size: compact ? 18 : 20,
+                alpha: true,
+                spacing: .8,
+                shadows: [Shadow(color: _lcdAccent.withValues(alpha: .35), blurRadius: 12)],
               ),
               if (sub.isNotEmpty)
                 Text(
@@ -769,11 +949,7 @@ class _Slot extends StatelessWidget {
         _LossMeter(template ? null : call, tx: tx),
       ],
     );
-    final timer = Text(
-      _clock(dur),
-      textAlign: TextAlign.right,
-      style: _mono.copyWith(fontSize: compact ? 17 : 20, fontWeight: FontWeight.w800, color: _lcdBright),
-    );
+    final timer = _lcdText2(_clock(dur), size: compact ? 18 : 21, right: true);
     return CustomPaint(
       painter: _GlowPainter(col, 12),
       child: Container(
@@ -825,7 +1001,7 @@ class _Slot extends StatelessWidget {
                       Text(
                         band.isEmpty ? '–' : band,
                         overflow: TextOverflow.ellipsis,
-                        style: _mono.copyWith(fontSize: 14, color: const Color(0xFFEAF8FF)),
+                        style: _mono.copyWith(fontSize: 14, color: _lcdBright),
                       ),
                       Text(
                         type,
@@ -866,7 +1042,7 @@ class _GlowPainter extends CustomPainter {
     for (var i = 0; i < n; i++) {
       final t = (i + .5) / n;
       // sanft auslaufende Kurve: kräftig links, weich nach rechts
-      final a = .03 + .14 * math.pow(1 - t, 1.8);
+      final a = (.03 + .14 * math.pow(1 - t, 1.8)) * (radioSkin.lightLcd ? .55 : 1);
       p.color = Color.alphaBlend(col.withValues(alpha: a.toDouble()), _lcdBase);
       c.drawRect(Rect.fromLTWH(i * w, 0, w + .6, s.height), p);
     }
@@ -892,7 +1068,7 @@ class _GlowPainter extends CustomPainter {
   bool shouldRepaint(_GlowPainter o) => o.col != col;
 }
 
-const _lcdBase = Color(0xFF09171F);
+Color get _lcdBase => radioSkin.lcdBase;
 
 String _ago(DateTime t) {
   final d = DateTime.now().difference(t);
@@ -937,7 +1113,7 @@ class _LossMeter extends StatelessWidget {
             style: _mono.copyWith(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: q == Quality.good || q == Quality.none ? const Color(0xFFEAF8FF) : col,
+              color: q == Quality.good || q == Quality.none ? _lcdBright : col,
             ),
           ),
         ),
@@ -981,7 +1157,7 @@ class _LevelLcd extends StatelessWidget {
             children: [
               Text(
                 'PEGEL LIVE',
-                style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w800, color: const Color(0xFFEAF8FF), letterSpacing: 1),
+                style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w800, color: _lcdBright, letterSpacing: 1),
               ),
               const SizedBox(width: 10),
               if (!slim) ...[legend(rxColor, 'RX'), const SizedBox(width: 8), legend(txColor, 'TX')],
@@ -1065,7 +1241,7 @@ class _WavePainter extends CustomPainter {
         c.drawLine(Offset(x, mid + dy), Offset(x + 3, mid + dy), guide);
       }
     }
-    c.drawLine(Offset(0, mid), Offset(s.width, mid), Paint()..color = const Color(0xFF5AC8FA).withValues(alpha: .25));
+    c.drawLine(Offset(0, mid), Offset(s.width, mid), Paint()..color = _lcdTint.withValues(alpha: .25));
     void draw(List<(int, double)> frames, Color col) {
       final p = Paint()
         ..shader = LinearGradient(
@@ -1512,8 +1688,8 @@ class _MiniRadioState extends State<MiniRadio> {
               ? null
               : BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
-                  color: const Color(0xFF5AC8FA).withValues(alpha: .04),
-                  border: Border.all(color: const Color(0xFF5AC8FA).withValues(alpha: .12)),
+                  color: _lcdTint.withValues(alpha: .04),
+                  border: Border.all(color: _lcdTint.withValues(alpha: .12)),
                 ),
           child: active
               ? Column(
@@ -1522,19 +1698,12 @@ class _MiniRadioState extends State<MiniRadio> {
                   children: [
                     Row(
                       children: [
-                        Text(tx ? '▲' : '▼', style: TextStyle(fontSize: 12, color: tx ? const Color(0xFFFF7AE4) : const Color(0xFF8CC4FF))),
+                        Text(tx ? '▲' : '▼', style: TextStyle(fontSize: 12, color: tx ? _txText : _rxText)),
                         const SizedBox(width: 6),
                         Expanded(
-                          child: Text(
-                            callsign,
-                            overflow: TextOverflow.ellipsis,
-                            style: _mono.copyWith(fontSize: 19, fontWeight: FontWeight.w800, color: _lcdBright, letterSpacing: .6),
-                          ),
+                          child: _lcdText2(callsign, size: 19, alpha: true, spacing: .6),
                         ),
-                        Text(
-                          _clock(dur),
-                          style: _mono.copyWith(fontSize: 16, fontWeight: FontWeight.w800, color: _lcdBright),
-                        ),
+                        _lcdText2(_clock(dur), size: 17, right: true),
                       ],
                     ),
                     if (sub.isNotEmpty)
@@ -1568,10 +1737,7 @@ class _MiniRadioState extends State<MiniRadio> {
           Row(
             children: [
               Expanded(child: leds),
-              Text(
-                clock,
-                style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: _lcdBright),
-              ),
+              _lcdText2(clock, size: 13, weight: FontWeight.w700, right: true),
             ],
           ),
           const SizedBox(height: 4),
@@ -1711,7 +1877,7 @@ class _BtLine extends StatelessWidget {
         }
       }
     }
-    final dash = BorderSide(color: const Color(0xFF5AC8FA).withValues(alpha: .18));
+    final dash = BorderSide(color: _lcdTint.withValues(alpha: .18));
     return Container(
       padding: const EdgeInsets.only(top: 5),
       decoration: BoxDecoration(border: Border(top: dash)),
@@ -1719,7 +1885,7 @@ class _BtLine extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            Icon(Icons.bluetooth, size: 12, color: const Color(0xFF8FDCFF).withValues(alpha: .8)),
+            Icon(Icons.bluetooth, size: 12, color: _lcdAccent.withValues(alpha: .8)),
             const SizedBox(width: 6),
             if (parts.isEmpty)
               Text('keine Bluetooth-Taste oder -Headset', style: _mono.copyWith(fontSize: 10.5, color: _lcdText.withValues(alpha: .4))),
@@ -1739,7 +1905,7 @@ class _LastLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = app.heard.where((h) => h.duration > Duration.zero).take(6).toList();
     String hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-    final dash = BorderSide(color: const Color(0xFF5AC8FA).withValues(alpha: .18));
+    final dash = BorderSide(color: _lcdTint.withValues(alpha: .18));
     return Container(
       padding: const EdgeInsets.only(top: 5),
       decoration: BoxDecoration(border: Border(top: dash)),
@@ -1753,7 +1919,7 @@ class _LastLine extends StatelessWidget {
                 fontSize: 10,
                 letterSpacing: 1.2,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFF8FDCFF).withValues(alpha: .8),
+                color: _lcdAccent.withValues(alpha: .8),
               ),
             ),
             const SizedBox(width: 8),
@@ -1770,11 +1936,11 @@ class _LastLine extends StatelessWidget {
                       ),
                       TextSpan(
                         text: h.callsign,
-                        style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: const Color(0xFFEAF8FF)),
+                        style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: _lcdBright),
                       ),
                       TextSpan(
                         text: ' ${_clock(h.duration)}',
-                        style: _mono.copyWith(fontSize: 10.5, color: const Color(0xFF8CC4FF)),
+                        style: _mono.copyWith(fontSize: 10.5, color: _rxText),
                       ),
                     ],
                   ),

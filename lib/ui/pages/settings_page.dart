@@ -17,6 +17,8 @@ import '../../core/self_update.dart';
 import '../../core/updater.dart';
 import '../../ptt/ble_ptt.dart';
 import '../../theme/n8_theme.dart';
+import '../../theme/radio_skins.dart';
+import '../widgets/radio_panel.dart';
 import '../widgets/n8_widgets.dart';
 import 'live_panels.dart';
 import '../../audio/bt_audio.dart';
@@ -41,6 +43,7 @@ const List<TreeGroup> settingsTree = [
     TreeLeaf('ble', 'Bluetooth-Taste', Icons.bluetooth),
   ]),
   TreeGroup('look', 'Darstellung', Icons.palette_outlined, [
+    TreeLeaf('radio', 'Funkgerät-Design', Icons.radio_outlined),
     TreeLeaf('theme', 'Farbprofil & Schrift', Icons.color_lens_outlined),
     TreeLeaf('display', 'Anzeige', Icons.tune),
   ]),
@@ -299,6 +302,8 @@ class _SettingsPageState extends State<SettingsPage> {
         ]);
       case 'ble':
         return _BleSettings(app);
+      case 'radio':
+        return _RadioSkinSettings(app);
       case 'theme':
         return _ThemeSettings(app);
       case 'display':
@@ -809,6 +814,82 @@ class _BleSettingsState extends State<_BleSettings> {
 }
 
 // ------------------------------------------------------------------ Darstellung
+/// Auswahl des Funkgerät-Designs: oben die Live-Vorschau mit dem gewählten Design, darunter alle Designs als
+/// Vorschaubilder (Screenshots aus assets/skins, erzeugt mit tool/skin-thumbs.sh).
+class _RadioSkinSettings extends StatelessWidget {
+  final AppController app;
+  const _RadioSkinSettings(this.app);
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final cur = app.settings.radioSkin;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('VORSCHAU', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim)),
+      const SizedBox(height: 8),
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: IgnorePointer(child: RadioPanel(app, statsInline: false)),
+        ),
+      ),
+      const SizedBox(height: 20),
+      Text('DESIGN WÄHLEN', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim)),
+      const SizedBox(height: 4),
+      Text('Gehäuse, Display und Schrift des Funkgeräts – die Signalfarben bleiben: Empfang blau, Senden magenta.',
+          style: TextStyle(fontSize: 12.5, color: l.textDim)),
+      const SizedBox(height: 10),
+      LayoutBuilder(builder: (_, c) {
+        final cols = c.maxWidth >= 900 ? 3 : (c.maxWidth >= 560 ? 2 : 1);
+        final w = (c.maxWidth - (cols - 1) * 12) / cols;
+        return Wrap(spacing: 12, runSpacing: 12, children: [
+          for (final k in radioSkins)
+            SizedBox(
+              width: w,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => unawaited(app.setRadioSkin(k.id)),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      color: cur == k.id ? l.accentSoft : (l.light ? Colors.black.withValues(alpha: .03) : Colors.white.withValues(alpha: .04)),
+                      border: Border.all(color: cur == k.id ? l.accent : l.glassBorder, width: cur == k.id ? 2 : 1),
+                      boxShadow: cur == k.id ? [BoxShadow(color: l.accent.withValues(alpha: .30), blurRadius: 18, offset: const Offset(0, 6))] : null,
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: AspectRatio(
+                          aspectRatio: 700 / 290,
+                          child: Image.asset('assets/skins/${k.id}.webp',
+                              fit: BoxFit.cover,
+                              filterQuality: FilterQuality.medium,
+                              errorBuilder: (_, _, _) => DecoratedBox(
+                                    decoration: BoxDecoration(gradient: LinearGradient(colors: [k.body.first, k.lcd.first])),
+                                  )),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(child: Text(k.name, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: l.text))),
+                        if (cur == k.id) Icon(Icons.check_circle, size: 18, color: l.accent),
+                      ]),
+                      const SizedBox(height: 2),
+                      Text(k.note, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: l.textDim, height: 1.35)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+        ]);
+      }),
+    ]);
+  }
+}
+
 class _ThemeSettings extends StatelessWidget {
   final AppController app;
   const _ThemeSettings(this.app);

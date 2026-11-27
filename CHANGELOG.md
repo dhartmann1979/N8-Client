@@ -2,6 +2,43 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.9.0] – 2026-11-27
+
+### 📻 Funkgerät-Designs zur Auswahl – näher an echten Funkgeräten
+
+**Neu: Darstellung → Funkgerät-Design**
+- Sieben Designs für das Funkgerät:
+
+  | Design | Vorbild |
+  |---|---|
+  | **N8 Nacht** (Standard) | Glas-Optik der N8-Portale |
+  | **Bernstein-LCD** | klassisches Funkgerät mit orange beleuchtetem Display |
+  | **Grün-LCD** | Handfunkgerät der 90er mit grün hinterleuchtetem Display |
+  | **OLED Schwarz** | modernes Digitalfunkgerät, tiefschwarzes Display, gebürstetes Gehäuse |
+  | **Feldfunk Oliv** | olivgrünes Gehäuse, Phosphor-Display mit Rasterzeilen |
+  | **Arktis Weiß** | helles Gehäuse, blau-graues Display |
+  | **Röhre & Holz** | Nussbaum-Gehäuse, orange glühende Anzeige |
+
+- Auswahl mit **Vorschaubildern** aller Designs und einer **Live-Vorschau** des gewählten Designs mit den aktuellen Werten. Ein Tipp ändert die Funk-Ansicht sofort; die Wahl wird gespeichert.
+- Das Design gilt überall: Desktop, Tablet, Handy hochkant und quer, Leistungs-Panel und PoC-Anzeige.
+
+**Mehr Funkgerät-Optik**
+- **Gehäuse** mit Struktur je Design (gebürstetes Metall, gummierte Noppen oder Holzmaserung), heller Oberkante und **Kreuzschlitz-Schrauben** in den Ecken.
+- **Display** hinter einer Scheibe: dunkle **Einfassung**, **Innenschatten** oben, schräge **Glasreflexion**, Lichthof und Rasterzeilen je nach Design. Leuchtende Displays strahlen leicht ins Gehäuse.
+- **7-Segment-Ziffern** (Schrift DSEG7, SIL OFL 1.1) für Uhr und Laufzeit, mit schwach sichtbaren unbeleuchteten Segmenten wie bei einem echten LCD. Das Rufzeichen steht in einer schmalen Display-Schrift.
+- Plakette „N8“ und Gehäusebeschriftung in den Farben des Designs.
+- Auf hellen Displays sind RX/TX-, Status- und Qualitätsschrift dunkler, damit sie lesbar bleiben. Auf hellem Gehäuse sind LED-Beschriftung und Statistik-Zeile dunkel. Das RX/TX-Feld ist dort zurückhaltender.
+- Die Signalfarben bleiben in jedem Design: **Empfang blau, Senden magenta**, Grün/Gelb/Rot nur für Zustände.
+
+**Werkzeuge**
+- `tool/skin-thumbs.sh` erzeugt die Vorschaubilder (`assets/skins/*.webp`) und die Übersichtstafel `docs/screenshots/designs.png` aus dem Vorführmodus.
+- Neu im Vorführmodus: `N8_SKIN=<id>` (z. B. `amber`, `field`).
+
+**Doku**
+- Anleitung: neuer Abschnitt 15 „Funkgerät-Design“ mit Tabelle und Übersichtsbild.
+- README: Übersichtstafel aller Designs, Auswahl-Screenshot, Handy-Bilder (Feldfunk Oliv; Röhre & Holz beim Senden). Alle Screenshots neu.
+- THIRD_PARTY_NOTICES: Schrift DSEG7.
+
 ## [1.8.0] – 2026-11-27
 
 ### 📊 Bluetooth-PTT-Taste verbunden: Leistungs-Panel statt Bildschirm-PTT

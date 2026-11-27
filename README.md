@@ -40,6 +40,7 @@ Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und lä
 | 🛡️ **Verwalten** | Für Admins/Owner: Stationen **stumm schalten / aufheben, sperren / entsperren, Admins vergeben / entfernen**, Zugangsliste pflegen |
 | 🔑 **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort (im Schlüsselbund), Ort, Land, Band – und **Passwort anfordern** direkt beim FRN System Manager |
 | 🌐 **Netz, Ports & Domains** | Mehrere Server-Profile, Port, **Backup-Server** mit automatischem Ausweichen, automatischer Neuaufbau der Verbindung |
+| 📻 **Funkgerät-Designs** | 7 Designs nach Vorbild echter Funkgeräte – N8 Nacht, Bernstein-LCD, Grün-LCD, OLED Schwarz, Feldfunk Oliv, Arktis Weiß, Röhre & Holz – mit Gehäusestruktur, Schrauben, Display-Einfassung, Glasreflexion und 7-Segment-Ziffern; Auswahl mit Vorschaubildern und Live-Vorschau |
 | 🎨 **Darstellung** | Die 7 Farbprofile der N8-Portale (N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight), 6 Schriften, Größe der Oberfläche |
 | 🌙 **Hintergrund** | Bleibt verbunden, gibt Durchgänge wieder und reagiert auf die Bluetooth-Taste, auch wenn die App nicht im Vordergrund ist – Android über einen Vordergrunddienst mit Benachrichtigung, iOS über Hintergrund-Audio, am Desktop minimiert |
 | 🔄 **Selbst-Update** | Lädt neue Versionen selbst und installiert sie in einer ruhigen Minute, startet neu und verbindet sich wieder – Windows, macOS, Linux ohne Zutun, Android mit einer Bestätigung. Setzt dabei immer **Rechte und Icons** neu (Linux: Startmenü und Icon-Set für GNOME/KDE, systemweite Installationen per pkexec; Windows: Startmenü-Verknüpfung; macOS: Dock-Icon) |
@@ -51,6 +52,14 @@ umgesetzt und **bit-genau identisch mit libgsm** (Test gegen Referenzdaten), dah
 Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth über universal_ble.
 
 ## Bilder
+
+**Funkgerät-Designs** (Darstellung → Funkgerät-Design):
+
+<p align="center"><img src="docs/screenshots/designs.png" width="900" alt="Alle Funkgerät-Designs"></p>
+
+| Auswahl mit Vorschaubildern | Handy: Feldfunk Oliv | Handy: Röhre & Holz beim Senden |
+|---|---|---|
+| <img src="docs/screenshots/desktop-design.png" width="440" alt="Funkgerät-Design wählen"> | <img src="docs/screenshots/handy-design.png" width="170" alt="Feldfunk Oliv"> | <img src="docs/screenshots/handy-design-tx.png" width="170" alt="Röhre und Holz"> |
 
 | Desktop | |
 |---|---|
