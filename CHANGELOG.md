@@ -2,6 +2,60 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.11.0] – 2026-11-27
+
+### 🌈 Wählbare Anzeige im Funkdisplay, SQLite-Cache mit Purge und Mikrofon-Wächter für Bluetooth
+
+**Anzeige „Pegel live“ wählbar (Darstellung → Funkgerät-Design)**
+- Neuer Abschnitt *Anzeige „Pegel live“* zwischen Vorschau und Design-Galerie, mit Vorschaubild je Anzeige:
+
+  | Anzeige | Darstellung |
+  |---|---|
+  | **Wellenform** (Standard) | Lautstärke als laufende Wellenform, ein Balken je 20 ms – wie bisher |
+  | **Spektrum-Analyzer** | logarithmische Bänder von 80 Hz bis 3,8 kHz (Anzahl passt sich der Breite an) als LED-Säulen, Spitzenwerte mit Haltezeit und langsamem Fall, Marken bei 300 Hz, 1 kHz und 3 kHz |
+  | **Wasserfall** | 96 Frequenzbänder bis 3,9 kHz, laufend von oben nach unten wie am SDR; Farbverlauf für Empfang blau, beim Senden magenta |
+  | **VU-Meter** | analoges Zeigerinstrument mit echter VU-Ballistik (0 VU = −18 dBFS, Anstieg ~300 ms), Skala −20 bis +3, rote Zone und Spitzen-LED |
+  | **Oszilloskop** | Schwingung der Stimme mit Nulldurchgangs-Trigger (stehendes Bild) und Nachleuchten wie am Röhrenschirm |
+
+- Die Anzeige rechnet mit den echten Audio-Samples (FFT mit Hann-Fenster). Sie zeigt genau das, was gerade **hörbar** ist: beim Empfang synchron zur Wiedergabeverzögerung von 250 ms, beim Senden das Mikrofon.
+- Alle Anzeigen übernehmen die Farben des gewählten Funkgerät-Designs (Bernstein, Grün-LCD, OLED, Feldfunk, Arktis, Röhre …) und laufen in allen Ansichten: Desktop, Tablet, Handy hochkant und quer, Live-Vorschau.
+- Die Wahl wird gespeichert; das Display behält seine Größe.
+
+**Daten & Cache: lokale SQLite-Datenbank (System → Daten & Cache)**
+- Der Client speichert jetzt in einer SQLite-Datenbank im Programmdaten-Ordner:
+  - **Stationen** (Rufzeichen, Name, Ort, zuletzt gesehen),
+  - **Durchgänge** mit allen Messwerten – *Durchgänge heute* in der Statistik übersteht damit Neustarts und Updates,
+  - den **Chat-Verlauf** (abschaltbar) – nach dem Start sind die letzten 300 Nachrichten wieder da,
+  - **Avatare** als Bilddaten,
+  - die **Stammdaten von FreeRadioID.net** (DMR-ID, Vorname, Ort, Land).
+- Die Seite zeigt die Anzahl der Einträge je Bereich, die Dateigröße und den Pfad.
+- **Aufbewahrung** für Durchgänge und Chat einstellbar (7–365 Tage, Standard 90); Älteres räumt der Client beim Start selbst auf.
+- **Löschen:** einzeln *Avatare*, *Durchgänge*, *Chat-Verlauf*, *Stationen*, *FreeRadioID-Daten* oder **Alles löschen (Purge)** mit Rückfrage. Danach wird die Datei mit VACUUM verkleinert.
+- *Chat leeren* löscht auch den gespeicherten Verlauf.
+- Die Datenbank läuft im WAL-Modus und blockiert die Oberfläche nicht.
+
+**FreeRadioID.net und Avatare**
+- Einmal am Tag lädt der Client die öffentliche Liste der bei FreeRadioID.net registrierten Rufzeichen (abschaltbar, *Jetzt neu laden* für sofort). Bei bekannten Stationen zeigt das Stations-Fenster den Chip **„FreeRadioID · DMR-ID … · Land“**.
+- **Avatare:** FreeRadioID.net bietet derzeit **keine Profilbilder** über seine Schnittstelle an. Deshalb gibt es das Feld **Avatar-Quelle** mit den Platzhaltern `{call}` und `{id}` – sobald es eine Bild-Adresse gibt (bei FreeRadioID.net oder einem eigenen Server), wird sie dort eingetragen.
+- Gefundene Bilder lädt der Client einmal, speichert sie in der Datenbank (30 Tage, „kein Bild“ wird 7 Tage gemerkt) und zeigt sie rund in der **Stationsliste**, im **Stations-Fenster** (groß) und im **Funkdisplay beim Sprecher**. Ohne Bild bleiben die farbigen Initialen.
+
+**Behoben: Kein Mikrofon-Ton nach Bluetooth-Trennen und -Verbinden**
+- Ursache: Beim Trennen bzw. Wiederverbinden eines Bluetooth-Headsets wechselt das Betriebssystem die Audio-Route. Das bereits geöffnete Aufnahmegerät lieferte danach keine Daten mehr; der Client sendete weiter, aber ohne Modulation.
+- Behebung:
+  - Der Client überwacht die Audio-Route (Bluetooth-Geräte, Eingänge, Sprachverbindung). Ändert sie sich, öffnet er das Mikrofon nach kurzer Entprellung (0,7 s) neu.
+  - **Mikrofon-Wächter** beim Senden: Kommen länger als 0,6 s keine Mikrofondaten, startet er die Aufnahme selbst neu und setzt den laufenden Durchgang fort.
+  - Im Headset-Modus mit „Sprachverbindung nur bei Bedarf“ öffnet er das Mikrofon nach dem Aufbau der Bluetooth-Sprachverbindung gezielt neu, damit wirklich das Headset-Mikrofon aufnimmt.
+  - Das Neuöffnen gibt das alte Aufnahmegerät jetzt immer vollständig frei.
+  - Jeder Neustart steht im *Protokoll* („Mikrofon neu gestartet: …“).
+
+**Weitere Korrekturen**
+- Die Animation der Wellenform startete in manchen Ansichten nicht (Ticker wurde nie angestoßen) – behoben.
+
+**Doku**
+- Anleitung: Abschnitt 15 um die Anzeigen erweitert (Tabelle und Übersichtsbild), neuer Abschnitt 16 *Daten & Cache*, Hinweis zum Mikrofon-Wächter in Abschnitt 12.
+- README mit neuen Funktionen und Bildern (Anzeigen-Übersicht, Daten & Cache, Wasserfall am Handy), alle Screenshots neu.
+- `tool/skin-thumbs.sh` erzeugt jetzt auch die Vorschaubilder der Anzeigen (`assets/viz`).
+
 ## [1.10.0] – 2026-11-27
 
 ### 🎚️ Betriebsart QRV · QRL · QRT an der PTT-Taste, Bluetooth-Mikrofone mit LEDs und Sprachverbindung nur bei Bedarf

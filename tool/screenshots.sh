@@ -55,6 +55,9 @@ shot desktop-design      1440 900 N8_TAB=settings N8_SETTINGS=radio N8_SKIN=ambe
 shot handy-design         412 892 N8_SKIN=field
 shot handy-design-tx      412 892 N8_SKIN=nixie N8_DEMO_TX=1
 shot desktop-system      1440 900 N8_TAB=settings N8_SETTINGS=perm
+shot desktop-cache       1440 900 N8_TAB=settings N8_SETTINGS=cache
+shot desktop-spektrum    1440 900 N8_VIZ=spectrum
+shot handy-wasserfall     412 892 N8_VIZ=waterfall N8_SKIN=oled
 shot desktop-daylight    1440 900 N8_PRESET=daylight
 shot handy-funk           412 892
 shot handy-senden         412 892 N8_DEMO_TX=1

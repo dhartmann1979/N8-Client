@@ -9,7 +9,7 @@ Schritt für Schritt vom Download bis zum ersten Durchgang. Gelbe Rahmen mit Zif
 [9 Verwalten](#9-verwalten-nur-admins) · [10 System & Updates](#10-system-berechtigungen-und-updates) ·
 [11 Funkgerät-Anzeige](#11-die-funkgerät-anzeige-lesen) · [12 Bluetooth-Audio](#12-bluetooth-audio-headsets) ·
 [13 PoC-Funkgeräte](#13-poc-funkgeräte-und-kleine-displays) · [14 Statistik](#14-statistik) ·
-[15 Funkgerät-Design](#15-funkgerät-design) · [Handy & Tablet](#auf-dem-handy) ·
+[15 Funkgerät-Design](#15-funkgerät-design) · [16 Daten & Cache](#16-daten--cache) · [Handy & Tablet](#auf-dem-handy) ·
 [Fehlerbehebung](#fehlerbehebung)
 
 ---
@@ -261,6 +261,11 @@ kommt zurück, stellt der Client den Modus selbst wieder her. Dieselben Modi ste
 („Bluetooth-Headset: … – Mikrofon am Headset“). Am Rechner erscheinen Bluetooth-Headsets als normale Audiogeräte in beiden
 Listen. Auf dem Hauptbildschirm steht nur die kleine Info-Zeile im Funkdisplay.
 
+**Mikrofon nach Bluetooth-Wechsel:** Wird ein Headset getrennt und wieder verbunden, wechselt das System die Audio-Route.
+Der Client erkennt das, öffnet das Mikrofon neu und setzt eine laufende Sendung fort. Zusätzlich wacht er beim Senden über
+den Mikrofon-Datenstrom: Kommen länger als 0,6 s keine Daten, startet er die Aufnahme selbst neu. Jeder Neustart steht im
+*Protokoll* („Mikrofon neu gestartet: …“).
+
 Bei **Bluetooth-PTT-Tasten** (Schritt 8) liest der Client zusätzlich den Gerätenamen, das Modell und den **Akkustand**
 (Battery Service), misst alle 15 s die Signalstärke und zählt die Tastendrücke. Schon gekoppelte Tasten stehen beim Suchen oben
 mit „gekoppelt“ – auch wenn sie nicht mehr werben.
@@ -308,8 +313,25 @@ Der Reiter **Statistik** (Kopfzeile bzw. Symbol mit Kurve) sammelt alles, was fr
 ![Funkgerät-Design wählen](bilder/15-design.webp)
 
 Unter **Darstellung → Funkgerät-Design ①** lässt sich das Funkgerät gestalten, wie man mag. Oben zeigt die **Vorschau ②**
-das gewählte Design live mit den aktuellen Werten, darunter stehen alle Designs als **Vorschaubild ③** – antippen genügt,
-die Funk-Ansicht ändert sich sofort.
+das gewählte Design live mit den aktuellen Werten. Darunter wählt man die **Anzeige ③** für das rechte Display und die
+**Designs ④** – jeweils mit Vorschaubild, antippen genügt, die Funk-Ansicht ändert sich sofort.
+
+**Anzeige „Pegel live“ ③** – wie der Ton im rechten Display des Funkgeräts erscheint:
+
+| Anzeige | Was man sieht |
+|---|---|
+| **Wellenform** (Standard) | Lautstärke als laufende Wellenform, ein Balken je 20 ms |
+| **Spektrum-Analyzer** | Frequenzbänder 80 Hz – 3,8 kHz als LED-Säulen mit fallenden Spitzenwerten, Marken bei 300 Hz, 1 kHz, 3 kHz |
+| **Wasserfall** | Frequenzverlauf von oben nach unten wie am SDR – Empfang blau, Senden magenta |
+| **VU-Meter** | analoges Zeigerinstrument mit VU-Ballistik (0 VU = −18 dBFS), roter Zone und Spitzen-LED |
+| **Oszilloskop** | die Schwingung der Stimme, getriggert, mit Nachleuchten |
+
+Alle Anzeigen zeigen genau das, was gerade **hörbar** ist (beim Empfang mit der Wiedergabeverzögerung synchron, beim Senden
+das Mikrofon) und übernehmen die Farben des gewählten Designs.
+
+![Die fünf Anzeigen](bilder/15-anzeigen.png)
+
+**Designs ④:**
 
 | Design | Vorbild |
 |---|---|
@@ -328,6 +350,29 @@ Display-Schrift. Die Signalfarben bleiben in jedem Design gleich: **Empfang blau
 Zustände. Das Design gilt überall – Desktop, Tablet, Handy hochkant und quer sowie PoC-Geräte.
 
 ![Alle Designs](bilder/15-designs.png)
+
+## 16. Daten & Cache
+
+![Daten und Cache](bilder/16-cache.webp)
+
+Unter **System → Daten & Cache ①** verwaltet man die lokale **SQLite-Datenbank** des Clients. Sie liegt im
+Programmdaten-Ordner des Benutzers (Pfad steht unter den Zahlen) – nichts davon verlässt das Gerät.
+
+- **② Inhalt:** Anzahl gespeicherter Stationen, Durchgänge, Chat-Nachrichten, Avatare, FreeRadioID-Einträge und die Größe der Datei.
+- **③ Einstellungen:**
+  - **Durchgänge und Chat aufheben** (7–365 Tage, Standard 90). Ältere Einträge löscht der Client beim Start selbst.
+    Die Statistik *Durchgänge heute* übersteht so Neustarts und Updates.
+  - **Chat-Verlauf speichern** – aus: Nachrichten gibt es nur bis zum Beenden. *Chat leeren* löscht auch den gespeicherten Verlauf.
+  - **Stammdaten von FreeRadioID.net laden** – einmal am Tag die öffentliche Liste der bei FreeRadioID.net registrierten
+    Rufzeichen (DMR-ID, Vorname, Ort, Land). Bei bekannten Stationen steht im Stations-Fenster dann
+    „FreeRadioID · DMR-ID … · Land“. *Jetzt neu laden* holt sie sofort.
+  - **Avatar-Quelle:** Adresse eines Profilbilds mit Platzhaltern `{call}` (Rufzeichen) und `{id}` (DMR-ID), z. B.
+    `https://example.org/bilder/{call}.jpg`. Gefundene Bilder werden einmal geladen, in der Datenbank gespeichert (30 Tage;
+    „kein Bild“ wird 7 Tage gemerkt) und in der Stationsliste, im Stations-Fenster und im Funkdisplay beim Sprecher
+    angezeigt. Leer: farbige Initialen wie bisher. *Hinweis:* FreeRadioID.net bietet derzeit keine Profilbilder an –
+    sobald es dort eine Bild-Adresse gibt, trägt man sie hier ein.
+- **④ Löschen:** einzeln *Avatare*, *Durchgänge*, *Chat-Verlauf*, *Stationen*, *FreeRadioID-Daten* oder mit
+  **Alles löschen (Purge)** die ganze Datenbank (mit Rückfrage). Die Datei wird danach verkleinert.
 
 ## Auf dem Handy
 

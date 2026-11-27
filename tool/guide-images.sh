@@ -24,7 +24,9 @@ ann $S/desktop-system.png $B/10-system.webp "24,130,262,730,1" "290,190,1415,560
 convert $S/desktop-funk.png -crop 700x285+320+110 +repage /tmp/n8-radio.png
 ann /tmp/n8-radio.png $B/11-funkgeraet.webp "462,18,688,46,1" "24,52,440,180,2" "460,52,688,232,3" "24,183,440,207,4" "24,209,440,232,5" "24,240,640,268,6"
 ann $S/desktop-statistik.png $B/14-statistik.webp "30,128,1415,192,1" "30,230,1415,465,2" "30,490,1415,724,3" "30,750,1415,895,4"
-ann $S/desktop-design.png $B/15-design.webp "24,130,262,400,1" "290,175,1240,480,2" "290,490,1415,880,3"
+ann $S/desktop-design.png $B/15-design.webp "24,130,262,400,1" "290,175,1240,480,2" "290,495,1415,765,3" "290,780,1415,880,4"
+cp $S/anzeigen.png $B/15-anzeigen.png
+ann $S/desktop-cache.png $B/16-cache.webp "24,130,262,540,1" "295,255,1260,325,2" "295,355,1410,680,3" "295,690,1215,760,4"
 cp $S/designs.png $B/15-designs.png
 montage $S/poc-240x320.png $S/poc-320x480.png $S/poc-senden-320x480.png $S/poc-quer-480x320.png -tile 4x1 -geometry +8+0 -background none $B/12-poc.webp
 convert $S/tablet.png -resize 70% -quality 82 $B/13-tablet.webp

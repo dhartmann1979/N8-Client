@@ -22,6 +22,10 @@ for v in $(grep -o "VizStyle('[a-z]*'" lib/ui/widgets/viz.dart | sed "s/VizStyle
   echo "  assets/viz/$v.webp"
 done
 
+# Übersichtstafel der Anzeigen (docs/screenshots/anzeigen.png)
+montage assets/viz/wave.webp assets/viz/spectrum.webp assets/viz/waterfall.webp assets/viz/vu.webp assets/viz/scope.webp \
+  -tile 5x1 -geometry +6+6 -background '#0a0f24' docs/screenshots/anzeigen.png
+
 # Übersichtstafel aller Designs für README und Anleitung
 args=()
 for k in $SKINS; do
