@@ -135,7 +135,10 @@ Future<List<HwLine>> hardwareInfo({bool demo = false}) async {
   final v = ui.PlatformDispatcher.instance.views.firstOrNull;
   if (v != null) {
     final w = v.physicalSize.width, h = v.physicalSize.height, r = v.devicePixelRatio;
-    add('Bildschirm', '${(w / r).round()} × ${(h / r).round()} Punkte · ${w.round()} × ${h.round()} Pixel · Faktor ${r.toStringAsFixed(2).replaceAll('.', ',')}');
+    add(
+      'Bildschirm',
+      '${(w / r).round()} × ${(h / r).round()} Punkte · ${w.round()} × ${h.round()} Pixel · Faktor ${r.toStringAsFixed(2).replaceAll('.', ',')}',
+    );
   }
   if (!out.any((e) => e.label == 'System')) add('System', '${Platform.operatingSystem} ${Platform.operatingSystemVersion}');
   if (!{'C', 'POSIX', 'C.UTF-8'}.contains(Platform.localeName)) add('Sprache', Platform.localeName);

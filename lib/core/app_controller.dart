@@ -348,7 +348,7 @@ class AppController extends ChangeNotifier {
     if (demo) return;
     final a = settings.account;
     if (!a.complete) {
-      log.warn('FRN-Konto unvollständig – Rufzeichen, Name, E-Mail und Passwort unter Einstellungen → Benutzer & Zugang eintragen');
+      log.warn('FRN-Konto unvollständig – Rufzeichen, Name, E-Mail und Passwort unter Einstellungen → Konto & Server eintragen');
       notifyListeners();
       return;
     }
@@ -1058,6 +1058,12 @@ class AppController extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  /// Läuft gerade Ton (Senden, Empfang oder Schnelltest)? Die Anzeigen „Pegel live“ bewegen sich nur dann.
+  bool get audioActive => pttActive || talker != null || loopPhase.isNotEmpty;
+
+  /// Quelle der Anzeigen: beim Senden und bei der Schnelltest-Aufnahme das Mikrofon, sonst die Wiedergabe.
+  bool get vizFromMic => pttActive || loopPhase == 'rec';
 
   // ------------------------------------------------------------ Aufnahme- und Wiedergabetest
   /// Phase des Schnelltests: '' (bereit), 'rec' (Aufnahme), 'play' (Wiedergabe).

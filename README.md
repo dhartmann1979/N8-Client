@@ -31,7 +31,7 @@ Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und lä
 | 📻 **Funkgerät-Anzeige** | Wie beim N8-HotSpot, fest und ohne Blättern: LED-Leiste (RX, TX, NET, MIC, BT), LCD mit Sprecher, Pegel und Verlust, **Pegel live als Wellenform** im 20-ms-Takt, **letzte Sprecher**, kleine **Bluetooth-Info** mit Akku. RX blau, TX magenta |
 | 📈 **Statistik** | Eigener Reiter mit Grafen zu **Audio** (Wellenform, Pegel je Durchgang), **Netzwerk** (Antwortzeit, Jitter, Neuverbindungen, Datenmenge) und **Qualität** sowie allen Durchgängen des Tages mit Messwerten |
 | 🎙️ **Sprechen** | Große PTT-Taste (halten oder umschalten) mit **Betriebsart QRV / QRL (nur hören) / QRT (stumm, inkognito)** direkt an der Taste, Tastatur-PTT mit frei anlernbarer Taste, **Bluetooth-PTT-Tasten** (BLE anlernen; Tasten, die als Tastatur/Medientaste melden, über „Tastatur & Medientasten“) |
-| 🔊 **Audio** | Mikrofon und Lautsprecher **wählbar**, Verstärkung, automatische Pegelregelung (AGC), Rauschsperre, Lautstärke, schnelle Pegelanzeigen (20 ms, Spitzenwert), Mikrofon-Test, Freigabeton und Roger-Piep |
+| 🔊 **Audio** | Mikrofon und Lautsprecher **wählbar**, Verstärkung, automatische Pegelregelung (AGC), Rauschsperre, Lautstärke, schnelle Pegelanzeigen (20 ms, Spitzenwert), Mikrofon-Test, **Schnelltest: 5 s aufnehmen und sofort abspielen** mit Pegelbewertung, Freigabeton und Roger-Piep – alles auf einer Seite |
 | 🎧 **Bluetooth** | **Überwachte BT-PTT-Taste** mit Name, Modell, **Akku**, Signalstärke und Tastendrücken – ist sie verbunden, ersetzt auf Handy und Tablet ein **Leistungs-Panel** mit Grafen (Ping, Jitter, Verlust, Qualität, Heute) die PTT-Taste; **Status-LEDs** (RX/TX) an Bluetooth-Mikrofonen; **Lautsprechermikrofone mit PTT über SPP** (`+PTT=P/R`, Zello-Format) und im System gekoppelte BLE-Tasten (z. B. TIDRADIO TID-PTT); **nur verbundene, aktive Bluetooth-Audio-Geräte**, je Gerät eine Karte mit Profilen, Akku, „Ton aktiv“ und den Knöpfen *Ton hier* / *Ton + Mikrofon hier* – bei mehreren Geräten trifft die Auswahl über die Geräteadresse immer das richtige; Senden erst, wenn das Headset-Mikrofon wirklich aktiv ist; Headset-Sprachverbindung **nur bei Bedarf** (wenig Bluetooth-Verkehr); **Bluetooth-Headsets** mit Akku (Android) direkt in den Gerätelisten; Modus **Ton (Medien, A2DP)** oder **Headset: Ton + Mikrofon** (Freisprechprofil, Wiedergabe als Sprachanruf, Mikrofon am Headset) |
 | 📟 **PoC & jede Bildschirmgröße** | Eigene Ansichten für Desktop, Tablet, Handy hochkant und **quer** und **PoC-Funkgeräte** ab 240×320; PTT-Taste von PoC-Geräten (Hersteller-Nachrichten, auch im Hintergrund), Bedienung per Steuerkreuz, Effekte reduzierbar |
 | 💬 **Chat** | Raum-Chat und **private Nachrichten** an einzelne Stationen, Zähler für ungelesene Nachrichten, Server-Meldungen, **Chat leeren** (Raum, privat oder alle) |
@@ -39,14 +39,15 @@ Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und lä
 | 👥 **Stationen** | Rufzeichen, Name, Ort, Band, Typ (PC/Gateway/Crosslink), Status, stumm geschaltet, wer gerade spricht |
 | 🛡️ **Verwalten** | Für Admins/Owner: Stationen **stumm schalten / aufheben, sperren / entsperren, Admins vergeben / entfernen**, Zugangsliste pflegen |
 | 🔑 **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort (im Schlüsselbund), Ort, Land, Band – und **Passwort anfordern** direkt beim FRN System Manager |
-| 🌐 **Netz, Ports & Domains** | Mehrere Server-Profile, Port, **Backup-Server** mit automatischem Ausweichen, automatischer Neuaufbau der Verbindung |
+| 🌐 **Konto & Server** | Unter *Benutzer & Zugang* auf einer Seite: mehrere **Server-Profile**, Port, **Backup-Server** mit automatischem Ausweichen, automatischer Neuaufbau der Verbindung, Passwort anfordern, System Manager |
 | 📻 **Funkgerät-Designs** | 7 Designs nach Vorbild echter Funkgeräte – N8 Nacht, Bernstein-LCD, Grün-LCD, OLED Schwarz, Feldfunk Oliv, Arktis Weiß, Röhre & Holz – mit Gehäusestruktur, Schrauben, Display-Einfassung, Glasreflexion und 7-Segment-Ziffern; Auswahl mit Vorschaubildern und Live-Vorschau |
-| 🧩 **Eigene Anordnung** | Funk-Ansicht aus Blöcken frei gestalten – **Bearbeiten-Modus** mit Ziehen, Tauschen, Größe am Griff, einrastendem Raster und Live-Vorschau; eigenes Layout je **Desktop, Tablet, Handy hochkant und quer**; **Vorlagen** mit Vorschaubild (Cockpit, Leitstelle, Chat-Funk …), eigene Layouts speichern, kopieren und einfügen; Inhalt des Funkgeräts wählbar |
+| 🧩 **Eigene Anordnung** | Funk-Ansicht aus Blöcken frei gestalten – **Bearbeiten-Modus** mit Ziehen, Tauschen, Größe am Griff, einrastendem Raster und Live-Vorschau; **Block antippen oder lange drücken** öffnet ein Menü mit Vorschaubildern (Block tauschen, Design des Funkgeräts, Anzeige); eigenes Layout je **Desktop, Tablet, Handy hochkant und quer**; **Vorlagen** mit Vorschaubild (Cockpit, Leitstelle, Chat-Funk …), eigene Layouts speichern, kopieren und einfügen; Inhalt des Funkgeräts wählbar |
 | 🌈 **Anzeige wählbar** | Funkdisplay als **Wellenform**, **Spektrum-Analyzer**, **Wasserfall**, **VU-Meter** oder **Oszilloskop** – hörsynchron, in den Farben des Designs; am Handy hochkant **groß als Hintergrund der PTT-Taste** bzw. des Zustands der Bluetooth-Taste |
 | 🔆 **Kontrast** | Alle Schriften, Zeiger, Balken und Statusfarben im Display werden je Design auf mindestens 4,5 : 1 (Text) bzw. 3 : 1 (Grafik) gebracht – auch auf Bernstein-, Grün- und Arktis-Displays gut lesbar |
 | 🗄️ **Daten & Cache (SQLite)** | Stationen, Durchgänge, Chat-Verlauf, Avatare und FreeRadioID-Stammdaten lokal gespeichert; Aufbewahrung einstellbar, einzeln löschbar oder **Purge** |
 | 🎙️ **Mikrofon-Wächter** | Nach Bluetooth-Trennen/-Verbinden öffnet der Client das Mikrofon selbst neu – keine stummen Durchgänge mehr |
-| 🎨 **Darstellung** | Die 7 Farbprofile der N8-Portale (N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight), 6 Schriften, Größe der Oberfläche |
+| 🎨 **Darstellung** | **14 Stilvorlagen** (Farbprofil + Funkgerät-Design + Anzeige + Schrift in einem Griff), die 7 Farbprofile der N8-Portale (N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight), 6 Schriften, Größe der Oberfläche – alles auf einer kompakten Seite |
+| 🖥️ **Hardware-Infos** | Unter *Update & Version*: Gerät, System, Prozessor, Arbeitsspeicher, Bildschirm – auf allen Plattformen, zum Kopieren für Fehlermeldungen |
 | 🌙 **Hintergrund** | Bleibt verbunden, gibt Durchgänge wieder und reagiert auf die Bluetooth-Taste, auch wenn die App nicht im Vordergrund ist – Android über einen Vordergrunddienst mit Benachrichtigung, iOS über Hintergrund-Audio, am Desktop minimiert |
 | 🔄 **Selbst-Update** | Lädt neue Versionen selbst und installiert sie in einer ruhigen Minute, startet neu und verbindet sich wieder – Windows, macOS, Linux ohne Zutun, Android mit einer Bestätigung. Setzt dabei immer **Rechte und Icons** neu (Linux: Startmenü und Icon-Set für GNOME/KDE, systemweite Installationen per pkexec; Windows: Startmenü-Verknüpfung; macOS: Dock-Icon) |
 | 🌙 **Display aus** | Läuft weiter, wenn Bildschirm/Monitor ausgehen: Android-Vordergrunddienst, iOS-Hintergrund-Audio, am Rechner wird der Ruhezustand verhindert (Monitor darf aus) |
@@ -59,7 +60,7 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 
 ## Bilder
 
-**Funkgerät-Designs** (Darstellung → Funkgerät-Design):
+**Funkgerät-Designs** (Darstellung → Stilvorlagen bzw. Block-Menü des Funkgeräts):
 
 <p align="center"><img src="docs/screenshots/designs.png" width="900" alt="Alle Funkgerät-Designs"></p>
 
@@ -80,9 +81,9 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 | <img src="docs/screenshots/desktop-status.png" width="440" alt="Betriebsart QRV QRL QRT"><br>Betriebsart QRV · QRL · QRT an der PTT-Taste | <img src="docs/screenshots/handy-qrt.png" width="170" alt="QRT"><br>Handy in QRT (stumm) |
 | <img src="docs/screenshots/desktop-raum.png" width="440" alt="Raum-Dropdown"><br>Raum wechseln über das Dropdown | <img src="docs/screenshots/desktop-senden.png" width="440" alt="Senden"><br>Senden – TX magenta, Wellenform und Zeit |
 | <img src="docs/screenshots/desktop-verwalten.png" width="440" alt="Verwalten"><br>Verwalten – stumm, sperren, Admin | <img src="docs/screenshots/desktop-gross.png" width="440" alt="1920×1080"><br>Großer Bildschirm (1920×1080) |
-| <img src="docs/screenshots/desktop-konto.png" width="440" alt="FRN-Konto"><br>Einstellungen → Benutzer & Zugang → FRN-Konto | <img src="docs/screenshots/desktop-server.png" width="440" alt="Server"><br>Netz, Ports & Domains → FRN-Server |
-| <img src="docs/screenshots/desktop-audio.png" width="440" alt="Mikrofon"><br>Audio → Mikrofon mit Test | <img src="docs/screenshots/desktop-bluetooth.png" width="440" alt="Bluetooth"><br>PTT & Tasten → Bluetooth-Taste |
-| <img src="docs/screenshots/desktop-darstellung.png" width="440" alt="Darstellung"><br>Darstellung – Farbprofile & Schriften | <img src="docs/screenshots/desktop-daylight.png" width="440" alt="Daylight"><br>Farbprofil „Daylight“ |
+| <img src="docs/screenshots/desktop-konto.png" width="440" alt="FRN-Konto"><br>Einstellungen → Konto & Server | <img src="docs/screenshots/desktop-server.png" width="440" alt="Server"><br>Konto & Server → Profile & Server |
+| <img src="docs/screenshots/desktop-audio.png" width="440" alt="Audio"><br>Audio mit Schnelltest (aufnehmen & abspielen) | <img src="docs/screenshots/desktop-bluetooth.png" width="440" alt="Bluetooth"><br>PTT & Tasten → Bluetooth-Taste |
+| <img src="docs/screenshots/desktop-darstellung.png" width="440" alt="Darstellung"><br>Darstellung – Stilvorlagen und Funk-Ansicht | <img src="docs/screenshots/desktop-daylight.png" width="440" alt="Daylight"><br>Farbprofil „Daylight“ |
 
 | PoC-Funkgeräte & kleine Displays | | | |
 |---|---|---|---|
@@ -105,6 +106,10 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 **Eigene Anordnung** – Bearbeiten-Modus und Vorlagen:
 
 <p align="center"><img src="docs/screenshots/desktop-bearbeiten.png" width="900" alt="Anordnung bearbeiten"></p>
+
+**Block-Menü** – Block antippen oder lange drücken: tauschen, Design und Anzeige mit Vorschaubildern:
+
+<p align="center"><img src="docs/screenshots/desktop-design.png" width="900" alt="Block-Menü des Funkgeräts mit Designs und Anzeigen"></p>
 
 | Leitstelle (Desktop) | Cockpit (Tablet, Bernstein) |
 |---|---|
@@ -137,9 +142,9 @@ Details und Bilder zu jedem Schritt: **[Anleitung](docs/anleitung/de/README.md)*
 
 ## Schnellstart
 
-1. **Einstellungen → Benutzer & Zugang → FRN-Konto**: Rufzeichen, Name, E-Mail, Passwort, Ort („Ort - Ortsteil“), Land eintragen.
+1. **Einstellungen → Konto & Server → FRN-Konto**: Rufzeichen, Name, E-Mail, Passwort, Ort („Ort - Ortsteil“), Land eintragen.
    Noch kein Konto? **Passwort anfordern** – das Passwort kommt per E-Mail.
-2. **Netz, Ports & Domains → FRN-Server**: Server und Port (vorbelegt: `frn.auf-der-nachtschicht.de:10024` mit Backup), Standard-Raum.
+2. **Konto & Server → Profile & Server**: Server und Port (vorbelegt: `frn.auf-der-nachtschicht.de:10024` mit Backup), Standard-Raum.
 3. Oben **Verbinden**. Links erscheinen die Räume, darunter die Stationen.
 4. **PTT** halten (Maus, Finger, Leertaste oder Bluetooth-Taste) und sprechen – loslassen zum Hören.
 

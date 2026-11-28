@@ -3,6 +3,7 @@
 // Größe ändern, entfernen, hinzufügen, Vorlagen wählen, Inhalt des Funkgeräts festlegen – alles mit Live-Vorschau.
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
@@ -31,6 +32,12 @@ enum _Op { move, resize }
 
 class _FunkLayoutViewState extends State<FunkLayoutView> {
   AppController get app => widget.app;
+
+  @override
+  void initState() {
+    super.initState();
+    if (app.layoutEditing) demoBlockMenu(this, app, widget.cls);
+  }
 
   // laufende Geste
   String? _drag;
@@ -622,7 +629,7 @@ class _EditBar extends StatelessWidget {
                   style: TextStyle(fontWeight: FontWeight.w800, color: l.text),
                 ),
                 Text(
-                  narrow ? layoutClassName(cls) : '${layoutClassName(cls)} · ziehen, auf Block ziehen = tauschen, Ecke = Größe',
+                  narrow ? layoutClassName(cls) : '${layoutClassName(cls)} · ziehen, auf Block ziehen = tauschen, Ecke = Größe, antippen = Menü',
                   softWrap: true,
                   style: TextStyle(fontSize: 11.5, color: l.textDim),
                 ),
@@ -1145,15 +1152,16 @@ class BlockMenu extends StatelessWidget {
           onDone();
         },
       ),
-      const SizedBox(height: 14),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        if (layout.blocks.length > 1)
-          N8Button('Block entfernen', small: true, kind: N8BtnKind.danger, icon: Icons.delete_outline, onPressed: () async {
+      if (layout.blocks.length > 1) ...[
+        const SizedBox(height: 14),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: N8Button('Block entfernen', small: true, kind: N8BtnKind.danger, icon: Icons.delete_outline, onPressed: () async {
             await app.setLayout(cls, FunkLayout([for (final o in layout.blocks) if (o.id != id) o.copy()]));
             onDone();
           }),
-        N8Button('Fertig', small: true, kind: N8BtnKind.primary, icon: Icons.check_rounded, onPressed: onDone),
-      ]),
+        ),
+      ],
     ]);
   }
 }
@@ -1250,6 +1258,12 @@ class LayoutPreviewEditor extends StatefulWidget {
 
 class _LayoutPreviewEditorState extends State<LayoutPreviewEditor> {
   String? _hl;
+  @override
+  void initState() {
+    super.initState();
+    demoBlockMenu(this, widget.app, widget.cls);
+  }
+
   String? _hit(FunkLayout layout, Offset p, Size s) {
     for (final b in layout.blocks) {
       if (thumbRect(b, s).contains(p)) return b.id;
@@ -1296,4 +1310,15 @@ class _LayoutPreviewEditorState extends State<LayoutPreviewEditor> {
       ),
     );
   }
+}
+
+/// Vorführung/Screenshots: N8_BLOCKMENU=Block-ID öffnet nach dem Start das Block-Menü (nur mit N8_DEMO=1).
+bool _demoMenuShown = false;
+void demoBlockMenu(State st, AppController app, String cls) {
+  final id = Platform.environment['N8_BLOCKMENU'] ?? '';
+  if (!app.demo || id.isEmpty || _demoMenuShown) return;
+  _demoMenuShown = true;
+  Future<void>.delayed(const Duration(milliseconds: 3500), () {
+    if (st.mounted && app.layoutFor(cls).has(id)) showBlockMenu(st.context, app, cls, id);
+  });
 }

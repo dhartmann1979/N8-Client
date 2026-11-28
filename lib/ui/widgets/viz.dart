@@ -46,8 +46,25 @@ class _LiveVizState extends State<LiveViz> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     _t; // Ticker sofort starten (late-Feld würde sonst nie angelegt)
+    widget.app.addListener(_wake);
   }
+
   Duration _last = Duration.zero;
+  // Nachlauf nach dem Ende des Tons (Wiedergabe-Verzögerung, Ausklingen), danach steht die Anzeige still
+  DateTime _hang = DateTime.fromMillisecondsSinceEpoch(0);
+  static const _hangTime = Duration(milliseconds: 1500);
+
+  bool get _active => widget.app.audioActive || DateTime.now().isBefore(_hang);
+
+  /// Ton beginnt: angehaltene Anzeige wieder starten.
+  void _wake() {
+    if (!mounted || _t.isActive || !widget.app.audioActive) return;
+    _last = Duration.zero;
+    _t.start();
+  }
+
+  /// Alles ausgeklungen (Balken, Spitzen, Zeiger in Ruhe)?
+  bool get _settled => _vu <= -39.5 && _peakHold <= 0 && !_bars.any((v) => v > .002) && !_peaks.any((v) => v > .002);
 
   // Spektrum: geglättete Balken und Spitzen
   Float64List _bars = Float64List(0), _peaks = Float64List(0);
@@ -59,15 +76,24 @@ class _LiveVizState extends State<LiveViz> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    widget.app.removeListener(_wake);
     _t.dispose();
     super.dispose();
   }
 
   void _tick(Duration e) {
-    final dt = (e - _last).inMicroseconds / 1e6;
+    final dt = _last == Duration.zero ? 1 / 60 : (e - _last).inMicroseconds / 1e6;
     _last = e;
     final app = widget.app;
     final tx = app.pttActive;
+    if (app.audioActive) _hang = DateTime.now().add(_hangTime);
+    final active = _active;
+    // ohne Ton: nur noch ausklingen lassen, dann anhalten – nichts läuft weiter, kein unnötiges Neuzeichnen
+    if (!active && (widget.style == 'waterfall' || widget.style == 'scope' || _settled)) {
+      _t.stop();
+      if (mounted) setState(() {});
+      return;
+    }
     switch (widget.style) {
       case 'spectrum':
         final mags = _spectrum(_samples(512), 512);
@@ -85,7 +111,7 @@ class _LiveVizState extends State<LiveViz> with SingleTickerProviderStateMixin {
         }
       case 'waterfall':
         final now = DateTime.now().millisecondsSinceEpoch;
-        if (now - _lastRow >= 40) {
+        if (active && now - _lastRow >= 40) {
           _lastRow = now;
           final mags = _spectrum(_samples(512), 512);
           final row = Float32List.fromList(_bands(mags, 96, 60, 3900, log: false, floor: -100, top: -22).map((e) => e.toDouble()).toList());
@@ -116,8 +142,9 @@ class _LiveVizState extends State<LiveViz> with SingleTickerProviderStateMixin {
 
   Float64List _samples(int n) {
     final app = widget.app;
+    if (!_active) return Float64List(n);
     if (app.demo) return _demoSamples(n, app.pttActive);
-    final src = app.pttActive ? app.audio.mic : app.audio.rx;
+    final src = app.vizFromMic ? app.audio.mic : app.audio.rx;
     return src.samples(n);
   }
 

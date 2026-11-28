@@ -1,7 +1,11 @@
 # N8 Client – Anleitung
 
 Schritt für Schritt vom Download bis zum ersten Durchgang. Gelbe Rahmen mit Ziffern zeigen, wo man klickt:
-**①** ist meistens der Punkt im Menübaum links, **②** der Bereich, um den es geht. Die Ziffern im Text gehören dazu.
+**①** ist meistens der Punkt im Menü links, **②** der Bereich, um den es geht. Die Ziffern im Text gehören dazu.
+
+**Aufbau der Einstellungen:** vier Seiten für den Funkbetrieb – **Konto & Server**, **Audio**, **PTT & Tasten**,
+**Darstellung** – und darunter **System**. Jede Seite ist in **Abschnitte** gegliedert (Karte mit Symbol, Titel und
+Kurzbeschreibung); ein Tipp auf den Kopf klappt den Abschnitt auf oder zu.
 
 **Inhalt:** [1 Installieren](#1-installieren) · [2 FRN-Konto](#2-frn-konto-eintragen) · [3 Passwort anfordern](#3-noch-kein-konto-passwort-anfordern) ·
 [4 Server](#4-server-und-raum) · [5 Verbinden & Funken](#5-verbinden-und-funken) · [6 Audio](#6-mikrofon-und-lautsprecher) ·
@@ -39,7 +43,7 @@ Das passende Paket unter **[Releases](https://github.com/dhartmann1979/N8-Client
 
 ![FRN-Konto](bilder/01-konto.webp)
 
-Beim ersten Start öffnet sich die Seite automatisch. Sonst: **Einstellungen → Benutzer & Zugang → FRN-Konto ①**.
+Beim ersten Start öffnet sich die Seite automatisch. Sonst: **Einstellungen → Konto & Server ①**, Abschnitt **FRN-Konto**.
 
 In **②** eintragen:
 
@@ -59,7 +63,8 @@ Alles wird sofort gespeichert. Mit **③ Verbinden** geht es gleich los – oder
 
 ![Passwort anfordern](bilder/02-passwort.webp)
 
-**Benutzer & Zugang → Passwort anfordern ①**. Die Felder **②** sind dieselben wie beim Konto. „Passwort per E-Mail anfordern“
+**Konto & Server ①**, Abschnitt **Passwort anfordern ②** (ist noch kein Konto eingetragen, steht er offen). Die Felder sind
+dieselben wie beim Konto. „Passwort per E-Mail anfordern“
 schickt die Registrierung an den FRN System Manager; das Passwort kommt per E-Mail (auch im Spam-Ordner nachsehen).
 Meldet der System Manager „Bereits registriert“, gibt es das Konto schon – dann das alte Passwort verwenden.
 
@@ -67,14 +72,16 @@ Meldet der System Manager „Bereits registriert“, gibt es das Konto schon –
 
 ![FRN-Server](bilder/04-server.webp)
 
-**Netz, Ports & Domains → FRN-Server ①**. Vorbelegt ist der Server der NachtSchicht mit Backup:
+**Konto & Server ①**, Abschnitt **Profile & Server ②** – Server und Ports gehören im N8 Client zum Konto, eine eigene
+Rubrik „Netz, Ports & Domains“ gibt es hier nicht. Vorbelegt ist der Server der NachtSchicht mit Backup:
 
 - **Server** `frn.auf-der-nachtschicht.de`, **Port** `10024`
 - **Backup-Server** `frn-backup.auf-der-nachtschicht.de` – wird genommen, wenn der Hauptserver nicht antwortet.
   Meldet der Server selbst einen Backup-Server, hat dieser Vorrang.
 - **Standard-Raum** – in diesen Raum geht es beim Verbinden; danach lassen sich alle Räume links wählen.
 
-Über **Neu** legt man weitere Server-Profile an und wechselt oben zwischen ihnen. Schalter darunter: automatisch verbinden beim
+Über **Neu** legt man weitere **Server-Profile** an, wechselt oben im Feld *Server-Profil* zwischen ihnen und entfernt sie mit
+**Löschen**. Der Abschnitt **System Manager** (zugeklappt) ist nur nötig, wenn euer Netz einen eigenen betreibt. Schalter darunter: automatisch verbinden beim
 Start, auf Backup ausweichen, Stationszahl je Raum vom Dashboard holen (für Server mit ADN-FRN-Dashboard).
 
 ## 5. Verbinden und Funken
@@ -117,29 +124,41 @@ In QRL/QRT zeigt die PTT-Taste das Ohr bzw. den durchgestrichenen Lautsprecher, 
 
 ## 6. Mikrofon und Lautsprecher
 
-![Mikrofon](bilder/06-audio.webp)
+![Audio mit Schnelltest](bilder/06-audio.webp)
 
-**Audio → Mikrofon ①** bzw. **Audio → Wiedergabe**. In **②**:
+**Audio ①** – alles auf einer Seite: **Schnelltest ②**, **Wiedergabe ③**, **Mikrofon** und **Bluetooth-Audio** (Abschnitt 12).
+
+**Schnelltest ②:** den runden Knopf **Aufnehmen & abspielen** tippen und ein paar Worte sprechen. Der Client nimmt
+**5 Sekunden** über das gewählte Mikrofon auf – mit Verstärkung, AGC und Rauschsperre wie beim Senden – und spielt sie sofort
+über die gewählte Wiedergabe ab. Der Balken läuft rot (Aufnahme) und dann blau (Wiedergabe), daneben der Pegel. Danach steht
+dort die Bewertung: *in Ordnung* mit Spitzenpegel, *sehr leise* (Verstärkung erhöhen, näher ans Mikrofon) oder *übersteuert*
+(Verstärkung verringern). Noch einmal tippen bricht ab; kommt Empfang oder drückt man PTT, endet der Test sofort.
+**Testton** und **Roger-Piep anhören** prüfen nur die Wiedergabe.
+
+![Mikrofon](bilder/06b-mikrofon.webp)
+
+Darunter:
 
 - Gerät wählen (oder „Standard des Systems“). „Geräte neu einlesen“, wenn ein Headset später angesteckt wurde.
 - **Mikrofon-Test** starten und normal sprechen: gut sind −24 bis −12 dBFS. Mit der **Verstärkung** nachhelfen;
   die **AGC** gleicht unterschiedliche Lautstärken aus, die **Rauschsperre** blendet Lüfter- und Raumrauschen aus.
-- Unter *Wiedergabe*: Lautstärke (bis 200 %), **Freigabeton** (kurzer Ton bei Sendefreigabe), **Roger-Piep** (nur lokal), Testton.
+- Unter *Wiedergabe*: Lautstärke (bis 200 %), **Freigabeton** (kurzer Ton bei Sendefreigabe), **Roger-Piep** (nur lokal).
 
 ## 7. Tastatur und Medientasten
 
 ![Tastatur & Medientasten](bilder/07-tasten.webp)
 
-**PTT & Tasten → Tastatur & Medientasten ①**. In **②** „Anlernen“ wählen und die gewünschte Taste drücken – das kann
+**PTT & Tasten ①**, Abschnitt **Tastatur, Medientasten & PoC ②**. Dort „Anlernen“ wählen und die gewünschte Taste drücken – das kann
 eine Taste der Tastatur sein, ein Fußschalter, eine Headset-Taste oder eine Bluetooth-Fernbedienung, die sich als Tastatur bzw.
-Medientaste meldet. Unter **Sendetaste** stellt man ein, ob gehalten oder umgeschaltet wird, und die Sendezeitbegrenzung
-(Standard 180 s).
+Medientaste meldet. Im Abschnitt **Sendetaste** oben auf derselben Seite stellt man ein, ob gehalten oder umgeschaltet wird, und die
+Sendezeitbegrenzung (Standard 180 s). Weitere Abschnitte: **Bluetooth-Taste** (Abschnitt 8), **Lautsprechermikrofon (SPP)**
+und **Status-LEDs**.
 
 ## 8. Bluetooth-PTT-Taste anlernen
 
 ![Bluetooth-Taste](bilder/08-bluetooth.webp)
 
-**PTT & Tasten → Bluetooth-Taste ①**. Für BLE-Tasten (Zello-kompatible Tasten, Lenkrad-PTT, Handmikrofone mit BLE):
+**PTT & Tasten ①**, Abschnitt **Bluetooth-Taste ②**. Für BLE-Tasten (Zello-kompatible Tasten, Lenkrad-PTT, Handmikrofone mit BLE):
 
 1. Taste einschalten, **Geräte suchen**.
 2. Beim richtigen Gerät **Anlernen** wählen.
@@ -150,7 +169,7 @@ Medientaste meldet. Unter **Sendetaste** stellt man ein, ob gehalten oder umgesc
 Verhalten der Taste: halten oder umschalten – getrennt von der Bildschirm-Taste einstellbar.
 
 **Bluetooth-Mikrofone mit Status-LEDs:** Viele Hand- und Ansteck-Mikrofone (Remote Speaker Mics) haben eine LED für
-Empfang und Senden. Unter **Status-LEDs (RX / TX)** einmal **Merkmale suchen**, das beschreibbare Merkmal wählen und die
+Empfang und Senden. Im Abschnitt **Status-LEDs** (PTT & Tasten) einmal **Merkmale suchen**, das beschreibbare Merkmal wählen und die
 Befehle (Hex) für *Aus*, *RX* und *TX* eintragen – sie stehen in der Anleitung des Geräts oder lassen sich mit einer BLE-App
 wie nRF Connect ermitteln. Mit **Test RX / Test TX / Test Aus** sieht man sofort, ob die LED reagiert. Danach schaltet der
 Client die LED bei Empfang auf RX, beim Senden auf TX und danach aus – nur bei Änderung und ohne Rückantwort, also mit
@@ -164,7 +183,7 @@ läuft bei allen über das Freisprechprofil (Abschnitt 12) – die PTT-Taste ist
 | Art | Beispiele | Einrichten im N8 Client |
 |---|---|---|
 | **BLE-Taste** | TIDRADIO TD-PTT / TD-BL-PTT („TID-PTT…“), Pryme PTT-Z, IASUS, Lenkrad-PTT | **Geräte suchen** → *Anlernen*. Im Android-System schon gekoppelte Tasten stehen oben mit „gekoppelt“, auch wenn sie nicht mehr werben. |
-| **Seriell (SPP)** | viele Zello-kompatible Handmikrofone (Inrico B01, Anysecu, Savox, AINA, BlueParrott) | Gerät in den Android-Bluetooth-Einstellungen koppeln, dann unter **Lautsprechermikrofon mit PTT (klassisch, SPP)** wählen. Erkannt werden `+PTT=P`/`+PTT=R`, `+PTTS=P`/`+PTTS=R` und `#p`/`#r`; „Zuletzt empfangen“ zeigt, was das Gerät sendet. Nur Android. |
+| **Seriell (SPP)** | viele Zello-kompatible Handmikrofone (Inrico B01, Anysecu, Savox, AINA, BlueParrott) | Gerät in den Android-Bluetooth-Einstellungen koppeln, dann im Abschnitt **Lautsprechermikrofon (SPP)** wählen. Erkannt werden `+PTT=P`/`+PTT=R`, `+PTTS=P`/`+PTTS=R` und `#p`/`#r`; „Zuletzt empfangen“ zeigt, was das Gerät sendet. Nur Android. |
 | **Medientaste** | einfache Headsets, deren Taste Play/Pause sendet | *Tastatur & Medientasten* → anlernen (Medientasten kennen meist nur Drücken, daher Modus „Umschalten“). |
 
 **TIDRADIO:** Die kleine Taste **TD-PTT** (Name „TID-PTT…“) ist eine BLE-Taste – PTT funktioniert über *Anlernen*. Ihr
@@ -211,7 +230,13 @@ Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System �
   **macOS:** Beim ersten Start (spätestens beim Mikrofon-Test oder beim ersten PTT) fragt macOS „N8 Client möchte auf das
   Mikrofon zugreifen“ – *Erlauben* wählen. Wurde das einmal abgelehnt, fragt macOS nicht erneut: dann beim Punkt *Mikrofon*
   **Systemeinstellungen** tippen und unter *Datenschutz & Sicherheit → Mikrofon* den Schalter bei *N8 Client* einschalten.
-- **Update & Version:** prüft stündlich zur vollen Stunde, ob es eine neue Version gibt. Mit **„Updates automatisch laden und
+- **Update & Version:**
+
+  ![Hardware & System](bilder/10-version.webp)
+
+  Oben steht die Karte **Hardware & System** ① – Gerät, System, Prozessor, Architektur, Arbeitsspeicher,
+  Bildschirm, Sprache und Dart-Version. **Kopieren** legt alles samt Client-Version in die Zwischenablage, praktisch für
+  Fehlermeldungen. Darunter: Der Client prüft stündlich zur vollen Stunde, ob es eine neue Version gibt. Mit **„Updates automatisch laden und
   installieren“** (Standard: an) lädt der Client die neue Version selbst und installiert sie in einem ruhigen Moment – niemand
   spricht, zwei Minuten Pause. Danach startet er neu und verbindet sich wieder; man muss nichts tun.
   Laden, Entpacken, „bereit“ und Installieren zeigt eine **Update-Karte mit fester Größe** oben in der App und auf der Seite
@@ -285,7 +310,7 @@ Der Verlust ergibt sich aus Lücken zwischen den 200-ms-Sprachpaketen des Server
 
 <img src="bilder/12-bt-audio.webp" width="300" alt="Bluetooth-Audio mit zwei Geräten" align="right">
 
-Unter **Audio → Wiedergabe** zeigt der Block *Bluetooth-Audio* **nur verbundene, aktive Bluetooth-Audio-Geräte** – also
+Unter **Audio → Bluetooth-Audio** zeigt der Abschnitt **nur verbundene, aktive Bluetooth-Audio-Geräte** – also
 Geräte, deren Audio-Profil gerade verbunden ist. Nur gekoppelte, ausgeschaltete Geräte, Uhren, Tastaturen oder ein Auto ohne
 Audio-Verbindung erscheinen nicht. Jedes Gerät hat eine eigene Karte mit:
 
@@ -356,7 +381,7 @@ Der N8 Client passt sich an jede Bildschirmgröße an:
 | Handy | Reiter Funk, Chat, Stationen, Statistik; große PTT-Taste füllt den Platz unter dem Display |
 | PoC-Funkgeräte, sehr kleine Displays (unter 380 px Breite oder 560 px Höhe, z. B. 240×320, 320×480) | einzeilige Kopfzeile, kompaktes Display mit LEDs, Raum, Uhr, Akku der BT-Taste, Sprecher, Pegel und Zeit – der Rest des Bildschirms ist die PTT-Taste; im Querformat nebeneinander |
 
-Auf kleinen Displays schaltet der Client die Glas-Unschärfe automatisch ab (*Darstellung → Anzeige → Effekte reduzieren*, auch
+Auf kleinen Displays schaltet der Client die Glas-Unschärfe automatisch ab (*Darstellung → Oberfläche → Effekte reduzieren*, auch
 manuell für schwache Geräte). Mit Steuerkreuz bzw. Tastatur lässt sich die Oberfläche über den hervorgehobenen Fokus bedienen.
 
 **PTT-Taste am PoC-Gerät:** Viele PoC-Geräte (Inrico, Sonim, Runbo, Hytera, Caltta, Zello-kompatible …) melden die seitliche PTT-Taste
@@ -383,11 +408,40 @@ Der Reiter **Statistik** (Kopfzeile bzw. Symbol mit Kurve) sammelt alles, was fr
 
 ## 15. Funkgerät-Design
 
-![Funkgerät-Design wählen](bilder/15-design.webp)
+![Darstellung mit Stilvorlagen](bilder/15-stil.webp)
 
-Unter **Darstellung → Funkgerät-Design ①** lässt sich das Funkgerät gestalten, wie man mag. Oben zeigt die **Vorschau ②**
-das gewählte Design live mit den aktuellen Werten. Darunter wählt man die **Anzeige ③** für das rechte Display und die
-**Designs ④** – jeweils mit Vorschaubild, antippen genügt, die Funk-Ansicht ändert sich sofort.
+**Darstellung ①** ist eine kompakte Seite mit fünf Abschnitten:
+
+- **Stilvorlagen ②** – 14 fertige Kombinationen aus Farbprofil, Funkgerät-Design, Anzeige „Pegel live“ und Schrift. Jede
+  Karte zeigt das Funkgerät auf dem Hintergrund des Farbprofils, die Anzeige als kleines Bild und die Farbpunkte; ein Tipp
+  übernimmt alles auf einmal (✓ = aktiv). Am Handy eine wischbare Leiste.
+
+  | Vorlage | Farbprofil | Funkgerät | Anzeige | Schrift |
+  |---|---|---|---|---|
+  | N8 Nachtschicht | N8 Night | N8 Nacht | Wellenform | IBM Plex Sans |
+  | Tiefsee | Ocean | Arktis Weiß | Wasserfall | Inter |
+  | Polarlicht | Aurora | Grün-LCD | Spektrum | Exo 2 |
+  | Glutnest | Ember | Bernstein-LCD | VU-Meter | Barlow |
+  | Ultraviolett | Violet | OLED Schwarz | Oszilloskop | Exo 2 |
+  | Funkraum | Graphite | Feldfunk Oliv | VU-Meter | Rajdhani |
+  | Tageslicht | Daylight | Arktis Weiß | Wellenform | Inter |
+  | Röhrenradio | Ember | Röhre & Holz | VU-Meter | Barlow |
+  | Leitstelle | Graphite | OLED Schwarz | Wasserfall | IBM Plex Sans |
+  | Feldeinsatz | Aurora | Feldfunk Oliv | Oszilloskop | Rajdhani |
+  | Bernstein | Graphite | Bernstein-LCD | Spektrum | Rajdhani |
+  | Neon-Labor | Violet | N8 Nacht | Spektrum | Exo 2 |
+  | Küstenfunk | Ocean | Grün-LCD | Wellenform | Barlow |
+  | Büro hell | Daylight | N8 Nacht | Spektrum | IBM Plex Sans |
+
+- **Funk-Ansicht ③** – die Anordnung je Geräteklasse als Vorschau (Abschnitt 17). **Block antippen oder lange drücken**
+  öffnet das Block-Menü; beim **Funkgerät** wählt man dort das **Design**, bei Anzeigen die **Anzeige** – siehe unten.
+- **Farbprofil & Schrift**, **Inhalt des Funkgeräts** und **Oberfläche** (Größe, Effekte, Bildschirm an, Chat-Hinweis) –
+  zugeklappt, für Feineinstellungen einzeln.
+
+![Block-Menü des Funkgeräts](bilder/15-design.webp)
+
+Das **Block-Menü** des Funkgeräts **①** zeigt die **Designs ②** und die **Anzeigen ③** als Vorschaubilder, darunter
+**Block tauschen gegen ④**. Antippen genügt, die Funk-Ansicht ändert sich sofort.
 
 **Anzeige „Pegel live“ ③** – wie der Ton im rechten Display des Funkgeräts erscheint:
 
@@ -399,12 +453,13 @@ das gewählte Design live mit den aktuellen Werten. Darunter wählt man die **An
 | **VU-Meter** | analoges Zeigerinstrument mit VU-Ballistik (0 VU = −18 dBFS), roter Zone und Spitzen-LED |
 | **Oszilloskop** | die Schwingung der Stimme, getriggert, mit Nachleuchten |
 
-Alle Anzeigen zeigen genau das, was gerade **hörbar** ist (beim Empfang mit der Wiedergabeverzögerung synchron, beim Senden
+Die Anzeigen bewegen sich nur, solange Ton läuft – bei Empfang, beim Senden und beim Audio-Schnelltest. Danach klingen sie
+kurz aus und stehen still. Alle Anzeigen zeigen genau das, was gerade **hörbar** ist (beim Empfang mit der Wiedergabeverzögerung synchron, beim Senden
 das Mikrofon) und übernehmen die Farben des gewählten Designs.
 
 ![Die fünf Anzeigen](bilder/15-anzeigen.png)
 
-**Designs ④:**
+**Designs ②:**
 
 | Design | Vorbild |
 |---|---|
@@ -475,6 +530,9 @@ sehr kleinem Display bleiben fest).
    anderen Block**, leuchtet dieser **blau** – loslassen **tauscht die Plätze**.
 3. **Größe ändern ④**: am runden Griff unten rechts ziehen. Jeder Block hat eine Mindestgröße.
 4. **✕** oben rechts entfernt einen Block, **Block hinzufügen** setzt einen fehlenden in den größten freien Bereich.
+   **Block antippen**, **lange drücken** oder das **Tausch-Symbol ⇄** neben ✕ öffnet das **Block-Menü**: gegen einen anderen
+   Block tauschen (steht er schon in der Ansicht, tauschen beide die Plätze), beim Funkgerät das Design, bei Anzeigen die
+   Darstellung wählen – jeweils mit Vorschaubildern.
 5. **Vorlagen**: fertige Anordnungen mit Vorschaubild – antippen übernimmt, danach weiter anpassen. Dort lässt sich die
    aktuelle Anordnung auch **unter eigenem Namen speichern**, als Text **kopieren** und auf einem anderen Gerät
    **einfügen**.
@@ -490,8 +548,10 @@ sehr kleinem Display bleiben fest).
 
 ![Anordnung am Handy](bilder/17-handy.webp)
 
-Dasselbe gibt es in den Einstellungen unter **Darstellung → Anordnung ①**: Geräteklasse wählen **②**, Vorlagen und eigene
-Layouts **③**, Inhalt des Funkgeräts und Abstand. „In der Funk-Ansicht bearbeiten“ springt direkt in den Bearbeiten-Modus.
+Dasselbe gibt es in den Einstellungen unter **Darstellung → Funk-Ansicht ①**: Geräteklasse wählen **②**, darunter die
+Anordnung als Vorschau **③** – im aktuellen Farbschema, große Blöcke mit Namen. Einen Block **antippen oder lange drücken**
+öffnet das Block-Menü. **Vorlagen** zeigt fertige und eigene Layouts, **Frei anordnen** springt direkt in den
+Bearbeiten-Modus der Funk-Ansicht, **Standard** stellt die Anordnung der Geräteklasse wieder her.
 
 ![Einstellungen: Anordnung](bilder/17-anordnung.webp)
 
@@ -557,11 +617,22 @@ PTT-Taste sofort wieder da. Abschalten: *PTT & Tasten → Bluetooth-Taste → PT
 **Einstellungen am Handy (und auf schmalen Tablets):** Statt des Baum-Menüs gibt es eine **Übersicht** wie in den
 System-Einstellungen von Android und iOS:
 
-- oben ein **Suchfeld** („Einstellung suchen …“) – findet Punkte nach Name, Gruppe und Beschreibung,
-- je Gruppe eine Karte mit **großen, tippbaren Zeilen**: farbiges Symbol, Name und eine kurze Beschreibung bzw. der aktuelle
+- oben ein **Suchfeld** („Einstellung suchen …“) – findet Seiten nach Name, Beschreibung und Begriffen aus ihren
+  Abschnitten (z. B. „Rauschsperre“, „Port“, „Wasserfall“),
+- oben die Karte **Funkbetrieb** mit Konto & Server, Audio, PTT & Tasten und Darstellung, darunter **System** –
+  jeweils **große, tippbare Zeilen**: farbiges Symbol, Name und eine kurze Beschreibung bzw. der aktuelle
   Stand (z. B. Rufzeichen, Server, „Alles in Ordnung“, „Neue Version verfügbar“), Hinweis-Kennzeichen „neu“ bzw. „!“,
 - ein Tipp öffnet die **Seite** mit Gruppe und Titel oben und einem **Zurück-Knopf**; auch die Zurück-Taste von Android führt
   erst zur Übersicht.
+
+<p>
+<img src="bilder/handy-audio.webp" width="200" alt="Audio am Handy mit Schnelltest">
+<img src="bilder/handy-ptt.webp" width="200" alt="PTT & Tasten am Handy">
+<img src="bilder/handy-darstellung.webp" width="200" alt="Darstellung am Handy mit Stilvorlagen als Leiste">
+</p>
+
+Die Seiten selbst sind in **aufklappbare Abschnitte** gegliedert – am Handy ist Langes zunächst zugeklappt. Unter
+**Darstellung** stehen die Stilvorlagen als wischbare Leiste, darunter die Funk-Ansicht zum Antippen.
 
 Der Client darf in den Hintergrund: unter Android bleibt er über die Benachrichtigung *N8 Client verbunden* aktiv,
 unter iOS über Hintergrund-Audio (siehe [System](#10-system-berechtigungen-und-updates)). Zum Senden im Hintergrund eine
@@ -577,7 +648,7 @@ Bluetooth-PTT-Taste verwenden.
 | „Keine Sendefreigabe vom Server“ | Raum belegt, man ist stumm geschaltet oder der Raum ist nur lesend. |
 | Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |
 | Bluetooth-Taste wird nicht gefunden | Taste einschalten und ggf. aus der Kopplung einer anderen App lösen; unter Android „Geräte in der Nähe“ erlauben. Im System gekoppelte BLE-Tasten stehen mit „gekoppelt“ oben in der Liste. Klassische Mikrofone (SPP) unter *Lautsprechermikrofon mit PTT* wählen. |
-| Bluetooth-Mikrofon sendet keinen Ton | Audio → Wiedergabe → Bluetooth-Modus **„Headset: Ton + Mikrofon“** und das Gerät als Sprechgerät wählen (im Modus „Aus“ oder „Ton (Medien)“ nimmt Android immer das Gerätemikrofon). Im Protokoll nach „Bluetooth-Sprachverbindung“ sehen. Geräte, die nur BLE können, haben kein Telefon-Mikrofon. |
+| Bluetooth-Mikrofon sendet keinen Ton | Audio → Bluetooth-Audio → Bluetooth-Modus **„Headset: Ton + Mikrofon“** und das Gerät als Sprechgerät wählen (im Modus „Aus“ oder „Ton (Medien)“ nimmt Android immer das Gerätemikrofon). Im Protokoll nach „Bluetooth-Sprachverbindung“ sehen. Geräte, die nur BLE können, haben kein Telefon-Mikrofon. |
 | Medientaste reagiert auf dem Handy nicht | Funktioniert nur, solange der N8 Client im Vordergrund ist – im Hintergrund eine BLE-PTT-Taste nutzen. |
 | Android trennt im Hintergrund | System → Hintergrundbetrieb → *Akku-Optimierung abschalten*; bei manchen Herstellern zusätzlich „Autostart/Im Hintergrund erlauben“. |
 

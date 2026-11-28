@@ -1428,16 +1428,32 @@ class LiveWave extends StatefulWidget {
 }
 
 class _LiveWaveState extends State<LiveWave> with SingleTickerProviderStateMixin {
-  late final Ticker _t = createTicker((_) => setState(() {}))..start();
+  late final Ticker _t = createTicker(_tick)..start();
+  DateTime _lastActive = DateTime.now();
 
   @override
   void initState() {
     super.initState();
     _t; // Ticker sofort starten (late-Feld würde sonst nie angelegt)
+    widget.app.addListener(_wake);
+  }
+
+  /// Läuft kein Ton mehr, wandert die Wellenform noch hinaus (Nachlauf), dann steht sie still.
+  void _tick(Duration _) {
+    if (widget.app.audioActive) _lastActive = DateTime.now();
+    if (DateTime.now().difference(_lastActive) > const Duration(milliseconds: 1500)) {
+      _t.stop();
+    }
+    setState(() {});
+  }
+
+  void _wake() {
+    if (mounted && !_t.isActive && widget.app.audioActive) _t.start();
   }
 
   @override
   void dispose() {
+    widget.app.removeListener(_wake);
     _t.dispose();
     super.dispose();
   }

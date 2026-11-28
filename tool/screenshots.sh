@@ -16,7 +16,7 @@ shot() { # name breite höhe [VAR=WERT ...]
     '$BIN' >/dev/null 2>&1 & P=\$!
     for i in \$(seq 1 40); do WID=\$(xdotool search --name 'N8 Client' 2>/dev/null | head -1 || true); [ -n \"\$WID\" ] && break; sleep 0.25; done
     xdotool windowsize \$WID $w $h; xdotool windowmove \$WID 0 0
-    sleep 7
+    sleep ${SHOT_WAIT:-7}
     import -window \$WID '$OUT/$name.png'
     kill \$P"
   echo "  $name.png"
@@ -31,7 +31,7 @@ shotclick() { # name breite höhe x y [VAR=WERT ...]
     for i in \$(seq 1 40); do WID=\$(xdotool search --name 'N8 Client' 2>/dev/null | head -1 || true); [ -n \"\$WID\" ] && break; sleep 0.25; done
     xdotool windowsize \$WID $w $h; xdotool windowmove \$WID 0 0
     sleep 7
-    xdotool mousemove --window \$WID $cx $cy; sleep 0.4; xdotool click 1; sleep 1.5
+    xdotool windowfocus \$WID 2>/dev/null || true; xdotool mousemove --window \$WID $cx $cy; sleep 0.4; xdotool click 1; sleep 1.5
     import -window \$WID '$OUT/$name.png'
     kill \$P"
   echo "  $name.png"
@@ -47,14 +47,18 @@ shot desktop-verwalten   1440 900 N8_TAB=admin
 shot desktop-konto       1440 900 N8_TAB=settings N8_SETTINGS=account
 shot desktop-passwort    1440 900 N8_TAB=settings N8_SETTINGS=password
 shot desktop-server      1440 900 N8_TAB=settings N8_SETTINGS=server
-shot desktop-audio       1440 900 N8_TAB=settings N8_SETTINGS=input
+shot desktop-audio       1440 900 N8_TAB=settings N8_SETTINGS=audio
+shot desktop-mikrofon    1440 900 N8_TAB=settings N8_SETTINGS=input
 shot desktop-bluetooth   1440 900 N8_TAB=settings N8_SETTINGS=ble
 shot desktop-tasten      1440 900 N8_TAB=settings N8_SETTINGS=keys
-shot desktop-darstellung 1440 900 N8_TAB=settings N8_SETTINGS=theme
-shot desktop-design      1440 900 N8_TAB=settings N8_SETTINGS=radio N8_SKIN=amber
+shot desktop-darstellung 1440 900 N8_TAB=settings N8_SETTINGS=look
+shot desktop-farben      1440 900 N8_TAB=settings N8_SETTINGS=theme
+SHOT_WAIT=12 shot desktop-design      1440 900 N8_TAB=settings N8_SETTINGS=layout N8_SKIN=amber N8_BLOCKMENU=radio
+SHOT_WAIT=12 shot desktop-block-menue 1440 900 N8_EDIT=1 N8_BLOCKMENU=stations
 shot handy-design         412 892 N8_SKIN=field
 shot handy-design-tx      412 892 N8_SKIN=nixie N8_DEMO_TX=1
 shot desktop-system      1440 900 N8_TAB=settings N8_SETTINGS=perm
+shot desktop-version     1440 900 N8_TAB=settings N8_SETTINGS=update
 shot desktop-cache       1440 900 N8_TAB=settings N8_SETTINGS=cache
 shot desktop-bearbeiten  1440 900 N8_EDIT=1 N8_LAYOUT=desktop:cockpit
 shot desktop-leitstelle  1440 900 N8_LAYOUT=desktop:leitstelle N8_VIZ=spectrum
@@ -85,7 +89,10 @@ shot handy-menue          412 892 N8_TAB=settings N8_TREE=open
 shotclick handy-einstellung-seite 412 892 200 380 N8_TAB=settings N8_TREE=open
 shot desktop-update      1440 900 N8_DEMO_UPDATE=laden
 shot handy-update-bereit  412 892 N8_DEMO_UPDATE=bereit
-shot handy-bt-audio      412 1250 N8_TAB=settings N8_SETTINGS=output
+shot handy-bt-audio      412 1250 N8_TAB=settings N8_SETTINGS=btaudio
+shot handy-audio         412 892 N8_TAB=settings N8_SETTINGS=audio
+shot handy-darstellung   412 892 N8_TAB=settings N8_SETTINGS=look
+shot handy-ptt           412 892 N8_TAB=settings N8_SETTINGS=ptt
 shot handy-quer-bt        892 412 N8_DEMO_BTPTT=1
 shot tablet               1024 768
 shot desktop-gross        1920 1080

@@ -46,9 +46,9 @@ const List<TreeGroup> settingsTree = [
 /// Frühere Einzelseiten → neue Sammelseiten (Sprünge, Screenshots, gespeicherte Verweise).
 String settingsPageFor(String key) => switch (key) {
   'password' || 'server' || 'sysman' || 'account' => 'account',
-  'output' || 'input' || 'audio' => 'audio',
-  'pttmode' || 'keys' || 'ble' || 'ptt' => 'ptt',
-  'radio' || 'layout' || 'theme' || 'display' || 'look' => 'look',
+  'output' || 'input' || 'audio' || 'test' || 'btaudio' => 'audio',
+  'pttmode' || 'keys' || 'ble' || 'spp' || 'leds' || 'ptt' => 'ptt',
+  'radio' || 'layout' || 'theme' || 'display' || 'styles' || 'arrange' || 'colors' || 'radiocontent' || 'look' => 'look',
   _ => key,
 };
 
@@ -130,7 +130,14 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     // Sprung auf einen früheren Einzelpunkt: dessen Abschnitt auf der Sammelseite öffnen und hinscrollen
-    settingsFocus = _raw != active ? _raw : null;
+    settingsFocus = _raw == active
+        ? null
+        : switch (_raw) {
+            'layout' => 'arrange',
+            'radio' => 'styles',
+            'theme' => 'colors',
+            _ => _raw,
+          };
     settingsBackHandler = () {
       if (_wide || home || !mounted) return false;
       setState(() => home = true);
@@ -2581,9 +2588,13 @@ class _SettingsSectionState extends State<SettingsSection> {
   void initState() {
     super.initState();
     if (settingsFocus == widget.id) {
-      settingsFocus = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 250), alignment: .02);
+      // erst nach dem Aufbau der Seite hinscrollen; die Seite kann beim Start einmal neu aufgebaut werden
+      // Vorführung/Screenshots: das Fenster wird erst nach dem Start auf seine Größe gebracht – etwas länger warten
+      final wait = Platform.environment['N8_DEMO'] == '1' ? 3000 : 400;
+      Future<void>.delayed(Duration(milliseconds: wait), () {
+        if (!mounted || settingsFocus != widget.id) return;
+        settingsFocus = null;
+        Scrollable.ensureVisible(context, alignment: .02);
       });
     }
   }

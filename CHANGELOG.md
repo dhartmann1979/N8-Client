@@ -2,6 +2,67 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.19.0] – 2026-11-28
+
+### 🧭 Aufgeräumte Einstellungen: vier Sammelseiten, Stilvorlagen, Block-Menü, Audio-Schnelltest, Hardware-Infos
+
+**Weniger Menüpunkte – je Bereich eine Seite**
+- Aus 15 Unterpunkten in fünf Gruppen werden **vier Sammelseiten** plus *System*:
+  - **Konto & Server** (Benutzer & Zugang) – FRN-Konto, **Profile & Server** (Server-Profile anlegen, wechseln, löschen; Server, Port, Backup, Raum), **Passwort anfordern** und **System Manager** auf einer Seite. Die Gruppe *Netz, Ports & Domains* entfällt im N8 Client; ihr Inhalt steht hier.
+  - **Audio** – Schnelltest, Wiedergabe, Mikrofon und Bluetooth-Audio auf einer Seite.
+  - **PTT & Tasten** – Sendetaste, Bluetooth-Taste, Lautsprechermikrofon (SPP), Status-LEDs, Tastatur/Medientasten/PoC.
+  - **Darstellung** – Stilvorlagen, Funk-Ansicht, Farbprofil & Schrift, Inhalt des Funkgeräts, Oberfläche.
+- Jede Seite ist in **Abschnittskarten** gegliedert: Symbol, Titel, Kurzbeschreibung, antippen klappt auf/zu. Seltenes (System Manager, Status-LEDs, Feineinstellungen der Darstellung) ist zugeklappt; am Handy zusätzlich alles, was lang ist. Der Zustand bleibt erhalten, solange die App läuft.
+- Gruppen mit nur einer Seite stehen im Baum-Menü **direkt als Eintrag** – kein Aufklappen mehr. Am Handy stehen sie zusammen in der Karte **Funkbetrieb**, *System* darunter. Die Leiste oben zeigt bei diesen Seiten die Kurzbeschreibung statt doppeltem Titel.
+- Die **Suche** am Handy findet auch Begriffe innerhalb der Sammelseiten (z. B. „Rauschsperre“, „SPP“, „Wasserfall“, „Port“).
+- Sprünge auf frühere Einzelpunkte (aus Hinweisen, Screenshots `N8_SETTINGS=password` usw.) öffnen die Sammelseite, klappen den passenden Abschnitt auf und scrollen hin.
+
+**Audio: Schnelltest mit Aufnahme und Wiedergabe**
+- Großer runder Knopf **Aufnehmen & abspielen**: nimmt **5 Sekunden** über das gewählte Mikrofon auf (mit Verstärkung, AGC und Rauschsperre wie beim Senden) und spielt sie sofort über die gewählte Wiedergabe ab – Mikrofon, Pegel und Lautsprecher bzw. Headset in einem Schritt geprüft.
+  - Fortschrittsbalken rot (Aufnahme) bzw. blau (Wiedergabe), Restsekunden, Live-Pegel von Mikrofon bzw. Wiedergabe.
+  - Bewertung nach der Aufnahme: „sehr leise“ (unter −40 dBFS Spitze), „übersteuert“ (über −1 dBFS) oder „in Ordnung“ mit Spitzenpegel.
+  - Erneut tippen bricht ab. Empfang oder PTT haben Vorrang und beenden den Test sofort; während Senden/Empfang startet er nicht.
+- Dazu **Testton** und **Roger-Piep anhören**.
+- Bluetooth-Audio ist ein eigener Abschnitt statt Teil der Wiedergabe.
+
+**Darstellung: kompakt, mit Stilvorlagen und Block-Menü**
+- **14 Stilvorlagen** kombinieren Farbprofil, Funkgeräte-Design, Anzeige „Pegel live“ und Schrift – ein Tipp, alles passt zusammen: N8 Nachtschicht, Tiefsee, Polarlicht, Glutnest, Ultraviolett, Funkraum, Tageslicht, Röhrenradio, Leitstelle, Feldeinsatz, Bernstein, Neon-Labor, Küstenfunk, Büro hell. Jede Karte zeigt das Funkgerät als Vorschaubild auf dem Hintergrund des Farbprofils, die Anzeige als kleines Bild, Farbpunkte und die Schrift. Am Handy als wischbare Leiste.
+- **Funk-Ansicht**: Geräteklasse wählen, darunter die Anordnung als Vorschau **im aktuellen Farbschema** (Hintergrund und Blockfarben folgen dem Farbprofil, große Blöcke mit Namen).
+  - **Block antippen oder lange drücken** öffnet das **Block-Menü** mit Vorschaubildern:
+    - **Block tauschen gegen** – jeden anderen Block-Typ; steht er schon in der Ansicht, tauschen beide die Plätze, sonst übernimmt der neue Block Platz und Größe (wächst bei Bedarf auf seine Mindestgröße).
+    - beim **Funkgerät**: alle sieben **Designs** als Vorschaubilder, dazu „Inhalt des Funkgeräts …“,
+    - bei **Anzeige** und **Anzeige mit PTT** (und beim Funkgerät): die fünf **Anzeigen** als Vorschaubilder,
+    - **Block entfernen**.
+  - Knöpfe **Vorlagen**, **Frei anordnen** (springt in den Bearbeiten-Modus der Funk-Ansicht) und **Standard**.
+- Dasselbe Block-Menü gibt es im **Bearbeiten-Modus der Funk-Ansicht**: Block antippen, lange drücken oder das neue Tausch-Symbol neben ✕. Ziehen und Größe ändern bleiben wie gewohnt.
+- Vorschaubilder der Vorlagen-Auswahl nutzen ebenfalls das aktuelle Farbschema.
+- Feineinstellungen zugeklappt darunter: **Farbprofil & Schrift**, **Inhalt des Funkgeräts**, **Oberfläche** (Größe, Effekte, Bildschirm an, Chat-Hinweis).
+
+**PTT & Tasten auf einer Seite**
+- Abschnitte **Sendetaste**, **Bluetooth-Taste**, **Lautsprechermikrofon (SPP)** (Android), **Status-LEDs** und **Tastatur, Medientasten & PoC** – Lautsprechermikrofon und LEDs stecken nicht mehr unten im Bluetooth-Block.
+- Kürzerer Hinweistext zur Bluetooth-Taste.
+
+**Update & Version: Hardware & System**
+- Neue Karte **Hardware & System** mit Gerät, System, Prozessor, Architektur, Arbeitsspeicher (gesamt und frei), Bildschirm (Punkte, Pixel, Faktor), Sprache und Dart-Version – mit **Kopieren** für Fehlermeldungen.
+  - **Android**: Hersteller, Modell, Gerätename, SoC (Android 12+), ABIs, RAM über den ActivityManager, Sicherheitspatch.
+  - **iOS**: Gerätekennung (z. B. iPhone15,2), iOS-Version, RAM, Kerne, Stromsparmodus.
+  - **macOS**: Modell, Prozessor, RAM, macOS-Version (sysctl, sw_vers).
+  - **Windows**: Hersteller, Modell, Prozessor mit Kernen/Threads, RAM, Windows-Version und Build (CIM über PowerShell).
+  - **Linux**: Distribution, Kernel, Prozessor, RAM (/proc), Hersteller/Modell (DMI bzw. Device-Tree beim Raspberry Pi), Desktop und Sitzungsart.
+- Keine zusätzlichen Berechtigungen nötig.
+
+**Anzeigen „Pegel live“ stehen still, wenn kein Ton läuft**
+- Wellenform, Spektrum, Wasserfall, VU-Meter und Oszilloskop bewegen sich nur noch bei **Empfang, Senden und Schnelltest**. Danach klingen sie 1,5 s aus (Wiedergabe-Verzögerung, fallende Balken und Zeiger) und bleiben dann stehen – der Wasserfall läuft nicht mehr leer weiter, das Oszilloskop zeigt die Nulllinie.
+- Ohne Ton wird nicht mehr 60-mal pro Sekunde neu gezeichnet – spart Akku und Rechenzeit, besonders am Handy. Beginnt ein Durchgang, laufen die Anzeigen sofort wieder an.
+- Bei der Schnelltest-Aufnahme zeigen sie das Mikrofon, bei der Wiedergabe den Lautsprecher.
+
+**Hinweis zur Menüstruktur**
+- Abweichend von der gemeinsamen N8-Struktur (Netz-, Port- und Domain-Einstellungen nur unter „Netz, Ports & Domains“) liegen Server und Ports im N8 Client jetzt unter **Benutzer & Zugang → Konto & Server** – ein Client hat nur eine Handvoll Server-Angaben, die zum Konto gehören. Die anderen N8-Systeme bleiben unverändert.
+
+**Doku**
+- Anleitung: Abschnitte 2–4, 6–8, 10, 12, 15 und 17 sowie „Auf dem Handy“ an die neuen Seiten angepasst, neue Bilder (Audio-Schnelltest, Stilvorlagen, Block-Menü, Hardware).
+- README, Changelog, Screenshots neu.
+
 ## [1.18.0] – 2026-11-28
 
 ### 📲 Einstellungen fürs Smartphone, Update-Karte mit fester Größe, nur aktive BT-Geräte im Funkdisplay
