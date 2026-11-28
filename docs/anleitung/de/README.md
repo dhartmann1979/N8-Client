@@ -449,12 +449,12 @@ Das **Block-Menü** des Funkgeräts **①** zeigt die **Designs ②** und die **
 |---|---|
 | **Wellenform** (Standard) | Lautstärke als laufende Wellenform, ein Balken je 20 ms |
 | **Spektrum-Analyzer** | Frequenzbänder 80 Hz – 3,8 kHz als LED-Säulen mit fallenden Spitzenwerten, Marken bei 300 Hz, 1 kHz, 3 kHz |
-| **Wasserfall** | wie bei OpenWebRX+: Frequenzskala 0–4 kHz oben mit gelber Klammer für den Sprachbereich (300 Hz – 3 kHz), Farbverlauf des OpenWebRX-Standardthemas (Rauschen dunkelblau, Stimme gelb bis rot), Pegel passt sich selbst an; neueste Zeile oben, beim Senden magentafarbener Rahmen |
+| **Wasserfall** | wie bei OpenWebRX+: die **Mitte ist der Träger (0 Hz)**, die Achse reicht bis **±8 kHz**; der Ton (FRN: bis 4 kHz) erscheint als Band in der Mitte und schlägt nach links und rechts aus, rundherum ein blauer Rauschteppich. Fein aufgelöst (7,8 Hz, Obertöne einzeln sichtbar), Skala oben mit gelber Klammer für den Sprachbereich (±3 kHz), Farben Blau → Cyan → Grün → Gelb → Rot, Pegel passt sich selbst an; neueste Zeile oben, läuft ohne Ton ruhig weiter, beim Senden magentafarbener Rahmen |
 | **VU-Meter** | analoges Zeigerinstrument mit VU-Ballistik (0 VU = −18 dBFS), roter Zone und Spitzen-LED |
 | **Oszilloskop** | die Schwingung der Stimme, getriggert, mit Nachleuchten |
 
 Die Anzeigen bewegen sich nur, solange Ton läuft – bei Empfang, beim Senden und beim Audio-Schnelltest. Danach klingen sie
-kurz aus und stehen still. Ausnahme ist der **Wasserfall**: Er läuft wie bei OpenWebRX ruhig weiter (dunkles Grundrauschen). Alle Anzeigen zeigen genau das, was gerade **hörbar** ist (beim Empfang mit der Wiedergabeverzögerung synchron, beim Senden
+kurz aus und stehen still. Ausnahme ist der **Wasserfall**: Er läuft wie bei OpenWebRX ruhig weiter (blauer Rauschteppich). Alle Anzeigen zeigen genau das, was gerade **hörbar** ist (beim Empfang mit der Wiedergabeverzögerung synchron, beim Senden
 das Mikrofon) und übernehmen die Farben des gewählten Designs.
 
 ![Die fünf Anzeigen](bilder/15-anzeigen.png)

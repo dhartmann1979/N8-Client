@@ -2,6 +2,18 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.19.2] – 2026-11-28
+
+### 🌊 Wasserfall wie OpenWebRX+: Träger in der Mitte, ±8 kHz, feine Auflösung
+
+- **Mitte = Träger (0 Hz), außen ±8 kHz**: Der Ton erscheint wie ein Signal im Wasserfall von OpenWebRX+ als **Band in der Mitte**, das symmetrisch nach links und rechts ausschlägt; rundherum liegt ein ruhiger **Rauschteppich**. FRN überträgt mit 8 kHz Abtastrate, also Ton bis 4 kHz – zwischen 4 und 8 kHz ist deshalb nur Rauschen zu sehen, wie neben einem Signal am SDR.
+- **Feiner aufgelöst**: 1024er-FFT mit **7,8 Hz je Band** (vorher 15,6 Hz) – die Obertöne der Stimme sind einzeln zu sehen. Das Bild hat so viele Spalten, wie die Anzeige **physische Pixel** hat (bis 1024); bei schmalen Anzeigen nimmt jede Spalte den Spitzenwert ihrer Bänder, damit feine Linien nicht verwaschen. Eine Bildzeile je Pixel, rund 10 s Verlauf.
+- **Farben wie OpenWebRX+**: Rauschen blau mit vereinzelt Cyan, Signale über Cyan und Grün nach Gelb, Orange und Rot. Das Signal hebt sich aus dem Rauschteppich ab – keine Kanten am Bandrand.
+- **Skala** wie bei OpenWebRX: grauer Balken, Beschriftung −6k … 0 … 6k (je nach Breite alle 1, 2 oder 4 kHz), Striche alle 200 Hz, Mitte hervorgehoben; **gelbe Klammer** oben für den Sprachbereich (±3 kHz).
+- **Ohne Ton** läuft der Wasserfall mit dem Rauschteppich weiter wie ein leeres Band; der Verlauf ist von Anfang an gefüllt.
+- Automatische Pegelanpassung neu abgestimmt (Rauschboden am Median, Signal bis Spitze).
+- Vorschaubild, Übersicht der Anzeigen, Screenshot und Anleitung aktualisiert.
+
 ## [1.19.1] – 2026-11-28
 
 ### 🌊 Wasserfall wie bei OpenWebRX+, einheitliches Menü
