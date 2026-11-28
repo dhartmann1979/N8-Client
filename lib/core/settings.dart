@@ -109,6 +109,8 @@ class AppSettings {
   int btHangMs = 2000; // Nachlauf, bevor die Sprachverbindung wieder getrennt wird
   String btVoiceAddress = ''; // gewähltes Bluetooth-Sprechgerät (leer = automatisch)
   String btVoiceName = '';
+  String btMediaAddress = ''; // gewähltes Bluetooth-Gerät für den Medien-Ton (leer = das aktive)
+  String btMediaName = '';
   String sppAddress = ''; // klassisches BT-Mikrofon mit PTT über SPP (leer = aus)
   String sppName = '';
   String blePressedHex = '';
@@ -248,6 +250,8 @@ class AppSettings {
         'btHangMs': btHangMs,
         'btVoiceAddress': btVoiceAddress,
         'btVoiceName': btVoiceName,
+        'btMediaAddress': btMediaAddress,
+        'btMediaName': btMediaName,
         'sppAddress': sppAddress,
         'sppName': sppName,
         'blePressedHex': blePressedHex,
@@ -340,6 +344,8 @@ class AppSettings {
     btHangMs = v('btHangMs', 2000);
     btVoiceAddress = v('btVoiceAddress', '');
     btVoiceName = v('btVoiceName', '');
+    btMediaAddress = v('btMediaAddress', '');
+    btMediaName = v('btMediaName', '');
     sppAddress = v('sppAddress', '');
     sppName = v('sppName', '');
     bleCharacteristic = v('bleCharacteristic', '');

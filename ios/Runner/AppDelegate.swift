@@ -33,7 +33,8 @@ import UIKit
       case "setBluetoothRoute":
         let on = (call.arguments as? [String: Any])?["on"] as? Bool ?? false
         let media = (call.arguments as? [String: Any])?["media"] as? Bool ?? false
-        result(self.setBluetoothRoute(on, media: media))
+        let address = (call.arguments as? [String: Any])?["address"] as? String ?? ""
+        result(self.setBluetoothRoute(on, media: media, address: address))
         self.routeChanged()
       // Freigaben direkt über iOS – permission_handler meldet ohne Podfile-Schalter immer „abgelehnt“
       case "micStatus": result(self.micStatus())
@@ -124,27 +125,47 @@ import UIKit
     }
     let outs = map(s.currentRoute.outputs)
     let ins = map(s.currentRoute.inputs)
-    let bt = (s.currentRoute.outputs + s.currentRoute.inputs).filter { portType($0.portType).1 }
-    var seen = Set<String>()
-    let btDev: [[String: Any]] = bt.compactMap { d in
-      if seen.contains(d.portName) { return nil }
-      seen.insert(d.portName)
-      return ["name": d.portName, "address": d.uid, "battery": -1]
+    // Verbundene Bluetooth-Geräte: aktuelle Route plus alle verfügbaren Bluetooth-Mikrofone (Freisprechen/LE) –
+    // je Gerät (Name) einmal, mit Profilen und ob Ton bzw. Mikrofon gerade darüber laufen.
+    let isVoicePort: (AVAudioSession.Port) -> Bool = { $0 == .bluetoothHFP || $0 == .bluetoothLE }
+    let voicePorts = (s.availableInputs ?? []).filter { isVoicePort($0.portType) }
+    var devs: [String: [String: Any]] = [:]
+    var order: [String] = []
+    func add(_ d: AVAudioSessionPortDescription, profile: String, media: Bool, voice: Bool) {
+      var e = devs[d.portName] ?? ["name": d.portName, "address": d.uid, "battery": -1, "profiles": [String](), "media": false, "voice": false]
+      if devs[d.portName] == nil { order.append(d.portName) }
+      var pr = e["profiles"] as? [String] ?? []
+      if !pr.contains(profile) { pr.append(profile) }
+      e["profiles"] = pr
+      if media { e["media"] = true }
+      if voice { e["voice"] = true; e["address"] = d.uid }
+      if isVoicePort(d.portType) { e["address"] = d.uid }
+      devs[d.portName] = e
     }
-    let commBt = s.currentRoute.inputs.contains { portType($0.portType).1 }
-    return ["outputs": outs, "inputs": ins, "bt": btDev, "communication": s.currentRoute.inputs.first?.portName as Any,
-            "commBt": commBt, "mode": 0]
+    for d in voicePorts { add(d, profile: d.portType == .bluetoothLE ? "le" : "hfp", media: false, voice: false) }
+    for d in s.currentRoute.outputs where portType(d.portType).1 {
+      add(d, profile: d.portType == .bluetoothA2DP ? "a2dp" : (d.portType == .bluetoothLE ? "le" : "hfp"), media: true, voice: false)
+    }
+    for d in s.currentRoute.inputs where portType(d.portType).1 { add(d, profile: d.portType == .bluetoothLE ? "le" : "hfp", media: false, voice: true) }
+    let btDev = order.compactMap { devs[$0] }
+    let voice: [[String: Any]] = voicePorts.map { ["name": $0.portName, "address": $0.uid, "type": portType($0.portType).0] }
+    let cur = s.currentRoute.inputs.first { isVoicePort($0.portType) }
+    let commBt = cur != nil
+    return ["outputs": outs, "inputs": ins, "bt": btDev, "voice": voice, "commAddress": cur?.uid ?? "",
+            "communication": s.currentRoute.inputs.first?.portName as Any, "commBt": commBt, "mode": 0]
   }
 
   /// Bluetooth-Route: Headset-Modus = Sprachmodus mit Freisprechprofil (Ton und Mikrofon über das Headset);
   /// sonst nur A2DP erlauben – Ton in voller Qualität über das Headset, Mikrofon am Gerät.
-  private func setBluetoothRoute(_ on: Bool, media: Bool) -> Bool {
+  private func setBluetoothRoute(_ on: Bool, media: Bool, address: String = "") -> Bool {
     let s = AVAudioSession.sharedInstance()
     do {
       if on {
         try s.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .defaultToSpeaker, .mixWithOthers])
         try s.setActive(true)
-        guard let hfp = s.availableInputs?.first(where: { $0.portType == .bluetoothHFP || $0.portType == .bluetoothLE }) else { return false }
+        // gewähltes Headset (uid), sonst das erste Bluetooth-Mikrofon – der Ton folgt dem Mikrofon auf dasselbe Gerät
+        let ports = s.availableInputs?.filter { $0.portType == .bluetoothHFP || $0.portType == .bluetoothLE } ?? []
+        guard let hfp = ports.first(where: { !address.isEmpty && $0.uid == address }) ?? ports.first else { return false }
         try s.setPreferredInput(hfp)
       } else if media {
         try s.setCategory(.playAndRecord, mode: .default, options: [.allowBluetoothA2DP, .defaultToSpeaker, .mixWithOthers])

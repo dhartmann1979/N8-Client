@@ -604,13 +604,13 @@ class _EditBar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Anordnung bearbeiten',
-                  overflow: TextOverflow.ellipsis,
+                  narrow ? 'Anordnung' : 'Anordnung bearbeiten',
+                  softWrap: true,
                   style: TextStyle(fontWeight: FontWeight.w800, color: l.text),
                 ),
                 Text(
                   narrow ? layoutClassName(cls) : '${layoutClassName(cls)} · ziehen, auf Block ziehen = tauschen, Ecke = Größe',
-                  overflow: TextOverflow.ellipsis,
+                  softWrap: true,
                   style: TextStyle(fontSize: 11.5, color: l.textDim),
                 ),
               ],

@@ -234,6 +234,7 @@ class AppController extends ChangeNotifier {
   /// Bluetooth-Audio: [mode] 'headset' (Ton und Mikrofon über das Freisprechprofil), 'media' (Ton in voller Qualität
   /// über A2DP, Mikrofon am Gerät) oder 'off'.
   Future<void> setBtMode(String mode) async {
+    btHint = '';
     settings.btAudioRoute = mode == 'headset';
     settings.btMedia = mode == 'media';
     await saveSettings();
@@ -857,8 +858,32 @@ class AppController extends ChangeNotifier {
     return op;
   }
 
+  /// Hinweis zur Bluetooth-Auswahl (z. B. „Im Android-Ausgabefenster … antippen“), leer = keiner.
+  String btHint = '';
+
+  /// Bluetooth-Gerät für den Medien-Ton (A2DP) wählen. Android spielt Medien über das aktive A2DP-Gerät; ist ein
+  /// anderes aktiv, öffnet der Client das Ausgabe-Fenster von Android, in dem man das Gerät antippt.
+  Future<void> setBtMedia(String address, String name) async {
+    settings.btMediaAddress = address;
+    settings.btMediaName = name;
+    settings.btMedia = true;
+    settings.btAudioRoute = false;
+    await saveSettings();
+    await _applyBtRoute();
+    final (active, opened) = await btAudio.selectMedia(address);
+    btHint = active || name.isEmpty
+        ? ''
+        : (opened == 'output'
+            ? 'Android spielt Medien über das dort gewählte Gerät: im Ausgabe-Fenster „$name“ antippen.'
+            : 'Android spielt Medien über das zuletzt aktive Gerät: in den Bluetooth-Einstellungen „$name“ antippen bzw. als Medien-Gerät wählen.');
+    log.info('Bluetooth-Ton (Medien): $name${active ? ' – aktiv' : ' – Umschalten in Android angefragt'}');
+    await btAudio.refresh();
+    notifyListeners();
+  }
+
   /// Bluetooth-Sprechgerät wählen (Headset-Modus) – leer = automatisch.
   Future<void> setBtVoice(String address, String name) async {
+    btHint = '';
     settings.btVoiceAddress = address;
     settings.btVoiceName = name;
     settings.btAudioRoute = true;

@@ -49,29 +49,43 @@ const _badCol = N8Colors.red;
 
 /// Zahl bzw. Rufzeichen im Display: bei den Geräte-Designs in 7- bzw. 14-Segment-Schrift (DSEG), mit den
 /// unbeleuchteten Segmenten schwach dahinter wie bei einem echten LCD; sonst in der Monospace-Schrift.
-Widget _lcdText2(String text, {required double size, Color? color, bool alpha = false, FontWeight weight = FontWeight.w800, bool right = false, double spacing = 0, List<Shadow>? shadows}) {
+Widget _lcdText2(
+  String text, {
+  required double size,
+  Color? color,
+  bool alpha = false,
+  FontWeight weight = FontWeight.w800,
+  bool right = false,
+  double spacing = 0,
+  List<Shadow>? shadows,
+}) {
   final c = color ?? _lcdBright;
   if (radioSkin.segment && alpha) {
     // Rufzeichen: schmale Display-Schrift in Großbuchstaben (14-Segment wäre bei X/Y/Z schwer lesbar)
-    return Text(text.toUpperCase(),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-            fontFamily: 'Rajdhani',
-            fontSize: size * 1.12,
-            height: 1.05,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.6,
-            color: c,
-            shadows: radioSkin.lightLcd ? null : [Shadow(color: c.withValues(alpha: .45), blurRadius: 8)]));
+    return Text(
+      text.toUpperCase(),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontFamily: 'Rajdhani',
+        fontSize: size * 1.12,
+        height: 1.05,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.6,
+        color: c,
+        shadows: radioSkin.lightLcd ? null : [Shadow(color: c.withValues(alpha: .45), blurRadius: 8)],
+      ),
+    );
   }
   final ok = RegExp(r'^[0-9 :.-]+$').hasMatch(text);
   if (!radioSkin.segment || !ok) {
-    return Text(text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textAlign: right ? TextAlign.right : TextAlign.left,
-        style: _mono.copyWith(fontSize: size, fontWeight: weight, color: c, letterSpacing: spacing, shadows: shadows));
+    return Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: right ? TextAlign.right : TextAlign.left,
+      style: _mono.copyWith(fontSize: size, fontWeight: weight, color: c, letterSpacing: spacing, shadows: shadows),
+    );
   }
   final t = text.replaceAll(' ', '!');
   final ghost = t.replaceAll(RegExp(r'[0-9!-]'), '8');
@@ -84,10 +98,21 @@ Widget _lcdText2(String text, {required double size, Color? color, bool alpha = 
     // leuchtende Displays: Ziffern glühen leicht
     shadows: radioSkin.lightLcd ? null : [Shadow(color: c.withValues(alpha: .45), blurRadius: 8)],
   );
-  return Stack(alignment: right ? Alignment.centerRight : Alignment.centerLeft, children: [
-    Text(ghost, maxLines: 1, overflow: TextOverflow.clip, style: st.copyWith(color: c.withValues(alpha: radioSkin.lightLcd ? .10 : .07), shadows: const [])),
-    Text(t, maxLines: 1, overflow: TextOverflow.clip, style: st),
-  ]);
+  return Stack(
+    alignment: right ? Alignment.centerRight : Alignment.centerLeft,
+    children: [
+      Text(
+        ghost,
+        maxLines: 1,
+        overflow: TextOverflow.clip,
+        style: st.copyWith(
+          color: c.withValues(alpha: radioSkin.lightLcd ? .10 : .07),
+          shadows: const [],
+        ),
+      ),
+      Text(t, maxLines: 1, overflow: TextOverflow.clip, style: st),
+    ],
+  );
 }
 
 String _clock(Duration d) {
@@ -114,8 +139,7 @@ class RadioPanel extends StatelessWidget {
   final bool btLine; // Bluetooth-Zeile im Display (aus, wenn der Zustand der Taste unter der Anzeige steht)
   /// Eigene Anordnung: das Gehäuse füllt die gegebene Höhe; den Platz bekommt das Pegel-Display bzw. das Display.
   final bool fill;
-  const RadioPanel(this.app,
-      {super.key, this.size = RadioSize.full, this.statsInline = true, this.level = true, this.btLine = true, this.fill = false});
+  const RadioPanel(this.app, {super.key, this.size = RadioSize.full, this.statsInline = true, this.level = true, this.btLine = true, this.fill = false});
 
   @override
   Widget build(BuildContext context) {
@@ -128,48 +152,65 @@ class RadioPanel extends StatelessWidget {
       // Handy quer: Gehäuse über die volle Höhe – LED-Leiste, Display, darunter die Wellenform als „Rest“
       return _Body(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (st.rcLeds) ...[_RadioBar(app, compact: true), const SizedBox(height: 6)],
-          // sehr niedrige Displays: ZULETZT/Bluetooth weglassen, damit die Wellenform Platz hat
-          if (!level) const Spacer(),
-          _Lcd(app, compact: true, extras: MediaQuery.sizeOf(context).height >= 400, last: st.rcLast, bt: bt),
-          const SizedBox(height: 6),
-          if (level)
-            Expanded(child: _LevelLcd(app, slim: true))
-          else ...[
-            // Anzeige steht rechts hinter der PTT-Taste: hier die Statistik-Leiste am unteren Rand
-            const Spacer(),
-            if (st.rcStats) _StatsToggle(app, wide: false, inline: false),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (st.rcLeds) ...[_RadioBar(app, compact: true), const SizedBox(height: 6)],
+            // sehr niedrige Displays: ZULETZT/Bluetooth weglassen, damit die Wellenform Platz hat
+            if (!level) const Spacer(),
+            _Lcd(app, compact: true, extras: MediaQuery.sizeOf(context).height >= 400, last: st.rcLast, bt: bt),
+            const SizedBox(height: 6),
+            if (level)
+              Expanded(child: _LevelLcd(app, slim: true))
+            else ...[
+              // Anzeige steht rechts hinter der PTT-Taste: hier die Statistik-Leiste am unteren Rand
+              const Spacer(),
+              if (st.rcStats) _StatsToggle(app, wide: false, inline: false),
+            ],
           ],
-        ]),
+        ),
       );
     }
     if (fill) {
       return _Body(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-        child: LayoutBuilder(builder: (context, c) {
-          final w = c.maxWidth;
-          final side = w >= 620 && level;
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (st.rcLeds) ...[_RadioBar(app, compact: w < 520), const SizedBox(height: 6)],
-            Expanded(
-              child: side
-                  ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Expanded(flex: 13, child: _Lcd(app, compact: w < 760, last: st.rcLast, bt: bt, fill: true)),
-                      const SizedBox(width: 8),
-                      Expanded(flex: 7, child: _LevelLcd(app, slim: w < 900)),
-                    ])
-                  : level
-                      ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          _Lcd(app, compact: w < 620, last: st.rcLast, bt: bt),
-                          const SizedBox(height: 6),
-                          Expanded(child: _LevelLcd(app, slim: true)),
-                        ])
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final w = c.maxWidth;
+            final side = w >= 620 && level;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (st.rcLeds) ...[_RadioBar(app, compact: w < 520), const SizedBox(height: 6)],
+                Expanded(
+                  child: side
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              flex: 13,
+                              child: _Lcd(app, compact: w < 760, last: st.rcLast, bt: bt, fill: true),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(flex: 7, child: _LevelLcd(app, slim: w < 900)),
+                          ],
+                        )
+                      : level
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _Lcd(app, compact: w < 620, last: st.rcLast, bt: bt),
+                            const SizedBox(height: 6),
+                            Expanded(child: _LevelLcd(app, slim: true)),
+                          ],
+                        )
                       : _Lcd(app, compact: w < 620, last: st.rcLast, bt: bt, fill: true),
-            ),
-            if (st.rcStats) ...[const SizedBox(height: 6), _StatsToggle(app, wide: w >= 720, inline: false)],
-          ]);
-        }),
+                ),
+                if (st.rcStats) ...[const SizedBox(height: 6), _StatsToggle(app, wide: w >= 720, inline: false)],
+              ],
+            );
+          },
+        ),
       );
     }
     return _Body(
@@ -185,7 +226,10 @@ class RadioPanel extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(flex: 13, child: _Lcd(app, compact: w < 760, last: st.rcLast, bt: bt)),
+                    Expanded(
+                      flex: 13,
+                      child: _Lcd(app, compact: w < 760, last: st.rcLast, bt: bt),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(flex: 7, child: _LevelLcd(app, slim: w < 900)),
                   ],
@@ -225,10 +269,14 @@ class _Body extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(k.radius),
-        child: Stack(children: [
-          Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _BodyPainter(k)))),
-          Padding(padding: padding, child: child),
-        ]),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(child: CustomPaint(painter: _BodyPainter(k))),
+            ),
+            Padding(padding: padding, child: child),
+          ],
+        ),
       ),
     );
   }
@@ -264,11 +312,12 @@ class _BodyPainter extends CustomPainter {
             path.lineTo(x, y0 + math.sin((x + i * 37) / 70) * 4 + math.sin((x + i * 11) / 23) * 1.2);
           }
           c.drawPath(
-              path,
-              Paint()
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = i.isEven ? 1.4 : .8
-                ..color = (i % 3 == 0 ? Colors.black : const Color(0xFFFFE0B8)).withValues(alpha: i % 3 == 0 ? .10 : .05));
+            path,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = i.isEven ? 1.4 : .8
+              ..color = (i % 3 == 0 ? Colors.black : const Color(0xFFFFE0B8)).withValues(alpha: i % 3 == 0 ? .10 : .05),
+          );
         }
       case BodyTexture.none:
         break;
@@ -279,11 +328,14 @@ class _BodyPainter extends CustomPainter {
     for (final o in [Offset(inset, inset), Offset(s.width - inset, inset), Offset(inset, s.height - inset), Offset(s.width - inset, s.height - inset)]) {
       c.drawCircle(o + const Offset(0, .8), r, Paint()..color = Colors.black.withValues(alpha: .45));
       c.drawCircle(
-          o,
-          r,
-          Paint()
-            ..shader = RadialGradient(colors: [Color.lerp(k.screw, Colors.white, .45)!, k.screw, Color.lerp(k.screw, Colors.black, .45)!], stops: const [0, .55, 1])
-                .createShader(Rect.fromCircle(center: o - const Offset(1, 1), radius: r * 1.4)));
+        o,
+        r,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [Color.lerp(k.screw, Colors.white, .45)!, k.screw, Color.lerp(k.screw, Colors.black, .45)!],
+            stops: const [0, .55, 1],
+          ).createShader(Rect.fromCircle(center: o - const Offset(1, 1), radius: r * 1.4)),
+      );
       final sl = Paint()
         ..color = Colors.black.withValues(alpha: .55)
         ..strokeWidth = .9;
@@ -314,7 +366,7 @@ class _StatsToggle extends StatelessWidget {
     final t = app.today;
     final g = t.qualityCount(Quality.good), m = t.qualityCount(Quality.mid), b = t.qualityCount(Quality.bad);
     Widget chip(String k, String v, [Color? c]) => Padding(
-      padding: const EdgeInsets.only(right: 12),
+      padding: EdgeInsets.zero,
       child: Text.rich(
         TextSpan(
           children: [
@@ -355,18 +407,18 @@ class _StatsToggle extends StatelessWidget {
               style: TextStyle(fontSize: 10.5, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: _bodyStrong.withValues(alpha: .65)),
             ),
             const SizedBox(width: 12),
+            // nur ganze Werte – was nicht passt, steht im Statistik-Reiter
             Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    chip('Durchgänge', '${t.count}'),
-                    chip('Sprechzeit', _hm(t.airtime)),
-                    chip('Ø Verlust', t.lossAvg == null ? '–' : '${t.lossAvg!.toStringAsFixed(1)} %'),
-                    chip('Ø Jitter', t.jitterAvg == null ? '–' : '${t.jitterAvg!.toStringAsFixed(0)} ms'),
-                    if (g + m + b > 0) ...[chip('●', '$g', N8Colors.green), chip('●', '$m', N8Colors.amber), chip('●', '$b', N8Colors.red)],
-                  ],
-                ),
+              child: FitRow(
+                height: 17,
+                spacing: 12,
+                children: [
+                  chip('Durchgänge', '${t.count}'),
+                  chip('Sprechzeit', _hm(t.airtime)),
+                  chip('Ø Verlust', t.lossAvg == null ? '–' : '${t.lossAvg!.toStringAsFixed(1)} %'),
+                  chip('Ø Jitter', t.jitterAvg == null ? '–' : '${t.jitterAvg!.toStringAsFixed(0)} ms'),
+                  if (g + m + b > 0) ...[chip('●', '$g', N8Colors.green), chip('●', '$m', N8Colors.amber), chip('●', '$b', N8Colors.red)],
+                ],
               ),
             ),
           ],
@@ -482,19 +534,12 @@ class _RadioBar extends StatelessWidget {
     final waiting = app.pttActive && f.tx == TxState.waiting && !app.demo;
     final net = online
         ? LedState.on
-        : (f.state == FrnState.connecting || f.state == FrnState.loggingIn
-              ? LedState.blink
-              : (f.state == FrnState.error ? LedState.on : LedState.off));
+        : (f.state == FrnState.connecting || f.state == FrnState.loggingIn ? LedState.blink : (f.state == FrnState.error ? LedState.on : LedState.off));
     final leds = <Widget>[
       Led('RX', app.talker != null ? LedState.pulse : LedState.off, _rxCol, tip: 'Empfang aus dem Raum'),
       Led('TX', app.pttActive ? (waiting ? LedState.blink : LedState.on) : LedState.off, waiting ? N8Colors.amber : _txCol, tip: 'Senden'),
       Led('NET', net, f.state == FrnState.error ? _badCol : (online ? _okCol : N8Colors.amber), tip: 'Verbindung zum FRN-Server'),
-      Led(
-        'MIC',
-        app.audio.inputReady || app.demo ? LedState.on : LedState.off,
-        app.audio.inputReady || app.demo ? _okCol : _badCol,
-        tip: 'Mikrofon bereit',
-      ),
+      Led('MIC', app.audio.inputReady || app.demo ? LedState.on : LedState.off, app.audio.inputReady || app.demo ? _okCol : _badCol, tip: 'Mikrofon bereit'),
       if (app.settings.blePtt || app.demo)
         Led(
           'BT',
@@ -621,7 +666,9 @@ class _LedState extends State<Led> with SingleTickerProviderStateMixin {
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.3,
-                color: on ? (radioSkin.lightBody ? const Color(0xFF17202B) : const Color(0xFFF5F7FB)) : (radioSkin.lightBody ? const Color(0x5917202B) : const Color(0x61EBF0FA)),
+                color: on
+                    ? (radioSkin.lightBody ? const Color(0xFF17202B) : const Color(0xFFF5F7FB))
+                    : (radioSkin.lightBody ? const Color(0x5917202B) : const Color(0x61EBF0FA)),
               ),
             ),
           ],
@@ -687,7 +734,10 @@ class LcdFrame extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Colors.black.withValues(alpha: k.lightLcd ? .22 : .5), Colors.transparent],
+                      colors: [
+                        Colors.black.withValues(alpha: k.lightLcd ? .22 : .5),
+                        Colors.transparent,
+                      ],
                     ),
                   ),
                 ),
@@ -699,7 +749,10 @@ class LcdFrame extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: const Alignment(.2, .4),
-                      colors: [Colors.white.withValues(alpha: k.lightLcd ? .22 : .07), Colors.white.withValues(alpha: 0)],
+                      colors: [
+                        Colors.white.withValues(alpha: k.lightLcd ? .22 : .07),
+                        Colors.white.withValues(alpha: 0),
+                      ],
                       stops: const [0, .7],
                     ),
                   ),
@@ -788,72 +841,101 @@ class _LcdState extends State<_Lcd> {
     final room = app.currentRoom.isEmpty ? '–' : app.currentRoom;
     final top = DefaultTextStyle(
       style: _mono.copyWith(fontSize: 12, color: _dim(.78)),
-      child: Row(
-        children: [
-          Tooltip(
-            message:
-                '${f.connectedHost.isNotEmpty ? f.connectedHost : app.settings.server.host} · GSM 06.10 · 13 kbit/s'
-                '${f.access.isNotEmpty ? ' · Zugang ${f.access}' : ''}${f.serverVersion.isNotEmpty ? ' · Server ${f.serverVersion}' : ''}',
-            child: Text(
-              app.settings.account.callsign.isEmpty ? 'NOCALL' : app.settings.account.callsign,
-              style: TextStyle(fontWeight: FontWeight.w800, color: _lcdBright, letterSpacing: 1),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Builder(
-              // Raumname = Dropdown: Klick öffnet die Liste aller Räume
-              builder: (bctx) => Material(
-                type: MaterialType.transparency,
-                textStyle: DefaultTextStyle.of(bctx).style,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(6),
-                  onTap: app.rooms.length > 1 ? () => showRoomMenu(bctx, app) : null,
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(5, 1, 2, 1),
-                    decoration: BoxDecoration(
+      child: LayoutBuilder(
+        builder: (_, tc) {
+          // schmal (Handy): Verbindungsstatus als Punkt, damit der Raumname ganz zu lesen ist
+          final narrow = tc.maxWidth < 420;
+          return Row(
+            children: [
+              Tooltip(
+                message:
+                    '${f.connectedHost.isNotEmpty ? f.connectedHost : app.settings.server.host} · GSM 06.10 · 13 kbit/s'
+                    '${f.access.isNotEmpty ? ' · Zugang ${f.access}' : ''}${f.serverVersion.isNotEmpty ? ' · Server ${f.serverVersion}' : ''}',
+                child: Text(
+                  app.settings.account.callsign.isEmpty ? 'NOCALL' : app.settings.account.callsign,
+                  style: TextStyle(fontWeight: FontWeight.w800, color: _lcdBright, letterSpacing: 1),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Builder(
+                  // Raumname = Dropdown: Klick öffnet die Liste aller Räume
+                  builder: (bctx) => Material(
+                    type: MaterialType.transparency,
+                    textStyle: DefaultTextStyle.of(bctx).style,
+                    child: InkWell(
                       borderRadius: BorderRadius.circular(6),
-                      color: _lcdAccent.withValues(alpha: .08),
-                      border: Border.all(color: _lcdAccent.withValues(alpha: .25)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(child: Text(widget.compact ? room : '$room · ${app.stations.length} Stationen', overflow: TextOverflow.ellipsis)),
-                        Icon(Icons.expand_more, size: 15, color: _lcdText.withValues(alpha: app.rooms.length > 1 ? .8 : .3)),
-                      ],
+                      onTap: app.rooms.length > 1 ? () => showRoomMenu(bctx, app) : null,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(5, 1, 2, 1),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(6),
+                          color: _lcdAccent.withValues(alpha: .08),
+                          border: Border.all(color: _lcdAccent.withValues(alpha: .25)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // eher verkleinern als abschneiden
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(widget.compact || narrow ? room : '$room · ${app.stations.length} Stationen'),
+                              ),
+                            ),
+                            Icon(Icons.expand_more, size: 15, color: _lcdText.withValues(alpha: app.rooms.length > 1 ? .8 : .3)),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: stCol),
-            ),
-            child: Text(stTxt, style: TextStyle(fontSize: 10, color: stCol)),
-          ),
-          // Betriebsart QRL/QRT im Display (QRV ist der Normalfall und wird nicht extra angezeigt)
-          if (app.settings.status != 0) ...[
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                color: (app.settings.status == 1 ? _warnText : _badText).withValues(alpha: .15),
-                border: Border.all(color: app.settings.status == 1 ? _warnText : _badText),
-              ),
-              child: Text(app.settings.status == 1 ? 'QRL' : 'QRT',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: app.settings.status == 1 ? _warnText : _badText)),
-            ),
-          ],
-          const Spacer(),
-          _lcdText2(clock, size: 13, weight: FontWeight.w700, right: true),
-        ],
+              SizedBox(width: narrow ? 8 : 10),
+              if (narrow)
+                Tooltip(
+                  message: stTxt,
+                  child: Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: stCol,
+                      boxShadow: [BoxShadow(color: stCol.withValues(alpha: .6), blurRadius: 6)],
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: stCol),
+                  ),
+                  child: Text(stTxt, style: TextStyle(fontSize: 10, color: stCol)),
+                ),
+              // Betriebsart QRL/QRT im Display (QRV ist der Normalfall und wird nicht extra angezeigt)
+              if (app.settings.status != 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    color: (app.settings.status == 1 ? _warnText : _badText).withValues(alpha: .15),
+                    border: Border.all(color: app.settings.status == 1 ? _warnText : _badText),
+                  ),
+                  child: Text(
+                    app.settings.status == 1 ? 'QRL' : 'QRT',
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: app.settings.status == 1 ? _warnText : _badText),
+                  ),
+                ),
+              ],
+              const Spacer(),
+              _lcdText2(clock, size: 13, weight: FontWeight.w700, right: true),
+            ],
+          );
+        },
       ),
     );
     return LcdFrame(
@@ -914,12 +996,7 @@ class _Slot extends StatelessWidget {
         if (active)
           Text(
             tx ? (waiting ? '… WARTE' : '▲ TX') : '▼ RX',
-            style: _mono.copyWith(
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-              color: tx ? _txText : _rxText,
-            ),
+            style: _mono.copyWith(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: tx ? _txText : _rxText),
           ),
       ],
     );
@@ -945,9 +1022,7 @@ class _Slot extends StatelessWidget {
                     style: _mono.copyWith(fontSize: 12, letterSpacing: 1.4, color: _dim(.85)),
                   ),
                   Text(
-                    last == null
-                        ? 'Noch nichts gehört'
-                        : 'Zuletzt: ${last.callsign} · ${_clock(last.duration)} · ${_ago(last.start.add(last.duration))}',
+                    last == null ? 'Noch nichts gehört' : 'Zuletzt: ${last.callsign} · ${_clock(last.duration)} · ${_ago(last.start.add(last.duration))}',
                     overflow: TextOverflow.ellipsis,
                     style: _mono.copyWith(fontSize: 12.5, color: _dim(.6)),
                   ),
@@ -1174,11 +1249,7 @@ class _LossMeter extends StatelessWidget {
           child: Text(
             label,
             textAlign: TextAlign.right,
-            style: _mono.copyWith(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: q == Quality.good || q == Quality.none ? _lcdBright : col,
-            ),
+            style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: q == Quality.good || q == Quality.none ? _lcdBright : col),
           ),
         ),
       ],
@@ -1221,54 +1292,63 @@ class _LevelLcd extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(builder: (_, hc) {
-            // schmale Blöcke (eigene Anordnung): erst die Legende, dann den Ø-Pegel weglassen – die Betriebsart bleibt
-            final hw = hc.maxWidth - (trailing != null ? 110 : 0);
-            final showLegend = !slim && hw >= 300, showPill = hw >= 190;
-            return Row(
-            children: [
-              Flexible(
-                child: Text(
-                  vizById(app.settings.vizStyle).title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w800, color: _lcdBright, letterSpacing: 1),
-                ),
-              ),
-              const SizedBox(width: 10),
-              if (showLegend) ...[legend(lcdRx, 'RX'), const SizedBox(width: 8), legend(lcdTx, 'TX')],
-              const Spacer(),
-              if (showPill)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
-                  color: pillCol.withValues(alpha: .16),
-                  border: Border.all(color: pillCol.withValues(alpha: .6)),
-                ),
-                child: Text(
-                  avg == null ? '– dB' : 'Ø ${avg.toStringAsFixed(1)} dB',
-                  style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: pillCol),
-                ),
-              ),
-              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-            ],
-          );
-          }),
+          LayoutBuilder(
+            builder: (_, hc) {
+              // schmale Blöcke (eigene Anordnung): erst die Legende, dann den Ø-Pegel weglassen – die Betriebsart bleibt
+              final hw = hc.maxWidth - (trailing != null ? 110 : 0);
+              final showLegend = !slim && hw >= 300, showPill = hw >= 215;
+              return Row(
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        vizById(app.settings.vizStyle).title,
+                        style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w800, color: _lcdBright, letterSpacing: 1),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  if (showLegend) ...[legend(lcdRx, 'RX'), const SizedBox(width: 8), legend(lcdTx, 'TX')],
+                  const Spacer(),
+                  if (showPill)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        color: pillCol.withValues(alpha: .16),
+                        border: Border.all(color: pillCol.withValues(alpha: .6)),
+                      ),
+                      child: Text(
+                        avg == null ? '– dB' : 'Ø ${avg.toStringAsFixed(1)} dB',
+                        style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: pillCol),
+                      ),
+                    ),
+                  if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+                ],
+              );
+            },
+          ),
           const SizedBox(height: 5),
           Expanded(
             child: overlay == null && !stage
                 ? LiveViz(app, style: app.settings.vizStyle, key: ValueKey(app.settings.vizStyle))
-                : Stack(fit: StackFit.expand, children: [
-                    LiveViz(app, style: app.settings.vizStyle, stage: stage, key: ValueKey('${app.settings.vizStyle}-stage')),
-                    ?overlay,
-                  ]),
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      LiveViz(app, style: app.settings.vizStyle, stage: stage, key: ValueKey('${app.settings.vizStyle}-stage')),
+                      ?overlay,
+                    ],
+                  ),
           ),
           if (footer != null) ...[
             const SizedBox(height: 6),
             Container(
               padding: const EdgeInsets.only(top: 6),
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: _lcdTint.withValues(alpha: .22)))),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: _lcdTint.withValues(alpha: .22))),
+              ),
               child: footer,
             ),
           ],
@@ -1290,9 +1370,9 @@ class LevelStage extends StatelessWidget {
   const LevelStage(this.app, {super.key, this.overlay, this.footer, this.trailing, this.hub = true});
   @override
   Widget build(BuildContext context) => _Body(
-        padding: const EdgeInsets.all(8),
-        child: _LevelLcd(app, trailing: trailing, overlay: overlay, footer: footer, stage: hub),
-      );
+    padding: const EdgeInsets.all(8),
+    child: _LevelLcd(app, trailing: trailing, overlay: overlay, footer: footer, stage: hub),
+  );
 }
 
 /// Beschriftung auf dem Display (z. B. über der Anzeige): Kapsel in Display-Farbe, Schrift mit vollem Kontrast.
@@ -1304,22 +1384,27 @@ class LcdLabel extends StatelessWidget {
   const LcdLabel(this.text, {super.key, this.leading, this.color, this.size = 11.5});
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
-          color: radioSkin.lcdBase.withValues(alpha: .82),
-          border: Border.all(color: _dim(.5).withValues(alpha: .45)),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (leading != null) ...[leading!, const SizedBox(width: 5)],
-          Flexible(
-            child: Text(text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _mono.copyWith(fontSize: size, fontWeight: FontWeight.w700, color: color ?? _lcdText)),
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(999),
+      color: radioSkin.lcdBase.withValues(alpha: .82),
+      border: Border.all(color: _dim(.5).withValues(alpha: .45)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (leading != null) ...[leading!, const SizedBox(width: 5)],
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _mono.copyWith(fontSize: size, fontWeight: FontWeight.w700, color: color ?? _lcdText),
           ),
-        ]),
-      );
+        ),
+      ],
+    ),
+  );
 }
 
 /// Signalfarben mit Kontrast zum Display (für Beschriftungen auf dem Display außerhalb dieser Datei).
@@ -1349,6 +1434,7 @@ class _LiveWaveState extends State<LiveWave> with SingleTickerProviderStateMixin
     super.initState();
     _t; // Ticker sofort starten (late-Feld würde sonst nie angelegt)
   }
+
   @override
   void dispose() {
     _t.dispose();
@@ -1458,16 +1544,20 @@ class Inst extends StatelessWidget {
         children: [
           Row(
             children: [
+              // Kachel-Titel: eher etwas kleiner als abgeschnitten
               Expanded(
-                child: Text(
-                  title.toUpperCase(),
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    letterSpacing: .9,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white.withValues(alpha: .62),
-                    fontFamily: l.family,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    title.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: .9,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white.withValues(alpha: .62),
+                      fontFamily: l.family,
+                    ),
                   ),
                 ),
               ),
@@ -1575,17 +1665,15 @@ class QualityInst extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          k,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 10.5, color: Colors.white.withValues(alpha: .42)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(k, style: TextStyle(fontSize: 10.5, color: Colors.white.withValues(alpha: .42))),
         ),
-        Text(
-          v,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: _mono.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(v, style: _mono.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
         ),
       ],
     );
@@ -1813,9 +1901,7 @@ class _MiniRadioState extends State<MiniRadio> {
     final active = tx || t != null;
     final call = app.currentCall;
     final callsign = tx ? (call?.callsign ?? 'TX') : (t?.callsign ?? '');
-    final sub = tx
-        ? 'Du sendest${waiting ? ' – warte auf Freigabe' : ''}'
-        : [t?.name ?? '', t?.station?.city ?? ''].where((e) => e.isNotEmpty).join(' · ');
+    final sub = tx ? 'Du sendest${waiting ? ' – warte auf Freigabe' : ''}' : [t?.name ?? '', t?.station?.city ?? ''].where((e) => e.isNotEmpty).join(' · ');
     final start = tx ? (app.txStart ?? now) : (t?.start ?? now);
     final leds = Wrap(
       spacing: 8,
@@ -1855,9 +1941,7 @@ class _MiniRadioState extends State<MiniRadio> {
                       children: [
                         Text(tx ? '▲' : '▼', style: TextStyle(fontSize: 12, color: tx ? _txText : _rxText)),
                         const SizedBox(width: 6),
-                        Expanded(
-                          child: _lcdText2(callsign, size: 19, alpha: true, spacing: .6),
-                        ),
+                        Expanded(child: _lcdText2(callsign, size: 19, alpha: true, spacing: .6)),
                         _lcdText2(_clock(dur), size: 17, right: true),
                       ],
                     ),
@@ -1969,7 +2053,7 @@ class _BtLine extends StatelessWidget {
     final ble = app.ble;
     final parts = <Widget>[];
     Widget item(IconData ic, String name, {int battery = -1, int rssi = 0, Color? dot}) => Padding(
-      padding: const EdgeInsets.only(right: 14),
+      padding: EdgeInsets.zero,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1984,24 +2068,17 @@ class _BtLine extends StatelessWidget {
           Icon(ic, size: 12, color: _dim(.65)),
           const SizedBox(width: 4),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 130),
+            constraints: const BoxConstraints(maxWidth: 180),
             child: Text(
               name,
               overflow: TextOverflow.ellipsis,
               style: _mono.copyWith(fontSize: 10.5, color: _dim(.75)),
             ),
           ),
-          if (rssi != 0) ...[
-            const SizedBox(width: 5),
-            Text('$rssi dBm', style: _mono.copyWith(fontSize: 10.5, color: _dim(.5))),
-          ],
+          if (rssi != 0) ...[const SizedBox(width: 5), Text('$rssi dBm', style: _mono.copyWith(fontSize: 10.5, color: _dim(.5)))],
           if (battery >= 0) ...[
             const SizedBox(width: 5),
-            Icon(
-              battery <= 15 ? Icons.battery_alert : Icons.battery_std,
-              size: 12,
-              color: battery <= 15 ? _badText : (battery <= 35 ? _warnText : _okText),
-            ),
+            Icon(battery <= 15 ? Icons.battery_alert : Icons.battery_std, size: 12, color: battery <= 15 ? _badText : (battery <= 35 ? _warnText : _okText)),
             Text('$battery%', style: _mono.copyWith(fontSize: 10.5, color: _dim(.75))),
           ],
         ],
@@ -2036,17 +2113,22 @@ class _BtLine extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.only(top: 5),
       decoration: BoxDecoration(border: Border(top: dash)),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            Icon(Icons.bluetooth, size: 12, color: _lcdAccent.withValues(alpha: .8)),
-            const SizedBox(width: 6),
-            if (parts.isEmpty)
-              Text('keine Bluetooth-Taste oder -Headset', style: _mono.copyWith(fontSize: 10.5, color: _dim(.4))),
-            ...parts,
-          ],
-        ),
+      child: Row(
+        children: [
+          Icon(Icons.bluetooth, size: 12, color: _lcdAccent.withValues(alpha: .8)),
+          const SizedBox(width: 6),
+          // nur ganze Geräte-Einträge, kein Abschneiden am Rand
+          Expanded(
+            child: FitRow(
+              height: 15,
+              spacing: 14,
+              children: [
+                if (parts.isEmpty) Text('keine Bluetooth-Taste oder -Headset', style: _mono.copyWith(fontSize: 10.5, color: _dim(.4))),
+                ...parts,
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2076,45 +2158,43 @@ class _LastLine extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.only(top: 5),
       decoration: BoxDecoration(border: Border(top: dash)),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            Text(
-              'ZULETZT',
-              style: _mono.copyWith(
-                fontSize: 10,
-                letterSpacing: 1.2,
-                fontWeight: FontWeight.w800,
-                color: _lcdAccent.withValues(alpha: .8),
-              ),
-            ),
-            const SizedBox(width: 8),
-            if (list.isEmpty) Text('noch niemand gehört', style: _mono.copyWith(fontSize: 10.5, color: _dim(.4))),
-            for (final h in list)
-              Padding(
-                padding: const EdgeInsets.only(right: 14),
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '${hm(h.start)} ',
-                        style: _mono.copyWith(fontSize: 10.5, color: _dim(.45)),
-                      ),
-                      TextSpan(
-                        text: h.callsign,
-                        style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: _lcdBright),
-                      ),
-                      TextSpan(
-                        text: ' ${_clock(h.duration)}',
-                        style: _mono.copyWith(fontSize: 10.5, color: _rxText),
-                      ),
-                    ],
+      child: Row(
+        children: [
+          Text(
+            'ZULETZT',
+            style: _mono.copyWith(fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: _lcdAccent.withValues(alpha: .8)),
+          ),
+          const SizedBox(width: 8),
+          // nur ganze Einträge – der letzte wird nicht am Rand abgeschnitten
+          Expanded(
+            child: FitRow(
+              height: 15,
+              spacing: 14,
+              children: [
+                if (list.isEmpty) Text('noch niemand gehört', style: _mono.copyWith(fontSize: 10.5, color: _dim(.4))),
+                for (final h in list)
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${hm(h.start)} ',
+                          style: _mono.copyWith(fontSize: 10.5, color: _dim(.45)),
+                        ),
+                        TextSpan(
+                          text: h.callsign,
+                          style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: _lcdBright),
+                        ),
+                        TextSpan(
+                          text: ' ${_clock(h.duration)}',
+                          style: _mono.copyWith(fontSize: 10.5, color: _rxText),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ),
-          ],
-        ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

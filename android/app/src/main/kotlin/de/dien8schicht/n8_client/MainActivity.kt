@@ -32,6 +32,8 @@ class MainActivity : FlutterActivity() {
     private val main = Handler(Looper.getMainLooper())
     private val spp = SppPtt { emit(it) }
     private var commListener: Any? = null
+    /** Bluetooth-Profile (Freisprechen, Medien, LE-Audio) – nur Geräte mit verbundenem Audio-Profil zählen als aktiv */
+    private val profiles = mutableMapOf<Int, android.bluetooth.BluetoothProfile>()
 
     // Bekannte PTT-Broadcasts von PoC-Geräten (Inrico, Sonim, Runbo, Hytera, Caltta, BoxChip, Zello-kompatible …)
     private val defaultDown = listOf(
@@ -63,6 +65,7 @@ class MainActivity : FlutterActivity() {
                     "bondedDevices" -> result.success(bondedDevices())
                     "permState" -> result.success(permState())
                     "openSettings" -> result.success(openSettings(call.argument<String>("kind") ?: "app"))
+                    "selectMedia" -> result.success(selectMedia(call.argument<String>("address") ?: ""))
                     "sppStart" -> {
                         spp.start(call.argument<String>("address") ?: "")
                         result.success(true)
@@ -134,7 +137,12 @@ class MainActivity : FlutterActivity() {
             addAction(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED)
             addAction("android.bluetooth.headset.profile.action.CONNECTION_STATE_CHANGED")
             addAction("android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED")
+            addAction("android.bluetooth.action.LE_AUDIO_CONNECTION_STATE_CHANGED")
+            addAction("android.bluetooth.a2dp.profile.action.ACTIVE_DEVICE_CHANGED")
+            addAction("android.bluetooth.headset.profile.action.ACTIVE_DEVICE_CHANGED")
+            addAction("android.bluetooth.action.LE_AUDIO_ACTIVE_DEVICE_CHANGED")
         }
+        openProfiles()
         val r = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, i: Intent?) {
                 main.postDelayed({ emit(mapOf("type" to "audio")) }, 400)
@@ -178,27 +186,95 @@ class MainActivity : FlutterActivity() {
 
     private fun isBt(t: Int) = t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || t == 26 || t == 27 || t == 30
 
+    /** Profil-Proxys einmal öffnen (asynchron); danach liefern sie die wirklich verbundenen Audio-Geräte. */
+    private fun openProfiles() {
+        runCatching {
+            val bm = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+            val ad = bm.adapter ?: return
+            val wanted = mutableListOf(android.bluetooth.BluetoothProfile.HEADSET, android.bluetooth.BluetoothProfile.A2DP)
+            if (Build.VERSION.SDK_INT >= 33) wanted.add(22) // LE_AUDIO
+            for (p in wanted) {
+                if (profiles.containsKey(p)) continue
+                ad.getProfileProxy(this, object : android.bluetooth.BluetoothProfile.ServiceListener {
+                    override fun onServiceConnected(profile: Int, proxy: android.bluetooth.BluetoothProfile) {
+                        profiles[profile] = proxy
+                        emit(mapOf("type" to "audio"))
+                    }
+                    override fun onServiceDisconnected(profile: Int) {
+                        profiles.remove(profile)
+                    }
+                }, p)
+            }
+        }
+    }
+
+    /**
+     * Nur verbundene, aktive Bluetooth-Audio-Geräte – je Gerät (Adresse) einmal, mit Profilen (Medien/A2DP,
+     * Freisprechen/HFP, LE-Audio), Akku und ob gerade der Ton bzw. das Mikrofon darüber läuft. Uhren, Tastaturen, Autos
+     * ohne Audio-Verbindung oder nur gekoppelte Geräte erscheinen nicht.
+     */
     @SuppressLint("MissingPermission", "DiscouragedPrivateApi")
     private fun btDevices(): List<Map<String, Any?>> {
-        val out = mutableListOf<Map<String, Any?>>()
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val byAddr = linkedMapOf<String, MutableMap<String, Any?>>()
+        fun entry(d: BluetoothDevice): MutableMap<String, Any?> = byAddr.getOrPut(d.address.uppercase()) {
+            val alias = if (Build.VERSION.SDK_INT >= 30) runCatching { d.alias }.getOrNull() else null
+            val battery = runCatching { d.javaClass.getMethod("getBatteryLevel").invoke(d) as Int }.getOrDefault(-1)
+            mutableMapOf("name" to (alias ?: d.name ?: d.address), "address" to d.address.uppercase(), "battery" to battery,
+                "profiles" to mutableListOf<String>(), "media" to false, "voice" to false)
+        }
         try {
-            val bm = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-            val ad: BluetoothAdapter = bm.adapter ?: return out
-            for (d in ad.bondedDevices ?: emptySet()) {
-                val connected = runCatching { d.javaClass.getMethod("isConnected").invoke(d) as Boolean }.getOrDefault(false)
-                if (!connected) continue
-                val battery = runCatching { d.javaClass.getMethod("getBatteryLevel").invoke(d) as Int }.getOrDefault(-1)
-                val alias = if (Build.VERSION.SDK_INT >= 30) runCatching { d.alias }.getOrNull() else null
-                out.add(
-                    mapOf(
-                        "name" to (alias ?: d.name ?: d.address), "address" to d.address, "battery" to battery,
-                        "class" to (d.bluetoothClass?.majorDeviceClass ?: 0)
-                    )
-                )
+            for ((p, proxy) in profiles) {
+                val tag = when (p) { android.bluetooth.BluetoothProfile.HEADSET -> "hfp"; android.bluetooth.BluetoothProfile.A2DP -> "a2dp"; else -> "le" }
+                for (d in proxy.connectedDevices) {
+                    @Suppress("UNCHECKED_CAST")
+                    (entry(d)["profiles"] as MutableList<String>).add(tag)
+                }
+            }
+            if (profiles.isEmpty()) {
+                // Proxys noch nicht bereit: verbundene gekoppelte Audio-Geräte (Geräteklasse Audio/Video)
+                val bm = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+                for (d in bm.adapter?.bondedDevices ?: emptySet()) {
+                    val connected = runCatching { d.javaClass.getMethod("isConnected").invoke(d) as Boolean }.getOrDefault(false)
+                    if (connected && d.bluetoothClass?.majorDeviceClass == android.bluetooth.BluetoothClass.Device.Major.AUDIO_VIDEO) entry(d)
+                }
             }
         } catch (_: SecurityException) {
         }
-        return out
+        // aktiv: Ton (Ausgang der Medienwiedergabe) bzw. Sprechgerät (Kommunikationsgerät)
+        val outs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { isBt(it.type) }
+        for (o in outs) {
+            val e = byAddr[o.address.uppercase()]
+            if (e != null && (o.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || o.type == 26 || o.type == 27)) e["media"] = true
+        }
+        val comm = if (Build.VERSION.SDK_INT >= 31) am.communicationDevice else null
+        if (comm != null && isVoice(comm.type)) byAddr[comm.address.uppercase()]?.set("voice", true)
+        return byAddr.values.toList()
+    }
+
+    /**
+     * Medien-Ton (A2DP) auf ein bestimmtes Gerät: Android spielt Medien immer über das „aktive“ A2DP-Gerät, das nur
+     * das System umschalten darf. Ist es schon aktiv → fertig; sonst das Ausgabe-Fenster von Android öffnen, in dem
+     * man das Gerät antippt.
+     */
+    private fun selectMedia(address: String): Map<String, Any?> {
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val active = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP && it.address.equals(address, true) }
+        if (active || address.isEmpty()) return mapOf("active" to true)
+        val tries = mutableListOf<() -> Unit>()
+        if (Build.VERSION.SDK_INT >= 34) tries.add {
+            sendBroadcast(Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG").setPackage("com.android.systemui")
+                .putExtra("package_name", packageName))
+        }
+        if (Build.VERSION.SDK_INT >= 30) tries.add {
+            startActivity(Intent("com.android.settings.panel.action.MEDIA_OUTPUT")
+                .putExtra("com.android.settings.panel.extra.PACKAGE_NAME", packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        tries.add { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        for ((i, t) in tries.withIndex()) {
+            if (runCatching { t() }.isSuccess) return mapOf("active" to false, "opened" to (if (i == tries.size - 1) "bluetooth" else "output"))
+        }
+        return mapOf("active" to false, "opened" to "")
     }
 
     private fun audioRoute(): Map<String, Any?> {
@@ -212,7 +288,7 @@ class MainActivity : FlutterActivity() {
             "inputs" to list(AudioManager.GET_DEVICES_INPUTS),
             "bt" to btDevices(),
             "communication" to comm?.let { "${it.productName} · ${typeName(it.type)}" },
-            "commAddress" to (if (comm != null && isVoice(comm.type)) comm.address else ""),
+            "commAddress" to (if (comm != null && isVoice(comm.type)) comm.address.uppercase() else ""),
             "voice" to voiceDevices(),
             "commBt" to (comm?.let { isBt(it.type) } ?: (am.isBluetoothScoOn)),
             "mode" to am.mode
@@ -237,9 +313,11 @@ class MainActivity : FlutterActivity() {
     private fun voiceDevices(): List<Map<String, Any?>> {
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (Build.VERSION.SDK_INT >= 31) {
-            return am.availableCommunicationDevices.filter { isVoice(it.type) }.map {
-                mapOf("name" to (it.productName?.toString() ?: ""), "address" to it.address, "type" to typeName(it.type))
-            }.distinctBy { it["address"].toString() + it["type"] }
+            // je Gerät einmal (LE-Audio vor klassischem Freisprechen), Adresse einheitlich in Großbuchstaben
+            return am.availableCommunicationDevices.filter { isVoice(it.type) }.sortedBy { if (it.type == 26) 0 else 1 }
+                .distinctBy { it.address.uppercase() }.map {
+                    mapOf("name" to (it.productName?.toString() ?: ""), "address" to it.address.uppercase(), "type" to typeName(it.type))
+                }
         }
         return btDevices().filter { (it["class"] as Int) == android.bluetooth.BluetoothClass.Device.Major.AUDIO_VIDEO }
             .map { mapOf("name" to it["name"], "address" to it["address"], "type" to "Bluetooth (Headset)") }
@@ -570,6 +648,10 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         spp.stop()
+        runCatching {
+            val bm = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+            for ((p, proxy) in profiles) bm.adapter?.closeProfileProxy(p, proxy)
+        }
         pttReceiver?.let { runCatching { unregisterReceiver(it) } }
         btReceiver?.let { runCatching { unregisterReceiver(it) } }
         installReceiver?.let { runCatching { unregisterReceiver(it) } }

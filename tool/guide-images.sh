@@ -31,6 +31,7 @@ cp $S/designs.png $B/15-designs.png
 ann $S/desktop-bearbeiten.png $B/17-bearbeiten.webp "1262,28,1300,66,1" "18,122,1424,174,2" "372,186,1068,468,3" "1030,430,1068,468,4"
 ann $S/desktop-anordnung.png $B/17-anordnung.webp "24,130,262,560,1" "302,280,990,320,2" "302,355,1300,540,3"
 montage $S/handy-bearbeiten.png $S/handy-cockpit.png $S/handy-chatfunk.png -tile 3x1 -geometry 300x+8+0 -background none $B/17-handy.webp
+convert $S/handy-bt-audio.png -crop 412x470+0+596 +repage -quality 82 $B/12-bt-audio.webp
 montage $S/poc-240x320.png $S/poc-320x480.png $S/poc-senden-320x480.png $S/poc-quer-480x320.png -tile 4x1 -geometry +8+0 -background none $B/12-poc.webp
 convert $S/tablet.png -resize 70% -quality 82 $B/13-tablet.webp
 for f in handy-funk handy-chat handy-stationen handy-statistik handy-quer handy-bt handy-quer-bt handy-vu handy-oszi-senden handy-bt-spektrum handy-menue; do convert $S/$f.png -quality 82 $B/$f.webp; done

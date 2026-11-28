@@ -2,6 +2,45 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.17.0] – 2026-11-28
+
+### 🎧 Nur aktive Bluetooth-Geräte, sichere Auswahl bei mehreren Geräten, keine abgeschnittenen Texte
+
+**Nur verbundene, aktive Bluetooth-Audio-Geräte**
+- Android: Die Liste kommt jetzt aus den **Bluetooth-Profilen** (Freisprechen/HFP, Medien/A2DP, LE-Audio). Es erscheinen nur Geräte, deren Audio-Profil gerade verbunden ist. Vorher zählte jedes gekoppelte Gerät mit Funkverbindung – auch Uhren, Tastaturen oder das Auto.
+- Je Gerät ein Eintrag (Adresse), auch wenn es über mehrere Profile verbunden ist; klassisches Freisprechen und LE-Audio desselben Geräts erscheinen nicht mehr doppelt.
+- Zu jedem Gerät: Profile, Akku und ob **gerade der Ton** (aktives Medien-Gerät) bzw. **Ton und Mikrofon** (Kommunikationsgerät) darüber laufen.
+- Wechsel des aktiven Geräts meldet Android sofort (Profil- und Aktiv-Gerät-Ereignisse).
+- iOS: alle verbundenen Bluetooth-Mikrofone (verfügbare Eingänge) plus die aktuelle Route, je Gerät einmal.
+- Auch die Liste der **SPP-Lautsprechermikrofone** und die **BLE-Suche** zeigen nur noch verbundene Geräte.
+
+**Mehrere Bluetooth-Audio-Geräte: korrekt auswählbar**
+- Ursache der Fehlauswahl: Die Einträge in *Ausgabegerät* und *Mikrofon* hingen an ihrer **Position** in einer Liste, die Android zwischen Anzeige und Antippen neu sortieren kann – dann wurde ein anderes Gerät gewählt. Außerdem gab es für den Medien-Ton nur einen Sammeleintrag.
+- Jetzt hängt jeder Eintrag fest an der **Geräteadresse**. Je Gerät gibt es zwei Einträge, zweizeilig mit Name und Rolle:
+  - *Medien, beste Tonqualität*,
+  - *Freisprechen: Ton und Mikrofon* (im Mikrofon-Menü: *Mikrofon des Geräts*).
+- **Freisprechen:** Android 12+ wählt genau dieses Gerät als Kommunikationsgerät, iOS setzt es als bevorzugten Eingang (der Ton folgt auf dasselbe Gerät).
+- **Medien:** Android spielt Medien nur über das vom System gewählte aktive Gerät. Ist ein anderes aktiv, öffnet der Client das **Ausgabe-Fenster von Android** (Android 14+ über die Systemoberfläche, ab Android 11 als Einstellungs-Panel, sonst die Bluetooth-Einstellungen) und nennt das anzutippende Gerät. Der Hinweis verschwindet von selbst, sobald es aktiv ist.
+- Gewählte Geräte werden gespeichert (`btMediaAddress`, `btVoiceAddress`) und nach dem Wiederverbinden wieder benutzt.
+
+**Bluetooth-Audio: neue Gerätekarten**
+- Je Gerät eine Karte mit Name (umbricht statt abzuschneiden), Akku, Profilen, „Ton aktiv“ bzw. „Ton + Mikrofon aktiv“ und den Knöpfen **Ton hier (Medien)** und **Ton + Mikrofon hier**; die gewählte Rolle ist hervorgehoben.
+- Ersetzt die bisherige Sprechgerät-Liste. Die Geräteliste unter *Bluetooth-Taste* zeigt dieselben Angaben.
+
+**Keine abgeschnittenen Texte mehr**
+- **Auswahllisten**: Einträge zweizeilig (Titel und Rolle); Einträge und angezeigter Wert umbrechen statt mit „…“ zu enden.
+- **Kopfmenü**: Passen die Beschriftungen nicht, zeigt das Menü erst nur die des aktiven Reiters, dann nur Symbole (mit Tooltip) – statt „Einstellunge“ am Rand.
+- **Statusleiste**, **ZULETZT**, **Bluetooth-Zeile** und **Statistik-Leiste** im Funkgerät: neue Zeile *FitRow* zeigt nur Einträge, die ganz hineinpassen (wichtigste zuerst), statt den letzten am Rand abzuschneiden.
+- **Raumname** im Display: am Handy steht der Verbindungsstatus als farbiger Punkt, der Raumname wird notfalls etwas verkleinert statt gekürzt.
+- **Kacheltitel** der Grafen und Werte der Qualitätskachel: notfalls kleiner statt gekürzt („Verlust je Durchgang“, „Ø Verlust (Netz)“).
+- **Titel der Anzeige** in schmalen Blöcken verkleinert sich; der Ø-Pegel weicht früher.
+- **Stationsliste**: Rufzeichen, Name, Ort und Band umbrechen statt mit „…“ zu enden.
+- **Chips** umbrechen statt abzuschneiden; Werkzeugleiste „Anordnung“ und Zustand der BT-Taste ohne Kürzung.
+
+**Doku**
+- Anleitung Abschnitt 12 mit Gerätekarten, Auswahl bei mehreren Geräten (Freisprechen/Medien) und neuem Bild; Abschnitt 8: nur verbundene Geräte.
+- README, Changelog, alle Screenshots neu.
+
 ## [1.16.0] – 2026-11-28
 
 ### 🛡️ Berechtigungen auf allen Plattformen genau geprüft und korrigiert

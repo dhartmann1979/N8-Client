@@ -109,7 +109,7 @@ class BtKeyFooter extends StatelessWidget {
         ? (Icons.mic, 'SENDET  ${mmss(dur)}', lcdTextTx)
         : app.pttLocked
             ? (Icons.lock_outline, '${app.qCode} · Taste gesperrt', lcdTextWarn)
-            : (Icons.bluetooth_connected, 'Bereit · Bluetooth-Taste', lcdTextOk);
+            : (Icons.bluetooth_connected, 'BT-Taste bereit', lcdTextOk);
     final batCol = bat <= 15 ? lcdTextBad : (bat <= 35 ? lcdTextWarn : lcdTextOk);
     TextStyle st(double size, Color c, {FontWeight w = FontWeight.w600}) => TextStyle(fontFamily: n8Mono, fontSize: size, fontWeight: w, color: c);
     Widget bit(IconData ic, String t, {Color? c}) => Row(mainAxisSize: MainAxisSize.min, children: [
@@ -123,7 +123,7 @@ class BtKeyFooter extends StatelessWidget {
         Icon(icon, size: tx ? 18 : 16, color: col),
         const SizedBox(width: 6),
         Expanded(
-          child: Text(state, maxLines: 1, overflow: TextOverflow.ellipsis,
+          child: Text(state, maxLines: 2, softWrap: true,
               style: st(tx ? 16 : 13, tx ? col : lcdTextMain, w: FontWeight.w800).copyWith(letterSpacing: tx ? 1.2 : 0)),
         ),
         if (bat >= 0) bit(bat <= 15 ? Icons.battery_alert : Icons.battery_std, '$bat %', c: batCol),

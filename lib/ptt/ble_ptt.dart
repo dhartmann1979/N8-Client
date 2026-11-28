@@ -161,7 +161,8 @@ class BlePtt {
     // Android: im System gekoppelte BLE- bzw. Dual-Mode-Geräte (z. B. TIDRADIO „TID-PTT…“) – sie werben gekoppelt
     // oft nicht mehr und fehlten deshalb in der Liste
     for (final b in await bondedBtDevices()) {
-      if (b.type == 'classic' || found.containsKey(b.address)) continue;
+      // nur verbundene – gekoppelte, aber ausgeschaltete Tasten gehören nicht in die Liste
+      if (b.type == 'classic' || !b.connected || found.containsKey(b.address)) continue;
       found[b.address] = BleFound(b.address, b.name.isEmpty ? b.address : b.name, b.connected ? -50 : -90, paired: true);
     }
     onUpdate?.call(_sorted(found.values));

@@ -14,10 +14,20 @@ const EventChannel n8Events = EventChannel('de.dien8schicht.n8/events');
 
 bool get nativeBridge => Platform.isAndroid || Platform.isIOS;
 
+/// Verbundenes, aktives Bluetooth-Audio-Gerät (nur mit verbundenem Audio-Profil).
 class BtAudioDevice {
   final String name, address;
   final int battery; // −1 = unbekannt
-  const BtAudioDevice(this.name, this.address, this.battery);
+  final List<String> profiles; // a2dp (Medien), hfp (Freisprechen), le (LE-Audio)
+  final bool media, voice; // Ton läuft gerade hierüber · Mikrofon/Sprechgerät ist dieses
+  const BtAudioDevice(this.name, this.address, this.battery, {this.profiles = const [], this.media = false, this.voice = false});
+  bool get canMedia => profiles.contains('a2dp') || profiles.contains('le') || profiles.isEmpty;
+  bool get canVoice => profiles.contains('hfp') || profiles.contains('le') || profiles.isEmpty;
+  String get profileText => [
+        if (profiles.contains('a2dp')) 'Medien',
+        if (profiles.contains('hfp')) 'Freisprechen',
+        if (profiles.contains('le')) 'LE-Audio',
+      ].join(' · ');
 }
 
 /// Bluetooth-Sprechgerät (Headset, Lautsprechermikrofon) mit Freisprechprofil bzw. LE-Audio.
@@ -99,13 +109,15 @@ class BtAudioMonitor {
       inputs = ports(r['inputs']);
       devices = [
         for (final x in (r['bt'] as List? ?? const []))
-          if (x is Map) BtAudioDevice('${x['name'] ?? ''}', '${x['address'] ?? ''}', (x['battery'] as int?) ?? -1)
+          if (x is Map)
+            BtAudioDevice('${x['name'] ?? ''}', '${x['address'] ?? ''}'.toUpperCase(), (x['battery'] as int?) ?? -1,
+                profiles: [for (final p in (x['profiles'] as List? ?? const [])) '$p'], media: x['media'] == true, voice: x['voice'] == true)
       ];
       communication = '${r['communication'] ?? ''}';
-      commAddress = '${r['commAddress'] ?? ''}';
+      commAddress = '${r['commAddress'] ?? ''}'.toUpperCase();
       voice = [
         for (final x in (r['voice'] as List? ?? const []))
-          if (x is Map) BtVoiceDevice('${x['name'] ?? ''}', '${x['address'] ?? ''}', '${x['type'] ?? ''}')
+          if (x is Map) BtVoiceDevice('${x['name'] ?? ''}', '${x['address'] ?? ''}'.toUpperCase(), '${x['type'] ?? ''}')
       ];
       micOverBt = r['commBt'] == true;
       onChanged?.call();
@@ -137,6 +149,17 @@ class BtAudioMonitor {
       return (r == true, '', 0);
     } catch (_) {
       return (false, '', 0);
+    }
+  }
+
+  /// Medien-Ton auf ein bestimmtes Gerät (Android): (schon aktiv, geöffnetes Fenster: output · bluetooth · '').
+  Future<(bool, String)> selectMedia(String address) async {
+    if (!Platform.isAndroid) return (true, '');
+    try {
+      final r = await n8System.invokeMapMethod<String, dynamic>('selectMedia', {'address': address}) ?? {};
+      return (r['active'] == true, '${r['opened'] ?? ''}');
+    } catch (_) {
+      return (false, '');
     }
   }
 

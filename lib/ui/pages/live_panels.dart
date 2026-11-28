@@ -2,6 +2,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../audio/bt_audio.dart';
 import '../../core/app_controller.dart';
 import '../../core/settings.dart';
 import '../../frn/frn_client.dart';
@@ -368,19 +369,14 @@ class StationsPanel extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Flexible(
-                        child: Text(s.callsign,
-                            overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: l.text)),
-                      ),
-                      if (s.name.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        Flexible(child: Text(s.name, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: l.textDim))),
-                      ],
-                      if (own) ...[const SizedBox(width: 6), const N8Chip('Ich', small: true, tone: N8Tone.info)],
+                    // Rufzeichen, Name, Ort und Band umbrechen statt abzuschneiden
+                    Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      Text(s.callsign, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: l.text)),
+                      if (s.name.isNotEmpty) Text(s.name, softWrap: true, style: TextStyle(fontSize: 13, color: l.textDim)),
+                      if (own) const N8Chip('Ich', small: true, tone: N8Tone.info),
                     ]),
                     Text([s.city, s.band].where((e) => e.isNotEmpty).join(' · '),
-                        overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: l.textDim)),
+                        softWrap: true, style: TextStyle(fontSize: 11.5, color: l.textDim, height: 1.3)),
                   ]),
                 ),
                 if (active) const Icon(Icons.graphic_eq_rounded, color: Color(0xFF3D9BFF), size: 18),
@@ -814,23 +810,27 @@ class DevicesCard extends StatelessWidget {
       ));
     }
     final bt = app.btAudio;
+    // nur verbundene, aktive Bluetooth-Audio-Geräte (mit verbundenem Audio-Profil)
     final devs = app.demo
-        ? const [('Jabra Talk 65', 64), ('AirPods Pro', -1)]
-        : [for (final d in bt.devices) (d.name, d.battery)];
-    for (final (name, bat) in devs) {
+        ? const [
+            BtAudioDevice('Jabra Talk 65', 'DEMO:01', 64, profiles: ['hfp'], voice: true),
+            BtAudioDevice('Sony WH-1000XM5', 'DEMO:02', 80, profiles: ['a2dp', 'hfp'], media: true),
+          ]
+        : bt.devices;
+    for (final d in devs) {
       rows.add(_DeviceRow(
-        icon: Icons.headset_mic_outlined,
-        title: name,
+        icon: d.canVoice ? Icons.headset_mic_outlined : Icons.headphones_outlined,
+        title: d.name,
         subtitle: [
-          'Bluetooth-Audio',
-          if (app.demo || bt.micOverBt) 'Mikrofon über BT' else 'Mikrofon am Gerät',
-          if (bat < 0) 'Akku unbekannt',
+          if (d.profileText.isNotEmpty) d.profileText else 'Bluetooth-Audio',
+          if (d.voice) 'Mikrofon und Ton laufen hier' else if (d.media) 'Ton läuft hier',
+          if (d.battery < 0) 'Akku unbekannt',
         ].join(' · '),
-        tone: N8Tone.info,
-        battery: bat,
+        tone: d.voice || d.media ? N8Tone.ok : N8Tone.info,
+        battery: d.battery,
       ));
     }
-    if (devs.isEmpty && bt.outputs.any((o) => o.bt)) {
+    if (devs.isEmpty && !nativeBridge && bt.outputs.any((o) => o.bt)) {
       rows.add(_DeviceRow(
         icon: Icons.headphones_outlined,
         title: bt.outputs.firstWhere((o) => o.bt).label,
@@ -880,8 +880,8 @@ class _DeviceRow extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: l.text)),
-            Text(subtitle, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: l.textDim)),
+            Text(title, softWrap: true, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: l.text, height: 1.25)),
+            Text(subtitle, softWrap: true, style: TextStyle(fontSize: 11.5, color: l.textDim, height: 1.35)),
           ]),
         ),
         if (signal != null && signal != 0) ...[SignalBars(signal!), const SizedBox(width: 8)],

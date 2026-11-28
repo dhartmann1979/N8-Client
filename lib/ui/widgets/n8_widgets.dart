@@ -288,13 +288,11 @@ class N8TopBar extends StatelessWidget {
         border: Border(left: BorderSide(color: l.glassBorder), right: BorderSide(color: l.glassBorder), bottom: BorderSide(color: l.glassBorder)),
       ),
       child: Row(children: [
+        // nur Punkte, die ganz hineinpassen (wichtigste zuerst) – nichts wird am Rand abgeschnitten
         Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              for (final s in strip.where((s) => !(compact && s.long))) ...[item(s), SizedBox(width: compact ? 12 : 16)],
-            ]),
-          ),
+          child: FitRow(height: compact ? 20 : 22, spacing: compact ? 12 : 16, children: [
+            for (final s in strip.where((s) => !(compact && s.long))) item(s),
+          ]),
         ),
         for (final s in stripRight.where((s) => !(compact && s.long))) ...[SizedBox(width: compact ? 10 : 16), item(s)],
       ]),
@@ -312,10 +310,7 @@ class N8TopBar extends StatelessWidget {
             borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10)),
             border: Border(left: BorderSide(color: l.glassBorder), right: BorderSide(color: l.glassBorder), bottom: BorderSide(color: l.glassBorder)),
           ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [for (final s in strip.where((s) => !s.long).take(3)) ...[item(s), const SizedBox(width: 10)]]),
-          ),
+          child: FitRow(height: 18, spacing: 10, children: [for (final s in strip.where((s) => !s.long)) item(s)]),
         ),
       ]);
     }
@@ -362,7 +357,7 @@ class N8Menu extends StatelessWidget {
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(m.icon, size: compact ? 16 : 17, color: on ? l.text : l.textDim),
-                if (!tiny && (!compact || on)) ...[
+                if (!tiny && (!compact || on) && m.label.isNotEmpty) ...[
                   const SizedBox(width: 6),
                   Text(m.label, style: TextStyle(fontSize: compact ? 13 : 14, fontWeight: FontWeight.w600, color: on ? l.text : l.textDim)),
                 ],
@@ -374,14 +369,59 @@ class N8Menu extends StatelessWidget {
       );
     }
 
-    // letzte Pille ohne Abstand rechts, damit das Menü genau mittig sitzt
-    final pills = items.map(pill).toList();
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(mainAxisSize: MainAxisSize.min, children: pills),
-    );
+    // Passt die Beschriftung des aktiven Reiters nicht mehr in die Breite, zeigt das Menü nur Symbole (mit Tooltip) –
+    // statt den Text am Rand abzuschneiden.
+    return LayoutBuilder(builder: (context, c) {
+      double textW(String t) => (TextPainter(
+            text: TextSpan(text: t, style: TextStyle(fontSize: compact ? 13 : 14, fontWeight: FontWeight.w600, fontFamily: l.family)),
+            textDirection: TextDirection.ltr,
+            textScaler: MediaQuery.textScalerOf(context),
+          )..layout())
+              .width;
+      final padH = tiny ? 7.0 : (compact ? 11.0 : 15.0), gap = tiny ? 2.0 : 6.0;
+      // Stufe 2 = alle Beschriftungen (bzw. kompakt: die des aktiven Reiters), 1 = nur der aktive Reiter, 0 = nur Symbole
+      double need(int level) => items.fold(0.0, (sum, m) {
+            final showLabel = !tiny && (level == 2 ? (!compact || m.key == active) : (level == 1 && m.key == active));
+            return sum + 2 * padH + (compact ? 16 : 17) + gap + 2 + (showLabel ? 6 + textW(m.label) : 0) + (m.badge > 0 ? 30 : 0);
+          });
+      final level = !c.maxWidth.isFinite || need(2) <= c.maxWidth ? 2 : (need(1) <= c.maxWidth ? 1 : 0);
+      Widget p(N8MenuItem m) =>
+          Tooltip(message: m.label, child: level == 2 || (level == 1 && m.key == active) ? pill(m) : _iconOnly(pill, m));
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [for (final m in items) p(m)]),
+      );
+    });
   }
 }
+
+/// Eine Zeile, die nur Einträge zeigt, die ganz hineinpassen (in der gegebenen Reihenfolge, wichtigste zuerst) –
+/// statt den letzten am Rand abzuschneiden oder seitlich blättern zu lassen.
+class FitRow extends StatelessWidget {
+  final List<Widget> children;
+  final double height, spacing;
+  const FitRow({super.key, required this.children, required this.height, this.spacing = 12});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: height,
+        child: ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.topLeft,
+            minHeight: 0,
+            maxHeight: double.infinity,
+            child: Wrap(
+              spacing: spacing,
+              runSpacing: height,
+              children: [for (final c in children) SizedBox(height: height, child: Row(mainAxisSize: MainAxisSize.min, children: [c]))],
+            ),
+          ),
+        ),
+      );
+}
+
+/// Reiter ohne Beschriftung (wenn die Breite nicht reicht).
+Widget _iconOnly(Widget Function(N8MenuItem) pill, N8MenuItem m) =>
+    pill(N8MenuItem(m.key, '', m.icon, badge: m.badge, admin: m.admin));
 
 class CountBadge extends StatelessWidget {
   final int n;
@@ -416,10 +456,12 @@ class N8Chip extends StatelessWidget {
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999), border: Border.all(color: bd)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: small ? 12 : 14, color: fg), const SizedBox(width: 5)],
+        // lieber umbrechen als abschneiden
         Flexible(
             child: Text(text,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: fg, fontSize: small ? 11 : 13, fontWeight: FontWeight.w600))),
+                softWrap: true,
+                maxLines: 3,
+                style: TextStyle(color: fg, fontSize: small ? 11 : 13, fontWeight: FontWeight.w600, height: 1.2))),
       ]),
     );
   }
@@ -877,6 +919,30 @@ class N8Slider extends StatelessWidget {
   }
 }
 
+/// Eintrag einer Auswahlliste: erste Zeile Titel, optional zweite Zeile (nach „\n“) als Untertitel – umbricht statt
+/// abzuschneiden.
+class _SelectLabel extends StatelessWidget {
+  final String text;
+  final N8Look l;
+  final bool selected;
+  const _SelectLabel(this.text, this.l, {this.selected = false});
+  @override
+  Widget build(BuildContext context) {
+    final i = text.indexOf('\n');
+    final title = i < 0 ? text : text.substring(0, i), sub = i < 0 ? '' : text.substring(i + 1);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(title, softWrap: true, maxLines: selected ? 2 : 3, overflow: selected ? TextOverflow.ellipsis : TextOverflow.visible,
+            style: TextStyle(color: l.text, fontSize: 14, fontWeight: FontWeight.w600, height: 1.25)),
+        if (sub.isNotEmpty)
+          Text(sub, softWrap: true, maxLines: selected ? 2 : 4, overflow: selected ? TextOverflow.ellipsis : TextOverflow.visible,
+              style: TextStyle(color: l.textDim, fontSize: 12, height: 1.3)),
+      ]),
+    );
+  }
+}
+
 /// Auswahlliste im Glas-Stil.
 class N8Select<T> extends StatelessWidget {
   final String label;
@@ -903,7 +969,11 @@ class N8Select<T> extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             iconEnabledColor: l.textDim,
             style: TextStyle(color: l.text, fontSize: 14, fontFamily: l.family, fontWeight: FontWeight.w500),
-            items: [for (final (v, t) in items) DropdownMenuItem<T>(value: v, child: Text(t, overflow: TextOverflow.ellipsis))],
+            // Einträge mit „Titel\nUntertitel“: zweizeilig, nichts wird abgeschnitten; die Höhe passt sich an
+            itemHeight: null,
+            isDense: false,
+            items: [for (final (v, t) in items) DropdownMenuItem<T>(value: v, child: _SelectLabel(t, l))],
+            selectedItemBuilder: (_) => [for (final (_, t) in items) Align(alignment: Alignment.centerLeft, child: _SelectLabel(t, l, selected: true))],
             onChanged: onChanged,
           ),
         ),

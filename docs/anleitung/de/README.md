@@ -156,6 +156,8 @@ wie nRF Connect ermitteln. Mit **Test RX / Test TX / Test Aus** sieht man sofort
 Client die LED bei Empfang auf RX, beim Senden auf TX und danach aus – nur bei Änderung und ohne Rückantwort, also mit
 minimalem Funkverkehr. Ton und Mikrofon des Geräts laufen über den Bluetooth-Modus „Headset“ (Abschnitt 12).
 
+Die Liste der Lautsprechermikrofone (SPP) und die Suche nach BLE-Tasten zeigen ebenfalls **nur verbundene** Geräte.
+
 **Welche Art von Bluetooth-Mikrofon?** Bluetooth-Mikrofone mit PTT melden die Taste auf drei verschiedene Arten. Der Ton
 läuft bei allen über das Freisprechprofil (Abschnitt 12) – die PTT-Taste ist davon getrennt:
 
@@ -274,9 +276,18 @@ Der Verlust ergibt sich aus Lücken zwischen den 200-ms-Sprachpaketen des Server
 
 ## 12. Bluetooth-Audio (Headsets)
 
-Unter **Audio → Wiedergabe** zeigt der Block *Bluetooth-Audio* alle verbundenen Bluetooth-Headsets und -Lautsprecher mit
-**Akkustand** (Android; iOS gibt den Akku an Apps nicht weiter) sowie die aktuelle Ein- und Ausgabe. Darunter der
-**Bluetooth-Modus**:
+<img src="bilder/12-bt-audio.webp" width="300" alt="Bluetooth-Audio mit zwei Geräten" align="right">
+
+Unter **Audio → Wiedergabe** zeigt der Block *Bluetooth-Audio* **nur verbundene, aktive Bluetooth-Audio-Geräte** – also
+Geräte, deren Audio-Profil gerade verbunden ist. Nur gekoppelte, ausgeschaltete Geräte, Uhren, Tastaturen oder ein Auto ohne
+Audio-Verbindung erscheinen nicht. Jedes Gerät hat eine eigene Karte mit:
+
+- **Name** und **Akkustand** (Android; iOS gibt den Akku an Apps nicht weiter),
+- seinen **Profilen**: *Medien* (A2DP, beste Tonqualität), *Freisprechen* (Ton und Mikrofon), *LE-Audio*,
+- was **gerade darüber läuft**: *Ton aktiv* bzw. *Ton + Mikrofon aktiv*,
+- den Knöpfen **Ton hier (Medien)** und **Ton + Mikrofon hier** – die gewählte Rolle ist hervorgehoben (✓).
+
+Darunter der **Bluetooth-Modus**:
 
 | Modus | Ton | Mikrofon | Wann |
 |---|---|---|---|
@@ -290,10 +301,16 @@ mit 250 ms Vorrat startet – oder beim **Drücken der PTT**; aufgenommen wird �
 wird. Nach dem Durchgang trennt er die Verbindung nach einem einstellbaren **Nachlauf** (Standard 2 s) wieder. So läuft
 zwischen den Durchgängen kein Bluetooth-Sprachverkehr – das schont Akku und Funkkanal des Headsets.
 
-**Mehrere Bluetooth-Headsets bzw. -Mikrofone** (Android 12 und neuer): Jedes Gerät mit Freisprechprofil steht einzeln in
-den Listen *Ausgabegerät* und *Mikrofon* („Bluetooth-Headset: … – Mikrofon am Headset“) und im Block als **Sprechgerät**.
-*Automatisch* nimmt das zuletzt aktive Headset; ein gewähltes Gerät bleibt gespeichert und wird nach dem Wiederverbinden
-wieder benutzt. Früher stand dort nur das erste Gerät mit „(+1)“.
+**Mehrere Bluetooth-Geräte gleichzeitig:** Jedes verbundene Gerät steht einzeln in den Listen *Ausgabegerät* (als *Medien*
+und – mit Mikrofon – als *Freisprechen: Ton und Mikrofon*) und *Mikrofon*, zweizeilig mit Name und Rolle. Die Auswahl hängt
+fest an der **Geräteadresse**, nicht an der Position in der Liste – sie trifft also immer genau das angetippte Gerät, auch
+wenn sich die Liste zwischendurch ändert. Gewählte Geräte bleiben gespeichert und werden nach dem Wiederverbinden wieder benutzt.
+
+- **Ton + Mikrofon (Freisprechen):** Android 12+ und iOS schalten genau auf das gewählte Gerät (iOS über den bevorzugten
+  Eingang; der Ton folgt auf dasselbe Gerät).
+- **Ton als Medien:** Android spielt Medien immer über *ein* aktives Medien-Gerät, das nur das System umschalten darf. Ist ein
+  anderes aktiv, öffnet der Client das **Ausgabe-Fenster von Android** (bzw. die Bluetooth-Einstellungen) und sagt, welches
+  Gerät dort anzutippen ist; der Hinweis verschwindet, sobald es aktiv ist.
 
 **Senden über das Bluetooth-Mikrofon (Android):** Der Client baut die Sprachverbindung auf und **wartet, bis Android das
 Headset-Mikrofon wirklich aktiv meldet** (meist 0,3–1 s, höchstens 3 s), erst dann öffnet er die Aufnahme neu und sendet.
