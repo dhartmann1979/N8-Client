@@ -2,6 +2,13 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.19.3] – 2026-11-28
+
+### ✨ Kopfzeile: Abstand zwischen den Knöpfen
+
+- Der Knopf **„Anordnung bearbeiten“** klebte direkt an **Verbinden/Trennen**. Die Knöpfe rechts in der Kopfzeile haben jetzt einen festen Abstand: 12 px am Desktop, 8 px am Handy, 6 px auf sehr kleinen Displays (PoC). Gilt für alle Knöpfe dort, auch künftige.
+- Screenshots neu.
+
 ## [1.19.2] – 2026-11-28
 
 ### 🌊 Wasserfall wie OpenWebRX+: Träger in der Mitte, ±8 kHz, feine Auflösung

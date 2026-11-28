@@ -234,15 +234,20 @@ class N8TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
+    // Abstand zwischen den Knöpfen rechts (z. B. „Anordnung bearbeiten“ und „Trennen“)
+    final gap = tiny ? 6.0 : (compact ? 8.0 : 12.0);
+    final acts = <Widget>[
+      for (var i = 0; i < actions.length; i++) ...[if (i > 0) SizedBox(width: gap), actions[i]],
+    ];
     final header = Glass(
       radius: tiny ? 14 : 22,
       color: l.headerBg,
       padding: EdgeInsets.symmetric(horizontal: tiny ? 6 : (compact ? 10 : 16), vertical: tiny ? 4 : (compact ? 8 : 10)),
       child: tiny
-          ? Row(children: [brand, const SizedBox(width: 6), Expanded(child: Center(child: menu)), ...actions])
+          ? Row(children: [brand, const SizedBox(width: 6), Expanded(child: Center(child: menu)), ...acts])
           : compact
           ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [Expanded(child: brand), ...actions]),
+              Row(children: [Expanded(child: brand), ...acts]),
               SizedBox(height: tiny ? 4 : 8),
               Center(child: menu),
             ])
@@ -256,7 +261,7 @@ class N8TopBar extends StatelessWidget {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerRight,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: acts),
                   ),
                 ),
               ]),
