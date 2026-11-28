@@ -68,9 +68,10 @@ class _PerfPanelState extends State<PerfPanel> {
     if (widget.stage) {
       // Bühne oben (gut die Hälfte), darunter die Grafen – nichts blättert
       return LayoutBuilder(builder: (_, c) {
-        final h = (c.maxHeight * .52).clamp(160.0, 340.0);
+        // quer ist wenig Höhe: dann bekommt die Anzeige knapp zwei Drittel, die Grafen eine Reihe
+        final h = (c.maxHeight * (c.maxHeight < 450 ? .64 : .52)).clamp(160.0, 340.0);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(height: h, child: LevelStage(app, hub: false, trailing: QStatusButton(app, height: 30, onLcd: true), overlay: _KeyStage(app))),
+          SizedBox(height: h, child: LevelStage(app, hub: false, trailing: QStatusButton(app, height: 30, onLcd: true), footer: _KeyStage(app))),
           const SizedBox(height: 10),
           Expanded(child: Glass(padding: const EdgeInsets.all(12), child: grid)),
         ]);
@@ -87,7 +88,8 @@ class _PerfPanelState extends State<PerfPanel> {
   }
 }
 
-/// Zustand der Bluetooth-Taste als Beschriftung auf der Anzeige: beim Senden groß „SENDET“ mit Laufzeit.
+/// Zustand der Bluetooth-Taste unter der Anzeige (verdeckt nichts): Zustand bzw. „SENDET“ mit Laufzeit,
+/// Akku, Signal, Name, Tastendrücke und verbundene Bluetooth-Headsets – alles an einer Stelle, nichts doppelt im Display.
 class _KeyStage extends StatelessWidget {
   final AppController app;
   const _KeyStage(this.app);
@@ -101,28 +103,37 @@ class _KeyStage extends StatelessWidget {
     final presses = app.demo ? 27 : ble.presses;
     final dur = tx && app.txStart != null ? DateTime.now().difference(app.txStart!) : Duration.zero;
     String mmss(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-    final state = tx
-        ? LcdLabel('SENDET · ${mmss(dur)}', size: 17, color: lcdTextTx, leading: Icon(Icons.mic, size: 18, color: lcdTextTx))
+    final (IconData icon, String state, Color col) = tx
+        ? (Icons.mic, 'SENDET  ${mmss(dur)}', lcdTextTx)
         : app.pttLocked
-            ? LcdLabel('${app.qCode} · Taste gesperrt', size: 13, color: lcdTextWarn, leading: Icon(Icons.lock_outline, size: 15, color: lcdTextWarn))
-            : LcdLabel('PTT über Bluetooth-Taste', size: 13, leading: Icon(Icons.bluetooth_connected, size: 15, color: lcdTextOk));
+            ? (Icons.lock_outline, '${app.qCode} · Taste gesperrt', lcdTextWarn)
+            : (Icons.bluetooth_connected, 'Bereit · Bluetooth-Taste', lcdTextOk);
     final batCol = bat <= 15 ? lcdTextBad : (bat <= 35 ? lcdTextWarn : lcdTextOk);
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 2),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          state,
-          const SizedBox(height: 6),
-          LcdLabel(
-            [if (bat >= 0) '$bat %', name, if (rssi != 0) '$rssi dBm', '$presses× gedrückt'].join(' · '),
-            size: 11,
-            color: lcdTextDim(.85),
-            leading: bat >= 0 ? Icon(bat <= 15 ? Icons.battery_alert : Icons.battery_std, size: 13, color: batCol) : null,
-          ),
-        ]),
-      ),
-    );
+    TextStyle st(double size, Color c, {FontWeight w = FontWeight.w600}) => TextStyle(fontFamily: n8Mono, fontSize: size, fontWeight: w, color: c);
+    Widget bit(IconData ic, String t, {Color? c}) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(ic, size: 13, color: c ?? lcdTextDim(.7)),
+          const SizedBox(width: 3),
+          Text(t, style: st(11, lcdTextDim(.85))),
+        ]);
+    final headsets = btAudioItems(app);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        Icon(icon, size: tx ? 18 : 16, color: col),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(state, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: st(tx ? 16 : 13, tx ? col : lcdTextMain, w: FontWeight.w800).copyWith(letterSpacing: tx ? 1.2 : 0)),
+        ),
+        if (bat >= 0) bit(bat <= 15 ? Icons.battery_alert : Icons.battery_std, '$bat %', c: batCol),
+        if (rssi != 0) ...[const SizedBox(width: 10), bit(Icons.network_cell, '$rssi dBm')],
+      ]),
+      const SizedBox(height: 4),
+      Wrap(spacing: 12, runSpacing: 2, children: [
+        bit(Icons.radio_button_checked, name, c: lcdTextOk),
+        bit(Icons.touch_app_outlined, '$presses× gedrückt'),
+        for (final (n, b) in headsets) bit(Icons.headset_mic_outlined, b >= 0 ? '$n $b %' : n),
+      ]),
+    ]);
   }
 }
 

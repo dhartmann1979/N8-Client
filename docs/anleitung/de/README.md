@@ -392,25 +392,29 @@ Auf schmalen Bildschirmen gibt es eigene Reiter für **Funk** (Funkdisplay und g
 VU-Meter oder Oszilloskop, siehe [Abschnitt 15](#15-funkgerät-design)) steht nicht mehr als schmaler Streifen im Gehäuse,
 sondern füllt als großes Display im Design des Funkgeräts die ganze Fläche hinter der PTT-Taste. Beim VU-Meter dreht sich
 der Zeiger um die Taste, als wäre sie die Nabe. Oben im Display: Name der Anzeige, Ø-Pegel und die Betriebsart
-(QRV/QRL/QRT); unten die Hinweise zum Senden.
+(QRV/QRL/QRT); unter der Anzeige, durch eine Linie abgesetzt, die Hinweise zum Senden.
 
 <p>
 <img src="bilder/handy-vu.webp" width="200" alt="VU-Meter hinter der PTT-Taste">
 <img src="bilder/handy-oszi-senden.webp" width="200" alt="Oszilloskop beim Senden, Design Röhre und Holz">
 </p>
 
-**Quer gehalten** zeigt das Handy links das Funkgerät über die volle Höhe – Display mit Sprecher, darunter die Wellenform –
-und rechts eine PTT-Karte, deren Taste genau hineinpasst. Auf sehr niedrigen Displays (unter 400 px Höhe) entfallen die Zeilen
-ZULETZT und Bluetooth zugunsten der Wellenform.
+**Quer gehalten** zeigt das Handy links das Funkgerät über die volle Höhe (Display mit Sprecher, ZULETZT und Bluetooth,
+unten die Statistik-Leiste) und rechts – wie hochkant – die Anzeige *Pegel live* als großes Display mit der PTT-Taste
+davor; beim VU-Meter dreht sich der Zeiger um die Taste. Auf sehr niedrigen Displays (unter 400 px Höhe) entfallen die
+Zeilen ZULETZT und Bluetooth.
 
 <img src="bilder/handy-quer.webp" width="620" alt="Handy quer">
 
 **Mit Bluetooth-PTT-Taste:** Ist eine angelernte Bluetooth-Taste verbunden, verschwindet auf Handy und Tablet die PTT-Taste
 vom Bildschirm – gesendet wird ja über die Taste. An ihrer Stelle zeigt der Client ein **Leistungs-Panel**: oben – hochkant
-auf gut der Hälfte der Fläche – der Zustand der Taste auf der Anzeige *Pegel live* als Hintergrund (Name, Signal, Akku,
-Tastendrücke; beim Senden groß „SENDET“ mit Laufzeit in Magenta), darunter so viele Grafen, wie
+auf gut der Hälfte der Fläche, quer auf knapp zwei Dritteln – die Anzeige *Pegel live* und **darunter**, abgesetzt
+und ohne die Anzeige zu verdecken, der Zustand der Taste: „Bereit“, in QRL/QRT „Taste gesperrt“ bzw. beim Senden groß
+**„SENDET“ mit Laufzeit** in Magenta, rechts Akku und Signal, in der zweiten Zeile Name der Taste, Tastendrücke und
+verbundene Bluetooth-Headsets mit Akku. Die Bluetooth-Zeile im oberen Display entfällt dann – nichts steht doppelt.
+Darunter so viele Grafen, wie
 Platz ist – **Ping** (Antwortzeit des Servers), **Jitter**, **Verlust je Durchgang**, **Qualität** und **Heute**
-(Durchgänge, Sprechzeit, Ø Verlust). Hochkant sind es bis zu fünf Kacheln, quer vier. Trennt sich die Taste, ist die
+(Durchgänge, Sprechzeit, Ø Verlust). Hochkant sind es bis zu fünf Kacheln, quer eine Reihe. Trennt sich die Taste, ist die
 PTT-Taste sofort wieder da. Abschalten: *PTT & Tasten → Bluetooth-Taste → PTT-Taste auf dem Bildschirm ausblenden …*
 
 <p>

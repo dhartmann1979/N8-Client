@@ -110,8 +110,9 @@ class RadioPanel extends StatelessWidget {
   final AppController app;
   final RadioSize size;
   final bool statsInline; // Instrumente im Display aufklappen – sonst als eigenes Fenster
-  final bool level; // schmale Ansicht: Pegel-Display unter dem LCD (aus, wenn es groß hinter der PTT-Taste steht)
-  const RadioPanel(this.app, {super.key, this.size = RadioSize.full, this.statsInline = true, this.level = true});
+  final bool level; // Pegel-Display im Gehäuse (aus, wenn es groß hinter der PTT-Taste steht)
+  final bool btLine; // Bluetooth-Zeile im Display (aus, wenn der Zustand der Taste unter der Anzeige steht)
+  const RadioPanel(this.app, {super.key, this.size = RadioSize.full, this.statsInline = true, this.level = true, this.btLine = true});
 
   @override
   Widget build(BuildContext context) {
@@ -125,9 +126,16 @@ class RadioPanel extends StatelessWidget {
           _RadioBar(app, compact: true),
           const SizedBox(height: 6),
           // sehr niedrige Displays: ZULETZT/Bluetooth weglassen, damit die Wellenform Platz hat
-          _Lcd(app, compact: true, extras: MediaQuery.sizeOf(context).height >= 400),
+          if (!level) const Spacer(),
+          _Lcd(app, compact: true, extras: MediaQuery.sizeOf(context).height >= 400, bt: btLine),
           const SizedBox(height: 6),
-          Expanded(child: _LevelLcd(app, slim: true)),
+          if (level)
+            Expanded(child: _LevelLcd(app, slim: true))
+          else ...[
+            // Anzeige steht rechts hinter der PTT-Taste: hier die Statistik-Leiste am unteren Rand
+            const Spacer(),
+            _StatsToggle(app, wide: false, inline: false),
+          ],
         ]),
       );
     }
@@ -152,7 +160,7 @@ class RadioPanel extends StatelessWidget {
                 ),
               )
             else ...[
-              _Lcd(app, compact: true),
+              _Lcd(app, compact: true, bt: btLine),
               if (level) ...[const SizedBox(height: 6), SizedBox(height: 74, child: _LevelLcd(app, slim: true))],
             ],
             const SizedBox(height: 6),
@@ -708,7 +716,8 @@ class _Lcd extends StatefulWidget {
   final AppController app;
   final bool compact;
   final bool extras; // Zeilen ZULETZT und Bluetooth
-  const _Lcd(this.app, {this.compact = false, this.extras = true});
+  final bool bt; // Zeile Bluetooth (aus, wenn der Zustand der Taste unter der Anzeige steht)
+  const _Lcd(this.app, {this.compact = false, this.extras = true, this.bt = true});
   @override
   State<_Lcd> createState() => _LcdState();
 }
@@ -823,8 +832,7 @@ class _LcdState extends State<_Lcd> {
           if (widget.extras) ...[
             const SizedBox(height: 5),
             _LastLine(app),
-            const SizedBox(height: 4),
-            _BtLine(app),
+            if (widget.bt) ...[const SizedBox(height: 4), _BtLine(app)],
           ],
         ],
       ),
@@ -1148,7 +1156,8 @@ class _LevelLcd extends StatelessWidget {
   final Widget? trailing; // rechts in der Titelzeile (z. B. Betriebsart)
   final Widget? overlay; // über der Anzeige (PTT-Taste bzw. Zustand der Bluetooth-Taste)
   final bool stage; // groß als Bühne (Hochkant): VU-Zeiger dreht sich um die Mitte
-  const _LevelLcd(this.app, {this.slim = false, this.trailing, this.overlay, this.stage = false});
+  final Widget? footer; // unter der Anzeige, abgesetzt – verdeckt nichts
+  const _LevelLcd(this.app, {this.slim = false, this.trailing, this.overlay, this.stage = false, this.footer});
 
   @override
   Widget build(BuildContext context) {
@@ -1201,13 +1210,21 @@ class _LevelLcd extends StatelessWidget {
           ),
           const SizedBox(height: 5),
           Expanded(
-            child: overlay == null
+            child: overlay == null && !stage
                 ? LiveViz(app, style: app.settings.vizStyle, key: ValueKey(app.settings.vizStyle))
                 : Stack(fit: StackFit.expand, children: [
                     LiveViz(app, style: app.settings.vizStyle, stage: stage, key: ValueKey('${app.settings.vizStyle}-stage')),
-                    overlay!,
+                    ?overlay,
                   ]),
           ),
+          if (footer != null) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.only(top: 6),
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: _lcdTint.withValues(alpha: .22)))),
+              child: footer,
+            ),
+          ],
         ],
       ),
     );
@@ -1219,14 +1236,15 @@ class _LevelLcd extends StatelessWidget {
 /// bekommen so die ganze Fläche.
 class LevelStage extends StatelessWidget {
   final AppController app;
-  final Widget overlay;
+  final Widget? overlay; // über der Anzeige (PTT-Taste)
+  final Widget? footer; // unter der Anzeige (Hinweise, Zustand der Bluetooth-Taste)
   final Widget? trailing;
   final bool hub; // VU-Zeiger dreht sich um die Mitte (PTT-Taste als Nabe)
-  const LevelStage(this.app, {super.key, required this.overlay, this.trailing, this.hub = true});
+  const LevelStage(this.app, {super.key, this.overlay, this.footer, this.trailing, this.hub = true});
   @override
   Widget build(BuildContext context) => _Body(
         padding: const EdgeInsets.all(8),
-        child: _LevelLcd(app, trailing: trailing, overlay: overlay, stage: hub),
+        child: _LevelLcd(app, trailing: trailing, overlay: overlay, footer: footer, stage: hub),
       );
 }
 
@@ -1985,6 +2003,18 @@ class _BtLine extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Bluetooth-Kopfhörer bzw. -Headsets für Beschriftungen außerhalb des Displays: (Name, Akku oder −1).
+List<(String, int)> btAudioItems(AppController app) {
+  if (app.demo) return [('Jabra Talk 65', 64)];
+  final out = [for (final d in app.btAudio.devices) (d.name, d.battery)];
+  if (out.isEmpty) {
+    for (final o in app.btAudio.outputs.where((o) => o.bt).take(1)) {
+      out.add((o.name.isEmpty ? o.type : o.name, -1));
+    }
+  }
+  return out;
 }
 
 /// Letzte Sprecher im Display: Rufzeichen und Dauer, neueste zuerst.

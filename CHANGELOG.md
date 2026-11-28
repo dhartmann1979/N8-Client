@@ -2,6 +2,30 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.13.0] – 2026-11-28
+
+### 📱 Querformat mit Anzeige hinter der PTT-Taste, aufgeräumter Zustand der Bluetooth-Taste, keine doppelten BT-Infos
+
+**Handy quer: Anzeige rechts hinter der PTT-Taste**
+- Die Anzeige *Pegel live* (Wellenform, Spektrum, Wasserfall, VU-Meter, Oszilloskop) steht im Querformat jetzt **rechts als großes Display hinter der PTT-Taste** – genau wie hochkant. Beim VU-Meter dreht sich der Zeiger um die Taste.
+- Links bleibt das Funkgerät über die volle Höhe: LED-Leiste, Display mit Sprecher, ZULETZT und Bluetooth, unten die Statistik-Leiste. Der Pegel-Streifen im Gehäuse entfällt dort.
+- Die rechte Seite ist mit und ohne Bluetooth-Taste gleich breit (44 % der Breite).
+
+**Zustand der Bluetooth-Taste: mehr Ordnung, die Anzeige bleibt frei**
+- Statt zweier Kapseln mitten auf der Anzeige steht der Zustand der Taste jetzt **unter der Anzeige**, durch eine Linie abgesetzt, in zwei geordneten Zeilen:
+  1. Zustand links – „Bereit · Bluetooth-Taste“, „QRL/QRT · Taste gesperrt“ oder groß **„SENDET 0:13“** in Magenta –, rechts Akku und Signalstärke.
+  2. Name der Taste, Tastendrücke und die verbundenen Bluetooth-Headsets mit Akku.
+- Die Anzeige wird dadurch nicht mehr verdeckt.
+- Quer bekommt die Anzeige knapp zwei Drittel der Höhe, darunter eine Reihe Grafen (Ping, Jitter); hochkant wie bisher gut die Hälfte.
+- Auch die Hinweise unter der PTT-Taste („Halten zum Senden · Leertaste halten“ bzw. der Grund bei QRL/QRT) stehen jetzt abgesetzt unter der Anzeige statt darauf.
+
+**Keine doppelten Bluetooth-Infos**
+- Ist die Bluetooth-PTT-Taste verbunden und ihr Zustand unter der Anzeige zu sehen, entfällt die Bluetooth-Zeile im oberen Display (Taste und Headsets stehen ja unten). Ohne Bluetooth-Taste bleibt die Zeile wie gewohnt.
+
+**Doku**
+- Anleitung *Auf dem Handy*: Querformat und Leistungs-Panel beschrieben, wie es jetzt aussieht.
+- README-Bildunterschriften, alle Screenshots und Anleitungsbilder neu.
+
 ## [1.12.0] – 2026-11-28
 
 ### 🔆 Bessere Kontraste in allen Funkgerät-Designs, Anzeige groß hinter der PTT-Taste, Einstellungs-Menü blättert am Handy

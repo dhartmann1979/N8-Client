@@ -96,7 +96,7 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 | <img src="docs/screenshots/handy-funk.png" width="170" alt="Funk"> | <img src="docs/screenshots/handy-senden.png" width="170" alt="Senden"> | <img src="docs/screenshots/handy-chat.png" width="170" alt="Chat"> | <img src="docs/screenshots/handy-stationen.png" width="170" alt="Stationen"> | <img src="docs/screenshots/handy-statistik.png" width="170" alt="Statistik"> |
 | Funk | Senden | Chat | Räume & Stationen | Statistik |
 
-| Handy quer | Handy quer mit Bluetooth-PTT-Taste |
+| Handy quer – Anzeige rechts hinter der PTT-Taste | Handy quer mit Bluetooth-PTT-Taste – Zustand unter der Anzeige |
 |---|---|
 | <img src="docs/screenshots/handy-quer.png" width="440" alt="Handy quer: Funkgerät links, PTT rechts"> | <img src="docs/screenshots/handy-quer-bt.png" width="440" alt="Handy quer mit BT-Taste: Leistungs-Panel statt PTT"> |
 

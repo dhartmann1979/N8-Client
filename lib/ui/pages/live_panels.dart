@@ -9,7 +9,7 @@ import '../../frn/models.dart';
 import '../../theme/n8_theme.dart';
 import '../../theme/radio_skins.dart';
 import '../widgets/n8_widgets.dart';
-import '../widgets/radio_panel.dart' show LevelStage, LcdLabel, lcdTextDim;
+import '../widgets/radio_panel.dart' show LevelStage, lcdTextDim, lcdTextWarn;
 
 String fmtDur(Duration d) {
   final m = d.inMinutes, s = d.inSeconds % 60;
@@ -183,17 +183,21 @@ class PttCard extends StatelessWidget {
       return LevelStage(
         app,
         trailing: QStatusButton(app, height: 30, onLcd: true),
-        overlay: Stack(children: [
-          Center(child: PttButton(app, size: size)),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 2,
-            child: Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
-              if (offText != null) LcdLabel(offText) else for (final h in hints) LcdLabel(h, size: 10.5, color: lcdTextDim(.8)),
-            ]),
+        overlay: Center(child: PttButton(app, size: size)),
+        // Hinweise unter der Anzeige – verdecken nichts
+        footer: Center(
+          child: Text(
+            offText ?? hints.join('  ·  '),
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontFamily: n8Mono,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: offText != null ? lcdTextWarn : lcdTextDim(.85)),
           ),
-        ]),
+        ),
       );
     }
     if (compact) {

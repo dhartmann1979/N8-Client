@@ -350,7 +350,8 @@ class _HomeShellState extends State<HomeShell> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Pegel-Display nicht im Gehäuse, sondern groß als Hintergrund der PTT-Taste bzw. des Tasten-Zustands
-        RadioPanel(app, statsInline: false, level: false),
+        // BT-Zeile im Display entfällt, wenn der Zustand der Taste unter der Anzeige steht – nichts doppelt
+        RadioPanel(app, statsInline: false, level: false, btLine: !app.hidePttButton),
         const SizedBox(height: 10),
         Expanded(
           // Bluetooth-PTT-Taste verbunden: statt der Bildschirm-Taste Zustand der Taste, Leistungswerte und Grafen
@@ -358,7 +359,7 @@ class _HomeShellState extends State<HomeShell> {
               ? PerfPanel(app, stage: true)
               : LayoutBuilder(builder: (_, c) {
                   // Innenfläche der Anzeige: Gehäuse- und Display-Ränder, Titelzeile, unten Platz für die Hinweise
-                  final w = c.maxWidth - 40, h = c.maxHeight - 64 - 56;
+                  final w = c.maxWidth - 40, h = c.maxHeight - 64 - 40;
                   return PttCard(app, stage: true, size: (math.min(w, h) * .56).clamp(88.0, 210.0));
                 }),
         ),
@@ -370,21 +371,24 @@ class _HomeShellState extends State<HomeShell> {
   Widget _funkTiny(Size size) {
     final landscape = size.width > size.height;
     if (landscape && size.width >= 640) {
-      // Handy quer: links das Funkgerät über die volle Höhe, rechts eine PTT-Karte, die genau hineinpasst
-      // mit Leistungs-Panel etwas breiter, damit zwei Grafen nebeneinander passen
-      final side = app.hidePttButton ? (size.width * .44).clamp(300.0, 440.0) : (size.width * .34).clamp(230.0, 330.0);
+      // Handy quer: links das Funkgerät über die volle Höhe, rechts die Anzeige „Pegel live“ mit PTT-Taste davor
+      // bzw. mit Zustand der Bluetooth-Taste und Grafen
+      final side = (size.width * .44).clamp(300.0, 440.0);
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: RadioPanel(app, size: RadioSize.landscape)),
+            Expanded(child: RadioPanel(app, size: RadioSize.landscape, level: false, btLine: !app.hidePttButton)),
             const SizedBox(width: 12),
             SizedBox(
               width: side,
               child: app.hidePttButton
-                  ? PerfPanel(app)
-                  : LayoutBuilder(builder: (_, c) => PttCard(app, size: math.min(side - 70, c.maxHeight - 96).clamp(80.0, 200.0))),
+                  ? PerfPanel(app, stage: true)
+                  : LayoutBuilder(builder: (_, c) {
+                      final w = c.maxWidth - 40, h = c.maxHeight - 64 - 40;
+                      return PttCard(app, stage: true, size: (math.min(w, h) * .62).clamp(72.0, 200.0));
+                    }),
             ),
           ],
         ),
