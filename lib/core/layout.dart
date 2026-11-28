@@ -83,6 +83,36 @@ class FunkLayout {
     }
   }
 
+  /// Block [id] gegen [other] austauschen: steht [other] schon in der Ansicht, tauschen beide die Plätze,
+  /// sonst übernimmt [other] Platz und Größe von [id] (wächst bei Bedarf auf die Mindestgröße, wenn frei).
+  FunkLayout exchange(String id, String other) {
+    final next = copy();
+    final a = next[id];
+    if (a == null || id == other) return next;
+    final b = next[other];
+    if (b != null) {
+      final (ax, ay, aw, ah) = (a.x, a.y, a.w, a.h);
+      a
+        ..x = b.x
+        ..y = b.y
+        ..w = b.w
+        ..h = b.h;
+      b
+        ..x = ax
+        ..y = ay
+        ..w = aw
+        ..h = ah;
+      return next;
+    }
+    final k = blockKind(other);
+    final n = LayoutBlock(other, a.x, a.y, a.w, a.h);
+    next.blocks.remove(a);
+    final grown = LayoutBlock(other, n.x, n.y, n.w < k.minW ? k.minW : n.w, n.h < k.minH ? k.minH : n.h);
+    final fits = grown.inBounds && !next.blocks.any(grown.overlaps);
+    next.blocks.add(fits ? grown : n);
+    return next;
+  }
+
   /// Freien Platz für einen neuen Block suchen: erst die Mindestgröße, dann so groß wie möglich ausdehnen.
   LayoutBlock? place(String id) {
     final k = blockKind(id);

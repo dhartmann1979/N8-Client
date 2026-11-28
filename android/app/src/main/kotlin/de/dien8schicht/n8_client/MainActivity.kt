@@ -82,6 +82,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "audioRoute" -> result.success(audioRoute())
                     "setBluetoothRoute" -> result.success(setBluetoothRoute(call.argument<Boolean>("on") ?: false, call.argument<Boolean>("media") ?: false, call.argument<String>("address") ?: ""))
+                    "hwInfo" -> result.success(hwInfo())
                     "setPttActions" -> {
                         val d = call.argument<List<String>>("down") ?: emptyList()
                         val u = call.argument<List<String>>("up") ?: emptyList()
@@ -657,5 +658,31 @@ class MainActivity : FlutterActivity() {
         installReceiver?.let { runCatching { unregisterReceiver(it) } }
         audioCallback?.let { runCatching { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).unregisterAudioDeviceCallback(it) } }
         super.onDestroy()
+    }
+
+    /** Hardware-Angaben für „Update & Version“: Hersteller, Modell, SoC, ABIs, Arbeitsspeicher, Android-Version. */
+    private fun hwInfo(): Map<String, Any> {
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val mi = android.app.ActivityManager.MemoryInfo()
+        am.getMemoryInfo(mi)
+        val m = mutableMapOf<String, Any>(
+            "manufacturer" to Build.MANUFACTURER,
+            "brand" to Build.BRAND,
+            "model" to Build.MODEL,
+            "device" to Build.DEVICE,
+            "board" to Build.BOARD,
+            "hardware" to Build.HARDWARE,
+            "release" to Build.VERSION.RELEASE,
+            "sdk" to Build.VERSION.SDK_INT,
+            "abis" to Build.SUPPORTED_ABIS.joinToString(", "),
+            "ramTotal" to mi.totalMem,
+            "ramFree" to mi.availMem,
+            "lowRam" to am.isLowRamDevice,
+            "security" to (if (Build.VERSION.SDK_INT >= 23) Build.VERSION.SECURITY_PATCH else ""),
+        )
+        if (Build.VERSION.SDK_INT >= 31) {
+            m["soc"] = "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}".trim()
+        }
+        return m
     }
 }

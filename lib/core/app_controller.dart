@@ -459,6 +459,7 @@ class AppController extends ChangeNotifier {
       case FrnListEvent():
         break;
       case FrnRxStartEvent():
+        if (loopPhase.isNotEmpty) stopLoopTest();
         final st = stationByIndex(e.index);
         talker = Talker(st, e.index, DateTime.now());
         heard.insert(0, HeardEntry(talker!.callsign, talker!.name, st?.city ?? '', talker!.start, Duration.zero));
@@ -626,6 +627,7 @@ class AppController extends ChangeNotifier {
 
   // ------------------------------------------------------------ PTT
   void pttDown(String source) {
+    if (loopPhase.isNotEmpty) stopLoopTest(); // Senden hat Vorrang vor dem Schnelltest
     final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' ? PttMode.hold : settings.pttMode);
     if (mode == PttMode.toggle) {
       if (pttActive) {
@@ -1054,6 +1056,158 @@ class AppController extends ChangeNotifier {
       audio.stopCapture();
       micTestRunning = false;
     }
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------ Aufnahme- und Wiedergabetest
+  /// Phase des Schnelltests: '' (bereit), 'rec' (Aufnahme), 'play' (Wiedergabe).
+  String loopPhase = '';
+  double loopProgress = 0;
+  String loopNote = '';
+  static const int loopSeconds = 5;
+  Timer? _loopTimer;
+  final List<Int16List> _loopBuf = [];
+
+  /// Nimmt [loopSeconds] Sekunden über das gewählte Mikrofon auf (Verstärkung/AGC wie beim Senden) und spielt sie
+  /// danach über die gewählte Wiedergabe ab. Läuft nicht während Senden oder Empfang.
+  Future<void> loopTest() async {
+    if (loopPhase.isNotEmpty) return stopLoopTest();
+    if (pttActive || talker != null) {
+      loopNote = 'Während Senden oder Empfang nicht möglich.';
+      notifyListeners();
+      return;
+    }
+    if (demo) {
+      _loopDemo();
+      return;
+    }
+    if (!audio.inputReady) {
+      await _initInput();
+      await checkPermissions();
+    }
+    if (!audio.inputReady) {
+      loopNote = 'Mikrofon nicht bereit – Freigabe unter „Berechtigungen“ prüfen.';
+      notifyListeners();
+      return;
+    }
+    if (micTestRunning) {
+      audio.stopCapture();
+      micTestRunning = false;
+    }
+    _loopBuf.clear();
+    var got = 0;
+    const total = AudioEngine.rate * loopSeconds;
+    loopNote = 'Jetzt sprechen …';
+    loopPhase = 'rec';
+    loopProgress = 0;
+    final ok = audio.startCapture((Int16List pcm) {
+      if (loopPhase != 'rec') return;
+      _loopBuf.add(Int16List.fromList(pcm));
+      got += pcm.length;
+      loopProgress = (got / total).clamp(0, 1).toDouble();
+      if (got >= total) scheduleMicrotask(_loopPlay);
+    });
+    if (!ok) {
+      loopPhase = '';
+      loopNote = 'Mikrofon ließ sich nicht öffnen.';
+    }
+    // Sicherheitsnetz, falls keine Daten kommen
+    _loopTimer?.cancel();
+    _loopTimer = Timer(const Duration(seconds: loopSeconds + 2), () {
+      if (loopPhase == 'rec') _loopPlay();
+    });
+    notifyListeners();
+  }
+
+  void _loopPlay() {
+    if (loopPhase != 'rec') return;
+    audio.stopCapture();
+    _loopTimer?.cancel();
+    final pcm = Int16List(_loopBuf.fold(0, (a, b) => a + b.length));
+    var o = 0;
+    for (final b in _loopBuf) {
+      pcm.setRange(o, o + b.length, b);
+      o += b.length;
+    }
+    _loopBuf.clear();
+    if (pcm.isEmpty) {
+      loopPhase = '';
+      loopNote = 'Keine Mikrofondaten empfangen – Eingabegerät prüfen.';
+      notifyListeners();
+      return;
+    }
+    var peak = 0;
+    for (final v in pcm) {
+      if (v.abs() > peak) peak = v.abs();
+    }
+    final db = peak <= 0 ? -90.0 : 20 * math.log(peak / 32768) / math.ln10;
+    loopNote = db < -40
+        ? 'Sehr leise aufgenommen (Spitze ${db.toStringAsFixed(0)} dBFS) – Verstärkung erhöhen oder näher ans Mikrofon.'
+        : db > -1
+            ? 'Übersteuert (Spitze ${db.toStringAsFixed(0)} dBFS) – Verstärkung verringern.'
+            : 'Aufnahme in Ordnung (Spitze ${db.toStringAsFixed(0)} dBFS). Wiedergabe läuft …';
+    loopPhase = 'play';
+    loopProgress = 0;
+    audio.rxStart();
+    const frame = AudioEngine.rate ~/ 50; // 20 ms
+    var pos = 0;
+    _loopTimer = Timer.periodic(const Duration(milliseconds: 20), (t) {
+      if (loopPhase != 'play' || talker != null) {
+        t.cancel();
+        return;
+      }
+      if (pos >= pcm.length) {
+        t.cancel();
+        audio.rxStop();
+        loopPhase = '';
+        loopProgress = 1;
+        if (loopNote.endsWith('Wiedergabe läuft …')) loopNote = loopNote.replaceFirst('Wiedergabe läuft …', 'Test abgeschlossen.');
+        notifyListeners();
+        return;
+      }
+      final end = math.min(pos + frame, pcm.length);
+      audio.rxAudio(Int16List.sublistView(pcm, pos, end));
+      pos = end;
+      loopProgress = pos / pcm.length;
+      if (pos % (frame * 5) == 0) notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  void _loopDemo() {
+    loopPhase = 'rec';
+    loopProgress = 0;
+    loopNote = 'Jetzt sprechen …';
+    var n = 0;
+    _loopTimer?.cancel();
+    _loopTimer = Timer.periodic(const Duration(milliseconds: 100), (t) {
+      n++;
+      if (n <= loopSeconds * 10) {
+        loopProgress = n / (loopSeconds * 10);
+      } else if (n == loopSeconds * 10 + 1) {
+        loopPhase = 'play';
+        loopProgress = 0;
+        loopNote = 'Aufnahme in Ordnung (Spitze -9 dBFS). Wiedergabe läuft …';
+      } else if (n <= loopSeconds * 20 + 1) {
+        loopProgress = (n - loopSeconds * 10 - 1) / (loopSeconds * 10);
+      } else {
+        t.cancel();
+        loopPhase = '';
+        loopNote = 'Aufnahme in Ordnung (Spitze -9 dBFS). Test abgeschlossen.';
+      }
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  void stopLoopTest() {
+    _loopTimer?.cancel();
+    if (loopPhase == 'rec' && !demo) audio.stopCapture();
+    if (loopPhase == 'play' && !demo && talker == null) audio.rxStop();
+    _loopBuf.clear();
+    loopPhase = '';
+    loopProgress = 0;
+    loopNote = 'Abgebrochen.';
     notifyListeners();
   }
 

@@ -1008,8 +1008,41 @@ class N8Tree extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
+    // Gruppe mit nur einem Punkt: direkt als Eintrag, ohne Aufklappen
+    Widget single(TreeGroup g) {
+      final i = g.items.first;
+      final on = active == i.key;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 2),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => onSelect(i.key),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                color: on ? l.accent.withValues(alpha: .16) : Colors.transparent,
+                border: Border.all(color: on ? l.accent.withValues(alpha: .45) : Colors.transparent),
+              ),
+              child: Row(children: [
+                Icon(i.icon, size: 17, color: on ? l.accent : l.textDim),
+                const SizedBox(width: 9),
+                Expanded(child: Text(i.label, softWrap: true, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: l.text))),
+                if (i.badge != null) N8Chip(i.badge!, small: true, tone: N8Tone.warn),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       for (final g in groups) ...[
+        if (g.items.length == 1)
+          single(g)
+        else ...[
         InkWell(
           borderRadius: BorderRadius.circular(10),
           onTap: () => onToggle(g.key),
@@ -1069,6 +1102,7 @@ class N8Tree extends StatelessWidget {
                 ),
             ]),
           ),
+        ],
       ],
     ]);
   }

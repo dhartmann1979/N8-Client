@@ -12,10 +12,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_controller.dart';
 import '../../core/layout.dart';
 import '../../theme/n8_theme.dart';
+import '../../theme/radio_skins.dart';
 import '../pages/live_panels.dart';
 import 'n8_widgets.dart';
 import 'perf_panel.dart';
 import 'radio_panel.dart';
+import 'viz.dart';
 
 class FunkLayoutView extends StatefulWidget {
   final AppController app;
@@ -186,6 +188,7 @@ class _FunkLayoutViewState extends State<FunkLayoutView> {
             onMove: (d) => _update(layout, d, area),
             onStart: (op) => _start(b, op, area),
             onEnd: () => _end(layout),
+            onMenu: () => showBlockMenu(context, app, widget.cls, b.id),
             onRemove: () async {
               if (layout.blocks.length <= 1) return _say('Ein Block muss bleiben.');
               await app.setLayout(
@@ -414,8 +417,9 @@ class _BlockFrame extends StatelessWidget {
   final Widget child;
   final void Function(_Op) onStart;
   final void Function(Offset) onMove;
-  final VoidCallback onEnd, onRemove;
+  final VoidCallback onEnd, onRemove, onMenu;
   const _BlockFrame({
+    required this.onMenu,
     required this.kind,
     required this.block,
     required this.editing,
@@ -449,6 +453,11 @@ class _BlockFrame extends StatelessWidget {
               cursor: lifted ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
+                onTap: onMenu,
+                onLongPress: () {
+                  HapticFeedback.mediumImpact();
+                  onMenu();
+                },
                 onPanStart: (_) => onStart(_Op.move),
                 onPanUpdate: (d) => onMove(d.delta),
                 onPanEnd: (_) => onEnd(),
@@ -498,11 +507,15 @@ class _BlockFrame extends StatelessWidget {
               ),
             ),
           ),
-          // Entfernen
+          // Entfernen und Block-Menü (Tauschen, Design, Anzeige)
           Positioned(
             right: 6,
             top: 6,
-            child: _RoundHandle(icon: Icons.close_rounded, color: N8Colors.red, tip: 'Block entfernen', onTap: onRemove),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              _RoundHandle(icon: Icons.swap_horiz_rounded, color: c, tip: 'Tauschen, Design, Anzeige', onTap: onMenu),
+              const SizedBox(width: 6),
+              _RoundHandle(icon: Icons.close_rounded, color: N8Colors.red, tip: 'Block entfernen', onTap: onRemove),
+            ]),
           ),
           // Griff: Größe ändern
           Positioned(
@@ -702,36 +715,52 @@ class LayoutThumb extends StatelessWidget {
   final FunkLayout layout;
   final double aspect;
   final bool selected;
-  const LayoutThumb(this.layout, {super.key, this.aspect = 16 / 10, this.selected = false});
+  final String? highlight;
+  const LayoutThumb(this.layout, {super.key, this.aspect = 16 / 10, this.selected = false, this.highlight});
   @override
   Widget build(BuildContext context) => AspectRatio(
     aspectRatio: aspect,
-    child: CustomPaint(painter: _ThumbPainter(layout, selected, N8Scope.of(context).accent)),
+    child: CustomPaint(painter: _ThumbPainter(layout, selected, N8Scope.of(context), highlight)),
   );
+}
+
+/// Farbe eines Blocks im aktuellen Farbschema: Grundfarbe des Blocks, zum Akzent des Farbprofils hin gezogen.
+Color blockTint(BlockKind k, N8Look l) => Color.lerp(k.color, l.accent, .38)!;
+
+/// Rechteck eines Blocks im Vorschaubild.
+Rect thumbRect(LayoutBlock b, Size s) {
+  const pad = 6.0, g = 3.0;
+  final cw = (s.width - 2 * pad + g) / kLayoutCols, ch = (s.height - 2 * pad + g) / kLayoutRows;
+  return Rect.fromLTWH(pad + b.x * cw, pad + b.y * ch, b.w * cw - g, b.h * ch - g);
 }
 
 class _ThumbPainter extends CustomPainter {
   final FunkLayout layout;
   final bool selected;
-  final Color accent;
-  _ThumbPainter(this.layout, this.selected, this.accent);
+  final N8Look look;
+  final String? highlight;
+  _ThumbPainter(this.layout, this.selected, this.look, this.highlight);
+  Color get accent => look.accent;
   @override
   void paint(Canvas c, Size s) {
     final bg = RRect.fromRectAndRadius(Offset.zero & s, const Radius.circular(12));
+    final p = look.preset;
     c.drawRRect(
       bg,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1A2244), Color(0xFF0A0E1C)],
+          colors: look.light
+              ? [Color.lerp(p.background, p.glow1, .22)!, Color.lerp(p.background, Colors.black, .06)!]
+              : [Color.lerp(p.background, p.glow1, .30)!, Color.lerp(p.background, Colors.black, .25)!],
         ).createShader(Offset.zero & s),
     );
-    const pad = 6.0, g = 3.0;
-    final cw = (s.width - 2 * pad + g) / kLayoutCols, ch = (s.height - 2 * pad + g) / kLayoutRows;
     for (final b in layout.blocks) {
-      final k = blockKind(b.id);
-      final r = Rect.fromLTWH(pad + b.x * cw, pad + b.y * ch, b.w * cw - g, b.h * ch - g);
+      final k0 = blockKind(b.id);
+      final col = blockTint(k0, look);
+      final hl = highlight == b.id;
+      final r = thumbRect(b, s);
       final rr = RRect.fromRectAndRadius(r, const Radius.circular(5));
       c.drawRRect(
         rr,
@@ -739,25 +768,38 @@ class _ThumbPainter extends CustomPainter {
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [k.color.withValues(alpha: .42), k.color.withValues(alpha: .18)],
+            colors: [Color.lerp(p.background, col, hl ? .85 : .55)!, Color.lerp(p.background, col, hl ? .55 : .28)!],
           ).createShader(r),
       );
       c.drawRRect(
         rr,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2
-          ..color = k.color.withValues(alpha: .9),
+          ..strokeWidth = hl ? 2.4 : 1.2
+          ..color = hl ? Colors.white : col.withValues(alpha: .9),
       );
       final sz = (math.min(r.width, r.height) * .42).clamp(7.0, 22.0);
       final tp = TextPainter(
         text: TextSpan(
-          text: String.fromCharCode(k.icon.codePoint),
-          style: TextStyle(fontFamily: k.icon.fontFamily, package: k.icon.fontPackage, fontSize: sz, color: Colors.white.withValues(alpha: .92)),
+          text: String.fromCharCode(k0.icon.codePoint),
+          style: TextStyle(fontFamily: k0.icon.fontFamily, package: k0.icon.fontPackage, fontSize: sz, color: look.light ? Colors.black.withValues(alpha: .75) : Colors.white.withValues(alpha: .92)),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(c, r.center - Offset(tp.width / 2, tp.height / 2));
+      // Name unter dem Symbol, wenn der Block groß genug ist
+      final name = TextPainter(
+        text: TextSpan(
+          text: k0.name,
+          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: look.light ? Colors.black.withValues(alpha: .7) : Colors.white.withValues(alpha: .85)),
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: r.width - 8);
+      final withName = r.height > tp.height + name.height + 14 && r.width > 64 && s.width > 240;
+      final top = r.center.dy - (withName ? (tp.height + name.height + 2) / 2 : tp.height / 2);
+      tp.paint(c, Offset(r.center.dx - tp.width / 2, top));
+      if (withName) name.paint(c, Offset(r.center.dx - name.width / 2, top + tp.height + 2));
     }
     c.drawRRect(
       bg,
@@ -769,7 +811,8 @@ class _ThumbPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ThumbPainter o) => o.layout.encode() != layout.encode() || o.selected != selected;
+  bool shouldRepaint(_ThumbPainter o) =>
+      o.layout.encode() != layout.encode() || o.selected != selected || o.look.preset != look.preset || o.highlight != highlight;
 }
 
 double layoutAspect(String cls) => switch (cls) {
@@ -1013,4 +1056,244 @@ class RadioContentEditor extends StatelessWidget {
       );
     },
   );
+}
+
+
+// ------------------------------------------------------------------ Block-Menü
+/// Menü eines Blocks (antippen oder lange drücken): gegen einen anderen Block tauschen, beim Funkgerät das Design,
+/// bei Anzeigen die Darstellung „Pegel live“ – jeweils mit Vorschaubildern im aktuellen Farbschema.
+Future<void> showBlockMenu(BuildContext context, AppController app, String cls, String id) {
+  final k = blockKind(id);
+  return showN8Dialog<void>(
+    context,
+    title: k.name,
+    subtitle: '${layoutClassName(cls)} · ${k.note}',
+    width: 720,
+    body: (ctx) => ListenableBuilder(listenable: app, builder: (_, _) => BlockMenu(app: app, cls: cls, id: id, onDone: () => Navigator.pop(ctx))),
+  );
+}
+
+class BlockMenu extends StatelessWidget {
+  final AppController app;
+  final String cls, id;
+  final VoidCallback onDone;
+  const BlockMenu({super.key, required this.app, required this.cls, required this.id, required this.onDone});
+
+  Widget _label(N8Look l, String t) => Padding(
+    padding: const EdgeInsets.only(top: 4, bottom: 8),
+    child: Text(t, style: TextStyle(fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: l.textDim)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final layout = app.layoutFor(cls);
+    final viz = id == 'viz' || id == 'stage';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (id == 'radio') ...[
+        _label(l, 'DESIGN DES FUNKGERÄTS'),
+        ThumbGrid(
+          minW: 150,
+          aspect: 700 / 290,
+          items: [
+            for (final r in radioSkins)
+              ThumbItem(r.id, r.name, Image.asset('assets/skins/${r.id}.webp', fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [r.body.first, r.lcd.first]))))),
+          ],
+          selected: app.settings.radioSkin,
+          onPick: (v) => unawaited(app.setRadioSkin(v)),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: N8Button('Inhalt des Funkgeräts …', small: true, icon: Icons.tune_rounded, onPressed: () => showRadioContent(context, app)),
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (viz || id == 'radio') ...[
+        _label(l, 'ANZEIGE „PEGEL LIVE“'),
+        ThumbGrid(
+          minW: 104,
+          aspect: 4 / 3,
+          items: [
+            for (final v in vizStyles)
+              ThumbItem(v.id, v.name, Image.asset('assets/viz/${v.id}.webp', fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(color: Colors.black26, child: Icon(v.icon, color: l.textDim)))),
+          ],
+          selected: app.settings.vizStyle,
+          onPick: (v) {
+            app.settings.vizStyle = v;
+            unawaited(app.saveSettings());
+          },
+        ),
+        const SizedBox(height: 12),
+      ],
+      _label(l, 'BLOCK TAUSCHEN GEGEN'),
+      ThumbGrid(
+        minW: 104,
+        aspect: 4 / 3,
+        items: [
+          for (final o in blockKinds)
+            if (o.id != id)
+              ThumbItem(o.id, o.name, _KindPreview(o, inView: layout.has(o.id)),
+                  badge: layout.has(o.id) ? 'Plätze tauschen' : null),
+        ],
+        selected: '',
+        onPick: (o) async {
+          await app.setLayout(cls, layout.exchange(id, o));
+          HapticFeedback.mediumImpact();
+          onDone();
+        },
+      ),
+      const SizedBox(height: 14),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        if (layout.blocks.length > 1)
+          N8Button('Block entfernen', small: true, kind: N8BtnKind.danger, icon: Icons.delete_outline, onPressed: () async {
+            await app.setLayout(cls, FunkLayout([for (final o in layout.blocks) if (o.id != id) o.copy()]));
+            onDone();
+          }),
+        N8Button('Fertig', small: true, kind: N8BtnKind.primary, icon: Icons.check_rounded, onPressed: onDone),
+      ]),
+    ]);
+  }
+}
+
+/// Kleine Vorschau eines Block-Typs: Symbol auf getönter Fläche im Farbschema.
+class _KindPreview extends StatelessWidget {
+  final BlockKind kind;
+  final bool inView;
+  const _KindPreview(this.kind, {this.inView = false});
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final c = blockTint(kind, l);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(l.preset.background, c, .55)!, Color.lerp(l.preset.background, c, .18)!],
+        ),
+      ),
+      child: Center(child: Icon(kind.icon, size: 30, color: l.light ? Colors.black.withValues(alpha: .7) : Colors.white)),
+    );
+  }
+}
+
+class ThumbItem {
+  final String id, name;
+  final Widget preview;
+  final String? badge;
+  const ThumbItem(this.id, this.name, this.preview, {this.badge});
+}
+
+/// Raster aus Vorschaubildern mit Namen – für Finger groß genug, Auswahl mit Rahmen im Akzent.
+class ThumbGrid extends StatelessWidget {
+  final List<ThumbItem> items;
+  final String selected;
+  final ValueChanged<String> onPick;
+  final double minW, aspect;
+  const ThumbGrid({super.key, required this.items, required this.selected, required this.onPick, this.minW = 120, this.aspect = 4 / 3});
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    return LayoutBuilder(builder: (_, c) {
+      const gap = 8.0;
+      final cols = math.max(2, ((c.maxWidth + gap) / (minW + gap)).floor());
+      final w = (c.maxWidth - (cols - 1) * gap) / cols;
+      return Wrap(spacing: gap, runSpacing: gap, children: [
+        for (final i in items)
+          SizedBox(
+            width: w,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => onPick(i.id),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    color: selected == i.id ? l.accentSoft : (l.light ? Colors.black.withValues(alpha: .03) : Colors.white.withValues(alpha: .04)),
+                    border: Border.all(color: selected == i.id ? l.accent : l.glassBorder, width: selected == i.id ? 2 : 1),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    ClipRRect(borderRadius: BorderRadius.circular(8), child: AspectRatio(aspectRatio: aspect, child: i.preview)),
+                    const SizedBox(height: 5),
+                    Row(children: [
+                      Expanded(
+                        child: Text(i.name, softWrap: true, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: l.text, height: 1.2)),
+                      ),
+                      if (selected == i.id) Icon(Icons.check_circle, size: 15, color: l.accent),
+                    ]),
+                    if (i.badge != null) Text(i.badge!, style: TextStyle(fontSize: 10.5, color: l.textDim)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+      ]);
+    });
+  }
+}
+
+/// Vorschau der Anordnung einer Geräteklasse zum Antippen: ein Block antippen oder lange drücken öffnet sein Menü.
+class LayoutPreviewEditor extends StatefulWidget {
+  final AppController app;
+  final String cls;
+  final double maxHeight;
+  const LayoutPreviewEditor({super.key, required this.app, required this.cls, this.maxHeight = 320});
+  @override
+  State<LayoutPreviewEditor> createState() => _LayoutPreviewEditorState();
+}
+
+class _LayoutPreviewEditorState extends State<LayoutPreviewEditor> {
+  String? _hl;
+  String? _hit(FunkLayout layout, Offset p, Size s) {
+    for (final b in layout.blocks) {
+      if (thumbRect(b, s).contains(p)) return b.id;
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = widget.app.layoutFor(widget.cls);
+    final aspect = layoutAspect(widget.cls);
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: widget.maxHeight, maxWidth: widget.maxHeight * aspect),
+        child: AspectRatio(
+          aspectRatio: aspect,
+          child: LayoutBuilder(builder: (_, c) {
+            final s = Size(c.maxWidth, c.maxHeight);
+            void open(Offset p) {
+              final id = _hit(layout, p, s);
+              if (id == null) return;
+              setState(() => _hl = id);
+              showBlockMenu(context, widget.app, widget.cls, id).whenComplete(() {
+                if (mounted) setState(() => _hl = null);
+              });
+            }
+
+            return MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (d) => setState(() => _hl = _hit(layout, d.localPosition, s)),
+                onTapCancel: () => setState(() => _hl = null),
+                onTapUp: (d) => open(d.localPosition),
+                onLongPressStart: (d) {
+                  HapticFeedback.mediumImpact();
+                  open(d.localPosition);
+                },
+                child: LayoutThumb(layout, aspect: aspect, selected: true, highlight: _hl),
+              ),
+            );
+          }),
+        ),
+      ),
+    );
+  }
 }

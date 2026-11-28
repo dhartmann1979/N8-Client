@@ -53,6 +53,7 @@ import UIKit
         result(true)
       case "backgroundModes":
         result(Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? [])
+      case "hwInfo": result(self.hwInfo())
       case "moveToBack", "setPttActions", "btLink": result(false)
       default: result(FlutterMethodNotImplemented)
       }
@@ -194,5 +195,24 @@ import UIKit
   func onCancel(withArguments arguments: Any?) -> FlutterError? {
     sink = nil
     return nil
+  }
+
+  /// Hardware-Angaben für „Update & Version“: Gerätekennung (z. B. iPhone15,2), iOS-Version, Arbeitsspeicher, Kerne.
+  private func hwInfo() -> [String: Any] {
+    var u = utsname()
+    uname(&u)
+    let machine = withUnsafePointer(to: &u.machine) {
+      $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) }
+    }
+    let d = UIDevice.current
+    return [
+      "model": machine,
+      "name": d.model,
+      "system": "\(d.systemName) \(d.systemVersion)",
+      "ramTotal": ProcessInfo.processInfo.physicalMemory,
+      "cores": ProcessInfo.processInfo.activeProcessorCount,
+      "thermal": ProcessInfo.processInfo.thermalState.rawValue,
+      "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled,
+    ]
   }
 }
