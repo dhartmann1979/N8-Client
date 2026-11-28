@@ -119,11 +119,14 @@ class _LiveVizState extends State<LiveViz> with SingleTickerProviderStateMixin {
           // Zeilen nach Zeit: auch bei wenigen Bildern pro Sekunde läuft der Wasserfall gleich schnell
           final n = _lastRow == 0 ? 1 : ((now - _lastRow) / 33).floor().clamp(1, 4);
           _lastRow = now;
-          final live = widget.app.demo ? null : _spectrum(_samples(1024), 1024);
+          final app = widget.app;
+          // Signal da, solange Empfang/Senden/Test läuft (auch in Sprechpausen: dann nur der Träger)
+          final on = app.audioActive;
+          final live = on && !app.demo ? _rmsDb(_samples(266)) : null;
           for (var k = n - 1; k >= 0; k--) {
             // Vorführung: jede nachgeholte Zeile mit eigenem Zeitpunkt, sonst dieselbe aktuelle Messung
-            final mags = live ?? _spectrum(_samples(1024, ago: k * 33000), 1024);
-            _wf.push(mags, onImage: () {
+            final db = !on ? null : (live ?? _rmsDb(_samples(266, ago: k * 33000)));
+            _wf.pushLevel(db, onImage: () {
               if (mounted) setState(() {});
             });
           }
@@ -223,6 +226,16 @@ Float64List _spectrum(Float64List x, int n) {
 }
 
 /// Spektrum in [count] Bänder zwischen [lo] und [hi] Hz zusammenfassen, auf 0..1 normiert (−75 … −10 dBFS).
+/// Effektivpegel eines Blocks in dBFS.
+double _rmsDb(Float64List x) {
+  var sum = 0.0;
+  for (final v in x) {
+    sum += v * v;
+  }
+  final r = math.sqrt(sum / math.max(1, x.length));
+  return r <= 1e-6 ? -120 : 20 * math.log(r) / math.ln10;
+}
+
 Float64List _bands(Float64List mags, int count, double lo, double hi, {required bool log, double floor = -75, double top = -10}) {
   const rate = 8000.0;
   final binHz = rate / (mags.length * 2);
@@ -320,18 +333,17 @@ class _SpectrumPainter extends CustomPainter {
   bool shouldRepaint(_SpectrumPainter o) => true;
 }
 
-/// Wasserfall wie bei OpenWebRX+: die Mitte ist die Trägerfrequenz (0 Hz), die Achse reicht außen bis ±8 kHz; der Ton
-/// (FRN: bis 4 kHz) schlägt als Band symmetrisch nach links und rechts aus, außen liegt Rauschen. Skala oben, gelbe Klammer für den Sprachbereich, Farbverlauf Blau → Cyan → Grün →
-/// Gelb → Rot, Pegelbereich passt sich selbst an, neueste Zeile oben.
+/// Wasserfall wie bei OpenWebRX+: die Mitte ist der Träger (0 Hz), die Achse reicht bis ±8 kHz. Die Lautstärke
+/// bestimmt wie der Hub eines FM-Signals, wie breit und hell das Signal nach links und rechts ausschlägt; rundherum
+/// liegt ein ruhiger Rauschteppich. Farben Blau → Cyan → Grün → Gelb → Rot, neueste Zeile oben.
 class _Waterfall {
-  static const bins = 512; // 1024er-FFT bei 8 kHz: 7,8 Hz je Band, 0–4 kHz – Obertöne der Stimme einzeln sichtbar
+  static const bins = 512; // halbe Bildbreite höchstens (1024 Spalten insgesamt)
   // Spalten im Bild = Pixel der Anzeige (gespiegelt −4 … 0 … +4 kHz); bei schmalen Anzeigen Spitzenwert je Spalte,
   // so bleiben feine Linien sichtbar statt verwaschen
   int cols = bins * 2;
   static const height = 300; // Zeilen ≈ 10 s Verlauf
   ui.Image? image;
   bool _busy = false, _dirty = false;
-  double _floor = -95, _top = -35;
 
   // Farbtabelle wie OpenWebRX+: Rauschen dunkel- bis hellblau, darüber Cyan, Grün, Gelb, Orange, Rot
   static final Uint32List _lut = () {
@@ -371,46 +383,35 @@ class _Waterfall {
   /// Spalte im Bild für Spalte [j] (ab der Mitte) auf der Seite [right].
   int _col(int j, bool right) => right ? cols ~/ 2 + j : cols ~/ 2 - 1 - j;
 
-  void push(Float64List mags, {required VoidCallback onImage}) {
-    final row = Float64List(bins);
-    for (var b = 0; b < bins; b++) {
-      row[b] = b < mags.length ? mags[b] : -140;
-    }
-    final sorted = Float64List.fromList(row)..sort();
-    // eine Zeile nach unten schieben
-    _px.setRange(cols, _px.length, _px, 0);
-    // Stille (kein Ton): ruhige Rauschzeile, Pegelbereich bleibt für den nächsten Durchgang erhalten
-    if (sorted[bins - 1] < -120) {
+  double _dev = 0, _loud = 0;
+
+  /// Neue Zeile aus der Lautstärke [db] (dBFS) – wie ein FM-Signal bei OpenWebRX: je lauter, desto breiter
+  /// (Hub) und heller schlägt das Signal um den Träger in der Mitte aus. [db] = null: kein Signal, nur Rauschen.
+  void pushLevel(double? db, {required VoidCallback onImage}) {
+    _px.setRange(cols, _px.length, _px, 0); // eine Zeile nach unten schieben
+    final half = cols ~/ 2;
+    if (db == null) {
+      _dev = 0;
+      _loud = 0;
       for (var c = 0; c < cols; c++) {
         _px[c] = _noise();
       }
     } else {
-      // automatische Pegelanpassung wie „Auto-Adjust“ bei OpenWebRX: Rauschboden aus dem Median, Spitze = Maximum
-      final lo = math.max(-130.0, sorted[bins ~/ 2]), hi = sorted[bins - 1];
-      _floor += (lo - 2 - _floor) * .05; // Rauschen zwischen den Obertönen geht im Rauschteppich auf
-      final topT = math.max(hi + 2, _floor + 45);
-      _top += (topT - _top) * (topT > _top ? .25 : .02);
-      final span = math.max(10.0, _top - _floor);
-      final half = cols ~/ 2;
-      // Achse bis ±8 kHz: der Ton (bis 4 kHz, FRN tastet mit 8 kHz ab) liegt als Band in der Mitte, außen Rauschen
-      final inner = half ~/ 2;
-      for (var j = inner; j < half; j++) {
-        _px[_col(j, false)] = _noise();
-        _px[_col(j, true)] = _noise();
-      }
-      for (var j = 0; j < inner; j++) {
-        // Spitzenwert der Bänder, die in diese Spalte fallen
-        final b0 = j * bins ~/ inner, b1 = math.max(b0 + 1, (j + 1) * bins ~/ inner);
-        var m = -140.0;
-        for (var b = b0; b < b1; b++) {
-          if (row[b] > m) m = row[b];
-        }
-        // je Seite etwas eigenes Rauschen, damit das Bild nicht künstlich gespiegelt wirkt
+      // Lautstärke −50 … −6 dBFS → 0 … 1; schneller Anstieg, ruhigeres Abklingen
+      final l = ((db + 50) / 44).clamp(0.0, 1.0);
+      _loud += (l - _loud) * (l > _loud ? .6 : .25);
+      // Hub: Träger allein ±250 Hz, voll ausgesteuert bis ±5,5 kHz
+      final dev = 250 + 5250 * math.pow(_loud, 1.3);
+      _dev += (dev - _dev) * .5;
+      final peak = 120 + 135 * _loud; // Farbe in der Mitte: Cyan/Grün (leise) … Rot (laut)
+      for (var j = 0; j < half; j++) {
+        final f = j / half * _WaterfallPainter._maxHz;
         for (final right in const [false, true]) {
-          // über dem Rauschteppich: Signal hebt sich ab, darunter bleibt das Rauschen – keine Kante am Bandrand
-          final v = ((m - _floor) / span).clamp(0.0, 1.0);
-          final n = _noiseIdx();
-          _px[_col(j, right)] = _lut[math.max(n, (v * 255).round())];
+          // Ränder je Seite und Zeile leicht unruhig wie ein echtes Signal
+          final d = _dev * (.85 + .3 * _rnd.nextDouble());
+          final x = f / d;
+          final p = math.exp(-x * x * 1.6) * (.8 + .2 * _rnd.nextDouble());
+          _px[_col(j, right)] = _lut[math.max(_noiseIdx(), (peak * p).round()).clamp(0, 255)];
         }
       }
     }
@@ -447,65 +448,15 @@ class _WaterfallPainter extends CustomPainter {
 
   @override
   void paint(Canvas c, Size s) {
-    // Skala oben wie bei OpenWebRX: grauer Balken, oben die gelbe Klammer, darunter Beschriftung und Striche
-    final scaleH = math.min(24.0, math.max(17.0, s.height * .15));
-    final scale = Rect.fromLTWH(0, 0, s.width, scaleH);
-    c.drawRect(
-      scale,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF3C3C3C), Color(0xFF6A6A6A)],
-        ).createShader(scale),
-    );
-    final area = Rect.fromLTWH(0, scaleH, s.width, s.height - scaleH);
+    // nur der Wasserfall über die ganze Fläche – ohne Skala und Bereichsklammer
+    final area = Offset.zero & s;
     c.drawRect(area, Paint()..color = const Color(0xFF0A1478));
     final img = wf.image;
     if (img != null) {
-      // eine Bildzeile je Pixel (auf hochauflösenden Displays je physischem Pixel bis zur Pufferhöhe)
+      // eine Bildzeile je Pixel bis zur Pufferhöhe
       final rows = math.min(_Waterfall.height.toDouble(), area.height);
       c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), rows), area, Paint()..filterQuality = FilterQuality.low);
     }
-    final mid = s.width / 2;
-    double x(double hz) => mid + hz / _maxHz * mid; // 0 Hz in der Mitte, negativ links
-    final tick = Paint()
-      ..color = Colors.white.withValues(alpha: .85)
-      ..strokeWidth = 1;
-    final fs = math.min(9.5, scaleH * .42);
-    final every = s.width > 560 ? 1000.0 : (s.width > 180 ? 2000.0 : 4000.0); // Beschriftung ohne Überlappen
-    for (var f = -_maxHz + 200; f < _maxHz; f += 200) {
-      final major = f % 1000 == 0;
-      c.drawLine(Offset(x(f), scaleH - (major ? 5 : 2.5)), Offset(x(f), scaleH), tick);
-      if (f % every == 0) {
-        final a = f.abs();
-        final t = f == 0 ? '0' : '${f < 0 ? '−' : ''}${a >= 1000 ? '${(a / 1000).toStringAsFixed(a % 1000 == 0 ? 0 : 1)}k' : a.toInt()}';
-        final tp = TextPainter(
-          text: TextSpan(text: t, style: TextStyle(fontFamily: n8Mono, fontSize: fs, color: Colors.white)),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        final lx = (x(f) - tp.width / 2).clamp(1.0, s.width - tp.width - 1);
-        tp.paint(c, Offset(lx, scaleH - 5 - tp.height));
-      }
-    }
-    // Mitte (Träger) etwas kräftiger
-    c.drawLine(Offset(mid, scaleH - 7), Offset(mid, scaleH), tick..strokeWidth = 1.5);
-    // Durchlassbereich der Sprache als gelbe Klammer oben (±3 kHz, Lücke ±300 Hz wie beim Sprachfilter)
-    final pb = Paint()
-      ..color = const Color(0xFFFFE600)
-      ..strokeWidth = 1.6
-      ..style = PaintingStyle.stroke;
-    const y = 1.6;
-    c.drawPath(
-      Path()
-        ..moveTo(x(-3000), y + 4)
-        ..lineTo(x(-3000), y)
-        ..lineTo(x(3000), y)
-        ..lineTo(x(3000), y + 4)
-        ..moveTo(mid, y)
-        ..lineTo(mid, y + 3),
-      pb,
-    );
     // Senden: dünner Rahmen in Magenta, damit man RX/TX unterscheidet
     if (tx) {
       c.drawRect(area.deflate(.75), Paint()

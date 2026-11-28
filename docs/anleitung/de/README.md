@@ -449,7 +449,7 @@ Das **Block-Menü** des Funkgeräts **①** zeigt die **Designs ②** und die **
 |---|---|
 | **Wellenform** (Standard) | Lautstärke als laufende Wellenform, ein Balken je 20 ms |
 | **Spektrum-Analyzer** | Frequenzbänder 80 Hz – 3,8 kHz als LED-Säulen mit fallenden Spitzenwerten, Marken bei 300 Hz, 1 kHz, 3 kHz |
-| **Wasserfall** | wie bei OpenWebRX+: die **Mitte ist der Träger (0 Hz)**, die Achse reicht bis **±8 kHz**; der Ton (FRN: bis 4 kHz) erscheint als Band in der Mitte und schlägt nach links und rechts aus, rundherum ein blauer Rauschteppich. Fein aufgelöst (7,8 Hz, Obertöne einzeln sichtbar), Skala oben mit gelber Klammer für den Sprachbereich (±3 kHz), Farben Blau → Cyan → Grün → Gelb → Rot, Pegel passt sich selbst an; neueste Zeile oben, läuft ohne Ton ruhig weiter, beim Senden magentafarbener Rahmen |
+| **Wasserfall** | wie ein FM-Signal bei OpenWebRX+: in der Mitte der Träger, die **Lautstärke** bestimmt, wie breit und hell das Signal nach links und rechts ausschlägt (leise Cyan/Grün, laut Gelb bis Rot); in Sprechpausen ein schmaler Träger, ohne Durchgang ein blauer Rauschteppich. Neueste Zeile oben, läuft ohne Ton ruhig weiter, beim Senden magentafarbener Rahmen |
 | **VU-Meter** | analoges Zeigerinstrument mit VU-Ballistik (0 VU = −18 dBFS), roter Zone und Spitzen-LED |
 | **Oszilloskop** | die Schwingung der Stimme, getriggert, mit Nachleuchten |
 

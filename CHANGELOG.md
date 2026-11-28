@@ -2,6 +2,18 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.19.4] – 2026-11-28
+
+### 🌊 Wasserfall zeigt die Lautstärke – wie ein FM-Signal bei OpenWebRX+
+
+- Der Wasserfall zeigt nicht mehr die Tonfrequenzen, sondern die **Lautstärke** – so, wie ein FM-Signal im Wasserfall von OpenWebRX+ aussieht:
+  - In der Mitte liegt der **Träger**. Je lauter gesprochen wird, desto **breiter** (wie der Hub, bis etwa ±5,5 kHz) und **heller** schlägt das Signal nach links und rechts aus – leise Cyan/Grün, laut Gelb bis Rot.
+  - In Sprechpausen bleibt während des Durchgangs ein schmaler Träger stehen, ohne Durchgang nur der blaue Rauschteppich.
+  - Die Ränder sind je Zeile und Seite leicht unruhig wie bei einem echten Signal; schneller Anstieg, ruhigeres Abklingen.
+- **Skala und Bereichsklammer entfernt** – der Wasserfall füllt die ganze Anzeige.
+- Weniger Rechenaufwand: keine FFT mehr für den Wasserfall, nur der Pegel je Zeile.
+- Vorschaubild, Übersicht der Anzeigen, Screenshot, Anleitung und README aktualisiert.
+
 ## [1.19.3] – 2026-11-28
 
 ### ✨ Kopfzeile: Abstand zwischen den Knöpfen
