@@ -1,6 +1,8 @@
 // Designs des Funkgeräts (Gehäuse, Display, Schrift) – angelehnt an echte Hand- und Mobilfunkgeräte.
 // Die Signalfarben bleiben überall gleich: Empfang blau, Senden magenta, Grün/Gelb/Rot nur für Zustände.
 
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 class RadioSkin {
@@ -207,3 +209,52 @@ const radioSkins = <RadioSkin>[
 
 /// Aktuelles Design (aus den Einstellungen; der App-Controller setzt es beim Laden und bei jeder Änderung).
 RadioSkin radioSkin = radioSkins.first;
+
+// ------------------------------------------------------------------ Kontrast auf dem Display
+double _lin(double v) => v <= .03928 ? v / 12.92 : math.pow((v + .055) / 1.055, 2.4).toDouble();
+double _lum(Color c) => .2126 * _lin(c.r) + .7152 * _lin(c.g) + .0722 * _lin(c.b);
+
+/// Kontrastverhältnis nach WCAG (1 … 21).
+double contrastRatio(Color a, Color b) {
+  final x = _lum(a), y = _lum(b);
+  return (math.max(x, y) + .05) / (math.min(x, y) + .05);
+}
+
+final _inkCache = <int, Color>{};
+
+/// Farbe [c] so weit abdunkeln (helles Display) bzw. aufhellen (dunkles Display), dass sie auf beiden Farben des
+/// Display-Verlaufs mindestens [min]:1 Kontrast hat – Farbton bleibt, Empfang bleibt blau, Senden magenta.
+/// Text: 4,5 (WCAG AA); Grafik und Linien: 3.
+Color lcdInk(Color c, {double min = 4.5}) {
+  final k = radioSkin;
+  final key = Object.hash(k.id, c.toARGB32(), min);
+  final hit = _inkCache[key];
+  if (hit != null) return hit;
+  double worst(Color x) => k.lcd.map((b) => contrastRatio(x, b)).reduce(math.min);
+  var h = HSLColor.fromColor(c.withValues(alpha: 1));
+  var out = h.toColor();
+  for (var i = 0; i < 60 && worst(out) < min; i++) {
+    h = k.lightLcd
+        ? h.withLightness((h.lightness - .02).clamp(0.0, 1.0)).withSaturation((h.saturation + .01).clamp(0.0, 1.0))
+        : h.withLightness((h.lightness + .02).clamp(0.0, 1.0));
+    out = h.toColor();
+  }
+  out = out.withValues(alpha: c.a);
+  return _inkCache[key] = out;
+}
+
+/// Farbe [c] auf einem beliebigen Hintergrund [bg] lesbar machen (mindestens [min]:1), Farbton bleibt.
+Color inkOn(Color c, Color bg, {double min = 4.5}) {
+  final light = _lum(bg) > .35;
+  var h = HSLColor.fromColor(c.withValues(alpha: 1));
+  var out = h.toColor();
+  for (var i = 0; i < 60 && contrastRatio(out, bg) < min; i++) {
+    h = h.withLightness((h.lightness + (light ? -.02 : .02)).clamp(0.0, 1.0));
+    out = h.toColor();
+  }
+  return out.withValues(alpha: c.a);
+}
+
+/// Signalfarben auf dem Display (Grafik): Empfang, Senden, gut, Achtung, schlecht.
+Color get lcdRx => lcdInk(const Color(0xFF3D9BFF), min: 3);
+Color get lcdTx => lcdInk(const Color(0xFFFF2DD1), min: 3);

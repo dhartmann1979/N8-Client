@@ -47,7 +47,7 @@ class _StatsPageState extends State<StatsPage> {
         const SizedBox(height: 18),
         const SectionHeader('Audio', icon: Icons.graphic_eq),
         grid([
-          Inst('Pegel live', child: ClipRRect(borderRadius: BorderRadius.circular(10), child: LiveWave(app))),
+          Inst('Pegel live', child: ClipRRect(borderRadius: BorderRadius.circular(10), child: LiveWave(app, onLcd: false))),
           Inst('Pegel je Durchgang',
               trailing: _legend(),
               child: _calls(app).isEmpty ? _empty() : CustomPaint(painter: _LevelPerCall(_calls(app)))),

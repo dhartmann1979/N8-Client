@@ -2,6 +2,44 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.12.0] – 2026-11-28
+
+### 🔆 Bessere Kontraste in allen Funkgerät-Designs, Anzeige groß hinter der PTT-Taste, Einstellungs-Menü blättert am Handy
+
+**Kontraste in den Funkgerät-Designs**
+- Neue Kontrastregel für alles im Funkdisplay: Der Client misst das Kontrastverhältnis (WCAG) jeder Farbe gegen beide Farben des Display-Verlaufs und dunkelt sie auf hellen Displays ab bzw. hellt sie auf dunklen auf – bei gleichem Farbton.
+  - **Schrift:** mindestens 4,5 : 1 (RX/TX-Kennung, „verbunden“/„getrennt“, Ø-Pegel, Akku, Schilder QRL/QRT).
+  - **Nebentext** (Uhrzeiten unter ZULETZT, „PC Only“, Signal, Hinweise): mindestens 3,8 : 1 statt bisher nur halbtransparent.
+  - **Grafik:** mindestens 3 : 1 für Wellenform, Spektrum, Oszilloskop, VU-Zeiger und -Skala, Pegel-LED-Kette, Verlust-Balken.
+- Besonders sichtbar auf den hellen Displays:
+  - **Bernstein-LCD:** Wellenform und Spektrum jetzt dunkelblau (Senden dunkles Magenta) statt Hellblau auf Orange; grüne Kapseln „verbunden“ und „Ø dB“ dunkelgrün.
+  - **Grün-LCD:** grüne Kapseln und LED-Kette waren auf dem grünen Display kaum zu sehen – jetzt dunkel und klar.
+  - **Arktis Weiß:** Nebentext und Pegel deutlich kräftiger.
+- **Wasserfall** auf hellen Displays: Verlauf vom Display-Hintergrund zur dunklen Signalfarbe – wie Tinte auf dem LCD.
+- **Pegel-LED-Kette** im Display mit eigener Grundfarbe aus dem Design statt der grauen Eingabefarbe.
+- **Betriebsart-Knopf (QRV/QRL/QRT)** im hellen Farbprofil *Daylight* und auf dem Display mit ausreichendem Kontrast; auch die Symbole im Auswahlmenü.
+- Die Statistik-Seite behält die leuchtenden Originalfarben (dort liegt kein Display dahinter).
+
+**Hochkant: Anzeige „Pegel live“ groß hinter der PTT-Taste**
+- Auf Handy und Tablet hochkant steht die gewählte Anzeige (Wellenform, Spektrum, Wasserfall, VU-Meter, Oszilloskop) nicht mehr als 74 px schmaler Streifen im Gehäuse, sondern als **großes Display im Design des Funkgeräts hinter der PTT-Taste** – mit Gehäuse, Schrauben und Display-Einfassung.
+- **VU-Meter als Bühne:** Der Zeiger dreht sich um die PTT-Taste wie um eine Nabe, die Skala (−20 … +3 VU, rote Zone) liegt als Bogen um die Taste.
+- Oben im Display: Name der Anzeige, RX/TX-Legende, Ø-Pegel und rechts die **Betriebsart (QRV/QRL/QRT)**. Unten die Hinweise zum Senden als Beschriftung auf dem Display; in QRL/QRT bzw. ohne Verbindung steht dort der Grund.
+- Die PTT-Taste passt sich der freien Fläche an (88–210 px).
+
+**Mit Bluetooth-PTT-Taste: Zustand der Taste groß auf der Anzeige**
+- Das Leistungs-Panel beginnt hochkant mit einem großen Display (gut die Hälfte der Fläche, 160–340 px) mit der gewählten Anzeige als Hintergrund.
+- Darauf: „PTT über Bluetooth-Taste“, beim Senden groß **„SENDET · 0:13“** in Magenta, in QRL/QRT „Taste gesperrt“, darunter Akku, Name, Signal und Tastendrücke. Die Betriebsart sitzt oben rechts.
+- Darunter wie bisher die Grafen (Ping, Jitter, Verlust, Qualität, Heute), so viele wie Platz ist.
+- Quer und auf PoC-Geräten bleibt die Anordnung wie bisher (dort steht die Anzeige schon im Funkgerät).
+
+**Behoben: Einstellungs-Menü am Handy ließ sich nicht blättern**
+- Waren im Baum-Menü (Einstellungen → „Menü“) mehrere Gruppen aufgeklappt, lief es unten aus dem Bildschirm, z. B. auf Android. Jetzt nimmt das aufgeklappte Menü die volle Höhe ein und blättert; ein Tipp auf einen Punkt schließt es wieder.
+
+**Doku**
+- Anleitung: Kontrastregel in Abschnitt 15, neue Absätze „Anzeige hinter der PTT-Taste“ und „Einstellungen am Handy“ unter *Auf dem Handy*, Leistungs-Panel aktualisiert.
+- README: neue Zeile „Kontrast“, Bilderreihe Hochkant (VU-Meter, Oszilloskop beim Senden, BT-Taste, BT-Taste mit Spektrum, Menü).
+- Alle Screenshots und Anleitungsbilder neu; neue Bilder `handy-vu`, `handy-oszi-senden`, `handy-bt-spektrum`, `handy-menue`.
+
 ## [1.11.0] – 2026-11-27
 
 ### 🌈 Wählbare Anzeige im Funkdisplay, SQLite-Cache mit Purge und Mikrofon-Wächter für Bluetooth

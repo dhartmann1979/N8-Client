@@ -77,6 +77,11 @@ class _SettingsPageState extends State<SettingsPage> {
     for (final g in settingsTree) {
       if (g.items.any((i) => i.key == active)) open.add(g.key);
     }
+    // Vorführung/Screenshots: Menü aufgeklappt mit allen Gruppen (N8_TREE=open)
+    if (Platform.environment['N8_TREE'] == 'open') {
+      treeOpen = true;
+      open.addAll(settingsTree.map((g) => g.key));
+    }
   }
 
   AppController get app => widget.app;
@@ -131,11 +136,11 @@ class _SettingsPageState extends State<SettingsPage> {
         Expanded(child: content),
       ]);
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Glass(
+    // Schmal (Handy): Menü klappt auf und füllt dann die Höhe – der Baum blättert, wenn alles aufgeklappt ist
+    final menu = Glass(
         radius: 18,
         padding: const EdgeInsets.all(6),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () => setState(() => treeOpen = !treeOpen),
@@ -149,11 +154,12 @@ class _SettingsPageState extends State<SettingsPage> {
               ]),
             ),
           ),
-          if (treeOpen) tree,
+          if (treeOpen) Flexible(child: SingleChildScrollView(padding: const EdgeInsets.only(bottom: 4), child: tree)),
         ]),
-      ),
-      const SizedBox(height: 12),
-      Expanded(child: content),
+      );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (treeOpen) Expanded(child: Align(alignment: Alignment.topCenter, child: menu)) else menu,
+      if (!treeOpen) ...[const SizedBox(height: 12), Expanded(child: content)],
     ]);
   }
 

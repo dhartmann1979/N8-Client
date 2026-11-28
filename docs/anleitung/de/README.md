@@ -347,7 +347,9 @@ Die Geräte-Designs haben ein Gehäuse mit Struktur (gebürstetes Metall, gummie
 den Ecken und ein Display hinter einer Scheibe – mit Einfassung, Innenschatten und Glasreflexion. Uhr und Laufzeit stehen
 dort in **7-Segment-Ziffern** mit schwach sichtbaren unbeleuchteten Segmenten, das Rufzeichen in einer schmalen
 Display-Schrift. Die Signalfarben bleiben in jedem Design gleich: **Empfang blau, Senden magenta**, Grün/Gelb/Rot nur für
-Zustände. Das Design gilt überall – Desktop, Tablet, Handy hochkant und quer sowie PoC-Geräte.
+Zustände. Damit sie auf jedem Display gut lesbar sind, passt der Client ihre Helligkeit je Design an: Schrift hat mindestens
+4,5 : 1 Kontrast zum Display, Balken, Zeiger und Linien mindestens 3 : 1 – auf hellen Displays (Bernstein, Grün-LCD, Arktis)
+also dunkles Blau bzw. Magenta wie Tinte auf dem LCD, auf dunklen Displays leuchtende Farben. Das Design gilt überall – Desktop, Tablet, Handy hochkant und quer sowie PoC-Geräte.
 
 ![Alle Designs](bilder/15-designs.png)
 
@@ -386,6 +388,17 @@ Programmdaten-Ordner des Benutzers (Pfad steht unter den Zahlen) – nichts davo
 Auf schmalen Bildschirmen gibt es eigene Reiter für **Funk** (Funkdisplay und große PTT-Taste, ohne Blättern),
 **Chat**, **Stationen** (Räume und Stationen) und **Statistik**; die Reiter stehen mittig unter dem Titel.
 
+**Hochkant: Anzeige hinter der PTT-Taste.** Die gewählte Anzeige *Pegel live* (Wellenform, Spektrum, Wasserfall,
+VU-Meter oder Oszilloskop, siehe [Abschnitt 15](#15-funkgerät-design)) steht nicht mehr als schmaler Streifen im Gehäuse,
+sondern füllt als großes Display im Design des Funkgeräts die ganze Fläche hinter der PTT-Taste. Beim VU-Meter dreht sich
+der Zeiger um die Taste, als wäre sie die Nabe. Oben im Display: Name der Anzeige, Ø-Pegel und die Betriebsart
+(QRV/QRL/QRT); unten die Hinweise zum Senden.
+
+<p>
+<img src="bilder/handy-vu.webp" width="200" alt="VU-Meter hinter der PTT-Taste">
+<img src="bilder/handy-oszi-senden.webp" width="200" alt="Oszilloskop beim Senden, Design Röhre und Holz">
+</p>
+
 **Quer gehalten** zeigt das Handy links das Funkgerät über die volle Höhe – Display mit Sprecher, darunter die Wellenform –
 und rechts eine PTT-Karte, deren Taste genau hineinpasst. Auf sehr niedrigen Displays (unter 400 px Höhe) entfallen die Zeilen
 ZULETZT und Bluetooth zugunsten der Wellenform.
@@ -393,19 +406,27 @@ ZULETZT und Bluetooth zugunsten der Wellenform.
 <img src="bilder/handy-quer.webp" width="620" alt="Handy quer">
 
 **Mit Bluetooth-PTT-Taste:** Ist eine angelernte Bluetooth-Taste verbunden, verschwindet auf Handy und Tablet die PTT-Taste
-vom Bildschirm – gesendet wird ja über die Taste. An ihrer Stelle zeigt der Client ein **Leistungs-Panel**: oben der Zustand
-der Taste (Name, Signal, Akku, Tastendrücke; beim Senden magenta mit „SENDET“ und Laufzeit), darunter so viele Grafen, wie
+vom Bildschirm – gesendet wird ja über die Taste. An ihrer Stelle zeigt der Client ein **Leistungs-Panel**: oben – hochkant
+auf gut der Hälfte der Fläche – der Zustand der Taste auf der Anzeige *Pegel live* als Hintergrund (Name, Signal, Akku,
+Tastendrücke; beim Senden groß „SENDET“ mit Laufzeit in Magenta), darunter so viele Grafen, wie
 Platz ist – **Ping** (Antwortzeit des Servers), **Jitter**, **Verlust je Durchgang**, **Qualität** und **Heute**
 (Durchgänge, Sprechzeit, Ø Verlust). Hochkant sind es bis zu fünf Kacheln, quer vier. Trennt sich die Taste, ist die
 PTT-Taste sofort wieder da. Abschalten: *PTT & Tasten → Bluetooth-Taste → PTT-Taste auf dem Bildschirm ausblenden …*
 
 <p>
 <img src="bilder/handy-bt.webp" width="200" alt="Handy mit Bluetooth-PTT-Taste: Leistungs-Panel statt PTT-Taste">
+<img src="bilder/handy-bt-spektrum.webp" width="200" alt="Mit Bluetooth-Taste und Spektrum im Design Bernstein">
 <img src="bilder/handy-quer-bt.webp" width="420" alt="Handy quer mit Bluetooth-PTT-Taste">
 </p> Auf dem Tablet stehen Funkgerät und Chat nebeneinander:
 
 ![Tablet](bilder/13-tablet.webp)
- Das Baum-Menü der Einstellungen klappt oben über „Menü“ auf.
+
+
+<img src="bilder/handy-menue.webp" width="200" alt="Einstellungen: Menü aufgeklappt" align="right">
+
+**Einstellungen am Handy:** Das Baum-Menü klappt oben über „Menü“ auf und nimmt dann die ganze Höhe ein. Sind viele Gruppen
+aufgeklappt, lässt es sich blättern; ein Tipp auf einen Punkt schließt das Menü und zeigt die Seite.
+
 Der Client darf in den Hintergrund: unter Android bleibt er über die Benachrichtigung *N8 Client verbunden* aktiv,
 unter iOS über Hintergrund-Audio (siehe [System](#10-system-berechtigungen-und-updates)). Zum Senden im Hintergrund eine
 Bluetooth-PTT-Taste verwenden.

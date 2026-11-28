@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_controller.dart';
 import '../../theme/n8_theme.dart';
 import '../../theme/radio_skins.dart';
-import 'radio_panel.dart' show LiveWave, rxColor, txColor;
+import 'radio_panel.dart' show LiveWave;
 
 class VizStyle {
   final String id, name, title, note;
@@ -33,7 +33,8 @@ VizStyle vizById(String id) => vizStyles.firstWhere((v) => v.id == id, orElse: (
 class LiveViz extends StatefulWidget {
   final AppController app;
   final String style;
-  const LiveViz(this.app, {super.key, required this.style});
+  final bool stage; // groß hinter der PTT-Taste: VU-Zeiger mit Drehpunkt in der Mitte
+  const LiveViz(this.app, {super.key, required this.style, this.stage = false});
   @override
   State<LiveViz> createState() => _LiveVizState();
 }
@@ -122,11 +123,11 @@ class _LiveVizState extends State<LiveViz> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final col = widget.app.pttActive ? txColor : rxColor;
+    final col = widget.app.pttActive ? lcdTx : lcdRx;
     return switch (widget.style) {
       'spectrum' => CustomPaint(painter: _SpectrumPainter(_bars, _peaks, col), size: Size.infinite),
       'waterfall' => CustomPaint(painter: _WaterfallPainter(_rows, widget.app.pttActive), size: Size.infinite),
-      'vu' => CustomPaint(painter: _VuPainter(_vu, _peakHold, col), size: Size.infinite),
+      'vu' => CustomPaint(painter: _VuPainter(_vu, _peakHold, col, hub: widget.stage), size: Size.infinite),
       'scope' => CustomPaint(painter: _ScopePainter(_samples(480), col), size: Size.infinite),
       _ => LiveWave(widget.app),
     };
@@ -226,7 +227,7 @@ Float64List _demoSamples(int n, bool tx) {
 
 // ------------------------------------------------------------------ Zeichnen
 Color get _grid => (radioSkin.lightLcd ? Colors.black : Colors.white).withValues(alpha: .09);
-Color get _label => radioSkin.text.withValues(alpha: .55);
+Color get _label => lcdInk(Color.alphaBlend(radioSkin.text.withValues(alpha: .55), radioSkin.lcdBase), min: 3.8);
 
 void _label2(Canvas c, String t, Offset o, {double size = 9}) {
   final tp = TextPainter(
@@ -283,9 +284,13 @@ class _WaterfallPainter extends CustomPainter {
 
   // Farbskala: dunkel → Signalfarbe (RX blau / TX magenta) → hell
   static Color _pal(double v, bool tx) {
-    final stops = tx
-        ? const [Color(0xFF050309), Color(0xFF3A0B45), Color(0xFFB0189A), Color(0xFFFF5FDF), Color(0xFFFFE6FA)]
-        : const [Color(0xFF02060C), Color(0xFF0B2A5C), Color(0xFF1F6FD6), Color(0xFF5AC8FA), Color(0xFFEAF8FF)];
+    // helle Displays: vom Display-Hintergrund zur dunklen Signalfarbe (wie Tinte auf LCD)
+    final ink = tx ? lcdTx : lcdRx, bg = radioSkin.lcdBase;
+    final stops = radioSkin.lightLcd
+        ? [bg, Color.lerp(bg, ink, .45)!, ink, Color.lerp(ink, Colors.black, .45)!, Color.lerp(ink, Colors.black, .8)!]
+        : tx
+            ? const [Color(0xFF050309), Color(0xFF3A0B45), Color(0xFFB0189A), Color(0xFFFF5FDF), Color(0xFFFFE6FA)]
+            : const [Color(0xFF02060C), Color(0xFF0B2A5C), Color(0xFF1F6FD6), Color(0xFF5AC8FA), Color(0xFFEAF8FF)];
     final p = v.clamp(0.0, 1.0) * (stops.length - 1);
     final i = p.floor().clamp(0, stops.length - 2);
     return Color.lerp(stops[i], stops[i + 1], p - i)!;
@@ -324,23 +329,24 @@ class _WaterfallPainter extends CustomPainter {
 class _VuPainter extends CustomPainter {
   final double vu, peak;
   final Color col;
-  _VuPainter(this.vu, this.peak, this.col);
+  final bool hub;
+  _VuPainter(this.vu, this.peak, this.col, {this.hub = false});
 
   @override
   void paint(Canvas c, Size s) {
-    // Skala −20 … +3 VU auf einem Bogen von 100°
-    final cx = s.width / 2, cy = s.height * 1.18;
-    final r = math.min(s.width * .62, s.height * 1.02);
-    const a0 = -140.0 * math.pi / 180, a1 = -40.0 * math.pi / 180;
+    // Skala −20 … +3 VU auf einem Bogen von 100° – als Bühne (hub) um die Mitte mit 130°, die PTT-Taste ist die Nabe
+    final cx = s.width / 2, cy = hub ? s.height / 2 : s.height * 1.18;
+    final r = hub ? math.min(s.width / 2 - 14, s.height / 2 - 10) : math.min(s.width * .62, s.height * 1.02);
+    final a0 = (hub ? -155.0 : -140.0) * math.pi / 180, a1 = (hub ? -25.0 : -40.0) * math.pi / 180;
     double ang(double v) => a0 + (a1 - a0) * ((v + 20) / 23).clamp(0.0, 1.0);
     final face = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     // Skalenbogen: normal und rote Zone ab 0 VU
-    face.color = radioSkin.text.withValues(alpha: .55);
+    face.color = lcdInk(Color.alphaBlend(radioSkin.text.withValues(alpha: .55), radioSkin.lcdBase), min: 3);
     c.drawArc(Rect.fromCircle(center: Offset(cx, cy), radius: r), ang(-20), ang(0) - ang(-20), false, face);
     face
-      ..color = N8Colors.red
+      ..color = lcdInk(N8Colors.red, min: 3)
       ..strokeWidth = 5;
     c.drawArc(Rect.fromCircle(center: Offset(cx, cy), radius: r - 2), ang(0), ang(3) - ang(0), false, face);
     for (final v in const <double>[-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3]) {
@@ -348,14 +354,14 @@ class _VuPainter extends CustomPainter {
       final o = Offset(cx + math.cos(a) * r, cy + math.sin(a) * r);
       final i = Offset(cx + math.cos(a) * (r - (v % 5 == 0 || v >= -3 ? 9 : 5)), cy + math.sin(a) * (r - (v % 5 == 0 || v >= -3 ? 9 : 5)));
       c.drawLine(i, o, Paint()
-        ..color = v > 0 ? N8Colors.red : radioSkin.text.withValues(alpha: .7)
+        ..color = v > 0 ? lcdInk(N8Colors.red, min: 3) : _label
         ..strokeWidth = 1.4);
       if (v == -20 || v == -10 || v == -5 || v == -3 || v == 0 || v == 3) {
         final lp = Offset(cx + math.cos(a) * (r - 20), cy + math.sin(a) * (r - 20));
         _label2(c, v > 0 ? '+${v.toInt()}' : '${v.toInt()}', lp - const Offset(7, 5), size: 9);
       }
     }
-    _label2(c, 'VU', Offset(cx - 7, cy - r * .55), size: 11);
+    if (!hub) _label2(c, 'VU', Offset(cx - 7, cy - r * .55), size: 11);
     // Zeiger mit Schatten
     final a = ang(vu);
     final tip = Offset(cx + math.cos(a) * (r + 2), cy + math.sin(a) * (r + 2));

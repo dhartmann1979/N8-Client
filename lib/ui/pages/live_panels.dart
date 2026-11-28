@@ -7,7 +7,9 @@ import '../../core/settings.dart';
 import '../../frn/frn_client.dart';
 import '../../frn/models.dart';
 import '../../theme/n8_theme.dart';
+import '../../theme/radio_skins.dart';
 import '../widgets/n8_widgets.dart';
+import '../widgets/radio_panel.dart' show LevelStage, LcdLabel, lcdTextDim;
 
 String fmtDur(Duration d) {
   final m = d.inMinutes, s = d.inSeconds % 60;
@@ -80,7 +82,8 @@ class PttButton extends StatelessWidget {
 class QStatusButton extends StatelessWidget {
   final AppController app;
   final double height;
-  const QStatusButton(this.app, {super.key, this.height = 34});
+  final bool onLcd; // auf dem Display: Farben mit Kontrast zum Display-Hintergrund
+  const QStatusButton(this.app, {super.key, this.height = 34, this.onLcd = false});
 
   static Color colorOf(int s) => switch (s) { 1 => N8Colors.amber, 2 => N8Colors.red, _ => N8Colors.green };
   static IconData iconOf(int s) => switch (s) { 1 => Icons.hearing_rounded, 2 => Icons.volume_off_rounded, _ => Icons.radio_rounded };
@@ -89,7 +92,8 @@ class QStatusButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
     final st = app.settings.status.clamp(0, 2);
-    final c = colorOf(st);
+    // Kontrast: auf dem Display zum Display-Hintergrund, im hellen Farbprofil zu Weiß
+    final c = onLcd ? lcdInk(colorOf(st)) : (l.light ? inkOn(colorOf(st), Colors.white) : colorOf(st));
     const info = [
       ('QRV', 'Normalbetrieb', 'Hören und senden. Am Server: verfügbar.'),
       ('QRL', 'Nur hören', 'PTT gesperrt, Ton läuft. Am Server: nicht verfügbar.'),
@@ -116,7 +120,7 @@ class QStatusButton extends StatelessWidget {
                   color: colorOf(i).withValues(alpha: .16),
                   border: Border.all(color: colorOf(i).withValues(alpha: i == st ? .9 : .4), width: i == st ? 2 : 1),
                 ),
-                child: Icon(iconOf(i), size: 16, color: colorOf(i)),
+                child: Icon(iconOf(i), size: 16, color: l.light ? inkOn(colorOf(i), Colors.white) : colorOf(i)),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -134,7 +138,7 @@ class QStatusButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
-          color: c.withValues(alpha: .16),
+          color: onLcd ? Color.alphaBlend(c.withValues(alpha: .14), radioSkin.lcdBase) : c.withValues(alpha: .16),
           border: Border.all(color: c.withValues(alpha: .7)),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -153,7 +157,8 @@ class PttCard extends StatelessWidget {
   final AppController app;
   final double size;
   final bool compact; // Handy: Taste links, Hinweise rechts
-  const PttCard(this.app, {super.key, this.size = 150, this.compact = false});
+  final bool stage; // Hochkant: die Anzeige „Pegel live“ groß als Hintergrund der Taste
+  const PttCard(this.app, {super.key, this.size = 150, this.compact = false, this.stage = false});
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
@@ -170,6 +175,27 @@ class PttCard extends StatelessWidget {
         ? Text(app.qrt ? 'QRT – stumm, Senden gesperrt' : 'QRL – nur hören, Senden gesperrt',
             style: TextStyle(fontSize: 12, color: l.textDim, fontWeight: FontWeight.w600))
         : (!app.frn.online && !app.demo ? Text('Zum Senden zuerst verbinden', style: TextStyle(fontSize: 12, color: l.textDim)) : null);
+    if (stage) {
+      // Taste genau in der Mitte (Nabe des VU-Zeigers), Hinweise unten als Beschriftung auf dem Display
+      final offText = app.pttLocked
+          ? (app.qrt ? 'QRT – stumm, Senden gesperrt' : 'QRL – nur hören, Senden gesperrt')
+          : (!app.frn.online && !app.demo ? 'Zum Senden zuerst verbinden' : null);
+      return LevelStage(
+        app,
+        trailing: QStatusButton(app, height: 30, onLcd: true),
+        overlay: Stack(children: [
+          Center(child: PttButton(app, size: size)),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 2,
+            child: Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
+              if (offText != null) LcdLabel(offText) else for (final h in hints) LcdLabel(h, size: 10.5, color: lcdTextDim(.8)),
+            ]),
+          ),
+        ]),
+      );
+    }
     if (compact) {
       return Glass(
         padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),

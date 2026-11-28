@@ -15,7 +15,8 @@ import '../pages/live_panels.dart' show QStatusButton;
 
 class PerfPanel extends StatefulWidget {
   final AppController app;
-  const PerfPanel(this.app, {super.key});
+  final bool stage; // Hochkant: Zustand der Taste groß auf der Anzeige „Pegel live“
+  const PerfPanel(this.app, {super.key, this.stage = false});
   @override
   State<PerfPanel> createState() => _PerfPanelState();
 }
@@ -38,13 +39,7 @@ class _PerfPanelState extends State<PerfPanel> {
   @override
   Widget build(BuildContext context) {
     final app = widget.app;
-    return Glass(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _KeyHeader(app),
-        const SizedBox(height: 10),
-        Expanded(
-          child: LayoutBuilder(builder: (_, c) {
+    final grid = LayoutBuilder(builder: (_, c) {
             // so viele Kacheln wie sinnvoll hineinpassen (mind. ~112 px hoch), nichts blättert
             final cols = c.maxWidth >= 300 ? 2 : 1;
             const gap = 10.0, minH = 112.0;
@@ -69,9 +64,64 @@ class _PerfPanelState extends State<PerfPanel> {
                   child: tiles[i],
                 ),
             ]);
-          }),
-        ),
+          });
+    if (widget.stage) {
+      // Bühne oben (gut die Hälfte), darunter die Grafen – nichts blättert
+      return LayoutBuilder(builder: (_, c) {
+        final h = (c.maxHeight * .52).clamp(160.0, 340.0);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(height: h, child: LevelStage(app, hub: false, trailing: QStatusButton(app, height: 30, onLcd: true), overlay: _KeyStage(app))),
+          const SizedBox(height: 10),
+          Expanded(child: Glass(padding: const EdgeInsets.all(12), child: grid)),
+        ]);
+      });
+    }
+    return Glass(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _KeyHeader(app),
+        const SizedBox(height: 10),
+        Expanded(child: grid),
       ]),
+    );
+  }
+}
+
+/// Zustand der Bluetooth-Taste als Beschriftung auf der Anzeige: beim Senden groß „SENDET“ mit Laufzeit.
+class _KeyStage extends StatelessWidget {
+  final AppController app;
+  const _KeyStage(this.app);
+  @override
+  Widget build(BuildContext context) {
+    final ble = app.ble;
+    final tx = app.pttActive;
+    final name = app.demo ? 'PTT-Z' : (ble.name.isNotEmpty ? ble.name : app.settings.bleDeviceName);
+    final bat = app.demo ? 82 : ble.battery;
+    final rssi = app.demo ? -58 : ble.rssi;
+    final presses = app.demo ? 27 : ble.presses;
+    final dur = tx && app.txStart != null ? DateTime.now().difference(app.txStart!) : Duration.zero;
+    String mmss(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+    final state = tx
+        ? LcdLabel('SENDET · ${mmss(dur)}', size: 17, color: lcdTextTx, leading: Icon(Icons.mic, size: 18, color: lcdTextTx))
+        : app.pttLocked
+            ? LcdLabel('${app.qCode} · Taste gesperrt', size: 13, color: lcdTextWarn, leading: Icon(Icons.lock_outline, size: 15, color: lcdTextWarn))
+            : LcdLabel('PTT über Bluetooth-Taste', size: 13, leading: Icon(Icons.bluetooth_connected, size: 15, color: lcdTextOk));
+    final batCol = bat <= 15 ? lcdTextBad : (bat <= 35 ? lcdTextWarn : lcdTextOk);
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 2),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          state,
+          const SizedBox(height: 6),
+          LcdLabel(
+            [if (bat >= 0) '$bat %', name, if (rssi != 0) '$rssi dBm', '$presses× gedrückt'].join(' · '),
+            size: 11,
+            color: lcdTextDim(.85),
+            leading: bat >= 0 ? Icon(bat <= 15 ? Icons.battery_alert : Icons.battery_std, size: 13, color: batCol) : null,
+          ),
+        ]),
+      ),
     );
   }
 }

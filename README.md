@@ -41,7 +41,8 @@ Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und lä
 | 🔑 **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort (im Schlüsselbund), Ort, Land, Band – und **Passwort anfordern** direkt beim FRN System Manager |
 | 🌐 **Netz, Ports & Domains** | Mehrere Server-Profile, Port, **Backup-Server** mit automatischem Ausweichen, automatischer Neuaufbau der Verbindung |
 | 📻 **Funkgerät-Designs** | 7 Designs nach Vorbild echter Funkgeräte – N8 Nacht, Bernstein-LCD, Grün-LCD, OLED Schwarz, Feldfunk Oliv, Arktis Weiß, Röhre & Holz – mit Gehäusestruktur, Schrauben, Display-Einfassung, Glasreflexion und 7-Segment-Ziffern; Auswahl mit Vorschaubildern und Live-Vorschau |
-| 🌈 **Anzeige wählbar** | Rechtes Funkdisplay als **Wellenform**, **Spektrum-Analyzer**, **Wasserfall**, **VU-Meter** oder **Oszilloskop** – hörsynchron, in den Farben des Designs |
+| 🌈 **Anzeige wählbar** | Funkdisplay als **Wellenform**, **Spektrum-Analyzer**, **Wasserfall**, **VU-Meter** oder **Oszilloskop** – hörsynchron, in den Farben des Designs; am Handy hochkant **groß als Hintergrund der PTT-Taste** bzw. des Zustands der Bluetooth-Taste |
+| 🔆 **Kontrast** | Alle Schriften, Zeiger, Balken und Statusfarben im Display werden je Design auf mindestens 4,5 : 1 (Text) bzw. 3 : 1 (Grafik) gebracht – auch auf Bernstein-, Grün- und Arktis-Displays gut lesbar |
 | 🗄️ **Daten & Cache (SQLite)** | Stationen, Durchgänge, Chat-Verlauf, Avatare und FreeRadioID-Stammdaten lokal gespeichert; Aufbewahrung einstellbar, einzeln löschbar oder **Purge** |
 | 🎙️ **Mikrofon-Wächter** | Nach Bluetooth-Trennen/-Verbinden öffnet der Client das Mikrofon selbst neu – keine stummen Durchgänge mehr |
 | 🎨 **Darstellung** | Die 7 Farbprofile der N8-Portale (N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight), 6 Schriften, Größe der Oberfläche |
@@ -99,9 +100,11 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 |---|---|
 | <img src="docs/screenshots/handy-quer.png" width="440" alt="Handy quer: Funkgerät links, PTT rechts"> | <img src="docs/screenshots/handy-quer-bt.png" width="440" alt="Handy quer mit BT-Taste: Leistungs-Panel statt PTT"> |
 
-| Handy mit Bluetooth-PTT-Taste |
-|---|
-| <img src="docs/screenshots/handy-bt.png" width="220" alt="Handy mit BT-Taste: Leistungs-Panel statt PTT-Taste"> |
+**Hochkant: die Anzeige groß hinter der PTT-Taste** – bzw. hinter dem Zustand der Bluetooth-Taste:
+
+| VU-Meter | Oszilloskop beim Senden (Röhre & Holz) | Mit BT-Taste | Mit BT-Taste, Spektrum (Bernstein) | Einstellungen: Menü blättert |
+|---|---|---|---|---|
+| <img src="docs/screenshots/handy-vu.png" width="170" alt="VU-Meter hinter der PTT-Taste"> | <img src="docs/screenshots/handy-oszi-senden.png" width="170" alt="Oszilloskop beim Senden"> | <img src="docs/screenshots/handy-bt.png" width="170" alt="Handy mit BT-Taste"> | <img src="docs/screenshots/handy-bt-spektrum.png" width="170" alt="BT-Taste mit Spektrum"> | <img src="docs/screenshots/handy-menue.png" width="170" alt="Einstellungs-Menü aufgeklappt"> |
 
 ## Download & Installation
 

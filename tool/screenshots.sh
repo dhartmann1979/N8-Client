@@ -70,6 +70,10 @@ shot poc-quer-480x320     480 320
 shot poc-senden-320x480   320 480 N8_DEMO_TX=1
 shot handy-quer           892 412
 shot handy-bt             412 892 N8_DEMO_BTPTT=1
+shot handy-vu             412 892 N8_VIZ=vu
+shot handy-oszi-senden    412 892 N8_VIZ=scope N8_SKIN=nixie N8_DEMO_TX=1
+shot handy-bt-spektrum    412 892 N8_VIZ=spectrum N8_SKIN=amber N8_DEMO_BTPTT=1
+shot handy-menue          412 892 N8_TAB=settings N8_SETTINGS=account N8_TREE=open
 shot handy-quer-bt        892 412 N8_DEMO_BTPTT=1
 shot tablet               1024 768
 shot desktop-gross        1920 1080

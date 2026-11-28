@@ -30,5 +30,5 @@ ann $S/desktop-cache.png $B/16-cache.webp "24,130,262,540,1" "295,255,1260,325,2
 cp $S/designs.png $B/15-designs.png
 montage $S/poc-240x320.png $S/poc-320x480.png $S/poc-senden-320x480.png $S/poc-quer-480x320.png -tile 4x1 -geometry +8+0 -background none $B/12-poc.webp
 convert $S/tablet.png -resize 70% -quality 82 $B/13-tablet.webp
-for f in handy-funk handy-chat handy-stationen handy-statistik handy-quer handy-bt handy-quer-bt; do convert $S/$f.png -quality 82 $B/$f.webp; done
+for f in handy-funk handy-chat handy-stationen handy-statistik handy-quer handy-bt handy-quer-bt handy-vu handy-oszi-senden handy-bt-spektrum handy-menue; do convert $S/$f.png -quality 82 $B/$f.webp; done
 echo "Anleitungsbilder erzeugt."

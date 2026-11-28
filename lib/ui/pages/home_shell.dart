@@ -349,13 +349,18 @@ class _HomeShellState extends State<HomeShell> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RadioPanel(app, statsInline: false),
+        // Pegel-Display nicht im Gehäuse, sondern groß als Hintergrund der PTT-Taste bzw. des Tasten-Zustands
+        RadioPanel(app, statsInline: false, level: false),
         const SizedBox(height: 10),
         Expanded(
-          // Bluetooth-PTT-Taste verbunden: statt der Bildschirm-Taste Leistungswerte und Grafen
+          // Bluetooth-PTT-Taste verbunden: statt der Bildschirm-Taste Zustand der Taste, Leistungswerte und Grafen
           child: app.hidePttButton
-              ? PerfPanel(app)
-              : LayoutBuilder(builder: (_, c) => PttCard(app, size: math.min(c.maxWidth * .5, c.maxHeight - 90).clamp(90.0, 200.0))),
+              ? PerfPanel(app, stage: true)
+              : LayoutBuilder(builder: (_, c) {
+                  // Innenfläche der Anzeige: Gehäuse- und Display-Ränder, Titelzeile, unten Platz für die Hinweise
+                  final w = c.maxWidth - 40, h = c.maxHeight - 64 - 56;
+                  return PttCard(app, stage: true, size: (math.min(w, h) * .56).clamp(88.0, 210.0));
+                }),
         ),
       ],
     );

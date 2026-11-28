@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../theme/n8_theme.dart';
+import '../../theme/radio_skins.dart';
 
 /// Seitenhintergrund mit den drei farbigen Lichthöfen.
 class N8Background extends StatelessWidget {
@@ -618,7 +619,8 @@ class LevelMeter extends StatefulWidget {
   final double height;
   final int segments;
   final bool showDb;
-  const LevelMeter({super.key, this.read, this.fixed, this.height = 10, this.segments = 30, this.showDb = false});
+  final bool onLcd; // im Funkdisplay: Farben mit Kontrast zum Display-Hintergrund des Designs
+  const LevelMeter({super.key, this.read, this.fixed, this.height = 10, this.segments = 30, this.showDb = false, this.onLcd = false});
   @override
   State<LevelMeter> createState() => _LevelMeterState();
 }
@@ -665,7 +667,9 @@ class _LevelMeterState extends State<LevelMeter> with SingleTickerProviderStateM
     final l = N8Scope.of(context);
     final bar = CustomPaint(
       size: Size(double.infinity, widget.height),
-      painter: _MeterPainter(_shown, _peak, widget.segments, l.inputBg),
+      painter: _MeterPainter(_shown, _peak, widget.segments,
+          widget.onLcd ? Color.alphaBlend(radioSkin.text.withValues(alpha: radioSkin.lightLcd ? .16 : .10), radioSkin.lcdBase) : l.inputBg,
+          onLcd: widget.onLcd),
     );
     if (!widget.showDb) return SizedBox(height: widget.height, child: bar);
     return Row(children: [
@@ -684,9 +688,11 @@ class _MeterPainter extends CustomPainter {
   final double db, peak;
   final int n;
   final Color bg;
-  _MeterPainter(this.db, this.peak, this.n, this.bg);
+  final bool onLcd;
+  _MeterPainter(this.db, this.peak, this.n, this.bg, {this.onLcd = false});
 
   static Color colorAt(double dbAt) => dbAt > -6 ? N8Colors.red : (dbAt > -18 ? N8Colors.amber : N8Colors.green);
+  Color _col(double dbAt) => onLcd ? lcdInk(colorAt(dbAt), min: 3) : colorAt(dbAt);
 
   @override
   void paint(Canvas c, Size s) {
@@ -697,7 +703,7 @@ class _MeterPainter extends CustomPainter {
     final pk = ((peak + 60) / 60 * n).clamp(0, n).ceil() - 1;
     for (var i = 0; i < n; i++) {
       final segDb = -60 + (i + 1) * 60 / n;
-      final col = colorAt(segDb);
+      final col = _col(segDb);
       final paint = Paint()
         ..color = i < on ? col : (i == pk && peak > -59 ? col.withValues(alpha: .85) : bg);
       c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(i * (w + gap), 0, w, s.height), r), paint);
