@@ -30,6 +30,8 @@ class MainActivity : FlutterActivity() {
     private var btReceiver: BroadcastReceiver? = null
     private var audioCallback: AudioDeviceCallback? = null
     private val main = Handler(Looper.getMainLooper())
+    private val spp = SppPtt { emit(it) }
+    private var commListener: Any? = null
 
     // Bekannte PTT-Broadcasts von PoC-Geräten (Inrico, Sonim, Runbo, Hytera, Caltta, BoxChip, Zello-kompatible …)
     private val defaultDown = listOf(
@@ -57,7 +59,16 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "moveToBack" -> result.success(moveTaskToBack(true))
                     "installApk" -> result.success(installApk(call.argument<String>("path") ?: ""))
-                    "btLink" -> result.success(btLink(call.argument<Boolean>("on") ?: false))
+                    "btLink" -> btLink(call.argument<Boolean>("on") ?: false, call.argument<String>("address") ?: "") { result.success(it) }
+                    "bondedDevices" -> result.success(bondedDevices())
+                    "sppStart" -> {
+                        spp.start(call.argument<String>("address") ?: "")
+                        result.success(true)
+                    }
+                    "sppStop" -> {
+                        spp.stop()
+                        result.success(true)
+                    }
                     "apkInfo" -> result.success(apkInfo(call.argument<String>("path") ?: ""))
                     "saveApkToDownloads" -> result.success(saveApkToDownloads(call.argument<String>("path") ?: ""))
                     "uninstallSelf" -> {
@@ -65,7 +76,7 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
                     "audioRoute" -> result.success(audioRoute())
-                    "setBluetoothRoute" -> result.success(setBluetoothRoute(call.argument<Boolean>("on") ?: false, call.argument<Boolean>("media") ?: false))
+                    "setBluetoothRoute" -> result.success(setBluetoothRoute(call.argument<Boolean>("on") ?: false, call.argument<Boolean>("media") ?: false, call.argument<String>("address") ?: ""))
                     "setPttActions" -> {
                         val d = call.argument<List<String>>("down") ?: emptyList()
                         val u = call.argument<List<String>>("up") ?: emptyList()
@@ -140,6 +151,12 @@ class MainActivity : FlutterActivity() {
         }
         am.registerAudioDeviceCallback(cb, main)
         audioCallback = cb
+        // Android 12+: Wechsel des Sprachgeräts (Headset-Mikrofon an/aus) sofort melden
+        if (Build.VERSION.SDK_INT >= 31) {
+            val l = AudioManager.OnCommunicationDeviceChangedListener { emit(mapOf("type" to "audio")) }
+            am.addOnCommunicationDeviceChangedListener(mainExecutor, l)
+            commListener = l
+        }
     }
 
     private fun typeName(t: Int): String = when (t) {
@@ -193,6 +210,8 @@ class MainActivity : FlutterActivity() {
             "inputs" to list(AudioManager.GET_DEVICES_INPUTS),
             "bt" to btDevices(),
             "communication" to comm?.let { "${it.productName} · ${typeName(it.type)}" },
+            "commAddress" to (if (comm != null && isVoice(comm.type)) comm.address else ""),
+            "voice" to voiceDevices(),
             "commBt" to (comm?.let { isBt(it.type) } ?: (am.isBluetoothScoOn)),
             "mode" to am.mode
         )
@@ -205,8 +224,44 @@ class MainActivity : FlutterActivity() {
      *  • sonst: normaler Modus ohne erzwungenes Gerät – Android gibt Medien-Ton von selbst an ein A2DP-Headset.
      *    Ein evtl. eingeschalteter Lautsprecher-Zwang wird aufgehoben.
      */
+    private fun isVoice(t: Int) = t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || t == 26 // TYPE_BLE_HEADSET
+
+    /**
+     * Bluetooth-Geräte, die als Sprechgerät (Mikrofon + Ton über Freisprechprofil bzw. LE-Audio) taugen – auch wenn
+     * die Sprachverbindung gerade nicht steht. Android 12+: verfügbare Kommunikationsgeräte; älter: verbundene,
+     * gekoppelte Audio-Geräte (Auswahl dort nur des aktiven Headsets möglich).
+     */
+    @SuppressLint("MissingPermission")
+    private fun voiceDevices(): List<Map<String, Any?>> {
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (Build.VERSION.SDK_INT >= 31) {
+            return am.availableCommunicationDevices.filter { isVoice(it.type) }.map {
+                mapOf("name" to (it.productName?.toString() ?: ""), "address" to it.address, "type" to typeName(it.type))
+            }.distinctBy { it["address"].toString() + it["type"] }
+        }
+        return btDevices().filter { (it["class"] as Int) == android.bluetooth.BluetoothClass.Device.Major.AUDIO_VIDEO }
+            .map { mapOf("name" to it["name"], "address" to it["address"], "type" to "Bluetooth (Headset)") }
+    }
+
+    /** Sprechgerät wählen: das mit [address], sonst LE-Audio vor klassischem Headset. */
+    private fun pickVoice(am: AudioManager, address: String): AudioDeviceInfo? {
+        if (Build.VERSION.SDK_INT < 31) return null
+        val devs = am.availableCommunicationDevices.filter { isVoice(it.type) }
+        return devs.firstOrNull { address.isNotEmpty() && it.address.equals(address, true) && it.type == 26 }
+            ?: devs.firstOrNull { address.isNotEmpty() && it.address.equals(address, true) }
+            ?: devs.firstOrNull { it.type == 26 }
+            ?: devs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
+    }
+
+    /**
+     * Bluetooth-Route:
+     *  • Headset-Modus (on): Telefonie-Modus, Kommunikationsgerät = gewähltes Bluetooth-Headset (SCO bzw. LE-Audio).
+     *    Die App spielt dann als Sprachanruf ab und nimmt mit dem Sprach-Preset auf – nur so laufen Ton UND Mikrofon
+     *    über das Headset.
+     *  • sonst: normaler Modus ohne erzwungenes Gerät – Android gibt Medien-Ton von selbst an ein A2DP-Headset.
+     */
     @Suppress("DEPRECATION")
-    private fun setBluetoothRoute(on: Boolean, @Suppress("UNUSED_PARAMETER") media: Boolean): Boolean {
+    private fun setBluetoothRoute(on: Boolean, @Suppress("UNUSED_PARAMETER") media: Boolean, address: String): Boolean {
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (!on) {
             if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice()
@@ -218,10 +273,7 @@ class MainActivity : FlutterActivity() {
         am.mode = AudioManager.MODE_IN_COMMUNICATION
         am.isSpeakerphoneOn = false
         if (Build.VERSION.SDK_INT >= 31) {
-            val devs = am.availableCommunicationDevices
-            val dev = devs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLE_HEADSET }
-                ?: devs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
-                ?: return false
+            val dev = pickVoice(am, address) ?: return false
             return am.setCommunicationDevice(dev)
         }
         // Android 7–11: SCO-Verbindung aufbauen
@@ -231,26 +283,70 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
-     * Nur die Sprachverbindung (SCO bzw. LE-Audio) zum Headset an/aus – der Telefonie-Modus bleibt. So läuft zwischen
-     * den Durchgängen kein Bluetooth-Sprachverkehr; bei RX/TX baut die App die Verbindung wieder auf.
+     * Nur die Sprachverbindung (SCO bzw. LE-Audio) zum Headset an/aus – der Telefonie-Modus bleibt. Antwortet erst, wenn
+     * das Headset-Mikrofon wirklich aktiv ist (höchstens 3 s), damit die App danach die Aufnahme an der neuen Route
+     * öffnet. Ergebnis: {ok, name}.
      */
     @Suppress("DEPRECATION")
-    private fun btLink(on: Boolean): Boolean {
+    private fun btLink(on: Boolean, address: String, done: (Map<String, Any?>) -> Unit) {
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        if (on) {
-            if (am.mode != AudioManager.MODE_IN_COMMUNICATION) am.mode = AudioManager.MODE_IN_COMMUNICATION
-            if (Build.VERSION.SDK_INT >= 31) {
-                val devs = am.availableCommunicationDevices
-                val dev = devs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLE_HEADSET }
-                    ?: devs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO } ?: return false
-                return am.setCommunicationDevice(dev)
-            }
-            am.startBluetoothSco(); am.isBluetoothScoOn = true
-            return true
+        if (!on) {
+            if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice()
+            else runCatching { am.stopBluetoothSco(); am.isBluetoothScoOn = false }
+            done(mapOf("ok" to true, "name" to ""))
+            return
         }
-        if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice()
-        else runCatching { am.stopBluetoothSco(); am.isBluetoothScoOn = false }
-        return true
+        if (am.mode != AudioManager.MODE_IN_COMMUNICATION) am.mode = AudioManager.MODE_IN_COMMUNICATION
+        var target = ""
+        if (Build.VERSION.SDK_INT >= 31) {
+            val dev = pickVoice(am, address)
+            if (dev == null || !am.setCommunicationDevice(dev)) {
+                done(mapOf("ok" to false, "name" to "kein Bluetooth-Sprechgerät verfügbar"))
+                return
+            }
+            target = dev.productName?.toString() ?: ""
+        } else {
+            am.startBluetoothSco(); am.isBluetoothScoOn = true
+        }
+        val t0 = System.currentTimeMillis()
+        fun check() {
+            val up = if (Build.VERSION.SDK_INT >= 31) am.communicationDevice?.let { isVoice(it.type) } == true
+            else am.isBluetoothScoOn && am.getDevices(AudioManager.GET_DEVICES_INPUTS).any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
+            val waited = System.currentTimeMillis() - t0
+            // SCO meldet „aktiv“ oft etwas vor dem ersten Ton: kleiner Nachlauf
+            if (up && waited >= 150) done(mapOf("ok" to true, "name" to target, "ms" to waited))
+            else if (waited > 3000) done(mapOf("ok" to up, "name" to target, "ms" to waited))
+            else main.postDelayed({ check() }, 50)
+        }
+        main.postDelayed({ check() }, 50)
+    }
+
+    /**
+     * Gekoppelte Bluetooth-Geräte mit Art (classic, le, dual) und Verbindung – für die Suche nach PTT-Tasten
+     * (gekoppelte BLE-Tasten werben oft nicht mehr) und für SPP-Mikrofone.
+     */
+    @SuppressLint("MissingPermission")
+    private fun bondedDevices(): List<Map<String, Any?>> {
+        val out = mutableListOf<Map<String, Any?>>()
+        try {
+            val bm = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+            val ad = bm.adapter ?: return out
+            for (d in ad.bondedDevices ?: emptySet()) {
+                val connected = runCatching { d.javaClass.getMethod("isConnected").invoke(d) as Boolean }.getOrDefault(false)
+                val type = when (d.type) {
+                    BluetoothDevice.DEVICE_TYPE_CLASSIC -> "classic"
+                    BluetoothDevice.DEVICE_TYPE_LE -> "le"
+                    BluetoothDevice.DEVICE_TYPE_DUAL -> "dual"
+                    else -> "unknown"
+                }
+                val spp = d.uuids?.any { it.uuid.toString().startsWith("00001101", true) } == true
+                val alias = if (Build.VERSION.SDK_INT >= 30) runCatching { d.alias }.getOrNull() else null
+                out.add(mapOf("name" to (alias ?: d.name ?: d.address), "address" to d.address, "type" to type,
+                    "connected" to connected, "spp" to spp, "class" to (d.bluetoothClass?.majorDeviceClass ?: 0)))
+            }
+        } catch (_: SecurityException) {
+        }
+        return out
     }
 
     // ------------------------------------------------------------ Selbst-Update
@@ -391,6 +487,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        spp.stop()
         pttReceiver?.let { runCatching { unregisterReceiver(it) } }
         btReceiver?.let { runCatching { unregisterReceiver(it) } }
         installReceiver?.let { runCatching { unregisterReceiver(it) } }

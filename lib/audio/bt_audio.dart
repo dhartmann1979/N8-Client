@@ -20,6 +20,21 @@ class BtAudioDevice {
   const BtAudioDevice(this.name, this.address, this.battery);
 }
 
+/// Bluetooth-Sprechgerät (Headset, Lautsprechermikrofon) mit Freisprechprofil bzw. LE-Audio.
+class BtVoiceDevice {
+  final String name, address, type;
+  const BtVoiceDevice(this.name, this.address, this.type);
+}
+
+/// Gekoppeltes Bluetooth-Gerät (Android): Art classic/le/dual, verbunden, SPP-Dienst vorhanden.
+class BtBonded {
+  final String name, address, type;
+  final bool connected, spp;
+  final int major; // Geräteklasse (0x0400 = Audio/Video)
+  const BtBonded(this.name, this.address, this.type, this.connected, this.spp, this.major);
+  bool get audio => major == 0x0400;
+}
+
 class RoutePort {
   final String name, type;
   final bool bt;
@@ -37,6 +52,8 @@ class BtAudioMonitor {
   List<RoutePort> outputs = [];
   List<RoutePort> inputs = [];
   String communication = '';
+  String commAddress = ''; // Adresse des aktiven Bluetooth-Sprechgeräts
+  List<BtVoiceDevice> voice = []; // alle Bluetooth-Sprechgeräte, auch ohne aktive Sprachverbindung
   bool micOverBt = false;
   void Function()? onChanged;
   StreamSubscription? _sub;
@@ -85,6 +102,11 @@ class BtAudioMonitor {
           if (x is Map) BtAudioDevice('${x['name'] ?? ''}', '${x['address'] ?? ''}', (x['battery'] as int?) ?? -1)
       ];
       communication = '${r['communication'] ?? ''}';
+      commAddress = '${r['commAddress'] ?? ''}';
+      voice = [
+        for (final x in (r['voice'] as List? ?? const []))
+          if (x is Map) BtVoiceDevice('${x['name'] ?? ''}', '${x['address'] ?? ''}', '${x['type'] ?? ''}')
+      ];
       micOverBt = r['commBt'] == true;
       onChanged?.call();
     } catch (_) {}
@@ -92,10 +114,10 @@ class BtAudioMonitor {
 
   /// Bluetooth-Route: [on] = Headset-Modus (Mikrofon und Ton über das Freisprechprofil); sonst normale Medien-Route,
   /// bei der Android den Ton von selbst an ein verbundenes A2DP-Gerät gibt ([media]: Lautsprecher-Zwang aufheben).
-  Future<bool> setBluetoothRoute(bool on, {bool media = false}) async {
+  Future<bool> setBluetoothRoute(bool on, {bool media = false, String address = ''}) async {
     if (!nativeBridge) return false;
     try {
-      final ok = await n8System.invokeMethod<bool>('setBluetoothRoute', {'on': on, 'media': media}) ?? false;
+      final ok = await n8System.invokeMethod<bool>('setBluetoothRoute', {'on': on, 'media': media, 'address': address}) ?? false;
       // die Funkverbindung zum Headset (SCO) braucht einen Moment
       await Future<void>.delayed(Duration(milliseconds: on ? 900 : 300));
       await refresh();
@@ -106,10 +128,33 @@ class BtAudioMonitor {
   }
 
   /// Nur die Sprachverbindung zum Headset (SCO) auf- bzw. abbauen – der Headset-Modus bleibt eingestellt.
-  Future<void> setLink(bool on) async {
-    if (!nativeBridge) return;
+  /// Antwortet erst, wenn das Headset-Mikrofon aktiv ist (Android, höchstens 3 s): (ok, Gerät, Wartezeit in ms).
+  Future<(bool, String, int)> setLink(bool on, {String address = ''}) async {
+    if (!nativeBridge) return (false, '', 0);
     try {
-      await n8System.invokeMethod<bool>('btLink', {'on': on});
+      final r = await n8System.invokeMethod<dynamic>('btLink', {'on': on, 'address': address});
+      if (r is Map) return (r['ok'] == true, '${r['name'] ?? ''}', (r['ms'] as int?) ?? 0);
+      return (r == true, '', 0);
+    } catch (_) {
+      return (false, '', 0);
+    }
+  }
+
+  /// Gekoppelte Bluetooth-Geräte (nur Android).
+  Future<List<BtBonded>> bonded() => bondedBtDevices();
+
+  /// SPP-Mikrofon (PTT als Text über die serielle Bluetooth-Verbindung) verbinden bzw. trennen – nur Android.
+  Future<void> sppStart(String address) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await n8System.invokeMethod('sppStart', {'address': address});
+    } catch (_) {}
+  }
+
+  Future<void> sppStop() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await n8System.invokeMethod('sppStop');
     } catch (_) {}
   }
 
@@ -118,6 +163,23 @@ class BtAudioMonitor {
     _poll?.cancel();
   }
 }
+
+/// Gekoppelte Bluetooth-Geräte (nur Android): Name, Adresse, Art (classic/le/dual), verbunden, SPP.
+Future<List<BtBonded>> bondedBtDevices() async {
+  if (!Platform.isAndroid) return const [];
+  try {
+    final l = await n8System.invokeListMethod<dynamic>('bondedDevices') ?? const [];
+    return [
+      for (final x in l)
+        if (x is Map)
+          BtBonded('${x['name'] ?? ''}', '${x['address'] ?? ''}', '${x['type'] ?? ''}', x['connected'] == true, x['spp'] == true,
+              (x['class'] as int?) ?? 0)
+    ];
+  } catch (_) {
+    return const [];
+  }
+}
+
 
 /// App in den Hintergrund schicken (Android „Zurück“), statt sie zu beenden.
 Future<bool> moveAppToBack() async {

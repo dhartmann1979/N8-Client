@@ -142,8 +142,22 @@ class AppController extends ChangeNotifier {
     };
     btAudio.onNativeEvent = (e) {
       if (e is Map && e['type'] == 'ptt') {
-        lastPocAction = '${e['action']}';
-        e['down'] == true ? pttDown('poc') : pttUp('poc');
+        final spp = '${e['action']}'.startsWith('SPP');
+        if (spp) {
+          sppLast = '${e['action']}'.substring(4);
+        } else {
+          lastPocAction = '${e['action']}';
+        }
+        e['down'] == true ? pttDown(spp ? 'spp' : 'poc') : pttUp(spp ? 'spp' : 'poc');
+      }
+      if (e is Map && e['type'] == 'spp') {
+        if (e['status'] != null) {
+          final st = '${e['status']}';
+          if (st != sppStatus) log.info('Bluetooth-Mikrofon (SPP): $st');
+          sppStatus = st;
+        }
+        if (e['raw'] != null) sppLast = '${e['raw']}';
+        notifyListeners();
       }
       if (e is Map && e['type'] == 'install') _onInstallStatus('${e['status']}', '${e['message'] ?? ''}');
     };
@@ -193,6 +207,7 @@ class AppController extends ChangeNotifier {
       ...audio.inputDevices().map((d) => d.name),
     ]);
     if (settings.btAudioRoute || settings.btMedia) await _applyBtRoute();
+    if (settings.sppAddress.isNotEmpty) await btAudio.sppStart(settings.sppAddress);
     await setPocActions(_split(settings.pocDown), _split(settings.pocUp));
     notifyListeners();
   }
@@ -220,7 +235,7 @@ class AppController extends ChangeNotifier {
     _btApplied = DateTime.now();
     final headset = settings.btAudioRoute;
     // Reihenfolge: erst die Route im System (SCO aufbauen), dann Ausgabe/Mikrofon mit passenden Attributen neu öffnen
-    final ok = await btAudio.setBluetoothRoute(headset, media: settings.btMedia);
+    final ok = await btAudio.setBluetoothRoute(headset, media: settings.btMedia, address: settings.btVoiceAddress);
     _btLinkOn = headset && ok;
     await audio.setVoiceRoute(headset && ok, inputDevice: settings.inputDevice);
     // nach Bedarf: Sprachverbindung gleich wieder trennen, sie wird bei RX/TX aufgebaut
@@ -652,10 +667,18 @@ class AppController extends ChangeNotifier {
       // Bluetooth-Mikrofon erst verbinden, dann aufnehmen – die Freigabe des Servers dauert ohnehin länger
       _btHang?.cancel();
       _btHang = null;
-      unawaited(_btLink(true).then((_) => Future<void>.delayed(const Duration(milliseconds: 250))).then((_) async {
-        if (!pttActive) return;
-        // Route hat gewechselt (SCO auf): Mikrofon frisch an der Bluetooth-Route öffnen
-        await audio.restartInput('Bluetooth-Mikrofon verbunden');
+      // _btLink wartet, bis das Headset-Mikrofon wirklich aktiv ist, und öffnet dann die Aufnahme neu
+      unawaited(_btLink(true).then((_) {
+        if (pttActive) capture();
+      }));
+    } else if (btOnDemandActive && _linkOp != null) {
+      // Sprachverbindung wird gerade aufgebaut (z. B. durch Empfang oder _syncBt): erst abwarten
+      unawaited(_linkOp!.then((_) {
+        if (pttActive) capture();
+      }));
+    } else if (settings.btAudioRoute && nativeBridge && Platform.isAndroid && !btAudio.micOverBt && btAudio.voice.isNotEmpty) {
+      // Headset-Modus ohne Bedarfs-Schaltung, aber Route verloren: wiederherstellen, dann aufnehmen
+      unawaited(_applyBtRoute().then((_) => audio.restartInput('Bluetooth-Route wiederhergestellt')).then((_) {
         if (pttActive) capture();
       }));
     } else {
@@ -791,10 +814,59 @@ class AppController extends ChangeNotifier {
   /// Nachlauf wieder trennen, damit zwischen den Durchgängen kein Bluetooth-Sprachverkehr läuft.
   bool get btOnDemandActive => settings.btAudioRoute && settings.btOnDemand && Platform.isAndroid;
 
-  Future<void> _btLink(bool on) async {
-    if (_btLinkOn == on) return;
+  Future<void>? _linkOp; // laufender Auf-/Abbau der Sprachverbindung (nacheinander, nie gleichzeitig)
+
+  /// Sprachverbindung zum Headset auf- bzw. abbauen. Wartet, bis Android das Headset-Mikrofon wirklich aktiv meldet,
+  /// und öffnet dann die Aufnahme neu – erst so hängt der Mikrofon-Stream an der Bluetooth-Route. Vorher lief er nach
+  /// einem Aufbau durch Empfang oft noch am Gerätemikrofon bzw. lieferte nichts.
+  Future<void> _btLink(bool on) {
+    if (_btLinkOn == on) return _linkOp ?? Future.value();
     _btLinkOn = on;
-    await btAudio.setLink(on);
+    final prev = _linkOp ?? Future.value();
+    late final Future<void> op;
+    op = prev.then((_) async {
+      final (ok, name, ms) = await btAudio.setLink(on, address: settings.btVoiceAddress);
+      if (on) {
+        ok
+            ? log.info('Bluetooth-Sprachverbindung steht${name.isEmpty ? '' : ' ($name)'} nach $ms ms')
+            : log.warn('Bluetooth-Sprachverbindung nicht aufgebaut${name.isEmpty ? '' : ': $name'} – Mikrofon am Gerät');
+      }
+      await btAudio.refresh();
+      if (_btLinkOn == on) await audio.restartInput(on ? 'Bluetooth-Sprachverbindung aufgebaut' : 'Bluetooth-Sprachverbindung getrennt');
+    }).whenComplete(() {
+      if (identical(_linkOp, op)) _linkOp = null;
+    });
+    _linkOp = op;
+    return op;
+  }
+
+  /// Bluetooth-Sprechgerät wählen (Headset-Modus) – leer = automatisch.
+  Future<void> setBtVoice(String address, String name) async {
+    settings.btVoiceAddress = address;
+    settings.btVoiceName = name;
+    settings.btAudioRoute = true;
+    settings.btMedia = false;
+    await saveSettings();
+    await _applyBtRoute();
+    await audio.restartInput('Bluetooth-Sprechgerät gewählt');
+    notifyListeners();
+  }
+
+  String sppStatus = 'aus';
+  String sppLast = '';
+
+  /// Klassisches Bluetooth-Mikrofon mit PTT über SPP verbinden (leer = aus).
+  Future<void> setSpp(String address, String name) async {
+    settings.sppAddress = address;
+    settings.sppName = name;
+    await saveSettings();
+    if (address.isEmpty) {
+      await btAudio.sppStop();
+      sppStatus = 'aus';
+    } else {
+      await btAudio.sppStart(address);
+    }
+    notifyListeners();
   }
 
   /// Gleicht LEDs und Sprachverbindung mit dem Zustand ab (RX, TX, Ruhe). Wird bei jeder Änderung aufgerufen;

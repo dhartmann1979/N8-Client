@@ -707,9 +707,12 @@ class _BleSettingsState extends State<_BleSettings> {
         decoration: BoxDecoration(
             color: N8Colors.blue.withValues(alpha: .12), borderRadius: BorderRadius.circular(14), border: Border.all(color: N8Colors.blue.withValues(alpha: .4))),
         child: Text(
-          'Für BLE-PTT-Tasten (z. B. Zello-kompatible Tasten, Lenkrad-PTT, Handmikrofone mit BLE). Gerät suchen, '
-          '„Anlernen“ wählen und die Taste einmal drücken und wieder loslassen. Tasten, die sich als Tastatur oder Medientaste '
-          'melden, bitte unter „Tastatur & Medientasten“ anlernen.',
+          'Für BLE-PTT-Tasten (z. B. Zello-kompatible Tasten, Lenkrad-PTT, TIDRADIO „TID-PTT…“, Handmikrofone mit BLE). Gerät '
+          'suchen, „Anlernen“ wählen und die Taste einmal drücken und wieder loslassen. Im System schon gekoppelte Tasten stehen '
+          'oben mit „gekoppelt“. Klassische Lautsprechermikrofone, die die PTT über eine serielle Verbindung melden (SPP), '
+          'stehen weiter unten; Tasten, die sich als Tastatur oder Medientaste melden, unter „Tastatur & Medientasten“. '
+          'Der Ton eines Bluetooth-Mikrofons läuft immer über das Freisprechprofil: Audio → Wiedergabe → Bluetooth-Modus '
+          '„Headset: Ton + Mikrofon“.',
           style: TextStyle(fontSize: 12.5, height: 1.45, color: l.text),
         ),
       ),
@@ -761,6 +764,10 @@ class _BleSettingsState extends State<_BleSettings> {
       if (s.bleDeviceId.isNotEmpty || app.demo) ...[
         const SizedBox(height: 16),
         _BleLedBlock(app),
+      ],
+      if (Platform.isAndroid || app.demo) ...[
+        const SizedBox(height: 16),
+        _SppBlock(app),
       ],
       const SizedBox(height: 16),
       Row(children: [
@@ -1290,6 +1297,34 @@ class _BtAudioBlock extends StatelessWidget {
                     : 'Android entscheidet selbst; mit verbundenem Headset läuft der Ton meist darüber, das Mikrofon bleibt am Gerät.',
             style: TextStyle(fontSize: 12, color: l.textDim, height: 1.4),
           ),
+          if (app.settings.btAudioRoute && (bt.voice.length > 1 || app.demo)) ...[
+            const SizedBox(height: 10),
+            Text('Sprechgerät (Mikrofon und Hörer)', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: l.text)),
+            const SizedBox(height: 4),
+            for (final (addr, name, type) in [
+              ('', 'Automatisch (zuletzt aktives Headset)', ''),
+              for (final v in app.demo ? const [BtVoiceDevice('Jabra Talk 65', 'demo1', 'Bluetooth (Headset)'), BtVoiceDevice('TIDRADIO Q2L', 'demo2', 'Bluetooth (Headset)')] : bt.voice)
+                (v.address, v.name, v.type),
+            ])
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => app.setBtVoice(addr, name),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+                  child: Row(children: [
+                    Icon(app.settings.btVoiceAddress.toLowerCase() == addr.toLowerCase() ? Icons.radio_button_checked : Icons.radio_button_off,
+                        size: 18, color: l.accent),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(name, overflow: TextOverflow.ellipsis, style: TextStyle(color: l.text, fontWeight: FontWeight.w600))),
+                    if (type.isNotEmpty) Text(type, style: TextStyle(fontSize: 11.5, color: l.textDim)),
+                    if (addr.isNotEmpty && addr.toLowerCase() == bt.commAddress.toLowerCase() && bt.micOverBt) ...[
+                      const SizedBox(width: 6),
+                      N8Chip('aktiv', small: true, tone: N8Tone.ok),
+                    ],
+                  ]),
+                ),
+              ),
+          ],
           if (app.settings.btAudioRoute && !app.demo) ...[
             const SizedBox(height: 6),
             Row(children: [
@@ -1348,39 +1383,60 @@ class _BtAudioBlock extends StatelessWidget {
 String devLabel(AudioDevice d) =>
     '${d.name}${looksBluetooth(d.name) ? ' · Bluetooth' : ''}${d.isDefault ? ' (Standard)' : ''}';
 
-/// Android/iOS: verbundene Bluetooth-Audiogeräte als eigener Eintrag (−2) – Auswahl schaltet Mikrofon/Ton aufs Headset.
+/// Android/iOS: verbundene Bluetooth-Audiogeräte als eigene Einträge – −2 = BT-Ton (Medien), −3 = Headset automatisch,
+/// −1000 − i = Headset bzw. Lautsprechermikrofon i aus [BtAudioMonitor.voice] (jedes Gerät einzeln wählbar).
 List<(int, String)> btDevItems(AppController app, {required bool output}) {
   if (!nativeBridge && !app.demo) return const [];
   final bt = app.btAudio;
+  final bat = {for (final d in bt.devices) d.name: d.battery, if (app.demo) 'Jabra Talk 65': 64};
+  String lab(String n) => '$n${(bat[n] ?? -1) >= 0 ? ' · Akku ${bat[n]} %' : ''}';
   final names = <String>{
     for (final d in bt.devices) d.name,
     for (final p in (output ? bt.outputs : bt.inputs).where((p) => p.bt)) p.name.isEmpty ? p.type : p.name,
     if (app.demo) 'Jabra Talk 65',
   };
-  if (names.isEmpty) return const [];
-  final bat = {for (final d in bt.devices) d.name: d.battery};
-  final n = names.first;
-  final b = bat[n] ?? (app.demo ? 64 : -1);
-  final label = '$n${b >= 0 ? ' · Akku $b %' : ''}${names.length > 1 ? ' (+${names.length - 1})' : ''}';
+  final voice = app.demo ? const [BtVoiceDevice('Jabra Talk 65', 'demo1', 'Bluetooth (Headset)'), BtVoiceDevice('TIDRADIO Q2L', 'demo2', 'Bluetooth (Headset)')] : bt.voice;
+  if (names.isEmpty && voice.isEmpty) return const [];
   // Am Rechner sind Headsets normale Systemgeräte (eigene Einträge); die Modi gibt es nur auf Handy/Tablet.
-  if (!nativeBridge) return [(-3, 'Bluetooth: $label')];
-  return output
-      ? [(-2, 'Bluetooth-Ton: $label – Medien, beste Qualität'), (-3, 'Bluetooth-Headset: $label – Ton und Mikrofon')]
-      : [(-3, 'Bluetooth-Headset: $label – Mikrofon am Headset')];
+  if (!nativeBridge) return [for (final n in names) (-3, 'Bluetooth: ${lab(n)}')].take(1).toList();
+  final out = <(int, String)>[];
+  if (output && names.isNotEmpty) out.add((-2, 'Bluetooth-Ton: ${names.map(lab).join(', ')} – Medien, beste Qualität'));
+  if (voice.isEmpty) {
+    // ältere Android-Versionen bzw. iOS: nur das aktive Headset ansprechbar
+    if (names.isNotEmpty) out.add((-3, 'Bluetooth-Headset: ${lab(names.first)} – ${output ? 'Ton und Mikrofon' : 'Mikrofon am Headset'}'));
+  } else {
+    for (var i = 0; i < voice.length; i++) {
+      out.add((-1000 - i, 'Bluetooth-Headset: ${lab(voice[i].name)} – ${output ? 'Ton und Mikrofon' : 'Mikrofon am Headset'}'));
+    }
+  }
+  return out;
 }
 
-/// Wert der Gerätelisten passend zum Bluetooth-Modus (-2 = BT-Medien, -3 = BT-Headset).
+/// Wert der Gerätelisten passend zum Bluetooth-Modus (−2 = BT-Medien, −3 = BT-Headset, −1000 − i = Sprechgerät i).
 int btDropdownValue(AppController app, {required bool output, required int fallback}) {
-  final has = btDevItems(app, output: output).isNotEmpty;
-  if (!has) return fallback;
-  if (app.settings.btAudioRoute) return -3;
-  if (output && app.settings.btMedia) return -2;
+  final items = btDevItems(app, output: output);
+  if (items.isEmpty) return fallback;
+  if (app.settings.btAudioRoute) {
+    final voice = app.btAudio.voice;
+    final want = app.settings.btVoiceAddress.isNotEmpty ? app.settings.btVoiceAddress : app.btAudio.commAddress;
+    final i = voice.indexWhere((v) => v.address.toLowerCase() == want.toLowerCase());
+    if (i >= 0) return -1000 - i;
+    if (items.any((e) => e.$1 == -1000)) return -1000;
+    if (items.any((e) => e.$1 == -3)) return -3;
+  }
+  if (output && app.settings.btMedia && items.any((e) => e.$1 == -2)) return -2;
   return fallback;
 }
 
 Future<void> selectAudio(AppController app, int? v, List<AudioDevice> devs, {required bool output}) async {
   if (v == -2) return app.setBtMode('media');
   if (v == -3) return app.setBtMode('headset');
+  if (v != null && v <= -1000) {
+    final voice = app.btAudio.voice;
+    final i = -1000 - v;
+    if (i < voice.length) return app.setBtVoice(voice[i].address, voice[i].name);
+    return app.setBtMode('headset');
+  }
   // anderes Gerät gewählt: Headset-Modus aufheben; wer nur das Mikrofon wechselt, behält den BT-Ton als Medien
   if (app.settings.btAudioRoute) {
     await app.setBtMode(output ? 'off' : 'media');
@@ -1415,6 +1471,100 @@ class _Hint extends StatelessWidget {
       );
 }
 
+
+/// Klassische Bluetooth-Lautsprechermikrofone mit PTT über SPP (Android): gekoppeltes Gerät wählen, der Client verbindet
+/// sich seriell und wertet „+PTT=P/R“, „+PTTS=P/R“ und „#p/#r“ aus. Ton und Mikrofon laufen über das Freisprechprofil.
+class _SppBlock extends StatefulWidget {
+  final AppController app;
+  const _SppBlock(this.app);
+  @override
+  State<_SppBlock> createState() => _SppBlockState();
+}
+
+class _SppBlockState extends State<_SppBlock> {
+  List<BtBonded> devs = [];
+  bool loading = false;
+
+  Future<void> _load() async {
+    setState(() => loading = true);
+    final l = await bondedBtDevices();
+    if (!mounted) return;
+    setState(() {
+      loading = false;
+      // Audio-Geräte und Geräte mit SPP-Dienst zuerst, reine BLE-Geräte haben kein SPP
+      devs = l.where((d) => d.type != 'le').toList()
+        ..sort((a, b) {
+          final x = (b.spp ? 2 : 0) + (b.audio ? 1 : 0), y = (a.spp ? 2 : 0) + (a.audio ? 1 : 0);
+          if (x != y) return x - y;
+          return a.name.compareTo(b.name);
+        });
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.app.demo) unawaited(_load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final app = widget.app;
+    final s = app.settings;
+    final list = app.demo
+        ? const [BtBonded('TIDRADIO Q2L', 'demo2', 'dual', true, true, 0x0400), BtBonded('Jabra Talk 65', 'demo1', 'classic', true, false, 0x0400)]
+        : devs;
+    return Glass(
+      blur: false,
+      radius: 16,
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.settings_input_antenna, size: 18, color: l.accent),
+          const SizedBox(width: 8),
+          Expanded(child: Text('Lautsprechermikrofon mit PTT (klassisch, SPP)', style: TextStyle(fontWeight: FontWeight.w700, color: l.text))),
+          N8Button(loading ? '…' : 'Gekoppelte Geräte', small: true, icon: Icons.refresh, onPressed: loading ? null : _load),
+        ]),
+        const SizedBox(height: 6),
+        Text(
+          'Viele Zello-kompatible Handmikrofone melden die PTT-Taste über eine serielle Bluetooth-Verbindung (z. B. „+PTT=P“ / '
+          '„+PTT=R“). Gerät zuerst in den Android-Bluetooth-Einstellungen koppeln, dann hier wählen. Kommt beim Drücken nichts '
+          'an, zeigt „Zuletzt empfangen“, was das Gerät sendet.',
+          style: TextStyle(fontSize: 12, color: l.textDim, height: 1.4),
+        ),
+        const SizedBox(height: 8),
+        if (s.sppAddress.isNotEmpty || app.demo)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              N8Chip('${app.demo ? 'TIDRADIO Q2L' : s.sppName}: ${app.demo ? 'verbunden' : app.sppStatus}',
+                  small: true, tone: app.demo || app.sppStatus == 'verbunden' ? N8Tone.ok : N8Tone.warn, icon: Icons.link),
+              if (app.sppLast.isNotEmpty || app.demo) N8Chip('Zuletzt empfangen: ${app.demo ? '+PTT=R' : app.sppLast}', small: true),
+              N8Button('Trennen', small: true, icon: Icons.link_off, onPressed: () => app.setSpp('', '')),
+            ]),
+          ),
+        if (list.isEmpty && !loading) Text('Keine gekoppelten klassischen Bluetooth-Geräte gefunden.', style: TextStyle(fontSize: 12.5, color: l.textDim)),
+        for (final d in list)
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => app.setSpp(d.address, d.name),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+              child: Row(children: [
+                Icon(s.sppAddress == d.address ? Icons.radio_button_checked : Icons.radio_button_off, size: 18, color: l.accent),
+                const SizedBox(width: 8),
+                Expanded(child: Text(d.name, overflow: TextOverflow.ellipsis, style: TextStyle(color: l.text, fontWeight: FontWeight.w600))),
+                if (d.spp) ...[const N8Chip('SPP', small: true, tone: N8Tone.ok), const SizedBox(width: 4)],
+                if (d.audio) ...[const N8Chip('Audio', small: true), const SizedBox(width: 4)],
+                N8Chip(d.connected ? 'verbunden' : 'gekoppelt', small: true, tone: d.connected ? N8Tone.info : N8Tone.idle),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+}
 
 /// Status-LEDs der Bluetooth-Taste bzw. des Bluetooth-Mikrofons: Merkmal und Befehle für Aus / RX / TX.
 /// Ein einheitliches Protokoll gibt es nicht – die Werte stehen in der Anleitung des Geräts oder lassen sich mit einer

@@ -13,6 +13,8 @@ import 'dart:typed_data';
 
 import 'package:universal_ble/universal_ble.dart';
 
+import '../audio/bt_audio.dart' show bondedBtDevices;
+
 final String uuidBatteryService = BleUuidParser.string('180f');
 final String uuidBatteryLevel = BleUuidParser.string('2a19');
 final String uuidGap = BleUuidParser.string('1800');
@@ -142,6 +144,13 @@ class BlePtt {
       }
       onUpdate?.call(_sorted(found.values));
     } catch (_) {}
+    // Android: im System gekoppelte BLE- bzw. Dual-Mode-Geräte (z. B. TIDRADIO „TID-PTT…“) – sie werben gekoppelt
+    // oft nicht mehr und fehlten deshalb in der Liste
+    for (final b in await bondedBtDevices()) {
+      if (b.type == 'classic' || found.containsKey(b.address)) continue;
+      found[b.address] = BleFound(b.address, b.name.isEmpty ? b.address : b.name, b.connected ? -50 : -90, paired: true);
+    }
+    onUpdate?.call(_sorted(found.values));
     final sub = UniversalBle.scanStream.listen((d) {
       final name = (d.name ?? d.rawName ?? '').trim();
       final old = found[d.deviceId];

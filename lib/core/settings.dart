@@ -107,6 +107,10 @@ class AppSettings {
   String bleLedService = '', bleLedCharacteristic = '', bleLedOff = '', bleLedRx = '', bleLedTx = '';
   bool btOnDemand = true; // Headset-Modus: Sprachverbindung nur bei Empfang/Senden, danach trennen
   int btHangMs = 2000; // Nachlauf, bevor die Sprachverbindung wieder getrennt wird
+  String btVoiceAddress = ''; // gewähltes Bluetooth-Sprechgerät (leer = automatisch)
+  String btVoiceName = '';
+  String sppAddress = ''; // klassisches BT-Mikrofon mit PTT über SPP (leer = aus)
+  String sppName = '';
   String blePressedHex = '';
   String bleReleasedHex = '';
   PttMode blePttMode = PttMode.hold;
@@ -235,6 +239,10 @@ class AppSettings {
         'bleLedTx': bleLedTx,
         'btOnDemand': btOnDemand,
         'btHangMs': btHangMs,
+        'btVoiceAddress': btVoiceAddress,
+        'btVoiceName': btVoiceName,
+        'sppAddress': sppAddress,
+        'sppName': sppName,
         'blePressedHex': blePressedHex,
         'bleReleasedHex': bleReleasedHex,
         'blePttMode': blePttMode.name,
@@ -315,6 +323,10 @@ class AppSettings {
     bleLedTx = v('bleLedTx', '');
     btOnDemand = v('btOnDemand', true);
     btHangMs = v('btHangMs', 2000);
+    btVoiceAddress = v('btVoiceAddress', '');
+    btVoiceName = v('btVoiceName', '');
+    sppAddress = v('sppAddress', '');
+    sppName = v('sppName', '');
     bleCharacteristic = v('bleCharacteristic', '');
     blePressedHex = v('blePressedHex', '');
     bleReleasedHex = v('bleReleasedHex', '');

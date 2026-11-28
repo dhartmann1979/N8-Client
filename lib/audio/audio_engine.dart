@@ -246,8 +246,20 @@ class AudioEngine {
   /// Mikrofon neu öffnen – nach einem Wechsel der Audio-Route (Bluetooth getrennt/verbunden, Headset-Verbindung
   /// auf- oder abgebaut). Android wirft den Aufnahme-Stream dabei ab und der Recorder baut ihn nicht selbst neu auf:
   /// es kämen keine Daten mehr, gesendet würde Stille. Läuft gerade eine Aufnahme, wird sie nahtlos fortgesetzt.
+  Future<bool>? _restartOp;
+
+  /// Neustart-Wünsche während eines laufenden Neustarts gehen nicht verloren: danach noch einmal neu öffnen
+  /// (z. B. Route geändert und gleich darauf Sprachverbindung aufgebaut).
   Future<bool> restartInput(String reason) async {
-    if (_restarting) return inputReady;
+    while (_restarting && _restartOp != null) {
+      await _restartOp;
+    }
+    final op = _restart(reason);
+    _restartOp = op;
+    return op;
+  }
+
+  Future<bool> _restart(String reason) async {
     _restarting = true;
     final cb = _onMic;
     final wasCapturing = _capturing;
