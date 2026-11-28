@@ -82,13 +82,32 @@ class ByteReader {
       if (i >= 0) {
         var end = i;
         if (end > _pos && _buf[end - 1] == 13) end--;
-        final bytes = _buf.sublist(_pos, end);
+        // manche Server enden Zeilen mit „\n\r“: das \r gehört noch zur vorigen Zeile
+        var start = _pos;
+        if (start < end && _buf[start] == 13) start++;
+        final bytes = _buf.sublist(start, end);
         _pos = i + 1;
         _compact();
         return decodeFrnText(bytes);
       }
       if (available > 1 << 20) throw const FormatException('Zeile zu lang');
       await _wait(timeout);
+    }
+  }
+
+  /// Alles verwerfen, was bis jetzt (und in den nächsten [settle]) ankommt – zum Wiederaufsetzen nach einem
+  /// unverständlichen Paket. Gibt die verworfenen Bytes zurück (für das Protokoll).
+  Future<List<int>> drain({Duration settle = const Duration(milliseconds: 300)}) async {
+    final out = <int>[];
+    while (true) {
+      out.addAll(_buf.sublist(_pos));
+      _pos = _buf.length;
+      _compact();
+      try {
+        await _wait(settle);
+      } on TimeoutException {
+        return out;
+      }
     }
   }
 

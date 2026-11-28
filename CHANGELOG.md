@@ -2,6 +2,32 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.19.5] – 2026-11-28
+
+### 🎙️ Mikrofon startet zuverlässig, OWNER-Konten bleiben verbunden
+
+**Mikrofon (vor allem Android, z. B. Google Pixel)**
+- Auf manchen Geräten meldete die Aufnahme über AAudio „gestartet“, lieferte aber keine Daten – oder der Start schlug still fehl, und gesendet wurde Stille. Man musste PTT mehrmals drücken, bis es ging.
+- Der Client erkennt das jetzt selbst und öffnet das Mikrofon sofort neu:
+  - **Start fehlgeschlagen** – sofort neuer Versuch, ohne erneuten PTT-Druck,
+  - **keine Daten** seit 600 ms – neu öffnen (wie bisher, jetzt auch, wenn der erste Start schon scheiterte),
+  - **nur exakte Stille** in den ersten 1,5 s (das System hat das Mikrofon stummgeschaltet, z. B. weil ein anderes Programm aufnimmt) – neu öffnen,
+  - lässt sich das Mikrofon gar nicht öffnen, versucht es der Wächter weiter, solange PTT gedrückt ist.
+- **Robuster Aufnahmemodus (Android)**: Aufnahme über OpenSL mit Sprach-Voreinstellung statt AAudio. Scheitert das Mikrofon zweimal binnen 20 s, schaltet der Client ihn **selbst dauerhaft ein** (Hinweis im Protokoll); unter Audio → Mikrofon auch von Hand schaltbar.
+- Jeder Neustart steht mit Grund im Protokoll.
+
+**OWNER-/ADMIN-Konten: keine Trennungen mehr durch Verwaltungslisten**
+- Nur OWNER und ADMIN bekommen vom Server die Verwaltungslisten (Admins, Zugangsliste, Sperren, Stummschaltungen, Zugangsmodus). Kam darin etwas in einem unerwarteten Format – Zeilenenden „\n\r“, ein verirrtes Zeilenende, ein unbekannter Pakettyp –, geriet der Datenstrom aus dem Takt und der Client baute die Verbindung neu auf. Mit diesen Konten flog man dadurch immer wieder vom Server.
+- Jetzt:
+  - Zeilenenden „\n\r“ und verirrte Zeilenenden werden erkannt und überlesen,
+  - der Zugangsmodus darf auch nur aus dem Wert bestehen,
+  - bei Unverständlichem verwirft der Client das Gepufferte und fragt neu ab („Datenstrom neu synchronisiert“, mit den ersten Bytes im Protokoll zur Fehlersuche) – der Server antwortet auf jede Abfrage mit genau einem Paket, danach passt alles wieder,
+  - erst bei mehr als sechs solchen Fehlern in einer Minute wird neu verbunden.
+- Neuer Test mit einem OWNER-Konto, abweichenden Listen und unbekanntem Paket.
+
+**Doku**
+- Anleitung: robuster Aufnahmemodus (Abschnitt 6), Fehlerbehebung (Mikrofon bleibt stumm, OWNER-Konto fliegt vom Server).
+
 ## [1.19.4] – 2026-11-28
 
 ### 🌊 Wasserfall zeigt die Lautstärke – wie ein FM-Signal bei OpenWebRX+

@@ -53,7 +53,7 @@ class MockFrnServer {
       commands.add(line);
       c.add(latin1.encode('2014003\r\n'));
       c.add(latin1.encode('<MT>Willkommen</MT><SV>4.15.0</SV><AL>$access</AL><BN>backup.example</BN><BP>10025</BP><ID>me1</ID><NT>Test</NT>\r\n'));
-      if (access == 'OK' || access == 'ADMIN') {
+      if (access == 'OK' || access == 'ADMIN' || access == 'OWNER') {
         queueList(5, ['Test', 'Nachtschicht']);
         queueClients(0, [
           '<S>0</S><M>0</M><NN>Germany</NN><CT>Minden - JO42</CT><BC>PC Only</BC><CL>2</CL><ON>DO1ADN, Daniel</ON><ID>me1</ID><DS>N8</DS><IP>ip1</IP>',
@@ -229,5 +229,27 @@ void main() {
     expect(r.kind, 'mutes');
     expect(r.entries.single.title, 'DL2XYZ, Anke');
     expect(r.entries.single.id, 'ip2');
+  });
+
+  test('OWNER: Verwaltungslisten in abweichendem Format trennen die Verbindung nicht', () async {
+    srv.access = 'OWNER';
+    final events = c.events.asBroadcastStream();
+    final infos = <String>[];
+    events.listen((e) {
+      if (e is FrnInfoEvent) infos.add(e.text);
+    });
+    unawaited(c.connect(login(srv.port)));
+    await waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
+    // Zugangsliste mit Zeilenenden „\n\r“, Zugangsmodus, verirrtes \r, ein unbekannter Pakettyp, danach Text
+    srv.queue.add([7, ...latin1.encode('1\n\r<EA>a@example.org</EA><ON>DL1AAA, Anna</ON>\n\r')]);
+    srv.queueList(10, ['1']);
+    srv.queue.add([13]); // verirrtes \r
+    srv.queue.add([42, 1, 2, 3]);
+    srv.queueList(4, ['c2', 'Hallo Owner', 'A']);
+    final t = await waitFor<FrnTextEvent>(events, (e) => e is FrnTextEvent);
+    expect(t.text, 'Hallo Owner');
+    expect(c.lists['access']!.single.title, 'DL1AAA, Anna');
+    expect(c.state, FrnState.online);
+    expect(infos.any((i) => i.contains('neu synchronisiert')), isTrue);
   });
 }

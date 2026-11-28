@@ -317,41 +317,76 @@ class FrnClient {
           talkerFromList = (head[0] << 8) | head[1];
           // Server meldet „niemand spricht“, aber der Durchgang läuft hier noch: beenden, wenn seit 400 ms nichts kam
           if (talkerFromList == 0 && rxActive && DateTime.now().difference(_rxLast) > const Duration(milliseconds: 400)) _rxStop();
-          final lines = await _readList(r);
+          final lines = (await _readList(r))!;
           stations = [for (var i = 0; i < lines.length; i++) FrnStation.parse(i + 1, lines[i])];
           _emit(FrnClientsEvent(stations));
           _cmd('P');
         case 4:
-          final lines = await _readList(r);
+          final lines = (await _readList(r))!;
           if (lines.length >= 2) {
             _emit(FrnTextEvent(lines[0], lines[1], lines.length > 2 && lines[2].trim().toUpperCase() == 'P'));
           }
           _cmd('P');
         case 5:
-          rooms = (await _readList(r)).map(stripHtml).where((e) => e.isNotEmpty).toList();
+          rooms = (await _readList(r))!.map(stripHtml).where((e) => e.isNotEmpty).toList();
           _emit(FrnRoomsEvent(rooms));
           _cmd('P');
+        case 13:
+          // übrig gebliebenes Zeilenende („\n\r“) einer Liste – kein eigenes Paket
+          continue;
         case 6 || 7 || 8 || 9 || 10:
-          final lines = await _readList(r);
+          // Verwaltungslisten bekommen nur ADMIN/OWNER – ein abweichendes Format darf nicht zum Trennen führen
+          final List<String>? lines;
+          try {
+            lines = await _readList(r, lenient: dt == 10, timeout: const Duration(seconds: 3));
+          } on Exception catch (e) {
+            await _resync(r, session, 'Liste $dt nicht lesbar ($e)');
+            continue;
+          }
+          if (lines == null) continue; // nur ein verirrtes Zeilenende (\n) – kein Paket
           const kinds = {6: 'admins', 7: 'access', 8: 'blocks', 9: 'mutes', 10: 'access_mode'};
           final kind = kinds[dt]!;
           lists[kind] = lines.map((l) => FrnListEntry(parseTags(l), l)).toList();
           _emit(FrnListEvent(kind, lists[kind]!));
           _cmd('P');
         default:
-          _info('warn', 'Unbekannter FRN-Pakettyp $dt – Verbindung wird neu aufgebaut');
-          throw const FormatException('Protokollfehler');
+          await _resync(r, session, 'unbekannter Pakettyp $dt');
       }
     }
   }
 
-  Future<List<String>> _readList(ByteReader r) async {
-    final first = (await r.readLine(timeout: const Duration(seconds: 10))).trim();
+  final List<DateTime> _resyncs = [];
+
+  /// Unverständliches Paket (z. B. Listen, die nur OWNER/ADMIN bekommen, in einem anderen Format): nicht gleich
+  /// trennen, sondern alles Gepufferte verwerfen und neu abfragen – der Server antwortet auf jedes „P“ mit genau
+  /// einem Paket, danach ist der Datenstrom wieder im Takt. Erst bei vielen Fehlern in kurzer Zeit neu verbinden.
+  Future<void> _resync(ByteReader r, int session, String why) async {
+    final now = DateTime.now();
+    _resyncs
+      ..add(now)
+      ..removeWhere((t) => now.difference(t) > const Duration(minutes: 1));
+    final junk = await r.drain();
+    final hex = junk.take(48).map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ');
+    _info('warn', 'FRN: $why – Datenstrom neu synchronisiert (${junk.length} Byte verworfen${junk.isEmpty ? '' : ': $hex'})');
+    if (_resyncs.length > 6) {
+      _info('warn', 'FRN: zu viele Protokollfehler – Verbindung wird neu aufgebaut');
+      throw const FormatException('Protokollfehler');
+    }
+    if (session == _session) _cmd('P');
+  }
+
+  /// Liste: erste Zeile Anzahl, dann so viele Zeilen. [lenient] (Zugangsmodus): ist die erste Zeile leer, war es
+  /// nur ein verirrtes Zeilenende → null; ist sie keine Zahl, ist sie selbst der Wert.
+  Future<List<String>?> _readList(ByteReader r, {bool lenient = false, Duration timeout = const Duration(seconds: 10)}) async {
+    final raw = await r.readLine(timeout: timeout);
+    final first = raw.trim();
+    if (lenient && first.isEmpty) return null;
     final n = int.tryParse(first);
-    if (n == null) return [];
+    if (n == null) return lenient ? [first] : [];
+    if (n < 0 || n > 5000) throw FormatException('Listenlänge $n');
     final out = <String>[];
     for (var i = 0; i < n; i++) {
-      out.add(await r.readLine(timeout: const Duration(seconds: 10)));
+      out.add(await r.readLine(timeout: timeout));
     }
     return out;
   }

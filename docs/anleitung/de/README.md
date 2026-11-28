@@ -142,6 +142,10 @@ Darunter:
 - Gerät wählen (oder „Standard des Systems“). „Geräte neu einlesen“, wenn ein Headset später angesteckt wurde.
 - **Mikrofon-Test** starten und normal sprechen: gut sind −24 bis −12 dBFS. Mit der **Verstärkung** nachhelfen;
   die **AGC** gleicht unterschiedliche Lautstärken aus, die **Rauschsperre** blendet Lüfter- und Raumrauschen aus.
+- **Robuster Aufnahmemodus (Android):** nimmt über OpenSL mit Sprach-Voreinstellung auf statt über AAudio. Hilft, wenn das
+  Mikrofon ab und zu stumm bleibt (z. B. bei Google Pixel). Der Client erkennt das selbst – startet die Aufnahme nicht,
+  kommen keine Daten oder nur Stille, öffnet er das Mikrofon sofort neu; klappt das zweimal kurz hintereinander nicht,
+  schaltet er den robusten Modus dauerhaft ein (Hinweis im Protokoll).
 - Unter *Wiedergabe*: Lautstärke (bis 200 %), **Freigabeton** (kurzer Ton bei Sendefreigabe), **Roger-Piep** (nur lokal).
 
 ## 7. Tastatur und Medientasten
@@ -648,6 +652,8 @@ Bluetooth-PTT-Taste verwenden.
 | „Keine Sendefreigabe vom Server“ | Raum belegt, man ist stumm geschaltet oder der Raum ist nur lesend. |
 | Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |
 | Bluetooth-Taste wird nicht gefunden | Taste einschalten und ggf. aus der Kopplung einer anderen App lösen; unter Android „Geräte in der Nähe“ erlauben. Im System gekoppelte BLE-Tasten stehen mit „gekoppelt“ oben in der Liste. Klassische Mikrofone (SPP) unter *Lautsprechermikrofon mit PTT* wählen. |
+| Mikrofon bleibt ab und zu stumm (z. B. Google Pixel) | Ab 1.19.5 öffnet der Client das Mikrofon selbst neu, wenn die Aufnahme nicht startet, keine Daten oder nur Stille liefert – PTT muss nicht mehrmals gedrückt werden. Passiert es öfter, schaltet er den **robusten Aufnahmemodus** ein (Audio → Mikrofon, auch von Hand). Im Protokoll stehen die Gründe („keine Mikrofondaten“, „nur Stille“). |
+| Mit OWNER-/ADMIN-Konto fliegt man vom Server | Ab 1.19.5 bringen Verwaltungslisten in abweichendem Format die Verbindung nicht mehr durcheinander: der Client verwirft das Unverständliche und fragt neu ab („Datenstrom neu synchronisiert“ im Protokoll). Kommt die Trennung weiter vor, steht im Protokoll der Grund – „Verbindung geschlossen“ heißt, der Server selbst hat getrennt (z. B. weil dasselbe Konto zweimal angemeldet ist). |
 | Bluetooth-Mikrofon sendet keinen Ton | Audio → Bluetooth-Audio → Bluetooth-Modus **„Headset: Ton + Mikrofon“** und das Gerät als Sprechgerät wählen (im Modus „Aus“ oder „Ton (Medien)“ nimmt Android immer das Gerätemikrofon). Im Protokoll nach „Bluetooth-Sprachverbindung“ sehen. Geräte, die nur BLE können, haben kein Telefon-Mikrofon. |
 | Medientaste reagiert auf dem Handy nicht | Funktioniert nur, solange der N8 Client im Vordergrund ist – im Hintergrund eine BLE-PTT-Taste nutzen. |
 | Android trennt im Hintergrund | System → Hintergrundbetrieb → *Akku-Optimierung abschalten*; bei manchen Herstellern zusätzlich „Autostart/Im Hintergrund erlauben“. |
