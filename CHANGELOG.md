@@ -2,6 +2,43 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.14.0] – 2026-11-28
+
+### 🎙️ Bluetooth-Mikrofone unter Android: zuverlässig senden, jedes Gerät wählbar, PTT über SPP, gekoppelte BLE-Tasten
+
+**Behoben: Bluetooth-Mikrofon unter Android ohne Ton**
+- Ursachen:
+  1. Mit „Sprachverbindung nur bei Bedarf“ wurde die Bluetooth-Sprachverbindung beim Empfang aufgebaut, die Aufnahme aber nicht neu geöffnet. Drückte man danach (im Nachlauf) PTT, lief das Mikrofon noch an der alten Route – am Gerätemikrofon oder ganz ohne Daten.
+  2. Beim Drücken der PTT wartete der Client fest 250 ms und öffnete dann die Aufnahme. Bluetooth braucht oft länger (bis ~1 s), die Aufnahme hing dann noch am Gerätemikrofon.
+  3. Ein zweiter Neustart des Mikrofons während eines laufenden wurde verworfen.
+  4. Bei mehreren Bluetooth-Geräten nahm Android immer das erste mit Freisprechprofil – nicht unbedingt das Mikrofon in der Hand.
+- Behebung:
+  - Der Aufbau der Sprachverbindung **meldet sich erst zurück, wenn Android das Headset-Mikrofon wirklich aktiv meldet** (Android 12+: Kommunikationsgerät, ältere: SCO-Eingang; höchstens 3 s). Erst dann wird die Aufnahme neu geöffnet und gesendet – egal ob die Verbindung durch PTT, Empfang oder den Nachlauf entstand.
+  - Auf- und Abbau laufen nacheinander, nie gleichzeitig; PTT wartet auf einen laufenden Aufbau.
+  - Neustart-Wünsche des Mikrofons während eines Neustarts gehen nicht mehr verloren.
+  - Wechsel des Sprachgeräts meldet Android 12+ jetzt sofort (OnCommunicationDeviceChangedListener).
+  - Im Headset-Modus ohne Bedarfs-Schaltung stellt PTT eine verlorene Route vor dem Senden wieder her.
+  - Protokoll: „Bluetooth-Sprachverbindung steht (Gerät) nach … ms“ bzw. Warnung, wenn sie nicht zustande kam.
+
+**Alle Bluetooth-Mikrofone in der Liste**
+- Android 12+: Jedes Gerät mit Freisprechprofil bzw. LE-Audio steht **einzeln** in *Ausgabegerät* und *Mikrofon* – auch wenn die Sprachverbindung gerade nicht steht. Vorher stand nur das erste Gerät da („… (+1)“), und Mikrofone erschienen nur bei aktiver Verbindung.
+- Neue Auswahl **Sprechgerät** im Block *Bluetooth-Audio* (bei mehr als einem Gerät): *Automatisch* oder ein bestimmtes Headset/Mikrofon, Kennzeichnung „aktiv“. Die Wahl wird gespeichert und nach dem Wiederverbinden wieder benutzt.
+
+**PTT-Taste klassischer Lautsprechermikrofone über SPP (Android)**
+- Neuer Block *PTT & Tasten → Bluetooth-Taste → Lautsprechermikrofon mit PTT (klassisch, SPP)*: gekoppelte Geräte (mit Kennzeichnung SPP/Audio/verbunden) wählen, der Client verbindet sich seriell (RFCOMM, notfalls Kanal 1) und hält die Verbindung mit automatischem Wiederverbinden.
+- Erkannte Befehle: `+PTT=P` / `+PTT=R`, `+PTTS=P` / `+PTTS=R` (Zello-Format), `#p` / `#r`, `PTT_DOWN` / `PTT_UP`. Notruftasten (`PTTE`) lösen kein PTT aus.
+- „Zuletzt empfangen“ zeigt, was das Mikrofon sendet – hilfreich bei unbekannten Geräten. Status und Befehle stehen im Protokoll.
+
+**BLE-Tasten: gekoppelte Geräte in der Suche**
+- Die Suche zeigt jetzt auch im Android-System **gekoppelte BLE- bzw. Dual-Mode-Geräte** (z. B. TIDRADIO „TID-PTT…“) mit „gekoppelt“ – viele Tasten werben nach dem Koppeln nicht mehr und fehlten deshalb.
+
+**TIDRADIO**
+- Recherche und Hinweise in der Anleitung: TD-PTT / TD-BL-PTT ist eine BLE-Taste (PTT über *Anlernen*; das eingebaute Mikrofon ist für TIDRADIO-Funkgeräte und die Odmaster-App gedacht). Das Lautsprechermikrofon TD-Q2L ist laut Hersteller Zello- und Smartphone-kompatibel: Ton und Mikrofon über das Freisprechprofil, PTT je nach Gerät über BLE, SPP oder Medientaste.
+
+**Doku**
+- Anleitung Abschnitt 8: Tabelle „Welche Art von Bluetooth-Mikrofon?“ (BLE, SPP, Medientaste) und TIDRADIO-Hinweise; Abschnitt 12: mehrere Headsets, Senden über das Bluetooth-Mikrofon; Fehlerbehebung ergänzt.
+- README, Screenshots neu.
+
 ## [1.13.0] – 2026-11-28
 
 ### 📱 Querformat mit Anzeige hinter der PTT-Taste, aufgeräumter Zustand der Bluetooth-Taste, keine doppelten BT-Infos

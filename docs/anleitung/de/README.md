@@ -156,6 +156,22 @@ wie nRF Connect ermitteln. Mit **Test RX / Test TX / Test Aus** sieht man sofort
 Client die LED bei Empfang auf RX, beim Senden auf TX und danach aus – nur bei Änderung und ohne Rückantwort, also mit
 minimalem Funkverkehr. Ton und Mikrofon des Geräts laufen über den Bluetooth-Modus „Headset“ (Abschnitt 12).
 
+**Welche Art von Bluetooth-Mikrofon?** Bluetooth-Mikrofone mit PTT melden die Taste auf drei verschiedene Arten. Der Ton
+läuft bei allen über das Freisprechprofil (Abschnitt 12) – die PTT-Taste ist davon getrennt:
+
+| Art | Beispiele | Einrichten im N8 Client |
+|---|---|---|
+| **BLE-Taste** | TIDRADIO TD-PTT / TD-BL-PTT („TID-PTT…“), Pryme PTT-Z, IASUS, Lenkrad-PTT | **Geräte suchen** → *Anlernen*. Im Android-System schon gekoppelte Tasten stehen oben mit „gekoppelt“, auch wenn sie nicht mehr werben. |
+| **Seriell (SPP)** | viele Zello-kompatible Handmikrofone (Inrico B01, Anysecu, Savox, AINA, BlueParrott) | Gerät in den Android-Bluetooth-Einstellungen koppeln, dann unter **Lautsprechermikrofon mit PTT (klassisch, SPP)** wählen. Erkannt werden `+PTT=P`/`+PTT=R`, `+PTTS=P`/`+PTTS=R` und `#p`/`#r`; „Zuletzt empfangen“ zeigt, was das Gerät sendet. Nur Android. |
+| **Medientaste** | einfache Headsets, deren Taste Play/Pause sendet | *Tastatur & Medientasten* → anlernen (Medientasten kennen meist nur Drücken, daher Modus „Umschalten“). |
+
+**TIDRADIO:** Die kleine Taste **TD-PTT** (Name „TID-PTT…“) ist eine BLE-Taste – PTT funktioniert über *Anlernen*. Ihr
+eingebautes Mikrofon ist für TIDRADIO-Funkgeräte (TD-H3 Plus, TD-H8 3. Gen.) und die Odmaster-App gedacht; als
+Telefon-Mikrofon meldet sie sich nach den Herstellerangaben nicht, daher spricht man dann ins Handy oder ein Headset. Das
+Lautsprechermikrofon **TD-Q2L** ist laut TIDRADIO mit Zello und Smartphones kompatibel: Ton und Mikrofon über das
+Freisprechprofil (Bluetooth-Modus „Headset“, Gerät als *Sprechgerät* wählen), die PTT-Taste je nach Gerät über BLE-Suche,
+SPP oder Medientaste – im Zweifel alle drei probieren und im Protokoll nachsehen.
+
 ## 9. Verwalten (nur Admins)
 
 ![Verwalten](bilder/09-verwalten.webp)
@@ -254,6 +270,16 @@ LE-Audio) zum Headset bzw. Bluetooth-Mikrofon erst beim **ersten Empfangspaket**
 mit 250 ms Vorrat startet – oder beim **Drücken der PTT**; aufgenommen wird über das Bluetooth-Mikrofon nur, solange gesendet
 wird. Nach dem Durchgang trennt er die Verbindung nach einem einstellbaren **Nachlauf** (Standard 2 s) wieder. So läuft
 zwischen den Durchgängen kein Bluetooth-Sprachverkehr – das schont Akku und Funkkanal des Headsets.
+
+**Mehrere Bluetooth-Headsets bzw. -Mikrofone** (Android 12 und neuer): Jedes Gerät mit Freisprechprofil steht einzeln in
+den Listen *Ausgabegerät* und *Mikrofon* („Bluetooth-Headset: … – Mikrofon am Headset“) und im Block als **Sprechgerät**.
+*Automatisch* nimmt das zuletzt aktive Headset; ein gewähltes Gerät bleibt gespeichert und wird nach dem Wiederverbinden
+wieder benutzt. Früher stand dort nur das erste Gerät mit „(+1)“.
+
+**Senden über das Bluetooth-Mikrofon (Android):** Der Client baut die Sprachverbindung auf und **wartet, bis Android das
+Headset-Mikrofon wirklich aktiv meldet** (meist 0,3–1 s, höchstens 3 s), erst dann öffnet er die Aufnahme neu und sendet.
+Das gilt auch, wenn die Verbindung gerade durch einen Empfang aufgebaut wurde. Im Protokoll steht z. B.
+„Bluetooth-Sprachverbindung steht (TIDRADIO Q2L) nach 420 ms“ bzw. ein Hinweis, wenn sie nicht zustande kam.
 
 Im Headset-Modus zeigt der Block, ob die Headset-Verbindung aktiv ist („Aktiv über …“). Geht das Headset kurz verloren und
 kommt zurück, stellt der Client den Modus selbst wieder her. Dieselben Modi stehen auch direkt in den Gerätelisten
@@ -444,7 +470,8 @@ Bluetooth-PTT-Taste verwenden.
 | Verbindet und trennt ständig | Läuft das Konto schon auf einem anderen Gerät? FRN erlaubt jedes Konto nur einmal. |
 | „Keine Sendefreigabe vom Server“ | Raum belegt, man ist stumm geschaltet oder der Raum ist nur lesend. |
 | Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |
-| Bluetooth-Taste wird nicht gefunden | Taste einschalten und ggf. aus der Kopplung einer anderen App lösen; unter Android „Geräte in der Nähe“ erlauben. |
+| Bluetooth-Taste wird nicht gefunden | Taste einschalten und ggf. aus der Kopplung einer anderen App lösen; unter Android „Geräte in der Nähe“ erlauben. Im System gekoppelte BLE-Tasten stehen mit „gekoppelt“ oben in der Liste. Klassische Mikrofone (SPP) unter *Lautsprechermikrofon mit PTT* wählen. |
+| Bluetooth-Mikrofon sendet keinen Ton | Audio → Wiedergabe → Bluetooth-Modus **„Headset: Ton + Mikrofon“** und das Gerät als Sprechgerät wählen (im Modus „Aus“ oder „Ton (Medien)“ nimmt Android immer das Gerätemikrofon). Im Protokoll nach „Bluetooth-Sprachverbindung“ sehen. Geräte, die nur BLE können, haben kein Telefon-Mikrofon. |
 | Medientaste reagiert auf dem Handy nicht | Funktioniert nur, solange der N8 Client im Vordergrund ist – im Hintergrund eine BLE-PTT-Taste nutzen. |
 | Android trennt im Hintergrund | System → Hintergrundbetrieb → *Akku-Optimierung abschalten*; bei manchen Herstellern zusätzlich „Autostart/Im Hintergrund erlauben“. |
 
