@@ -13,7 +13,7 @@ Kurzbeschreibung); ein Tipp auf den Kopf klappt den Abschnitt auf oder zu.
 [9 Verwalten](#9-verwalten-nur-admins) · [10 System & Updates](#10-system-berechtigungen-und-updates) ·
 [11 Funkgerät-Anzeige](#11-die-funkgerät-anzeige-lesen) · [12 Bluetooth-Audio](#12-bluetooth-audio-headsets) ·
 [13 PoC-Funkgeräte](#13-poc-funkgeräte-und-kleine-displays) · [14 Statistik](#14-statistik) ·
-[15 Funkgerät-Design](#15-funkgerät-design) · [16 Daten & Cache](#16-daten--cache) · [17 Eigene Anordnung](#17-eigene-anordnung) · [Handy & Tablet](#auf-dem-handy) ·
+[15 Funkgerät-Design](#15-funkgerät-design) · [16 Daten & Cache](#16-daten--cache) · [17 Eigene Anordnung](#17-eigene-anordnung) · [18 Betriebsart & Gateway](#18-betriebsart-und-gateway) · [Handy & Tablet](#auf-dem-handy) ·
 [Fehlerbehebung](#fehlerbehebung)
 
 ---
@@ -500,11 +500,13 @@ Programmdaten-Ordner des Benutzers (Pfad steht unter den Zahlen) – nichts davo
   - **Stammdaten von FreeRadioID.net laden** – einmal am Tag die öffentliche Liste der bei FreeRadioID.net registrierten
     Rufzeichen (DMR-ID, Vorname, Ort, Land). Bei bekannten Stationen steht im Stations-Fenster dann
     „FreeRadioID · DMR-ID … · Land“. *Jetzt neu laden* holt sie sofort.
-  - **Avatar-Quelle:** Adresse eines Profilbilds mit Platzhaltern `{call}` (Rufzeichen) und `{id}` (DMR-ID), z. B.
-    `https://example.org/bilder/{call}.jpg`. Gefundene Bilder werden einmal geladen, in der Datenbank gespeichert (30 Tage;
-    „kein Bild“ wird 7 Tage gemerkt) und in der Stationsliste, im Stations-Fenster und im Funkdisplay beim Sprecher
-    angezeigt. Leer: farbige Initialen wie bisher. *Hinweis:* FreeRadioID.net bietet derzeit keine Profilbilder an –
-    sobald es dort eine Bild-Adresse gibt, trägt man sie hier ein.
+  - **Profilbilder von FreeRadioID.net** (Standard: an) – für Rufzeichen, die bei FreeRadioID.net registriert sind, lädt
+    der Client das Profilbild ihrer DMR-ID von der festen Adresse `https://freeradioid.net/api/idimg-<DMR-ID>.png`,
+    verkleinert es auf 192 px und speichert es in der Datenbank. Mit Bild wird nach 7 Tagen neu nachgefragt, ohne eigenes
+    Bild (FreeRadioID liefert dann einen grauen Platzhalter, den der Client erkennt) nach 1 Tag. Nicht registrierte
+    Rufzeichen werden nie angefragt, höchstens drei Bilder gleichzeitig geladen. Angezeigt in der Stationsliste, im
+    Stations-Fenster und im Funkdisplay beim Sprecher; ohne Bild farbige Initialen. Die Adresse ist nicht änderbar; der
+    Schalter braucht die FreeRadioID-Liste (sonst ist die DMR-ID unbekannt). Ausschalten löscht die gespeicherten Bilder.
 - **④ Löschen:** einzeln *Avatare*, *Durchgänge*, *Chat-Verlauf*, *Stationen*, *FreeRadioID-Daten* oder mit
   **Alles löschen (Purge)** die ganze Datenbank (mit Rückfrage). Die Datei wird danach verkleinert.
 
@@ -562,6 +564,65 @@ Bearbeiten-Modus der Funk-Ansicht, **Standard** stellt die Anordnung der Geräte
 Liegt der **Chat** in der Funk-Ansicht, gelten Nachrichten dort als gelesen. Ist eine **Bluetooth-PTT-Taste** verbunden,
 zeigen die Blöcke *PTT-Taste* bzw. *Anzeige mit PTT* deren Zustand statt der Bildschirm-Taste, und die Bluetooth-Zeile im
 Funkgerät entfällt – nichts steht doppelt.
+
+## 18. Betriebsart und Gateway
+
+![Betriebsart](bilder/18-betriebsart.webp)
+
+Unter **Einstellungen → Betriebsart ①** legt man fest, wie sich der Client am FRN-Server anmeldet **②**:
+
+| Betriebsart | Wofür | Anmeldung (Client-Typ · Band) |
+|---|---|---|
+| **Client** | am Rechner oder Handy funken – Mikrofon, Lautsprecher, PTT-Taste (Standard) | 2 · „PC Only“ |
+| **Crosslink** | Verbindung zu einem anderen Netz oder Server | 0 · „Crosslink“ |
+| **Gateway** | ein Funkgerät hängt an der Soundkarte und verbindet FRN mit einer Frequenz | 1 · Frequenz, z. B. `446.00625FM CTC88.5` |
+
+Beim Gateway trägt man **Frequenz**, **Betriebsart** (FM/AM/Digital) und **Rufton** (CTCSS, DCS oder ohne) ein; daraus
+entsteht die Band-Angabe, die andere Stationen in der Liste sehen. Die Betriebsart gilt ab der nächsten Anmeldung –
+**Neu verbinden** übernimmt sie sofort. Ob ein Konto als Gateway oder Crosslink zugelassen ist, entscheidet der Server.
+
+![Gateway](bilder/18-gateway.webp)
+
+Das Menü richtet sich nach der Betriebsart: **Gateway** erscheint nur bei *Gateway* und *Crosslink*, im Client-Betrieb
+fehlt es.
+
+Unter **Einstellungen → Gateway ①** wird das Funkgerät angebunden. Ton läuft über die Soundkarte, die unter **Audio**
+gewählt ist (Wiedergabe = zum Funkgerät, Mikrofon = vom Funkgerät). So arbeitet das Gateway:
+
+- **Empfang aus FRN** → das Funkgerät wird **getastet (PTT)** und sendet den Ton; nach dem Ende bleibt es noch den
+  *PTT-Nachlauf* lang getastet, damit nichts abgeschnitten wird. In QRT wird nicht getastet.
+- **Squelch des Funkgeräts öffnet (COS)** → der Client **sendet nach FRN**, solange der Squelch offen ist (plus
+  *Squelch-Nachlauf*). Während das Funkgerät selbst sendet und kurz danach (*Sperre nach eigenem Senden*) wird der
+  Squelch ignoriert – so gibt es keine Rückkopplung.
+
+**Status ②** zeigt live: Interface bereit, Squelch offen, „Sende nach FRN“, „Funkgerät PTT“ und den ungeregelten
+Eingangspegel. **PTT testen** tastet das Funkgerät zwei Sekunden lang.
+
+**Interface ③** – womit PTT und Squelch geschaltet werden:
+
+| Interface | PTT | Squelch (COS) | Plattformen |
+|---|---|---|---|
+| **COM-Port** (USB-Seriell-Adapter, Digirig Mobile, Selbstbau mit Optokoppler) | RTS oder DTR | CTS, DSR, DCD oder RI | Windows, macOS, Linux |
+| **USB-Soundkarte mit CM108/CM119** (URI, AIOC, Digirig Lite, CM108-Selbstbau) | GPIO 1–4 (üblich GPIO 3) | Eingang „Lautstärke leiser“ (üblich), „lauter“, „Wiedergabe stumm“ oder „Aufnahme stumm“ | Windows, Linux, Android (USB-OTG) |
+| **Nur VOX** (Notlösung) | – (Funkgerät per VOX) | Pegel am Eingang | alle |
+
+PTT und Squelch lassen sich jeweils **umkehren**, falls das Interface andersherum schaltet. Ist keine Squelch-Leitung
+gewählt, übernimmt die **VOX**: Liegt der Eingangspegel länger als die *Ansprechzeit* über der *Schwelle*, gilt der
+Squelch als offen; nach dem Abfallen hält die *Haltezeit* Sprechpausen zusammen. Die Schwelle stellt man am Pegel im
+Status ein – knapp über dem Rauschen. Für VOX sollte der Squelch des Funkgeräts geschlossen sein.
+
+**Zeiten & Schutz:** PTT-Nachlauf, Squelch-Nachlauf, Sperre nach eigenem Senden und die **Höchstdauer**, die das
+Funkgerät getastet werden darf (Schutz für Sender und Frequenz). Die Sendezeitbegrenzung nach FRN steht wie bisher unter
+*PTT & Tasten*.
+
+**Rechte:** Unter Linux braucht der COM-Port die Gruppe `dialout` und die USB-Soundkarte eine udev-Regel für
+`/dev/hidraw…` – beides prüft und korrigiert **System → Berechtigungen** (und das Installationsskript, wenn es als root
+läuft). Unter Android fragt das System beim ersten Öffnen der USB-Soundkarte nach der Freigabe.
+
+In der Statusleiste oben steht im Gateway-Betrieb **Gateway** mit dem Zustand: Interface-Name, „Squelch offen“ oder
+„Funkgerät sendet“.
+
+![Gateway am Handy](bilder/handy-gateway.webp)
 
 ## Auf dem Handy
 
@@ -652,6 +713,8 @@ Bluetooth-PTT-Taste verwenden.
 | „Keine Sendefreigabe vom Server“ | Raum belegt, man ist stumm geschaltet oder der Raum ist nur lesend. |
 | Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |
 | Bluetooth-Taste wird nicht gefunden | Taste einschalten und ggf. aus der Kopplung einer anderen App lösen; unter Android „Geräte in der Nähe“ erlauben. Im System gekoppelte BLE-Tasten stehen mit „gekoppelt“ oben in der Liste. Klassische Mikrofone (SPP) unter *Lautsprechermikrofon mit PTT* wählen. |
+| Gateway: Funkgerät wird nicht getastet | Gateway → Status → **PTT testen**. Bleibt es stumm: andere Leitung (RTS/DTR) bzw. anderen GPIO wählen oder **PTT umkehren**; unter Linux System → Berechtigungen (Gruppe `dialout` bzw. udev-Regel). |
+| Gateway: sendet dauernd nach FRN | Squelch des Funkgeräts schließen; bei Squelch-Leitung **Squelch umkehren** probieren; bei VOX die **Schwelle** anheben. |
 | Mikrofon bleibt ab und zu stumm (z. B. Google Pixel) | Ab 1.19.5 öffnet der Client das Mikrofon selbst neu, wenn die Aufnahme nicht startet, keine Daten oder nur Stille liefert – PTT muss nicht mehrmals gedrückt werden. Passiert es öfter, schaltet er den **robusten Aufnahmemodus** ein (Audio → Mikrofon, auch von Hand). Im Protokoll stehen die Gründe („keine Mikrofondaten“, „nur Stille“). |
 | Mit OWNER-/ADMIN-Konto fliegt man vom Server | Ab 1.19.5 bringen Verwaltungslisten in abweichendem Format die Verbindung nicht mehr durcheinander: der Client verwirft das Unverständliche und fragt neu ab („Datenstrom neu synchronisiert“ im Protokoll). Kommt die Trennung weiter vor, steht im Protokoll der Grund – „Verbindung geschlossen“ heißt, der Server selbst hat getrennt (z. B. weil dasselbe Konto zweimal angemeldet ist). |
 | Bluetooth-Mikrofon sendet keinen Ton | Audio → Bluetooth-Audio → Bluetooth-Modus **„Headset: Ton + Mikrofon“** und das Gerät als Sprechgerät wählen (im Modus „Aus“ oder „Ton (Medien)“ nimmt Android immer das Gerätemikrofon). Im Protokoll nach „Bluetooth-Sprachverbindung“ sehen. Geräte, die nur BLE können, haben kein Telefon-Mikrofon. |

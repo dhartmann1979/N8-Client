@@ -2,6 +2,40 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.20.0] – 2026-11-28
+
+### 📡 Betriebsart und Gateway-Modus, Profilbilder von FreeRadioID.net
+
+**Neue Kategorie „Betriebsart“**
+- **Client** (Standard) – am Rechner oder Handy funken; Anmeldung als Client-Typ 2 mit Band „PC Only“.
+- **Crosslink** – Verbindung zu einem anderen Netz oder Server; Client-Typ 0, Band „Crosslink“.
+- **Gateway** – ein Funkgerät hängt an der Soundkarte; Client-Typ 1, Band aus **Frequenz**, **Betriebsart** (FM/AM/Digital) und **Rufton** (CTCSS, DCS oder ohne), z. B. `446.00625FM CTC88.5` – mit Vorschau.
+- Gilt ab der nächsten Anmeldung, **Neu verbinden** übernimmt sofort. Ob ein Konto als Gateway oder Crosslink zugelassen ist, entscheidet der Server.
+- **Das Menü passt sich an**: „Gateway“ erscheint nur bei Gateway und Crosslink, im Client-Betrieb nicht. Wechselt man auf Client, während die Gateway-Seite offen ist, springt die Ansicht zur Betriebsart.
+
+**Neue Kategorie „Gateway“**
+- **Ablauf**: Empfang aus FRN → Funkgerät tasten (PTT) und den Ton über die gewählte Soundkarte ausgeben; Squelch des Funkgeräts öffnet (COS) → nach FRN senden, solange er offen ist.
+- **Interfaces**:
+  - **COM-Port** (USB-Seriell, Digirig Mobile, Selbstbau): PTT über **RTS** oder **DTR**, Squelch über **CTS, DSR, DCD** oder **RI**, beides umkehrbar – Windows, macOS, Linux. Direkt über das Betriebssystem angesprochen (kein zusätzliches Plugin, keine Baudrate nötig).
+  - **USB-Soundkarte mit CM108/CM119** (URI, AIOC, Digirig Lite, CM108-Selbstbau): PTT über **GPIO 1–4** (üblich GPIO 3), Squelch über die Eingänge „Lautstärke leiser“ (übliche COS-Belegung), „lauter“, „Wiedergabe stumm“ oder „Aufnahme stumm“, umkehrbar – Linux (hidraw), Windows (HID) und **Android per USB-OTG** (USB-Host mit Freigabe-Abfrage).
+  - **Nur VOX** – Notlösung ohne Steuerleitungen.
+- **VOX** (auch, wenn keine Squelch-Leitung gewählt ist): Schwelle, Ansprechzeit und Haltezeit; gemessen am ungeregelten Eingangspegel (vor Verstärkung und AGC), dafür hört der Client die Soundkarte dauerhaft ab.
+- **Schutz**: PTT-Nachlauf am Funkgerät, Squelch-Nachlauf, **Sperre nach eigenem Senden** (kein Rückkoppeln des eigenen Rauschschwanzes), **Höchstdauer** fürs Tasten des Funkgeräts; in QRT wird nicht getastet, in QRL/QRT nicht nach FRN gesendet.
+- **Status live**: Interface bereit, Squelch offen, „Sende nach FRN“, „Funkgerät PTT“, Eingangspegel; **PTT testen (2 s)**, Interface neu öffnen, Sprung zur Soundkarten-Wahl.
+- **Statusleiste**: im Gateway-Betrieb „Gateway“ mit Interface, „Squelch offen“ oder „Funkgerät sendet“; im Crosslink-Betrieb „Modus Crosslink“.
+- **Berechtigungen (Linux)**: COM-Port (Gruppe `dialout`/`uucp`) und USB-Soundkarte (udev-Regel für `/dev/hidraw…`) werden geprüft und mit einem Klick korrigiert – geprüft wird ohne den Port zu öffnen, damit das Funkgerät dabei nicht kurz getastet wird. Das Installationsskript richtet beides ein, wenn es als root läuft, sonst gibt es Hinweise.
+
+**Profilbilder von FreeRadioID.net (Avatare)**
+- Statt einer frei einstellbaren Bildadresse lädt der Client die Profilbilder jetzt von der **festen Adresse** `https://freeradioid.net/api/idimg-<DMR-ID>.png` – nicht mehr änderbar, standardmäßig an.
+- Nur Rufzeichen, die bei FreeRadioID.net registriert sind (DMR-ID aus der täglich geladenen Liste), werden angefragt. Den grauen Platzhalter, den FreeRadioID für IDs ohne eigenes Bild liefert, erkennt der Client und zeigt stattdessen Initialen.
+- Bilder werden auf **192 px** verkleinert (statt ~750 KB nur wenige KB) und in der Datenbank gespeichert; Neuprüfung mit Bild nach 7 Tagen, ohne Bild nach 1 Tag; höchstens drei Abrufe gleichzeitig.
+- Schalter unter System → Daten & Cache; Ausschalten löscht die gespeicherten Bilder.
+
+**Doku**
+- Anleitung: neuer Abschnitt 18 „Betriebsart und Gateway“ mit Bildern, Fehlerbehebung (Funkgerät wird nicht getastet, sendet dauernd), Profilbilder in Abschnitt 16.
+- README, Screenshots (Betriebsart, Gateway am Desktop und Handy).
+- Screenshot-Skript räumt zwischen den Aufnahmen auch versteckte Einstellungsordner auf.
+
 ## [1.19.5] – 2026-11-28
 
 ### 🎙️ Mikrofon startet zuverlässig, OWNER-Konten bleiben verbunden

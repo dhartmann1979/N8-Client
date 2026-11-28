@@ -71,6 +71,8 @@ void main() {
       // Vorführung Gateway: N8_MODE=gateway|crosslink, N8_GW=serial|cm108|vox, N8_GW_STATE=cos|ptt
       final mode = env['N8_MODE'];
       if (mode != null && mode.isNotEmpty) {
+        await app.gateway.stop(); // evtl. beim Start schon geöffnetes Interface schließen
+        app.gateway.error = '';
         app.settings.opMode = mode;
         final gi = env['N8_GW'] ?? 'serial';
         app.settings.gwIf = gi;

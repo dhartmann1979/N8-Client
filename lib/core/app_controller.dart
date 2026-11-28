@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -1520,40 +1521,93 @@ class AppController extends ChangeNotifier {
 
   Future<void> reloadFrid() => _loadFrid(force: true);
 
+  /// Profilbilder von FreeRadioID.net – feste Adresse, je DMR-ID (500 × 500 PNG). IDs ohne eigenes Bild liefern einen
+  /// grauen Platzhalter (wie idimg-0.png); der gilt als „kein Avatar“. Nicht änderbar.
+  static const fridAvatarUrl = 'https://freeradioid.net/api/idimg-{id}.png';
+  static const _avatarPx = 192;
+
   final Map<String, Uint8List?> _avatarMem = {};
   final Set<String> _avatarLoading = {};
+  final List<String> _avatarQueue = [];
+  int _avatarActive = 0;
+  Uint8List? _fridPlaceholder;
+  bool _placeholderTried = false;
 
-  /// Avatar eines Rufzeichens: aus dem Speicher, sonst aus SQLite, sonst (falls eine Bildquelle eingestellt ist)
-  /// einmal laden und im Cache ablegen. Gibt es keins, wird das 7 Tage lang vermerkt (kein erneutes Nachfragen).
+  /// Avatar eines Rufzeichens: aus dem Speicher, sonst aus SQLite, sonst – wenn das Rufzeichen bei FreeRadioID.net
+  /// registriert ist – über dessen DMR-ID laden, auf 192 px verkleinern und im Cache ablegen. Mit Bild wird nach
+  /// 7 Tagen, ohne Bild nach 1 Tag neu nachgefragt; nicht registrierte Rufzeichen werden nie angefragt.
   Uint8List? avatarFor(String callsign) {
     final c = callsign.trim().toUpperCase();
-    if (c.isEmpty || demo) return null;
+    if (c.isEmpty || demo || !settings.fridAvatars) return null;
     if (_avatarMem.containsKey(c)) return _avatarMem[c];
     final (data, t) = db.avatar(c);
-    final fresh = t != null && DateTime.now().difference(t) < Duration(days: data == null || data.isEmpty ? 7 : 30);
-    if (data != null && fresh) {
-      _avatarMem[c] = data.isEmpty ? null : data;
-      return _avatarMem[c];
-    }
+    final fresh = t != null && DateTime.now().difference(t) < Duration(days: data == null || data.isEmpty ? 1 : 7);
     _avatarMem[c] = data != null && data.isNotEmpty ? data : null;
-    if (settings.avatarUrl.contains('{call}') && !_avatarLoading.contains(c)) unawaited(_fetchAvatar(c));
+    if (!fresh && !_avatarLoading.contains(c) && (db.frid(c)?.dmrId ?? 0) > 0) {
+      _avatarLoading.add(c);
+      _avatarQueue.add(c);
+      _pumpAvatars();
+    }
     return _avatarMem[c];
   }
 
+  /// Höchstens drei Abrufe gleichzeitig – FreeRadioID.net nicht überlasten.
+  void _pumpAvatars() {
+    while (_avatarActive < 3 && _avatarQueue.isNotEmpty) {
+      final c = _avatarQueue.removeAt(0);
+      _avatarActive++;
+      unawaited(_fetchAvatar(c).whenComplete(() {
+        _avatarActive--;
+        _avatarLoading.remove(c);
+        _pumpAvatars();
+      }));
+    }
+  }
+
+  Future<Uint8List?> _getImage(int id) async {
+    final r = await http.get(Uri.parse(fridAvatarUrl.replaceAll('{id}', '$id')), headers: {'User-Agent': 'N8-Client/$version'}).timeout(const Duration(seconds: 15));
+    final b = r.bodyBytes;
+    final isPng = b.length > 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47;
+    final isJpg = b.length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF;
+    if (r.statusCode != 200 || !(isPng || isJpg) || b.length > 8 * 1024 * 1024) return null;
+    return b;
+  }
+
+  bool _same(Uint8List a, Uint8List b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   Future<void> _fetchAvatar(String c) async {
-    _avatarLoading.add(c);
     try {
-      final url = settings.avatarUrl.replaceAll('{call}', Uri.encodeComponent(c)).replaceAll('{id}', '${db.frid(c)?.dmrId ?? ''}');
-      final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
-      final ct = r.headers['content-type'] ?? '';
-      final ok = r.statusCode == 200 && r.bodyBytes.length > 64 && r.bodyBytes.length < 2 * 1024 * 1024 && ct.startsWith('image/');
-      db.putAvatar(c, ok ? r.bodyBytes : null);
-      _avatarMem[c] = ok ? r.bodyBytes : null;
-      if (ok) notifyListeners();
-    } catch (_) {
-      db.putAvatar(c, null);
-    } finally {
-      _avatarLoading.remove(c);
+      final id = db.frid(c)?.dmrId ?? 0;
+      if (id <= 0) return;
+      if (!_placeholderTried) {
+        _placeholderTried = true;
+        _fridPlaceholder = await _getImage(0);
+      }
+      final img = await _getImage(id);
+      if (img == null || (_fridPlaceholder != null && _same(img, _fridPlaceholder!))) {
+        db.putAvatar(c, null); // kein eigenes Bild – morgen wieder nachfragen
+        _avatarMem[c] = null;
+        return;
+      }
+      // auf 192 px verkleinern (das Original hat ~750 KB)
+      final codec = await ui.instantiateImageCodec(img, targetWidth: _avatarPx, targetHeight: _avatarPx);
+      final frame = await codec.getNextFrame();
+      final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+      frame.image.dispose();
+      final small = png?.buffer.asUint8List();
+      if (small == null) return;
+      db.putAvatar(c, small);
+      _avatarMem[c] = small;
+      notifyListeners();
+    } catch (e) {
+      // Netz weg: nichts vermerken, beim nächsten Anzeigen erneut versuchen
+      _avatarMem.remove(c);
     }
   }
 

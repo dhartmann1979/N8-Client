@@ -50,6 +50,7 @@ class Gateway {
 
   /// Interface nach den Einstellungen (neu) öffnen.
   Future<void> start() async {
+    if (app.demo) return; // Vorführung: Zustände kommen aus main.dart
     await stop();
     if (!enabled) return;
     final s = app.settings;

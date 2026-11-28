@@ -29,7 +29,7 @@ import 'live_panels.dart';
 import 'gateway_settings.dart';
 import '../../audio/bt_audio.dart';
 
-const List<TreeGroup> settingsTree = [
+const List<TreeGroup> _allSettings = [
   TreeGroup('user', 'Benutzer & Zugang', Icons.badge_outlined, [TreeLeaf('account', 'Konto & Server', Icons.manage_accounts_outlined)]),
   TreeGroup('mode', 'Betriebsart', Icons.swap_calls_rounded, [
     TreeLeaf('mode', 'Betriebsart', Icons.swap_calls_rounded),
@@ -49,6 +49,12 @@ const List<TreeGroup> settingsTree = [
     TreeLeaf('about', 'Über', Icons.info_outline),
   ]),
 ];
+
+/// Menü nach Betriebsart: Gateway-Einstellungen nur bei Gateway und Crosslink.
+List<TreeGroup> settingsTreeFor(String opMode) => [
+      for (final g in _allSettings)
+        if (g.key != 'gateway' || opMode != 'client') g,
+    ];
 
 /// Frühere Einzelseiten → neue Sammelseiten (Sprünge, Screenshots, gespeicherte Verweise).
 String settingsPageFor(String key) => switch (key) {
@@ -115,6 +121,8 @@ const _groupColors = <String, Color>{
 };
 
 class _SettingsPageState extends State<SettingsPage> {
+  /// Menü passend zur Betriebsart (im Client-Betrieb ohne Gateway).
+  List<TreeGroup> get settingsTree => settingsTreeFor(widget.app.settings.opMode);
   late final String _raw = _takeJump() ?? widget.initial;
   late String active = settingsPageFor(_raw);
 
@@ -179,6 +187,8 @@ class _SettingsPageState extends State<SettingsPage> {
     final l = N8Scope.of(context);
     final wide = MediaQuery.sizeOf(context).width >= 860;
     _wide = wide;
+    // Seite gibt es in dieser Betriebsart nicht (z. B. Gateway nach Wechsel auf Client): zur Betriebsart
+    if (!settingsTree.any((g) => g.items.any((i) => i.key == active))) active = 'mode';
     final leaf = settingsTree.expand((g) => g.items).firstWhere((i) => i.key == active);
     final tree = N8Tree(
       groups: [
@@ -314,6 +324,14 @@ class _SettingsPageState extends State<SettingsPage> {
       'update' => app.updateAvailable ? 'Neue Version ${app.latest?.version ?? ''} verfügbar' : 'Version ${app.version} · ${settingsNotes[k]}',
       'perm' => app.permBanner.isEmpty ? 'Alles in Ordnung' : '${app.permBanner.length} ${app.permBanner.length == 1 ? 'Punkt' : 'Punkte'} offen – antippen',
       'account' => s.account.callsign.isEmpty ? 'Noch nicht eingerichtet' : '${s.account.callsign}${s.account.opName.isEmpty ? '' : ' · ${s.account.opName}'}',
+      'mode' => switch (s.opMode) {
+          'gateway' => 'Gateway · ${s.gatewayBand}',
+          'crosslink' => 'Crosslink',
+          _ => 'Client (PC/Handy)',
+        },
+      'gateway' => s.opMode == 'client'
+          ? 'aus – Betriebsart ist Client'
+          : (app.gateway.ready || app.demo ? '${app.gateway.ifName} bereit' : 'Interface fehlt – antippen'),
       'audio' => '${app.audio.outputReady ? 'Wiedergabe bereit' : 'Wiedergabe fehlt'} · ${app.audio.inputReady ? 'Mikrofon bereit' : 'Mikrofon fehlt'} · Test',
       _ => settingsNotes[k] ?? '',
     };
@@ -3140,20 +3158,24 @@ class _CacheSettingsState extends State<_CacheSettings> {
             ),
           ),
         const SizedBox(height: 14),
-        N8Field(
-          label: 'Avatar-Quelle (Adresse, {call} = Rufzeichen, {id} = DMR-ID)',
-          hint: 'https://…/{call}.jpg',
-          icon: Icons.account_circle_outlined,
-          value: s.avatarUrl,
-          help:
-              'Bilder werden einmal geladen und im Cache gehalten (30 Tage, ohne Bild 7 Tage bis zur nächsten Nachfrage). '
-              'FreeRadioID.net bietet derzeit keine Profilbilder an – sobald es dort eine Adresse gibt, hier eintragen. '
-              'Leer: farbige Initialen.',
-          onChanged: (v) {
-            s.avatarUrl = v.trim();
-            unawaited(app.saveSettings());
-          },
+        N8Switch(
+          label: 'Profilbilder von FreeRadioID.net',
+          help: 'Für Rufzeichen, die bei FreeRadioID.net registriert sind, wird das Profilbild ihrer DMR-ID geladen '
+              '(freeradioid.net/api/idimg-<DMR-ID>.png), auf 192 px verkleinert und im Cache gehalten – mit Bild 7 Tage, '
+              'ohne eigenes Bild 1 Tag bis zur nächsten Nachfrage. Nicht registrierte Rufzeichen werden nie angefragt; '
+              'ohne Bild erscheinen farbige Initialen. Die Adresse ist fest vorgegeben.',
+          value: s.fridAvatars && s.fridLookup,
+          onChanged: !s.fridLookup
+              ? null
+              : (v) => setState(() {
+                    s.fridAvatars = v;
+                    if (!v) app.purgeCache('avatars');
+                    unawaited(app.saveSettings());
+                  }),
         ),
+        if (!s.fridLookup)
+          Text('Braucht die FreeRadioID-Liste (Schalter darüber) – nur so ist die DMR-ID bekannt.',
+              style: TextStyle(fontSize: 12, color: l.textDim)),
         const SizedBox(height: 18),
         Text(
           'LÖSCHEN',

@@ -11,7 +11,7 @@ HOME_DIR="$(mktemp -d)"
 
 shot() { # name breite höhe [VAR=WERT ...]
   local name=$1 w=$2 h=$3; shift 3
-  rm -rf "$HOME_DIR"/*
+  rm -rf "$HOME_DIR"/* "$HOME_DIR"/.[!.]* 2>/dev/null || true
   env HOME="$HOME_DIR" N8_DEMO=1 "$@" xvfb-run -a -s "-screen 0 $((w+40))x$((h+40))x24" bash -c "
     '$BIN' >/dev/null 2>&1 & P=\$!
     for i in \$(seq 1 40); do WID=\$(xdotool search --name 'N8 Client' 2>/dev/null | head -1 || true); [ -n \"\$WID\" ] && break; sleep 0.25; done
@@ -25,7 +25,7 @@ shot() { # name breite höhe [VAR=WERT ...]
 # wie shot, klickt vorher an eine Stelle (z. B. Dropdown öffnen)
 shotclick() { # name breite höhe x y [VAR=WERT ...]
   local name=$1 w=$2 h=$3 cx=$4 cy=$5; shift 5
-  rm -rf "$HOME_DIR"/*
+  rm -rf "$HOME_DIR"/* "$HOME_DIR"/.[!.]* 2>/dev/null || true
   env HOME="$HOME_DIR" N8_DEMO=1 "$@" xvfb-run -a -s "-screen 0 $((w+40))x$((h+40))x24" bash -c "
     '$BIN' >/dev/null 2>&1 & P=\$!
     for i in \$(seq 1 40); do WID=\$(xdotool search --name 'N8 Client' 2>/dev/null | head -1 || true); [ -n \"\$WID\" ] && break; sleep 0.25; done
@@ -58,6 +58,10 @@ SHOT_WAIT=12 shot desktop-block-menue 1440 900 N8_EDIT=1 N8_BLOCKMENU=stations
 shot handy-design         412 892 N8_SKIN=field
 shot handy-design-tx      412 892 N8_SKIN=nixie N8_DEMO_TX=1
 shot desktop-system      1440 900 N8_TAB=settings N8_SETTINGS=perm
+shot desktop-betriebsart 1440 900 N8_TAB=settings N8_SETTINGS=mode N8_MODE=gateway
+shot desktop-gateway     1440 900 N8_TAB=settings N8_SETTINGS=gateway N8_MODE=gateway N8_GW_STATE=cos
+shot desktop-gateway-funk 1440 900 N8_MODE=gateway N8_GW_STATE=ptt
+shot handy-gateway        412 892 N8_TAB=settings N8_SETTINGS=gateway N8_MODE=gateway N8_GW=cm108
 shot desktop-version     1440 900 N8_TAB=settings N8_SETTINGS=update
 shot desktop-cache       1440 900 N8_TAB=settings N8_SETTINGS=cache
 shot desktop-bearbeiten  1440 900 N8_EDIT=1 N8_LAYOUT=desktop:cockpit
