@@ -2,6 +2,28 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.19.1] – 2026-11-28
+
+### 🌊 Wasserfall wie bei OpenWebRX+, einheitliches Menü
+
+**Wasserfall im Stil von OpenWebRX+**
+- **Lineare Frequenzachse 0–4 kHz** mit **Skala oben** wie am Web-SDR: dunkler Balken, Striche alle 100 Hz, Beschriftung alle 500 Hz (schmale Displays: alle 1 kHz).
+- **Gelbe Klammer** für den Durchlassbereich der Sprache (300 Hz – 3 kHz) – wie die Filteranzeige bei OpenWebRX.
+- **Farbverlauf des OpenWebRX-Standardthemas**: Schwarz → Blau → Hellblau → Gelb → Rosa → Rot. Rauschen liegt im dunklen Blau, Stimmen und Obertöne heben sich gelb bis rot ab.
+- **Automatische Pegelanpassung** („Auto-Adjust“): Rauschboden aus dem Median jeder Zeile, Obergrenze folgt der Spitze (schnell nach oben, langsam zurück) – kein Nachregeln nötig, egal wie laut Mikrofon oder Gegenstation sind.
+- **Volle Auflösung**: 256 Spalten à 15,6 Hz (512er-FFT), neue Zeile alle 33 ms, ca. 6 s Verlauf; als Bild gerendert statt aus Tausenden Rechtecken – deutlich weniger Rechenzeit.
+- Zeilen werden nach Zeit nachgeholt, so läuft der Wasserfall auch auf langsamen Geräten gleich schnell.
+- Beim **Senden** ein dünner magentafarbener Rahmen, damit RX und TX unterscheidbar bleiben.
+- **Läuft auch ohne Ton weiter** wie bei OpenWebRX – dann ruhig mit schwachem, dunkelblauem Grundrauschen. Der Pegelbereich bleibt dabei erhalten, der nächste Durchgang erscheint sofort richtig ausgesteuert. Die übrigen Anzeigen (Wellenform, Spektrum, VU-Meter, Oszilloskop) stehen ohne Ton weiterhin still.
+- Der Wasserfall zeichnet nur neu, wenn eine neue Zeile fertig ist – nicht 60-mal pro Sekunde.
+- Vorschaubild der Anzeige und Übersicht der Anzeigen neu.
+
+**Einstellungen: alle Kategorien gleich groß**
+- Im Baum-Menü war die Gruppe **System** kleiner (Großbuchstaben, kleine Schrift) als die übrigen Kategorien. Gruppenköpfe haben jetzt dieselbe Größe, Schrift und Symbolgröße wie die Einträge, der Pfeil zum Aufklappen sitzt rechts; das Symbol leuchtet in der Akzentfarbe, wenn ein Punkt der Gruppe offen ist.
+
+**Doku**
+- Anleitung (Abschnitt 15, Anzeigen), README, Screenshots und Vorschaubilder aktualisiert.
+
 ## [1.19.0] – 2026-11-28
 
 ### 🧭 Aufgeräumte Einstellungen: vier Sammelseiten, Stilvorlagen, Block-Menü, Audio-Schnelltest, Hardware-Infos

@@ -18,7 +18,7 @@ done
 mkdir -p assets/viz
 for v in $(grep -o "VizStyle('[a-z]*'" lib/ui/widgets/viz.dart | sed "s/VizStyle('//; s/'//"); do
   shot "viz-$v" 1440 900 N8_VIZ="$v" >/dev/null
-  convert "$OUT/viz-$v.png" -crop 240x180+773+157 +repage -resize 240x -quality 82 "assets/viz/$v.webp"
+  convert "$OUT/viz-$v.png" -crop 240x180+826+160 +repage -resize 240x -quality 82 "assets/viz/$v.webp"
   echo "  assets/viz/$v.webp"
 done
 

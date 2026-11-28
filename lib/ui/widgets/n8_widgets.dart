@@ -1043,26 +1043,34 @@ class N8Tree extends StatelessWidget {
         if (g.items.length == 1)
           single(g)
         else ...[
-        InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => onToggle(g.key),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-            child: Row(children: [
-              AnimatedRotation(
-                turns: open.contains(g.key) ? .25 : 0,
-                duration: const Duration(milliseconds: 150),
-                child: Icon(Icons.chevron_right, size: 15, color: l.textDim),
+        // Gruppenkopf in derselben Größe wie die Einträge, aufklappen über den Pfeil rechts
+        Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => onToggle(g.key),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.transparent),
+                ),
+                child: Row(children: [
+                  Icon(g.icon, size: 17, color: g.items.any((i) => i.key == active) ? l.accent : l.textDim),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(g.label, softWrap: true, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: l.text)),
+                  ),
+                  AnimatedRotation(
+                    turns: open.contains(g.key) ? .25 : 0,
+                    duration: const Duration(milliseconds: 150),
+                    child: Icon(Icons.chevron_right, size: 18, color: l.textDim),
+                  ),
+                ]),
               ),
-              const SizedBox(width: 4),
-              Icon(g.icon, size: 14, color: l.textDim),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(g.label.toUpperCase(),
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: .85, color: l.textDim)),
-              ),
-            ]),
+            ),
           ),
         ),
         if (open.contains(g.key))
