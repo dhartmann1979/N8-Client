@@ -214,6 +214,13 @@ class AudioEngine {
   int micRestarts = 0;
   void Function(String reason)? onMicRestart;
 
+  /// Android: robuster Aufnahmeweg (OpenSL mit Sprach-Preset) statt AAudio. Manche Geräte (z. B. Google Pixel)
+  /// melden beim Start über AAudio „gestartet“, liefern aber keine Daten – dann stellt der Client selbst um.
+  bool androidCompat = false;
+  void Function()? onCompatSwitch;
+  final List<DateTime> _failures = [];
+  DateTime _lastSound = DateTime(2000), _captureSince = DateTime(2000), _lastSilenceFix = DateTime(2000);
+
   Future<void> initInput({int deviceId = -1}) async {
     _inputDevice = deviceId;
     try {
@@ -230,7 +237,10 @@ class AudioEngine {
         sampleRate: rate,
         channels: RecorderChannels.mono,
         // Headset-Modus: Sprach-Preset, nur damit holt Android das Mikrofon über das Bluetooth-Freisprechprofil
-        androidInputPreset: voiceRoute ? AndroidInputPreset.voiceCommunication : AndroidInputPreset.generic,
+        // Robuster Modus (Android): Sprach-Preset – damit nimmt flutter_recorder OpenSL statt AAudio
+        androidInputPreset: voiceRoute || (Platform.isAndroid && androidCompat)
+            ? AndroidInputPreset.voiceCommunication
+            : AndroidInputPreset.generic,
         iosInputPreset: IosInputPreset.generic,
       );
       _micSub?.cancel();
@@ -266,6 +276,7 @@ class AudioEngine {
     try {
       _capturing = false;
       _micWatch?.cancel();
+      _micWatch = null;
       await initInput(deviceId: _inputDevice);
       micRestarts++;
       onMicRestart?.call(reason);
@@ -273,35 +284,78 @@ class AudioEngine {
         _capturing = false;
         return startCapture(cb);
       }
+      if (wasCapturing && cb != null) {
+        // Mikrofon ließ sich nicht öffnen: Wächter weiterlaufen lassen, er versucht es erneut
+        _onMic = cb;
+        _capturing = true;
+        _lastMic = DateTime.now();
+        _micWatch ??= Timer.periodic(const Duration(milliseconds: 600), (t) {
+          if (!_capturing) return t.cancel();
+          if (!_restarting) unawaited(_recover('Mikrofon weiterhin nicht bereit'));
+        });
+      }
       return inputReady;
     } finally {
       _restarting = false;
     }
   }
 
-  /// Mikrofon öffnen; [onPcm] bekommt 8-kHz-PCM nach Verstärkung/AGC.
+  /// Mikrofon öffnen; [onPcm] bekommt 8-kHz-PCM nach Verstärkung/AGC. Schlägt der Start fehl, versucht der
+  /// Wächter es selbst erneut – man muss PTT nicht mehrmals drücken.
   bool startCapture(void Function(Int16List pcm) onPcm) {
     if (!inputReady) return false;
     _onMic = onPcm;
     if (_capturing) return true;
+    _capturing = true;
+    _lastMic = DateTime.now();
+    _captureSince = DateTime.now();
+    _lastSound = DateTime.now();
+    var ok = true;
     try {
       Recorder.instance.start();
       Recorder.instance.startStreamingData();
-      _capturing = true;
-      _lastMic = DateTime.now();
-      // Wächter: kommen während der Aufnahme 600 ms lang keine Daten, ist der Stream abgerissen → neu öffnen
-      _micWatch?.cancel();
-      _micWatch = Timer.periodic(const Duration(milliseconds: 200), (_) {
-        if (_capturing && !_restarting && DateTime.now().difference(_lastMic) > const Duration(milliseconds: 600)) {
-          _lastMic = DateTime.now();
-          unawaited(restartInput('keine Mikrofondaten'));
-        }
-      });
-      return true;
     } catch (e) {
       inputError = '$e';
-      return false;
+      ok = false;
     }
+    // Wächter: kommen während der Aufnahme 600 ms lang keine Daten, ist der Stream abgerissen bzw. gar nicht erst
+    // angelaufen → neu öffnen. Liefert das Mikrofon gleich nach dem Start 1,5 s lang nur exakte Nullen, hat das System
+    // es stummgeschaltet
+    // (anderes Programm nimmt auf, Datenschutz-Schalter, Hintergrund) → ebenfalls neu öffnen.
+    _micWatch?.cancel();
+    _micWatch = Timer.periodic(const Duration(milliseconds: 200), (_) {
+      if (!_capturing || _restarting) return;
+      final now = DateTime.now();
+      if (now.difference(_lastMic) > const Duration(milliseconds: 600)) {
+        _lastMic = now;
+        unawaited(_recover('keine Mikrofondaten'));
+      } else if (now.difference(_lastSound) > const Duration(milliseconds: 1500) &&
+          now.difference(_captureSince) > const Duration(milliseconds: 1500) &&
+          // nur kurz nach dem Start prüfen – später kann eine Rauschunterdrückung des Systems echte Nullen liefern
+          _lastSound.difference(_captureSince) < const Duration(milliseconds: 300) &&
+          now.difference(_lastSilenceFix) > const Duration(seconds: 10)) {
+        _lastSilenceFix = now;
+        _lastSound = now;
+        unawaited(_recover('Mikrofon liefert nur Stille'));
+      }
+    });
+    if (!ok) unawaited(_recover('Start der Aufnahme fehlgeschlagen'));
+    return true;
+  }
+
+  /// Mikrofon neu öffnen; scheitert es zweimal binnen 20 s, unter Android auf den robusten Aufnahmeweg umstellen.
+  Future<void> _recover(String reason) async {
+    final now = DateTime.now();
+    _failures
+      ..add(now)
+      ..removeWhere((t) => now.difference(t) > const Duration(seconds: 20));
+    if (Platform.isAndroid && !androidCompat && !voiceRoute && _failures.length >= 2) {
+      androidCompat = true;
+      _failures.clear();
+      onCompatSwitch?.call();
+      reason = '$reason – robuster Aufnahmemodus eingeschaltet';
+    }
+    await restartInput(reason);
   }
 
   void stopCapture() {
@@ -322,6 +376,13 @@ class AudioEngine {
     _lastMic = DateTime.now();
     final bytes = Uint8List.fromList(raw);
     final pcm = Int16List.view(bytes.buffer, 0, bytes.length ~/ 2);
+    // echtes Mikrofon rauscht immer ein wenig – nur exakte Nullen bedeuten „vom System stummgeschaltet“
+    for (final x in pcm) {
+      if (x != 0) {
+        _lastSound = _lastMic;
+        break;
+      }
+    }
     _process(pcm);
     mic.pushLive(pcm);
     lastMicPeakDb = peakDb(pcm);

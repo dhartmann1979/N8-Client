@@ -90,6 +90,7 @@ class AppSettings {
   bool grantBeep = true;
   bool rogerBeep = false;
   bool noiseGate = false;
+  bool micCompat = false; // Android: robuster Aufnahmeweg (OpenSL, Sprach-Preset)
   double noiseGateDb = -50;
 
   // PTT & Tasten
@@ -230,6 +231,7 @@ class AppSettings {
         'grantBeep': grantBeep,
         'rogerBeep': rogerBeep,
         'noiseGate': noiseGate,
+        'micCompat': micCompat,
         'noiseGateDb': noiseGateDb,
         'pttMode': pttMode.name,
         'txTimeoutSec': txTimeoutSec,
@@ -325,6 +327,7 @@ class AppSettings {
     grantBeep = v('grantBeep', true);
     rogerBeep = v('rogerBeep', false);
     noiseGate = v('noiseGate', false);
+    micCompat = v('micCompat', false);
     noiseGateDb = (j['noiseGateDb'] ?? -50).toDouble();
     pttMode = j['pttMode'] == 'toggle' ? PttMode.toggle : PttMode.hold;
     txTimeoutSec = v('txTimeoutSec', 180);

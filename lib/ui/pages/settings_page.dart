@@ -1453,6 +1453,21 @@ class _AudioInState extends State<_AudioIn> {
             onChanged: (v) => setState(() => s.noiseGateDb = v),
             onChangeEnd: (_) => save(),
           ),
+        if (Platform.isAndroid || widget.app.demo)
+          N8Switch(
+            label: 'Robuster Aufnahmemodus (Android)',
+            help: 'Nimmt über OpenSL mit Sprach-Voreinstellung auf statt über AAudio. Hilft, wenn das Mikrofon ab und zu '
+                'stumm bleibt (z. B. bei Google Pixel). Schaltet sich selbst ein, wenn das Mikrofon zweimal kurz hintereinander '
+                'nicht startet.',
+            value: s.micCompat,
+            onChanged: (v) async {
+              setState(() => s.micCompat = v);
+              widget.app.audio.androidCompat = v;
+              save();
+              await widget.app.audio.restartInput(v ? 'robuster Aufnahmemodus' : 'Standard-Aufnahmemodus');
+              if (mounted) setState(() {});
+            },
+          ),
         const SizedBox(height: 14),
         Glass(
           blur: false,

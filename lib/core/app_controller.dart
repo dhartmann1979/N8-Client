@@ -145,6 +145,12 @@ class AppController extends ChangeNotifier {
       notifyListeners();
     };
     audio.onMicRestart = (r) => log.info('Mikrofon neu geöffnet ($r)');
+    audio.onCompatSwitch = () {
+      settings.micCompat = true;
+      unawaited(settings.save());
+      log.warn('Mikrofon startete mehrfach nicht – robuster Aufnahmemodus eingeschaltet (Audio → Mikrofon)');
+      notifyListeners();
+    };
     btAudio.onChanged = () {
       _checkBtRoute();
       _onAudioRouteChanged();
@@ -324,6 +330,7 @@ class AppController extends ChangeNotifier {
     audio.txGainDb = settings.txGainDb;
     audio.agc = settings.agc;
     audio.noiseGate = settings.noiseGate;
+    audio.androidCompat = settings.micCompat;
     audio.noiseGateDb = settings.noiseGateDb;
     audio.volume = settings.rxVolume;
   }
