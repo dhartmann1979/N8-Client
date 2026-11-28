@@ -1090,7 +1090,9 @@ class AppController extends ChangeNotifier {
 
   Future<void> checkPermissions() async {
     if (demo) return;
-    permissions = await permChecker.check();
+    final list = await permChecker.check();
+    if (demo) return; // Vorführung inzwischen gestartet: deren Liste nicht überschreiben
+    permissions = list;
     permCheckedAt = DateTime.now();
     final sig = permProblems.map((p) => '${p.key}:${p.detail}').join('|');
     if (sig != _permSig) {
