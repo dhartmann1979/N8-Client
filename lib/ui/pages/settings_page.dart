@@ -21,6 +21,8 @@ import '../../theme/radio_skins.dart';
 import '../widgets/radio_panel.dart';
 import '../widgets/viz.dart';
 import '../widgets/n8_widgets.dart';
+import '../widgets/layout_view.dart';
+import '../../core/layout.dart';
 import 'live_panels.dart';
 import '../../audio/bt_audio.dart';
 
@@ -44,6 +46,7 @@ const List<TreeGroup> settingsTree = [
   ]),
   TreeGroup('look', 'Darstellung', Icons.palette_outlined, [
     TreeLeaf('radio', 'Funkgerät-Design', Icons.radio_outlined),
+    TreeLeaf('layout', 'Anordnung', Icons.dashboard_customize_outlined),
     TreeLeaf('theme', 'Farbprofil & Schrift', Icons.color_lens_outlined),
     TreeLeaf('display', 'Anzeige', Icons.tune),
   ]),
@@ -301,6 +304,8 @@ class _SettingsPageState extends State<SettingsPage> {
         return _BleSettings(app);
       case 'radio':
         return _RadioSkinSettings(app);
+      case 'layout':
+        return _LayoutSettings(app);
       case 'theme':
         return _ThemeSettings(app);
       case 'display':
@@ -1471,6 +1476,66 @@ class _Hint extends StatelessWidget {
       );
 }
 
+
+/// Eigene Anordnung der Funk-Ansicht: je Geräteklasse Vorlagen, eigene Layouts, Inhalt des Funkgeräts.
+class _LayoutSettings extends StatefulWidget {
+  final AppController app;
+  const _LayoutSettings(this.app);
+  @override
+  State<_LayoutSettings> createState() => _LayoutSettingsState();
+}
+
+class _LayoutSettingsState extends State<_LayoutSettings> {
+  late String cls = _current();
+
+  String _current() {
+    final sz = WidgetsBinding.instance.platformDispatcher.views.first;
+    final w = sz.physicalSize.width / sz.devicePixelRatio, h = sz.physicalSize.height / sz.devicePixelRatio;
+    if (w >= 1180 && h >= 600) return 'desktop';
+    if (w >= 760 && h >= 600) return 'tablet';
+    if (w < 380 || h < 560) return w > h ? 'landscape' : 'portrait';
+    return 'portrait';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final app = widget.app;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _Hint(l, N8Colors.blue, Icons.dashboard_customize_outlined,
+          'Die Funk-Ansicht besteht aus Blöcken – Funkgerät, Anzeige mit PTT, Anzeige, PTT-Taste, Chat, Räume & Stationen, Grafen, '
+          'zuletzt gehört und Bluetooth-Taste. Jede Geräteklasse hat ihre eigene Anordnung. Am schnellsten gestaltet man direkt in '
+          'der Funk-Ansicht: oben auf das Symbol „Anordnung bearbeiten“ tippen, Blöcke ziehen, auf einen anderen Block ziehen zum '
+          'Tauschen, an der Ecke unten rechts die Größe ändern.'),
+      const SizedBox(height: 14),
+      Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        N8Seg<String>(items: [for (final c in layoutClasses) (c.$1, c.$2)], value: cls, onChanged: (v) => setState(() => cls = v)),
+        if (app.layoutCustom(cls)) N8Chip('eigene Anordnung', small: true, tone: N8Tone.info, icon: Icons.edit_outlined) else const N8Chip('Standard', small: true),
+        if (cls == _current())
+          N8Button('In der Funk-Ansicht bearbeiten', small: true, kind: N8BtnKind.primary, icon: Icons.open_in_new_rounded, onPressed: () {
+            app.setLayoutEditing(true);
+            onOpenFunk?.call();
+          }),
+      ]),
+      const SizedBox(height: 14),
+      Text('VORLAGEN', style: TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: l.textDim)),
+      const SizedBox(height: 8),
+      LayoutPresetPicker(app: app, cls: cls, onPicked: () => setState(() {})),
+      const SizedBox(height: 20),
+      Text('FUNKGERÄT', style: TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: l.textDim)),
+      const SizedBox(height: 8),
+      RadioContentEditor(app),
+      const SizedBox(height: 12),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: N8Button('${layoutClassName(cls)}: Standard wiederherstellen', small: true, icon: Icons.restart_alt_rounded, onPressed: () async {
+          await app.setLayout(cls, null);
+          setState(() {});
+        }),
+      ),
+    ]);
+  }
+}
 
 /// Klassische Bluetooth-Lautsprechermikrofone mit PTT über SPP (Android): gekoppeltes Gerät wählen, der Client verbindet
 /// sich seriell und wertet „+PTT=P/R“, „+PTTS=P/R“ und „#p/#r“ aus. Ton und Mikrofon laufen über das Freisprechprofil.

@@ -2,6 +2,52 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.15.0] – 2026-11-28
+
+### 🧩 Eigene Anordnung: die Funk-Ansicht frei gestalten – Bearbeiten-Modus, Vorlagen, Layout je Gerät
+
+**Funk-Ansicht aus Blöcken**
+- Die Funk-Ansicht besteht jetzt aus frei anordenbaren Blöcken in einem Raster von 12 Spalten × 24 Zeilen, das immer genau die Fläche füllt – nichts blättert:
+  - **Funkgerät**, **Anzeige mit PTT** (Anzeige *Pegel live* groß, PTT-Taste davor), **Anzeige** allein, **PTT-Taste**,
+  - **Chat**, **Räume & Stationen**, **Grafen** (Ping, Jitter, Verlust, Qualität, Heute), **Zuletzt gehört**, **Bluetooth-Taste**.
+- **Eigenes Layout je Geräteklasse:** Desktop, Tablet, Handy hochkant und Handy quer werden getrennt gespeichert. PoC-Geräte mit sehr kleinem Display behalten ihre feste Ansicht.
+- Das **Funkgerät füllt seinen Block**: Ist er höher als das Gerät, wachsen das Display bzw. das Pegel-Display mit (Sprecher mittig, ZULETZT und Bluetooth unten); ist er niedriger, wird es passend verkleinert. Die natürliche Höhe misst der Client unsichtbar.
+- Schmale Blöcke: Die Kopfzeile der Anzeige lässt erst die RX/TX-Legende, dann den Ø-Pegel weg – die Betriebsart bleibt; niedrige PTT-Blöcke ordnen Taste und Hinweise nebeneinander an.
+
+**Bearbeiten-Modus**
+- Knopf **„Anordnung bearbeiten“** oben rechts in der Funk-Ansicht (Desktop, Tablet, Handy).
+- Werkzeugleiste mit **Vorlagen**, **Block hinzufügen**, **Funkgerät**, **Zurücksetzen** und **Fertig**; am Handy als Symbole.
+- Hinter den Blöcken ein **Punktraster**; jeder Block hat einen farbigen Rahmen mit Name und Größe (z. B. „Funkgerät 6×10“), Live-Vorschau des Inhalts.
+- **Ziehen** mit einrastendem Ziel: **grün** = frei, **rot** = belegt, **blau** = auf einen anderen Block gezogen → loslassen **tauscht die Plätze**. Der gezogene Block hebt sich mit Schatten ab, Blöcke gleiten animiert an ihren Platz, kurzes haptisches Feedback beim Einrasten.
+- **Größe ändern** am runden Griff unten rechts, mit Mindestgröße je Block; **✕** entfernt einen Block (einer bleibt immer).
+- **Block hinzufügen** zeigt die fehlenden Blöcke mit Beschreibung und setzt den gewählten in den größten freien Bereich.
+- Jede Änderung wird sofort gespeichert; Hinweise (z. B. „Dort ist kein Platz …“) erscheinen kurz unter der Leiste.
+
+**Vorlagen und eigene Layouts**
+- Je Geräteklasse fertige Vorlagen mit **Vorschaubild** (farbige Blöcke mit Symbol):
+  - Desktop: *Standard*, *Bühne*, *Cockpit*, *Leitstelle*, *Großes Funkgerät*
+  - Tablet: *Standard*, *Cockpit*, *Stationen*, *Breit*, *Klassisch*
+  - Handy hochkant: *Standard*, *Cockpit*, *Chat-Funk*, *Getrennt*, *Hörer*
+  - Handy quer: *Standard*, *Cockpit*, *Chat-Funk*, *Getrennt*
+- **Eigene Layouts** unter eigenem Namen speichern und wieder aufrufen bzw. löschen.
+- **Kopieren/Einfügen** als Text (`N8-Layout:…`) – so lässt sich eine Anordnung auf ein anderes Gerät übertragen.
+
+**Funkgerät gestalten**
+- Ein- und ausschaltbar: **LED-Leiste**, Zeile **ZULETZT**, Zeile **Bluetooth**, **Statistik-Leiste**.
+- **Pegel-Display im Funkgerät**: *Automatisch* (nur, wenn kein eigener Anzeige-Block in der Anordnung steht), *Immer* oder *Nie*.
+- **Abstand zwischen den Blöcken** (4–28 px; am Handy etwas enger).
+
+**Einstellungen → Darstellung → Anordnung**
+- Geräteklasse wählen, Vorlagen und eigene Layouts, Inhalt des Funkgeräts, Abstand, Standard wiederherstellen; „In der Funk-Ansicht bearbeiten“ springt direkt in den Bearbeiten-Modus.
+
+**Sonstiges**
+- Liegt der Chat in der Funk-Ansicht, gelten Nachrichten dort als gelesen.
+- Ist eine Bluetooth-PTT-Taste verbunden, zeigen *PTT-Taste* bzw. *Anzeige mit PTT* deren Zustand; die Bluetooth-Zeile im Funkgerät entfällt dann.
+
+**Doku**
+- Anleitung: neuer Abschnitt 17 *Eigene Anordnung* mit Blocktabelle, Schritt-für-Schritt-Anleitung, Vorlagenübersicht und Bildern (Desktop, Handy, Einstellungen).
+- README: neue Funktion und Bilderreihe (Bearbeiten-Modus, Leitstelle, Cockpit am Tablet, Handy-Ansichten), alle Screenshots neu.
+
 ## [1.14.0] – 2026-11-28
 
 ### 🎙️ Bluetooth-Mikrofone unter Android: zuverlässig senden, jedes Gerät wählbar, PTT über SPP, gekoppelte BLE-Tasten

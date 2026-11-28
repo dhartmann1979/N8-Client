@@ -116,6 +116,13 @@ class AppSettings {
   PttMode blePttMode = PttMode.hold;
   String radioSkin = 'n8';
   String vizStyle = 'wave'; // Anzeige „Pegel live“: wave · spectrum · waterfall · vu · scope
+  // Eigene Anordnung der Funk-Ansicht (lib/core/layout.dart)
+  String layouts = ''; // JSON {Geräteklasse: Layout}
+  String layoutSaved = ''; // JSON [{name, cls, layout}]
+  double layoutGap = 14; // Abstand zwischen den Blöcken (px)
+  // Inhalt des Funkgeräts
+  bool rcLeds = true, rcLast = true, rcBt = true, rcStats = true;
+  String rcLevel = 'auto'; // Pegel-Display im Gehäuse: auto (nur ohne Anzeige-Block) · on · off
   // Cache (SQLite)
   int cacheDays = 90; // Durchgänge und Chat so lange aufheben
   bool cacheChat = true; // Chat-Verlauf speichern
@@ -249,6 +256,14 @@ class AppSettings {
         'hidePttWithBle': hidePttWithBle,
         'radioSkin': radioSkin,
         'vizStyle': vizStyle,
+        'layouts': layouts,
+        'layoutSaved': layoutSaved,
+        'layoutGap': layoutGap,
+        'rcLeds': rcLeds,
+        'rcLast': rcLast,
+        'rcBt': rcBt,
+        'rcStats': rcStats,
+        'rcLevel': rcLevel,
         'cacheDays': cacheDays,
         'cacheChat': cacheChat,
         'fridLookup': fridLookup,
@@ -334,6 +349,14 @@ class AppSettings {
     hidePttWithBle = v('hidePttWithBle', true);
     radioSkin = v('radioSkin', 'n8');
     vizStyle = v('vizStyle', 'wave');
+    layouts = v('layouts', '');
+    layoutSaved = v('layoutSaved', '');
+    layoutGap = (v<num>('layoutGap', 14)).toDouble();
+    rcLeds = v('rcLeds', true);
+    rcLast = v('rcLast', true);
+    rcBt = v('rcBt', true);
+    rcStats = v('rcStats', true);
+    rcLevel = v('rcLevel', 'auto');
     cacheDays = v('cacheDays', 90);
     cacheChat = v('cacheChat', true);
     fridLookup = v('fridLookup', true);

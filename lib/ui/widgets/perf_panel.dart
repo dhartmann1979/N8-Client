@@ -16,7 +16,8 @@ import '../pages/live_panels.dart' show QStatusButton;
 class PerfPanel extends StatefulWidget {
   final AppController app;
   final bool stage; // Hochkant: Zustand der Taste groß auf der Anzeige „Pegel live“
-  const PerfPanel(this.app, {super.key, this.stage = false});
+  final bool graphsOnly; // nur die Grafen (Block „Grafen“ der eigenen Anordnung)
+  const PerfPanel(this.app, {super.key, this.stage = false, this.graphsOnly = false});
   @override
   State<PerfPanel> createState() => _PerfPanelState();
 }
@@ -65,13 +66,14 @@ class _PerfPanelState extends State<PerfPanel> {
                 ),
             ]);
           });
+    if (widget.graphsOnly) return Glass(padding: const EdgeInsets.all(12), child: grid);
     if (widget.stage) {
       // Bühne oben (gut die Hälfte), darunter die Grafen – nichts blättert
       return LayoutBuilder(builder: (_, c) {
         // quer ist wenig Höhe: dann bekommt die Anzeige knapp zwei Drittel, die Grafen eine Reihe
         final h = (c.maxHeight * (c.maxHeight < 450 ? .64 : .52)).clamp(160.0, 340.0);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(height: h, child: LevelStage(app, hub: false, trailing: QStatusButton(app, height: 30, onLcd: true), footer: _KeyStage(app))),
+          SizedBox(height: h, child: LevelStage(app, hub: false, trailing: QStatusButton(app, height: 30, onLcd: true), footer: BtKeyFooter(app))),
           const SizedBox(height: 10),
           Expanded(child: Glass(padding: const EdgeInsets.all(12), child: grid)),
         ]);
@@ -80,7 +82,7 @@ class _PerfPanelState extends State<PerfPanel> {
     return Glass(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _KeyHeader(app),
+        BtKeyBar(app),
         const SizedBox(height: 10),
         Expanded(child: grid),
       ]),
@@ -90,9 +92,9 @@ class _PerfPanelState extends State<PerfPanel> {
 
 /// Zustand der Bluetooth-Taste unter der Anzeige (verdeckt nichts): Zustand bzw. „SENDET“ mit Laufzeit,
 /// Akku, Signal, Name, Tastendrücke und verbundene Bluetooth-Headsets – alles an einer Stelle, nichts doppelt im Display.
-class _KeyStage extends StatelessWidget {
+class BtKeyFooter extends StatelessWidget {
   final AppController app;
-  const _KeyStage(this.app);
+  const BtKeyFooter(this.app, {super.key});
   @override
   Widget build(BuildContext context) {
     final ble = app.ble;
@@ -138,9 +140,9 @@ class _KeyStage extends StatelessWidget {
 }
 
 /// Zustand der Bluetooth-Taste; beim Senden magenta mit Laufzeit.
-class _KeyHeader extends StatelessWidget {
+class BtKeyBar extends StatelessWidget {
   final AppController app;
-  const _KeyHeader(this.app);
+  const BtKeyBar(this.app, {super.key});
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);

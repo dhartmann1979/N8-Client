@@ -9,7 +9,7 @@ Schritt für Schritt vom Download bis zum ersten Durchgang. Gelbe Rahmen mit Zif
 [9 Verwalten](#9-verwalten-nur-admins) · [10 System & Updates](#10-system-berechtigungen-und-updates) ·
 [11 Funkgerät-Anzeige](#11-die-funkgerät-anzeige-lesen) · [12 Bluetooth-Audio](#12-bluetooth-audio-headsets) ·
 [13 PoC-Funkgeräte](#13-poc-funkgeräte-und-kleine-displays) · [14 Statistik](#14-statistik) ·
-[15 Funkgerät-Design](#15-funkgerät-design) · [16 Daten & Cache](#16-daten--cache) · [Handy & Tablet](#auf-dem-handy) ·
+[15 Funkgerät-Design](#15-funkgerät-design) · [16 Daten & Cache](#16-daten--cache) · [17 Eigene Anordnung](#17-eigene-anordnung) · [Handy & Tablet](#auf-dem-handy) ·
 [Fehlerbehebung](#fehlerbehebung)
 
 ---
@@ -401,6 +401,56 @@ Programmdaten-Ordner des Benutzers (Pfad steht unter den Zahlen) – nichts davo
     sobald es dort eine Bild-Adresse gibt, trägt man sie hier ein.
 - **④ Löschen:** einzeln *Avatare*, *Durchgänge*, *Chat-Verlauf*, *Stationen*, *FreeRadioID-Daten* oder mit
   **Alles löschen (Purge)** die ganze Datenbank (mit Rückfrage). Die Datei wird danach verkleinert.
+
+## 17. Eigene Anordnung
+
+![Anordnung bearbeiten](bilder/17-bearbeiten.webp)
+
+Die Funk-Ansicht besteht aus **Blöcken**, die sich frei anordnen lassen – jeder gestaltet sie, wie er mag. Jede
+Geräteklasse hat ihre eigene Anordnung: **Desktop**, **Tablet**, **Handy hochkant** und **Handy quer** (PoC-Geräte mit
+sehr kleinem Display bleiben fest).
+
+| Block | Inhalt |
+|---|---|
+| **Funkgerät** | Display mit Sprecher, LED-Leiste, ZULETZT, Bluetooth, Statistik-Leiste – füllt seinen Block, ist er kleiner, wird es verkleinert |
+| **Anzeige mit PTT** | die Anzeige *Pegel live* groß, PTT-Taste davor (mit Bluetooth-Taste: deren Zustand darunter) |
+| **Anzeige** | Wellenform, Spektrum, Wasserfall, VU-Meter oder Oszilloskop allein |
+| **PTT-Taste** | große Sendetaste mit Betriebsart und Hinweisen (bei niedrigem Block quer angeordnet) |
+| **Chat**, **Räume & Stationen**, **Zuletzt gehört** | wie in den eigenen Reitern |
+| **Grafen** | Ping, Jitter, Verlust, Qualität, Heute – so viele, wie Platz ist |
+| **Bluetooth-Taste** | Zustand, Akku, Signal und Tastendrücke der BT-PTT-Taste |
+
+**So geht's:**
+
+1. In der Funk-Ansicht oben rechts auf **„Anordnung bearbeiten“ ①** tippen. Die Werkzeugleiste **②** erscheint, hinter den
+   Blöcken ein Punktraster (12 Spalten × 24 Zeilen, es füllt immer genau den Bildschirm – nichts blättert).
+2. **Block ziehen ③**: Das Ziel rastet ein und leuchtet **grün** (frei) bzw. **rot** (belegt). Zieht man ihn **auf einen
+   anderen Block**, leuchtet dieser **blau** – loslassen **tauscht die Plätze**.
+3. **Größe ändern ④**: am runden Griff unten rechts ziehen. Jeder Block hat eine Mindestgröße.
+4. **✕** oben rechts entfernt einen Block, **Block hinzufügen** setzt einen fehlenden in den größten freien Bereich.
+5. **Vorlagen**: fertige Anordnungen mit Vorschaubild – antippen übernimmt, danach weiter anpassen. Dort lässt sich die
+   aktuelle Anordnung auch **unter eigenem Namen speichern**, als Text **kopieren** und auf einem anderen Gerät
+   **einfügen**.
+6. **Funkgerät**: festlegen, was im Funkgerät steht – LED-Leiste, ZULETZT, Bluetooth-Zeile, Statistik-Leiste, Pegel-Display
+   (*Automatisch*: nur ohne eigenen Anzeige-Block) – und den **Abstand zwischen den Blöcken**.
+7. **Zurücksetzen** stellt den Standard der Geräteklasse wieder her, **Fertig** beendet das Bearbeiten. Jede Änderung ist
+   sofort gespeichert.
+
+| Vorlage | Desktop | Tablet | Handy hochkant | Handy quer |
+|---|---|---|---|---|
+| Standard | Stationen · Funkgerät + PTT · Chat | Funkgerät + Anzeige/PTT · Chat | Funkgerät · Anzeige mit PTT | Funkgerät · Anzeige mit PTT |
+| weitere | Bühne, Cockpit, Leitstelle, Großes Funkgerät | Cockpit, Stationen, Breit, Klassisch | Cockpit, Chat-Funk, Getrennt, Hörer | Cockpit, Chat-Funk, Getrennt |
+
+![Anordnung am Handy](bilder/17-handy.webp)
+
+Dasselbe gibt es in den Einstellungen unter **Darstellung → Anordnung ①**: Geräteklasse wählen **②**, Vorlagen und eigene
+Layouts **③**, Inhalt des Funkgeräts und Abstand. „In der Funk-Ansicht bearbeiten“ springt direkt in den Bearbeiten-Modus.
+
+![Einstellungen: Anordnung](bilder/17-anordnung.webp)
+
+Liegt der **Chat** in der Funk-Ansicht, gelten Nachrichten dort als gelesen. Ist eine **Bluetooth-PTT-Taste** verbunden,
+zeigen die Blöcke *PTT-Taste* bzw. *Anzeige mit PTT* deren Zustand statt der Bildschirm-Taste, und die Bluetooth-Zeile im
+Funkgerät entfällt – nichts steht doppelt.
 
 ## Auf dem Handy
 

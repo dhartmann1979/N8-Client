@@ -17,6 +17,7 @@ import 'live_panels.dart';
 import 'settings_page.dart';
 import 'stats_page.dart';
 import '../widgets/perf_panel.dart';
+import '../widgets/layout_view.dart';
 
 class HomeShell extends StatefulWidget {
   final AppController app;
@@ -37,6 +38,7 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     onOpenStats = () => setState(() => tab = 'stats');
+    onOpenFunk = () => setState(() => tab = 'funk');
     onOpenChat = () => setState(() => tab = MediaQuery.sizeOf(context).width >= 760 ? 'funk' : 'chat');
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeCrash());
   }
@@ -82,7 +84,12 @@ class _HomeShellState extends State<HomeShell> {
     ];
     // Gewählten Reiter behalten; nur anzeigen, was es in dieser Breite gibt (Chat/Stationen stecken breit in „Funk“).
     final tab = items.any((i) => i.key == this.tab) ? this.tab : 'funk';
-    app.chatVisible = wide || medium ? tab == 'funk' : tab == 'chat';
+    // Geräteklasse der eigenen Anordnung (PoC-Geräte und sehr kleine Displays bleiben fest)
+    final landscapePhone = tiny && size.width > size.height && size.width >= 640;
+    final String? cls = wide ? 'desktop' : (medium ? 'tablet' : (!tiny ? 'portrait' : (landscapePhone ? 'landscape' : null)));
+    final chatInFunk = cls != null && app.layoutFor(cls).has('chat');
+    app.chatVisible = (tab == 'funk' && chatInFunk) || tab == 'chat';
+    if (tab != 'funk' && app.layoutEditing) app.layoutEditing = false;
 
     final frn = app.frn;
     final online = frn.online || app.demo;
@@ -147,6 +154,16 @@ class _HomeShellState extends State<HomeShell> {
           );
 
     final actions = <Widget>[
+      // Anordnung der Funk-Ansicht bearbeiten
+      if (tab == 'funk' && cls != null)
+        Tooltip(
+          message: app.layoutEditing ? 'Bearbeiten beenden' : 'Anordnung bearbeiten',
+          child: SizedBox(
+            height: compact ? null : 36,
+            child: N8Button('', icon: app.layoutEditing ? Icons.check_rounded : Icons.dashboard_customize_outlined,
+                kind: app.layoutEditing ? N8BtnKind.primary : N8BtnKind.normal, small: tiny, onPressed: () => app.setLayoutEditing(!app.layoutEditing)),
+          ),
+        ),
       if (online)
         compact
             ? N8Button('', icon: Icons.power_settings_new, kind: N8BtnKind.danger, small: tiny, onPressed: app.disconnect)
@@ -193,7 +210,7 @@ class _HomeShellState extends State<HomeShell> {
           ],
         );
       default:
-        body = tiny ? _funkTiny(size) : (wide ? _funkWide(size) : (medium ? _funkMedium(size) : _funkNarrow(size)));
+        body = cls == null ? _funkTiny(size) : FunkLayoutView(app, cls: cls);
     }
 
     final pad = tiny ? 4.0 : (compact ? 8.0 : 16.0);
@@ -287,85 +304,6 @@ class _HomeShellState extends State<HomeShell> {
     ),
   );
 
-
-  /// Breite Ansicht: drei gleich hohe Spalten – Räume & Stationen | Funkgerät, PTT, zuletzt gehört | Chat. Nichts blättert;
-  /// die Instrumente klappen nur auf, wenn genug Höhe da ist (sonst als Fenster).
-  Widget _funkWide(Size size) {
-    final centerFlex = size.width >= 1500 ? 8 : (size.width >= 1280 ? 7 : 6);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          flex: 3,
-          child: Glass(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                RoomsPanel(app),
-                const SizedBox(height: 10),
-                Expanded(child: StationsPanel(app)),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          flex: centerFlex,
-          child: LayoutBuilder(
-            builder: (_, c) {
-              // festes Display oben, darunter füllt die PTT-Taste den Rest – nichts blättert
-              final ptt = ((c.maxHeight - 260) * .55).clamp(96.0, 190.0);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  RadioPanel(app, statsInline: false),
-                  const SizedBox(height: 16),
-                  Expanded(child: PttCard(app, size: ptt)),
-                ],
-              );
-            },
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(flex: 4, child: Glass(child: ChatPanel(app))),
-      ],
-    );
-  }
-
-  /// Mittlere Breite (Tablet): Funkgerät mit PTT links, Chat rechts – gleich hoch.
-  Widget _funkMedium(Size size) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(flex: 6, child: _funkNarrow(size)),
-        const SizedBox(width: 14),
-        Expanded(flex: 5, child: Glass(child: ChatPanel(app))),
-      ],
-    );
-  }
-
-  /// Schmale Ansicht (Handy): festes Display oben, zuletzt gehört dazwischen, PTT unten – nichts blättert außer der Liste.
-  Widget _funkNarrow(Size size) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Pegel-Display nicht im Gehäuse, sondern groß als Hintergrund der PTT-Taste bzw. des Tasten-Zustands
-        // BT-Zeile im Display entfällt, wenn der Zustand der Taste unter der Anzeige steht – nichts doppelt
-        RadioPanel(app, statsInline: false, level: false, btLine: !app.hidePttButton),
-        const SizedBox(height: 10),
-        Expanded(
-          // Bluetooth-PTT-Taste verbunden: statt der Bildschirm-Taste Zustand der Taste, Leistungswerte und Grafen
-          child: app.hidePttButton
-              ? PerfPanel(app, stage: true)
-              : LayoutBuilder(builder: (_, c) {
-                  // Innenfläche der Anzeige: Gehäuse- und Display-Ränder, Titelzeile, unten Platz für die Hinweise
-                  final w = c.maxWidth - 40, h = c.maxHeight - 64 - 40;
-                  return PttCard(app, stage: true, size: (math.min(w, h) * .56).clamp(88.0, 210.0));
-                }),
-        ),
-      ],
-    );
-  }
 
   /// PoC-Funkgeräte und sehr kleine Displays: nur Display und PTT – im Querformat nebeneinander.
   Widget _funkTiny(Size size) {

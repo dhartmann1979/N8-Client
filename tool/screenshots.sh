@@ -56,6 +56,14 @@ shot handy-design         412 892 N8_SKIN=field
 shot handy-design-tx      412 892 N8_SKIN=nixie N8_DEMO_TX=1
 shot desktop-system      1440 900 N8_TAB=settings N8_SETTINGS=perm
 shot desktop-cache       1440 900 N8_TAB=settings N8_SETTINGS=cache
+shot desktop-bearbeiten  1440 900 N8_EDIT=1 N8_LAYOUT=desktop:cockpit
+shot desktop-leitstelle  1440 900 N8_LAYOUT=desktop:leitstelle N8_VIZ=spectrum
+shot desktop-anordnung   1440 900 N8_TAB=settings N8_SETTINGS=layout
+shot handy-cockpit        412 892 N8_LAYOUT=portrait:cockpit N8_VIZ=vu
+shot handy-bearbeiten     412 892 N8_EDIT=1
+shot handy-chatfunk       412 892 N8_LAYOUT=portrait:chat N8_SKIN=oled
+shot handy-quer-chat      892 412 N8_LAYOUT=landscape:chat
+shot tablet-cockpit      1024 768 N8_LAYOUT=tablet:cockpit N8_SKIN=amber
 shot desktop-spektrum    1440 900 N8_VIZ=spectrum
 shot handy-wasserfall     412 892 N8_VIZ=waterfall N8_SKIN=oled
 shot desktop-daylight    1440 900 N8_PRESET=daylight

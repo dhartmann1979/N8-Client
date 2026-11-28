@@ -112,31 +112,64 @@ class RadioPanel extends StatelessWidget {
   final bool statsInline; // Instrumente im Display aufklappen – sonst als eigenes Fenster
   final bool level; // Pegel-Display im Gehäuse (aus, wenn es groß hinter der PTT-Taste steht)
   final bool btLine; // Bluetooth-Zeile im Display (aus, wenn der Zustand der Taste unter der Anzeige steht)
-  const RadioPanel(this.app, {super.key, this.size = RadioSize.full, this.statsInline = true, this.level = true, this.btLine = true});
+  /// Eigene Anordnung: das Gehäuse füllt die gegebene Höhe; den Platz bekommt das Pegel-Display bzw. das Display.
+  final bool fill;
+  const RadioPanel(this.app,
+      {super.key, this.size = RadioSize.full, this.statsInline = true, this.level = true, this.btLine = true, this.fill = false});
 
   @override
   Widget build(BuildContext context) {
     final mini = size == RadioSize.mini;
     if (mini) return MiniRadio(app);
+    // Inhalt des Funkgeräts nach Wunsch (Darstellung → Anordnung bzw. Bearbeiten-Modus)
+    final st = app.settings;
+    final bt = btLine && st.rcBt;
     if (size == RadioSize.landscape) {
       // Handy quer: Gehäuse über die volle Höhe – LED-Leiste, Display, darunter die Wellenform als „Rest“
       return _Body(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _RadioBar(app, compact: true),
-          const SizedBox(height: 6),
+          if (st.rcLeds) ...[_RadioBar(app, compact: true), const SizedBox(height: 6)],
           // sehr niedrige Displays: ZULETZT/Bluetooth weglassen, damit die Wellenform Platz hat
           if (!level) const Spacer(),
-          _Lcd(app, compact: true, extras: MediaQuery.sizeOf(context).height >= 400, bt: btLine),
+          _Lcd(app, compact: true, extras: MediaQuery.sizeOf(context).height >= 400, last: st.rcLast, bt: bt),
           const SizedBox(height: 6),
           if (level)
             Expanded(child: _LevelLcd(app, slim: true))
           else ...[
             // Anzeige steht rechts hinter der PTT-Taste: hier die Statistik-Leiste am unteren Rand
             const Spacer(),
-            _StatsToggle(app, wide: false, inline: false),
+            if (st.rcStats) _StatsToggle(app, wide: false, inline: false),
           ],
         ]),
+      );
+    }
+    if (fill) {
+      return _Body(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        child: LayoutBuilder(builder: (context, c) {
+          final w = c.maxWidth;
+          final side = w >= 620 && level;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (st.rcLeds) ...[_RadioBar(app, compact: w < 520), const SizedBox(height: 6)],
+            Expanded(
+              child: side
+                  ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Expanded(flex: 13, child: _Lcd(app, compact: w < 760, last: st.rcLast, bt: bt, fill: true)),
+                      const SizedBox(width: 8),
+                      Expanded(flex: 7, child: _LevelLcd(app, slim: w < 900)),
+                    ])
+                  : level
+                      ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          _Lcd(app, compact: w < 620, last: st.rcLast, bt: bt),
+                          const SizedBox(height: 6),
+                          Expanded(child: _LevelLcd(app, slim: true)),
+                        ])
+                      : _Lcd(app, compact: w < 620, last: st.rcLast, bt: bt, fill: true),
+            ),
+            if (st.rcStats) ...[const SizedBox(height: 6), _StatsToggle(app, wide: w >= 720, inline: false)],
+          ]);
+        }),
       );
     }
     return _Body(
@@ -146,25 +179,23 @@ class RadioPanel extends StatelessWidget {
           final w = c.maxWidth;
           final side = w >= 620; // Pegelverlauf neben dem Display
           final children = <Widget>[
-            _RadioBar(app, compact: w < 520),
-            const SizedBox(height: 6),
-            if (side)
+            if (st.rcLeds) ...[_RadioBar(app, compact: w < 520), const SizedBox(height: 6)],
+            if (side && level)
               IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(flex: 13, child: _Lcd(app, compact: w < 760)),
+                    Expanded(flex: 13, child: _Lcd(app, compact: w < 760, last: st.rcLast, bt: bt)),
                     const SizedBox(width: 8),
                     Expanded(flex: 7, child: _LevelLcd(app, slim: w < 900)),
                   ],
                 ),
               )
             else ...[
-              _Lcd(app, compact: true, bt: btLine),
+              _Lcd(app, compact: !side, last: st.rcLast, bt: bt),
               if (level) ...[const SizedBox(height: 6), SizedBox(height: 74, child: _LevelLcd(app, slim: true))],
             ],
-            const SizedBox(height: 6),
-            _StatsToggle(app, wide: w >= 720, inline: statsInline),
+            if (st.rcStats) ...[const SizedBox(height: 6), _StatsToggle(app, wide: w >= 720, inline: statsInline)],
           ];
           return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
         },
@@ -267,6 +298,9 @@ class _BodyPainter extends CustomPainter {
 
 /// Wird von der Oberfläche gesetzt: Klick auf die Statistik-Zeile öffnet den Reiter „Statistik“.
 VoidCallback? onOpenStats;
+
+/// Zur Funk-Ansicht wechseln (z. B. aus den Einstellungen in den Bearbeiten-Modus).
+VoidCallback? onOpenFunk;
 
 /// Statistik einklappbar: zugeklappt nur eine Zeile mit den wichtigsten Werten.
 class _StatsToggle extends StatelessWidget {
@@ -626,6 +660,7 @@ class LcdFrame extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(r - 1),
         child: Stack(
+          fit: StackFit.passthrough, // füllt die Höhe, wenn das Display gestreckt wird (eigene Anordnung)
           children: [
             if (k.glow.a > 0)
               Positioned.fill(
@@ -717,7 +752,9 @@ class _Lcd extends StatefulWidget {
   final bool compact;
   final bool extras; // Zeilen ZULETZT und Bluetooth
   final bool bt; // Zeile Bluetooth (aus, wenn der Zustand der Taste unter der Anzeige steht)
-  const _Lcd(this.app, {this.compact = false, this.extras = true, this.bt = true});
+  final bool last; // Zeile ZULETZT
+  final bool fill; // füllt die gegebene Höhe: Sprecher mittig, ZULETZT/Bluetooth unten
+  const _Lcd(this.app, {this.compact = false, this.extras = true, this.bt = true, this.last = true, this.fill = false});
   @override
   State<_Lcd> createState() => _LcdState();
 }
@@ -822,16 +859,16 @@ class _LcdState extends State<_Lcd> {
     return LcdFrame(
       padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: widget.fill ? MainAxisSize.max : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           top,
-          const SizedBox(height: 6),
+          widget.fill ? const Spacer() : const SizedBox(height: 6),
           _Slot(app, compact: widget.compact),
+          if (widget.fill) const Spacer(),
           // beide Zeilen immer zeigen (notfalls mit Platzhalter), damit die Höhe des Displays gleich bleibt
           if (widget.extras) ...[
-            const SizedBox(height: 5),
-            _LastLine(app),
+            if (widget.last) ...[const SizedBox(height: 5), _LastLine(app)],
             if (widget.bt) ...[const SizedBox(height: 4), _BtLine(app)],
           ],
         ],
@@ -1184,15 +1221,24 @@ class _LevelLcd extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          LayoutBuilder(builder: (_, hc) {
+            // schmale Blöcke (eigene Anordnung): erst die Legende, dann den Ø-Pegel weglassen – die Betriebsart bleibt
+            final hw = hc.maxWidth - (trailing != null ? 110 : 0);
+            final showLegend = !slim && hw >= 300, showPill = hw >= 190;
+            return Row(
             children: [
-              Text(
-                vizById(app.settings.vizStyle).title,
-                style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w800, color: _lcdBright, letterSpacing: 1),
+              Flexible(
+                child: Text(
+                  vizById(app.settings.vizStyle).title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _mono.copyWith(fontSize: 12, fontWeight: FontWeight.w800, color: _lcdBright, letterSpacing: 1),
+                ),
               ),
               const SizedBox(width: 10),
-              if (!slim) ...[legend(lcdRx, 'RX'), const SizedBox(width: 8), legend(lcdTx, 'TX')],
+              if (showLegend) ...[legend(lcdRx, 'RX'), const SizedBox(width: 8), legend(lcdTx, 'TX')],
               const Spacer(),
+              if (showPill)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
                 decoration: BoxDecoration(
@@ -1207,7 +1253,8 @@ class _LevelLcd extends StatelessWidget {
               ),
               if (trailing != null) ...[const SizedBox(width: 8), trailing!],
             ],
-          ),
+          );
+          }),
           const SizedBox(height: 5),
           Expanded(
             child: overlay == null && !stage

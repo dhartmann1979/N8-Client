@@ -41,6 +41,7 @@ Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und lä
 | 🔑 **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort (im Schlüsselbund), Ort, Land, Band – und **Passwort anfordern** direkt beim FRN System Manager |
 | 🌐 **Netz, Ports & Domains** | Mehrere Server-Profile, Port, **Backup-Server** mit automatischem Ausweichen, automatischer Neuaufbau der Verbindung |
 | 📻 **Funkgerät-Designs** | 7 Designs nach Vorbild echter Funkgeräte – N8 Nacht, Bernstein-LCD, Grün-LCD, OLED Schwarz, Feldfunk Oliv, Arktis Weiß, Röhre & Holz – mit Gehäusestruktur, Schrauben, Display-Einfassung, Glasreflexion und 7-Segment-Ziffern; Auswahl mit Vorschaubildern und Live-Vorschau |
+| 🧩 **Eigene Anordnung** | Funk-Ansicht aus Blöcken frei gestalten – **Bearbeiten-Modus** mit Ziehen, Tauschen, Größe am Griff, einrastendem Raster und Live-Vorschau; eigenes Layout je **Desktop, Tablet, Handy hochkant und quer**; **Vorlagen** mit Vorschaubild (Cockpit, Leitstelle, Chat-Funk …), eigene Layouts speichern, kopieren und einfügen; Inhalt des Funkgeräts wählbar |
 | 🌈 **Anzeige wählbar** | Funkdisplay als **Wellenform**, **Spektrum-Analyzer**, **Wasserfall**, **VU-Meter** oder **Oszilloskop** – hörsynchron, in den Farben des Designs; am Handy hochkant **groß als Hintergrund der PTT-Taste** bzw. des Zustands der Bluetooth-Taste |
 | 🔆 **Kontrast** | Alle Schriften, Zeiger, Balken und Statusfarben im Display werden je Design auf mindestens 4,5 : 1 (Text) bzw. 3 : 1 (Grafik) gebracht – auch auf Bernstein-, Grün- und Arktis-Displays gut lesbar |
 | 🗄️ **Daten & Cache (SQLite)** | Stationen, Durchgänge, Chat-Verlauf, Avatare und FreeRadioID-Stammdaten lokal gespeichert; Aufbewahrung einstellbar, einzeln löschbar oder **Purge** |
@@ -99,6 +100,18 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 | Handy quer – Anzeige rechts hinter der PTT-Taste | Handy quer mit Bluetooth-PTT-Taste – Zustand unter der Anzeige |
 |---|---|
 | <img src="docs/screenshots/handy-quer.png" width="440" alt="Handy quer: Funkgerät links, PTT rechts"> | <img src="docs/screenshots/handy-quer-bt.png" width="440" alt="Handy quer mit BT-Taste: Leistungs-Panel statt PTT"> |
+
+**Eigene Anordnung** – Bearbeiten-Modus und Vorlagen:
+
+<p align="center"><img src="docs/screenshots/desktop-bearbeiten.png" width="900" alt="Anordnung bearbeiten"></p>
+
+| Leitstelle (Desktop) | Cockpit (Tablet, Bernstein) |
+|---|---|
+| <img src="docs/screenshots/desktop-leitstelle.png" width="440" alt="Vorlage Leitstelle"> | <img src="docs/screenshots/tablet-cockpit.png" width="360" alt="Vorlage Cockpit am Tablet"> |
+
+| Bearbeiten am Handy | Cockpit | Chat-Funk (OLED) | Handy quer: Chat-Funk |
+|---|---|---|---|
+| <img src="docs/screenshots/handy-bearbeiten.png" width="170" alt="Bearbeiten am Handy"> | <img src="docs/screenshots/handy-cockpit.png" width="170" alt="Cockpit"> | <img src="docs/screenshots/handy-chatfunk.png" width="170" alt="Chat-Funk"> | <img src="docs/screenshots/handy-quer-chat.png" width="380" alt="Quer: Chat-Funk"> |
 
 **Hochkant: die Anzeige groß hinter der PTT-Taste** – bzw. hinter dem Zustand der Bluetooth-Taste:
 

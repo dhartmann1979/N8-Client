@@ -28,6 +28,7 @@ import '../theme/radio_skins.dart';
 import 'cache_db.dart';
 import 'mac_permissions.dart';
 import 'self_update.dart';
+import 'layout.dart';
 import 'settings.dart';
 import 'stats.dart';
 import 'updater.dart';
@@ -851,6 +852,65 @@ class AppController extends ChangeNotifier {
     await audio.restartInput('Bluetooth-Sprechgerät gewählt');
     notifyListeners();
   }
+
+  // ------------------------------------------------------------ Eigene Anordnung der Funk-Ansicht
+  /// Bearbeiten-Modus der Funk-Ansicht (Blöcke ziehen, Größe ändern).
+  bool layoutEditing = false;
+
+  void setLayoutEditing(bool on) {
+    layoutEditing = on;
+    notifyListeners();
+  }
+
+  Map<String, String> get _layoutMap {
+    try {
+      final m = jsonDecode(settings.layouts.isEmpty ? '{}' : settings.layouts) as Map;
+      return {for (final e in m.entries) '${e.key}': '${e.value}'};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Layout der Geräteklasse (eigenes oder Standard-Vorlage).
+  FunkLayout layoutFor(String cls) => FunkLayout.decode(_layoutMap[cls] ?? '') ?? defaultLayout(cls);
+
+  bool layoutCustom(String cls) => _layoutMap.containsKey(cls);
+
+  Future<void> setLayout(String cls, FunkLayout? l) async {
+    final m = _layoutMap;
+    l == null ? m.remove(cls) : m[cls] = l.encode();
+    settings.layouts = jsonEncode(m);
+    notifyListeners();
+    await saveSettings();
+  }
+
+  /// Gespeicherte eigene Layouts: (Name, Geräteklasse, Layout).
+  List<(String, String, FunkLayout)> get savedLayouts {
+    try {
+      final l = jsonDecode(settings.layoutSaved.isEmpty ? '[]' : settings.layoutSaved) as List;
+      return [
+        for (final e in l)
+          if (e is Map && FunkLayout.decode('${e['layout']}') != null) ('${e['name']}', '${e['cls']}', FunkLayout.decode('${e['layout']}')!)
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _storeSaved(List<(String, String, FunkLayout)> l) async {
+    settings.layoutSaved = jsonEncode([
+      for (final (n, c, f) in l) {'name': n, 'cls': c, 'layout': f.encode()}
+    ]);
+    notifyListeners();
+    await saveSettings();
+  }
+
+  Future<void> saveLayoutAs(String name, String cls) async {
+    final l = savedLayouts.where((e) => !(e.$1 == name && e.$2 == cls)).toList()..add((name, cls, layoutFor(cls)));
+    await _storeSaved(l);
+  }
+
+  Future<void> deleteSavedLayout(String name, String cls) => _storeSaved(savedLayouts.where((e) => !(e.$1 == name && e.$2 == cls)).toList());
 
   String sppStatus = 'aus';
   String sppLast = '';

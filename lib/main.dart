@@ -1,6 +1,7 @@
 // N8 Client – FRN-Client im Die-N8schicht-Design für Windows, macOS, Linux, Android und iOS.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_controller.dart';
+import 'core/layout.dart';
 import 'theme/radio_skins.dart';
 import 'core/log.dart';
 import 'theme/n8_theme.dart';
@@ -44,6 +46,19 @@ void main() {
         app.settings.status = q;
         app.audio.muted = q == 2;
       }
+      // Vorführung/Screenshots: N8_LAYOUT=<Klasse>:<Vorlage> (z. B. portrait:cockpit), N8_EDIT=1 (Bearbeiten-Modus)
+      final lay = env['N8_LAYOUT'];
+      if (lay != null && lay.contains(':')) {
+        final p = lay.split(':');
+        final pre = layoutPresets(p[0]).where((e) => e.id == p[1]).firstOrNull;
+        if (pre != null) {
+          final m = <String, String>{p[0]: pre.layout.encode()};
+          app.settings.layouts = jsonEncode(m);
+        }
+      } else {
+        app.settings.layouts = '';
+      }
+      if (env['N8_EDIT'] == '1') app.layoutEditing = true;
       final viz = env['N8_VIZ'];
       if (viz != null && viz.isNotEmpty) app.settings.vizStyle = viz;
       final skin = env['N8_SKIN'];
