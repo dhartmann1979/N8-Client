@@ -109,6 +109,22 @@ class _HomeShellState extends State<HomeShell> {
       if (online && frn.access.isNotEmpty) StripItem(frn.isAdmin ? N8Tone.info : N8Tone.plain, 'Zugang', value: frn.access, long: true),
       if (online && frn.connectedHost.isNotEmpty) StripItem(N8Tone.plain, 'Server', value: frn.connectedHost, long: true),
       StripItem(app.audio.inputReady || app.demo ? N8Tone.ok : N8Tone.bad, 'Mikrofon', long: true),
+      if (app.settings.opMode == 'crosslink') const StripItem(N8Tone.info, 'Modus', value: 'Crosslink', long: true),
+      if (app.settings.opMode == 'gateway')
+        StripItem(
+          !app.gateway.ready && !app.demo
+              ? N8Tone.bad
+              : app.gateway.radioPtt
+                  ? N8Tone.bad
+                  : (app.gateway.cos ? N8Tone.info : N8Tone.ok),
+          'Gateway',
+          value: !app.gateway.ready && !app.demo
+              ? 'Interface fehlt'
+              : app.gateway.radioPtt
+                  ? 'Funkgerät sendet'
+                  : (app.gateway.cos ? 'Squelch offen' : app.gateway.ifName),
+          long: true,
+        ),
       if (app.settings.blePtt)
         StripItem(
           app.ble.connected ? N8Tone.ok : N8Tone.warn,

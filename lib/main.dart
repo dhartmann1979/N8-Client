@@ -68,6 +68,21 @@ void main() {
             : UpdateProgress('laden', .43, 'Lade Version 1.18.0 …', version: '1.18.0', got: 18245000, total: 42430000,
                 started: DateTime.now().subtract(const Duration(seconds: 8)));
       }
+      // Vorführung Gateway: N8_MODE=gateway|crosslink, N8_GW=serial|cm108|vox, N8_GW_STATE=cos|ptt
+      final mode = env['N8_MODE'];
+      if (mode != null && mode.isNotEmpty) {
+        app.settings.opMode = mode;
+        final gi = env['N8_GW'] ?? 'serial';
+        app.settings.gwIf = gi;
+        app.settings.gwPort = Platform.isWindows ? 'COM3' : '/dev/ttyUSB0';
+        app.settings.gwHid = '/dev/hidraw2';
+        app.settings.gwHidName = 'C-Media USB Audio Device (/dev/hidraw2)';
+        app.gateway.ready = true;
+        app.gateway.level = -27;
+        final st = env['N8_GW_STATE'] ?? '';
+        app.gateway.cos = app.gateway.cosRaw = st == 'cos';
+        app.gateway.radioPtt = st == 'ptt';
+      }
       final viz = env['N8_VIZ'];
       if (viz != null && viz.isNotEmpty) app.settings.vizStyle = viz;
       final skin = env['N8_SKIN'];

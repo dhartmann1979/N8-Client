@@ -83,6 +83,11 @@ class MainActivity : FlutterActivity() {
                     "audioRoute" -> result.success(audioRoute())
                     "setBluetoothRoute" -> result.success(setBluetoothRoute(call.argument<Boolean>("on") ?: false, call.argument<Boolean>("media") ?: false, call.argument<String>("address") ?: ""))
                     "hwInfo" -> result.success(hwInfo())
+                    "cm108List" -> result.success(cm108List())
+                    "cm108Open" -> cm108Open(call.argument<String>("id") ?: "") { result.success(it) }
+                    "cm108Gpio" -> result.success(cm108Gpio(call.argument<Int>("data") ?: 0, call.argument<Int>("dir") ?: 0))
+                    "cm108Input" -> result.success(cm108Last)
+                    "cm108Close" -> { cm108Close(); result.success(true) }
                     "setPttActions" -> {
                         val d = call.argument<List<String>>("down") ?: emptyList()
                         val u = call.argument<List<String>>("up") ?: emptyList()
@@ -684,5 +689,90 @@ class MainActivity : FlutterActivity() {
             m["soc"] = "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}".trim()
         }
         return m
+    }
+
+    // ------------------------------------------------------------ USB-Soundkarte CM108/CM119 (Gateway: PTT-GPIO, Squelch)
+    private var cmConn: android.hardware.usb.UsbDeviceConnection? = null
+    private var cmIface: android.hardware.usb.UsbInterface? = null
+    @Volatile private var cm108Last = -1
+    @Volatile private var cmRun = false
+    private var cmThread: Thread? = null
+
+    private fun isCm(d: android.hardware.usb.UsbDevice) =
+        d.vendorId == 0x0D8C || (d.vendorId == 0x1209 && d.productId == 0x7388)
+
+    private fun usbManager() = getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager
+
+    private fun cm108List(): List<Map<String, Any>> = usbManager().deviceList.values.filter { isCm(it) }.map {
+        mapOf("id" to it.deviceName, "name" to "${it.productName ?: "USB-Soundkarte"} (%04x:%04x)".format(it.vendorId, it.productId))
+    }
+
+    private fun cm108Open(id: String, done: (Boolean) -> Unit) {
+        val um = usbManager()
+        val d = um.deviceList[id] ?: um.deviceList.values.firstOrNull { isCm(it) }
+        if (d == null) { done(false); return }
+        if (um.hasPermission(d)) { done(cm108Attach(d)); return }
+        val action = "de.dien8schicht.n8.USB_PERMISSION"
+        val rcv = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                try { unregisterReceiver(this) } catch (_: Exception) {}
+                val ok = i.getBooleanExtra(android.hardware.usb.UsbManager.EXTRA_PERMISSION_GRANTED, false)
+                main.post { done(ok && cm108Attach(d)) }
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(this, rcv, IntentFilter(action), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        val flags = if (Build.VERSION.SDK_INT >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0
+        val pi = android.app.PendingIntent.getBroadcast(this, 0, Intent(action).setPackage(packageName), flags)
+        um.requestPermission(d, pi)
+    }
+
+    private fun cm108Attach(d: android.hardware.usb.UsbDevice): Boolean {
+        cm108Close()
+        var hid: android.hardware.usb.UsbInterface? = null
+        for (i in 0 until d.interfaceCount) {
+            val f = d.getInterface(i)
+            if (f.interfaceClass == android.hardware.usb.UsbConstants.USB_CLASS_HID) { hid = f; break }
+        }
+        if (hid == null) return false
+        val conn = usbManager().openDevice(d) ?: return false
+        if (!conn.claimInterface(hid, true)) { conn.close(); return false }
+        cmConn = conn
+        cmIface = hid
+        var ep: android.hardware.usb.UsbEndpoint? = null
+        for (e in 0 until hid.endpointCount) {
+            val x = hid.getEndpoint(e)
+            if (x.direction == android.hardware.usb.UsbConstants.USB_DIR_IN) { ep = x; break }
+        }
+        cmRun = true
+        val inEp = ep
+        if (inEp != null) {
+            cmThread = Thread {
+                val buf = ByteArray(maxOf(4, inEp.maxPacketSize))
+                while (cmRun) {
+                    val n = try { conn.bulkTransfer(inEp, buf, buf.size, 200) } catch (_: Exception) { -1 }
+                    if (n > 0) cm108Last = buf[0].toInt() and 0xff
+                }
+            }.apply { isDaemon = true; start() }
+        }
+        return true
+    }
+
+    /** HID SET_REPORT (Ausgabe): [0, Daten, Richtung, 0] */
+    private fun cm108Gpio(data: Int, dir: Int): Boolean {
+        val c = cmConn ?: return false
+        val f = cmIface ?: return false
+        val rep = byteArrayOf(0, data.toByte(), dir.toByte(), 0)
+        return c.controlTransfer(0x21, 0x09, 0x0200, f.id, rep, rep.size, 300) >= 0
+    }
+
+    private fun cm108Close() {
+        cmRun = false
+        try { cmThread?.join(300) } catch (_: Exception) {}
+        cmThread = null
+        try { cmIface?.let { cmConn?.releaseInterface(it) } } catch (_: Exception) {}
+        try { cmConn?.close() } catch (_: Exception) {}
+        cmConn = null
+        cmIface = null
+        cm108Last = -1
     }
 }

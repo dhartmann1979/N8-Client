@@ -29,6 +29,7 @@ import 'cache_db.dart';
 import 'mac_permissions.dart';
 import 'permissions.dart';
 import 'self_update.dart';
+import '../gateway/gateway.dart';
 import 'layout.dart';
 import 'settings.dart';
 import 'stats.dart';
@@ -50,6 +51,9 @@ class PermissionInfo {
 class AppController extends ChangeNotifier {
   final AppSettings settings = AppSettings();
   final FrnClient frn = FrnClient();
+
+  /// Gateway/Crosslink: Funkgerät an der Soundkarte (PTT, Squelch, VOX).
+  late final Gateway gateway = Gateway(this);
   final AudioEngine audio = AudioEngine();
   final CacheDb db = CacheDb();
   final BlePtt ble = BlePtt();
@@ -213,6 +217,7 @@ class AppController extends ChangeNotifier {
     });
     unawaited(checkPermissions());
     _applyWakelock();
+    if (!demo) unawaited(applyGateway());
     log.info('N8 Client $version gestartet');
   }
 
@@ -371,7 +376,16 @@ class AppController extends ChangeNotifier {
         email: a.email.trim(),
         password: a.password,
         on: a.onField,
-        band: a.band.trim().isEmpty ? 'PC Only' : a.band.trim(),
+        band: switch (settings.opMode) {
+          'gateway' => settings.gatewayBand,
+          'crosslink' => 'Crosslink',
+          _ => a.band.trim().isEmpty ? 'PC Only' : a.band.trim(),
+        },
+        clientType: switch (settings.opMode) {
+          'gateway' => 1,
+          'crosslink' => 0,
+          _ => 2,
+        },
         description: a.description.trim(),
         country: a.country.trim(),
         city: a.city.trim(),
@@ -474,6 +488,7 @@ class AppController extends ChangeNotifier {
         rxCall = LiveCall(CallRecord(
             callsign: talker!.callsign, name: talker!.name, city: st?.city ?? '', band: st?.band ?? '', tx: false, start: talker!.start));
         audio.rxStart();
+        gateway.rx(true);
         unawaited(_updateBackground());
       case FrnRxAudioEvent():
         _lastActivity = DateTime.now();
@@ -510,6 +525,7 @@ class AppController extends ChangeNotifier {
     } catch (e) {
       log.warn('Audio-Stopp: $e');
     }
+    gateway.rx(false);
     try {
       if (c != null) {
         c.finish();
@@ -635,7 +651,7 @@ class AppController extends ChangeNotifier {
   // ------------------------------------------------------------ PTT
   void pttDown(String source) {
     if (loopPhase.isNotEmpty) stopLoopTest(); // Senden hat Vorrang vor dem Schnelltest
-    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' ? PttMode.hold : settings.pttMode);
+    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' || source == 'gateway' ? PttMode.hold : settings.pttMode);
     if (mode == PttMode.toggle) {
       if (pttActive) {
         pttUp(source, force: true);
@@ -648,7 +664,7 @@ class AppController extends ChangeNotifier {
   }
 
   void pttUp(String source, {bool force = false}) {
-    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' ? PttMode.hold : settings.pttMode);
+    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' || source == 'gateway' ? PttMode.hold : settings.pttMode);
     if (!pttActive) return;
     if (!force && mode == PttMode.toggle) return;
     if (!force && pttSource != source) return;
@@ -689,6 +705,7 @@ class AppController extends ChangeNotifier {
     _beginTxStats();
     frn.txBegin();
     void capture() => audio.startCapture((Int16List pcm) {
+          gateway.level = audio.lastMicRawDb;
           frn.txAudio(pcm);
           _txStats(pcm);
         });
@@ -767,6 +784,37 @@ class AppController extends ChangeNotifier {
     txStart = null;
     _txTimeout?.cancel();
     audio.stopCapture();
+    _gatewayMonitor();
+  }
+
+  // ------------------------------------------------------------ Gateway / Crosslink
+  /// Betriebsart oder Gateway-Einstellungen geändert: Interface neu öffnen, VOX-Überwachung an/aus.
+  Future<void> applyGateway() async {
+    if (demo) return;
+    await gateway.start();
+    _gatewayMonitor();
+    notifyListeners();
+  }
+
+  /// VOX: Mikrofon (Soundkarte) dauerhaft abhören, damit der Pegel auch ohne Senden bekannt ist.
+  void _gatewayMonitor() {
+    if (!gateway.enabled || !gateway.usesVox) {
+      if (!pttActive && micTestRunning == false && loopPhase.isEmpty) audio.stopCapture();
+      return;
+    }
+    if (pttActive || !audio.inputReady) return;
+    audio.startCapture((Int16List pcm) => gateway.level = audio.lastMicRawDb);
+  }
+
+  /// Squelch des Funkgeräts geöffnet bzw. geschlossen → nach FRN senden.
+  void gatewayCos(bool open) {
+    if (open) {
+      if (!frn.online || pttActive) return;
+      log.info('Gateway: Squelch offen – sende nach FRN');
+      pttDown('gateway');
+    } else if (pttActive && pttSource == 'gateway') {
+      pttUp('gateway', force: true);
+    }
   }
 
   // ------------------------------------------------------------ Tastatur & Medientasten
@@ -1062,6 +1110,7 @@ class AppController extends ChangeNotifier {
     } else if (!on && micTestRunning) {
       audio.stopCapture();
       micTestRunning = false;
+      _gatewayMonitor();
     }
     notifyListeners();
   }
@@ -1172,6 +1221,7 @@ class AppController extends ChangeNotifier {
       if (pos >= pcm.length) {
         t.cancel();
         audio.rxStop();
+        _gatewayMonitor();
         loopPhase = '';
         loopProgress = 1;
         if (loopNote.endsWith('Wiedergabe läuft …')) loopNote = loopNote.replaceFirst('Wiedergabe läuft …', 'Test abgeschlossen.');

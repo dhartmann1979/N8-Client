@@ -108,5 +108,25 @@ if ! id -nG "$ME" | grep -qw audio && [ ! -S "${XDG_RUNTIME_DIR:-/run/user/$(id 
   echo "Hinweis: kein PipeWire/PulseAudio gefunden und Benutzer nicht in der Gruppe „audio“."
   echo "         Bei Mikrofonproblemen: sudo usermod -aG audio $ME  (danach neu anmelden)"
 fi
+# Gateway: COM-Port (Gruppe dialout/uucp) und USB-Soundkarten mit CM108/CM119 (hidraw) – prüfen und, als root, einrichten
+SERGRP=dialout; getent group dialout >/dev/null 2>&1 || SERGRP=uucp
+if ! id -nG "$ME" | grep -qw "$SERGRP"; then
+  if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
+    usermod -aG "$SERGRP" "$SUDO_USER" && echo "  Gateway: $SUDO_USER zur Gruppe „$SERGRP“ hinzugefügt (COM-Port) – bitte neu anmelden."
+  else
+    echo "Hinweis Gateway: für den COM-Port (PTT/Squelch) sudo usermod -aG $SERGRP $ME  (danach neu anmelden)"
+  fi
+fi
+RULE=/etc/udev/rules.d/99-n8-cm108.rules
+if [ ! -f "$RULE" ]; then
+  if [ "$(id -u)" -eq 0 ]; then
+    printf '%s\n%s\n' 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d8c", MODE="0666"' \
+      'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="7388", MODE="0666"' > "$RULE"
+    udevadm control --reload-rules 2>/dev/null; udevadm trigger --subsystem-match=hidraw 2>/dev/null
+    echo "  Gateway: udev-Regel für USB-Soundkarten (CM108/CM119, AIOC) eingerichtet."
+  else
+    echo "Hinweis Gateway: USB-Soundkarten-PTT braucht eine udev-Regel – im Client unter System → Berechtigungen einrichten."
+  fi
+fi
 case ":$PATH:" in *":$BIN:"*) ;; *) echo "Hinweis: $BIN ist nicht im PATH – Start über das Menü oder mit $DEST/n8_client";; esac
 echo "Fertig. Start über das Menü (GNOME: Aktivitäten, KDE: Anwendungsstarter) oder mit: n8-client"

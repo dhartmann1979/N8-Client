@@ -294,6 +294,10 @@ class PermissionChecker {
   // ------------------------------------------------------------ Linux
   String get _home => Platform.environment['HOME'] ?? '';
 
+  /// Datei für den eigenen Benutzer les- und schreibbar? Über access() („test“), ohne die Gerätedatei zu öffnen –
+  /// das Öffnen eines seriellen Ports würde unter Linux RTS/DTR setzen und das Funkgerät kurz tasten.
+  Future<bool> _rw(String path) async => (await _run('test', ['-r', path, '-a', '-w', path]))?.exitCode == 0;
+
   Future<List<PermissionInfo>> _linux() async {
     final out = <PermissionInfo>[];
     final rt = Platform.environment['XDG_RUNTIME_DIR'] ?? '/run/user/${await _uid()}';
@@ -310,6 +314,26 @@ class PermissionChecker {
       out.add(PermissionInfo('audioGroup', 'Gruppe „audio“',
           groups.contains('audio') ? 'Mitglied – direkter Zugriff auf die Soundkarte' : 'kein Mitglied – ohne Audio-Server kein Zugriff auf die Soundkarte', groups.contains('audio'),
           action: 'Hinzufügen (Admin)'));
+    }
+    // Gateway: COM-Port (Gruppe dialout/uucp) und USB-Soundkarte (hidraw, udev-Regel)
+    final gs = app.settings;
+    if (gs.opMode != 'client' && gs.gwIf == 'serial') {
+      final grp = groups.contains('dialout') || groups.contains('uucp');
+      final port = gs.gwPort;
+      final access = port.isNotEmpty && File(port).existsSync() && await _rw(port);
+      out.add(PermissionInfo('serial', 'COM-Port (Gateway)',
+          access ? '$port beschreibbar' : (grp ? 'Gruppe „dialout“ gesetzt${port.isEmpty ? ' – noch kein Port gewählt' : ' – bitte ab- und wieder anmelden'}' : 'kein Zugriff auf serielle Ports – Gruppe „dialout“ fehlt'),
+          access || grp,
+          action: 'Gruppe „dialout“ setzen (Admin)'));
+    }
+    if (gs.opMode != 'client' && gs.gwIf == 'cm108') {
+      final rule = File('/etc/udev/rules.d/99-n8-cm108.rules').existsSync();
+      final dev = gs.gwHid;
+      final access = dev.isNotEmpty && File(dev).existsSync() && await _rw(dev);
+      out.add(PermissionInfo('hidraw', 'USB-Soundkarte (Gateway)',
+          access ? '$dev beschreibbar – PTT und Squelch möglich' : (rule ? 'udev-Regel vorhanden – Soundkarte einmal ab- und anstecken' : 'kein Zugriff auf /dev/hidraw… – udev-Regel fehlt'),
+          access || rule,
+          action: 'udev-Regel einrichten (Admin)'));
     }
     // Bluetooth: rfkill und bluetoothd
     var blockedSoft = false, blockedHard = false, adapter = false;
@@ -537,6 +561,23 @@ class PermissionChecker {
         await _run('systemctl', ['--user', 'restart', 'pipewire', 'pipewire-pulse', 'wireplumber']);
         await Future<void>.delayed(const Duration(seconds: 2));
         return 'Audio-Server neu gestartet';
+      case 'serial':
+        final u = Platform.environment['USER'] ?? '';
+        final grp = (await _run('getent', ['group', 'dialout']))?.exitCode == 0 ? 'dialout' : 'uucp';
+        final r = await _run('pkexec', ['usermod', '-aG', grp, u]);
+        if (r?.exitCode == 0) await app.applyGateway();
+        return r?.exitCode == 0 ? 'zur Gruppe „$grp“ hinzugefügt – bitte ab- und wieder anmelden' : 'nicht geändert';
+      case 'hidraw':
+        const rule = 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d8c", MODE="0666"\n'
+            'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="7388", MODE="0666"\n';
+        final r = await _run('pkexec', [
+          'sh',
+          '-c',
+          "printf '%b' '$rule' > /etc/udev/rules.d/99-n8-cm108.rules && udevadm control --reload-rules && udevadm trigger --subsystem-match=hidraw",
+        ]);
+        await Future<void>.delayed(const Duration(seconds: 1));
+        if (r?.exitCode == 0) await app.applyGateway();
+        return r?.exitCode == 0 ? 'udev-Regel eingerichtet – USB-Soundkarte ist freigegeben' : 'nicht geändert';
       case 'audioGroup':
         final u = Platform.environment['USER'] ?? '';
         final r = await _run('pkexec', ['usermod', '-aG', 'audio', u]);

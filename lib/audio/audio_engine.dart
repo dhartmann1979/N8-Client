@@ -48,6 +48,7 @@ class AudioEngine {
 
   /// Für Statistik: Spitzenwert des letzten Mikrofon-Blocks und Anteil übersteuerter Samples.
   double lastMicPeakDb = -90;
+  double lastMicRawDb = -90;
   int micSamples = 0, micClipped = 0;
 
   // ------------------------------------------------------------ Geräte
@@ -376,6 +377,7 @@ class AudioEngine {
     _lastMic = DateTime.now();
     final bytes = Uint8List.fromList(raw);
     final pcm = Int16List.view(bytes.buffer, 0, bytes.length ~/ 2);
+    lastMicRawDb = levelDb(pcm); // ungeregelt (vor Verstärkung/AGC) – für die VOX des Gateways
     // echtes Mikrofon rauscht immer ein wenig – nur exakte Nullen bedeuten „vom System stummgeschaltet“
     for (final x in pcm) {
       if (x != 0) {

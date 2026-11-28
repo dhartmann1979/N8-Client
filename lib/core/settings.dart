@@ -93,6 +93,39 @@ class AppSettings {
   bool micCompat = false; // Android: robuster Aufnahmeweg (OpenSL, Sprach-Preset)
   double noiseGateDb = -50;
 
+  // Betriebsart und Gateway (Funkgerät an Soundkarte, PTT/Squelch über COM-Port, CM108-GPIO oder VOX)
+  String opMode = 'client'; // Betriebsart: client · crosslink · gateway
+  String gwFreq = '446.00625'; // Gateway: Frequenz in MHz
+  String gwMod = 'FM'; // FM · AM · DIG
+  String gwTone = 'CTC'; // CTC · DCS · NONE
+  String gwToneVal = '88.5';
+  String gwIf = 'vox'; // Interface: vox · serial · cm108
+  String gwPort = ''; // COM-Port (Pfad bzw. COMx)
+  String gwPttLine = 'rts'; // rts · dtr · none
+  bool gwPttInvert = false;
+  String gwCosLine = 'cts'; // cts · dsr · dcd · ri · none (none = VOX)
+  bool gwCosInvert = false;
+  String gwHid = ''; // CM108: Geräte-ID
+  String gwHidName = '';
+  int gwGpio = 3; // CM108: PTT-GPIO 1…4
+  bool gwGpioInvert = false;
+  String gwCmCos = 'voldn'; // CM108: Squelch-Eingang voldn · volup · play · rec · none (none = VOX)
+  bool gwCmCosInvert = false;
+  double gwVoxDb = -38.0; // VOX: Schwelle dBFS
+  int gwVoxAttackMs = 80;
+  int gwVoxHangMs = 1200;
+  int gwSqlHangMs = 250; // Squelch-Leitung: Nachlauf
+  int gwTailMs = 400; // Funkgeräte-PTT: Nachlauf nach Empfangsende
+  int gwLockoutMs = 600; // nach eigenem Senden Squelch so lange ignorieren
+  int gwRadioTimeoutSec = 300; // Funkgerät höchstens so lange tasten
+
+  /// Band-Angabe (BC) für Gateway: „446.00625FM CTC88.5“.
+  String get gatewayBand {
+    final f = gwFreq.trim().replaceAll(',', '.');
+    final tone = gwTone == 'NONE' ? '' : ' $gwTone${gwToneVal.trim()}';
+    return '$f$gwMod$tone';
+  }
+
   // PTT & Tasten
   PttMode pttMode = PttMode.hold;
   int txTimeoutSec = 180;
@@ -233,6 +266,30 @@ class AppSettings {
         'noiseGate': noiseGate,
         'micCompat': micCompat,
         'noiseGateDb': noiseGateDb,
+        'opMode': opMode,
+        'gwFreq': gwFreq,
+        'gwMod': gwMod,
+        'gwTone': gwTone,
+        'gwToneVal': gwToneVal,
+        'gwIf': gwIf,
+        'gwPort': gwPort,
+        'gwPttLine': gwPttLine,
+        'gwPttInvert': gwPttInvert,
+        'gwCosLine': gwCosLine,
+        'gwCosInvert': gwCosInvert,
+        'gwHid': gwHid,
+        'gwHidName': gwHidName,
+        'gwGpio': gwGpio,
+        'gwGpioInvert': gwGpioInvert,
+        'gwCmCos': gwCmCos,
+        'gwCmCosInvert': gwCmCosInvert,
+        'gwVoxDb': gwVoxDb,
+        'gwVoxAttackMs': gwVoxAttackMs,
+        'gwVoxHangMs': gwVoxHangMs,
+        'gwSqlHangMs': gwSqlHangMs,
+        'gwTailMs': gwTailMs,
+        'gwLockoutMs': gwLockoutMs,
+        'gwRadioTimeoutSec': gwRadioTimeoutSec,
         'pttMode': pttMode.name,
         'txTimeoutSec': txTimeoutSec,
         'keyboardPtt': keyboardPtt,
@@ -329,6 +386,30 @@ class AppSettings {
     noiseGate = v('noiseGate', false);
     micCompat = v('micCompat', false);
     noiseGateDb = (j['noiseGateDb'] ?? -50).toDouble();
+    opMode = v('opMode', 'client');
+    gwFreq = v('gwFreq', '446.00625');
+    gwMod = v('gwMod', 'FM');
+    gwTone = v('gwTone', 'CTC');
+    gwToneVal = v('gwToneVal', '88.5');
+    gwIf = v('gwIf', 'vox');
+    gwPort = v('gwPort', '');
+    gwPttLine = v('gwPttLine', 'rts');
+    gwPttInvert = v('gwPttInvert', false);
+    gwCosLine = v('gwCosLine', 'cts');
+    gwCosInvert = v('gwCosInvert', false);
+    gwHid = v('gwHid', '');
+    gwHidName = v('gwHidName', '');
+    gwGpio = v('gwGpio', 3);
+    gwGpioInvert = v('gwGpioInvert', false);
+    gwCmCos = v('gwCmCos', 'voldn');
+    gwCmCosInvert = v('gwCmCosInvert', false);
+    gwVoxDb = (j['gwVoxDb'] ?? -38.0).toDouble();
+    gwVoxAttackMs = v('gwVoxAttackMs', 80);
+    gwVoxHangMs = v('gwVoxHangMs', 1200);
+    gwSqlHangMs = v('gwSqlHangMs', 250);
+    gwTailMs = v('gwTailMs', 400);
+    gwLockoutMs = v('gwLockoutMs', 600);
+    gwRadioTimeoutSec = v('gwRadioTimeoutSec', 300);
     pttMode = j['pttMode'] == 'toggle' ? PttMode.toggle : PttMode.hold;
     txTimeoutSec = v('txTimeoutSec', 180);
     keyboardPtt = v('keyboardPtt', true);

@@ -26,12 +26,19 @@ import '../widgets/update_card.dart';
 import '../../core/layout.dart';
 import '../../core/hardware.dart';
 import 'live_panels.dart';
+import 'gateway_settings.dart';
 import '../../audio/bt_audio.dart';
 
 const List<TreeGroup> settingsTree = [
   TreeGroup('user', 'Benutzer & Zugang', Icons.badge_outlined, [TreeLeaf('account', 'Konto & Server', Icons.manage_accounts_outlined)]),
+  TreeGroup('mode', 'Betriebsart', Icons.swap_calls_rounded, [
+    TreeLeaf('mode', 'Betriebsart', Icons.swap_calls_rounded),
+  ]),
   TreeGroup('audio', 'Audio', Icons.graphic_eq, [TreeLeaf('audio', 'Audio', Icons.graphic_eq)]),
   TreeGroup('ptt', 'PTT & Tasten', Icons.radio_button_checked, [TreeLeaf('ptt', 'PTT & Tasten', Icons.radio_button_checked)]),
+  TreeGroup('gateway', 'Gateway', Icons.cell_tower_rounded, [
+    TreeLeaf('gateway', 'Gateway', Icons.cell_tower_rounded),
+  ]),
   TreeGroup('look', 'Darstellung', Icons.palette_outlined, [TreeLeaf('look', 'Darstellung', Icons.palette_outlined)]),
   TreeGroup('system', 'System', Icons.settings_suggest_outlined, [
     TreeLeaf('update', 'Update & Version', Icons.system_update_alt),
@@ -72,6 +79,8 @@ bool Function()? settingsBackHandler;
 /// Kurzbeschreibung je Punkt – für die Übersicht am Handy und die Suche.
 /// Suchbegriffe je Seite – die Suche findet so auch Punkte, die in Abschnitten einer Sammelseite stecken.
 const settingsKeywords = <String, String>{
+  'mode': 'betriebsart client crosslink gateway client-typ band frequenz ctcss dcs',
+  'gateway': 'gateway funkgerät ptt squelch cos vox com-port seriell rts dtr cts dsr dcd cm108 cm119 gpio soundkarte interface aioc digirig uri nachlauf',
   'account': 'rufzeichen callsign passwort e-mail profil server port backup raum system manager sysman frn-konto anfordern',
   'audio': 'lautsprecher kopfhörer ausgabe lautstärke mikrofon eingabe verstärkung agc rauschsperre bluetooth headset test aufnahme wiedergabe piep testton',
   'ptt': 'sendetaste halten umschalten sendezeit timeout tastatur medientasten poc bluetooth ble taste anlernen lautsprechermikrofon spp led',
@@ -81,6 +90,8 @@ const settingsKeywords = <String, String>{
 
 const settingsNotes = <String, String>{
   'account': 'Profile, FRN-Konto, Server, Passwort anfordern',
+  'mode': 'Client, Crosslink oder Gateway',
+  'gateway': 'Funkgerät: PTT, Squelch, COM-Port, CM108, VOX',
   'audio': 'Wiedergabe, Mikrofon, Bluetooth-Audio, Test',
   'ptt': 'Sendetaste, Tastatur, Bluetooth-Taste, PoC',
   'look': 'Stilvorlagen, Funk-Ansicht, Farben, Schrift',
@@ -95,6 +106,8 @@ const settingsNotes = <String, String>{
 const _groupColors = <String, Color>{
   'user': Color(0xFF3D9BFF),
   'net': Color(0xFF40C8E0),
+  'mode': Color(0xFF64D2FF),
+  'gateway': Color(0xFFFF9F0A),
   'audio': Color(0xFF30D158),
   'ptt': Color(0xFFFF2DD1),
   'look': Color(0xFFBF5AF2),
@@ -597,6 +610,13 @@ class _SettingsPageState extends State<SettingsPage> {
         );
       case 'look':
         return LookSettings(app);
+      case 'mode':
+        return ModeSettings(app);
+      case 'gateway':
+        return GatewaySettings(app, onJump: () => setState(() {
+              active = settingsPageFor(settingsJump ?? 'audio');
+              settingsJump = null;
+            }));
       default:
         return _part(context, l, active);
     }
