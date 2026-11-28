@@ -116,9 +116,9 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 
 **Hochkant: die Anzeige groß hinter der PTT-Taste** – bzw. hinter dem Zustand der Bluetooth-Taste:
 
-| VU-Meter | Oszilloskop beim Senden (Röhre & Holz) | Mit BT-Taste | Mit BT-Taste, Spektrum (Bernstein) | Einstellungen: Menü blättert |
+| VU-Meter | Oszilloskop beim Senden (Röhre & Holz) | Mit BT-Taste | Mit BT-Taste, Spektrum (Bernstein) | Einstellungen: Übersicht mit Suche |
 |---|---|---|---|---|
-| <img src="docs/screenshots/handy-vu.png" width="170" alt="VU-Meter hinter der PTT-Taste"> | <img src="docs/screenshots/handy-oszi-senden.png" width="170" alt="Oszilloskop beim Senden"> | <img src="docs/screenshots/handy-bt.png" width="170" alt="Handy mit BT-Taste"> | <img src="docs/screenshots/handy-bt-spektrum.png" width="170" alt="BT-Taste mit Spektrum"> | <img src="docs/screenshots/handy-menue.png" width="170" alt="Einstellungs-Menü aufgeklappt"> |
+| <img src="docs/screenshots/handy-vu.png" width="170" alt="VU-Meter hinter der PTT-Taste"> | <img src="docs/screenshots/handy-oszi-senden.png" width="170" alt="Oszilloskop beim Senden"> | <img src="docs/screenshots/handy-bt.png" width="170" alt="Handy mit BT-Taste"> | <img src="docs/screenshots/handy-bt-spektrum.png" width="170" alt="BT-Taste mit Spektrum"> | <img src="docs/screenshots/handy-menue.png" width="170" alt="Einstellungen am Handy: Übersicht mit Suche"> |
 
 ## Download & Installation
 

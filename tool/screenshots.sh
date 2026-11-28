@@ -81,7 +81,10 @@ shot handy-bt             412 892 N8_DEMO_BTPTT=1
 shot handy-vu             412 892 N8_VIZ=vu
 shot handy-oszi-senden    412 892 N8_VIZ=scope N8_SKIN=nixie N8_DEMO_TX=1
 shot handy-bt-spektrum    412 892 N8_VIZ=spectrum N8_SKIN=amber N8_DEMO_BTPTT=1
-shot handy-menue          412 892 N8_TAB=settings N8_SETTINGS=account N8_TREE=open
+shot handy-menue          412 892 N8_TAB=settings N8_TREE=open
+shotclick handy-einstellung-seite 412 892 200 380 N8_TAB=settings N8_TREE=open
+shot desktop-update      1440 900 N8_DEMO_UPDATE=laden
+shot handy-update-bereit  412 892 N8_DEMO_UPDATE=bereit
 shot handy-bt-audio      412 1250 N8_TAB=settings N8_SETTINGS=output
 shot handy-quer-bt        892 412 N8_DEMO_BTPTT=1
 shot tablet               1024 768

@@ -18,6 +18,7 @@ import 'settings_page.dart';
 import 'stats_page.dart';
 import '../widgets/perf_panel.dart';
 import '../widgets/layout_view.dart';
+import '../widgets/update_card.dart';
 
 class HomeShell extends StatefulWidget {
   final AppController app;
@@ -241,17 +242,24 @@ class _HomeShellState extends State<HomeShell> {
                     () => setState(() => this.tab = 'settings'),
                   ),
                 ],
-                if (app.updater.readyPath != null && app.updateProgress?.phase == 'bereit' && !app.demo) ...[
+                // Update: feste Höhe und Breite in jeder Phase – nichts springt beim Laden
+                if (app.updateProgress != null &&
+                    (app.demoUpdate ||
+                        !app.demo &&
+                            ((app.updater.readyPath != null && app.updateProgress!.phase == 'bereit') ||
+                                (app.updater.busy || app.updateProgress!.phase == 'installieren')))) ...[
                   SizedBox(height: tiny ? 6 : 12),
-                  _banner(
-                    l,
-                    'Version ${app.updater.readyVersion} ist geladen und wird in einer ruhigen Minute installiert.',
-                    'Jetzt installieren',
-                    app.installUpdate,
+                  UpdateCard(
+                    app.updateProgress!,
+                    compact: compact,
+                    action: app.updateProgress!.phase == 'bereit' ? 'Jetzt installieren' : 'Details',
+                    onAction: app.updateProgress!.phase == 'bereit'
+                        ? app.installUpdate
+                        : () => setState(() {
+                              settingsJump = 'update';
+                              this.tab = 'settings';
+                            }),
                   ),
-                ] else if (app.updater.busy && app.updateProgress != null && !app.demo) ...[
-                  SizedBox(height: tiny ? 6 : 12),
-                  _banner(l, app.updateProgress!.text, 'Details', () => setState(() => this.tab = 'settings')),
                 ],
                 // Nötige Freigabe fehlt (z. B. Mikrofon): Hinweis mit direktem Weg zur Prüfung
                 if (app.permBanner.isNotEmpty && !app.demo && tab != 'settings') ...[
@@ -284,6 +292,8 @@ class _HomeShellState extends State<HomeShell> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
+        // Einstellungen am Handy: erst zurück zur Übersicht
+        if (this.tab == 'settings' && (settingsBackHandler?.call() ?? false)) return;
         if (this.tab != 'funk') {
           setState(() => this.tab = 'funk');
         } else {

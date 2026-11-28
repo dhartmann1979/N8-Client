@@ -20,7 +20,18 @@ class UpdateProgress {
   final String phase; // laden | entpacken | bereit | installieren | fehler
   final double fraction;
   final String text;
-  const UpdateProgress(this.phase, this.fraction, this.text);
+  final String version;
+  final int got, total; // Bytes beim Laden
+  final DateTime? started;
+  const UpdateProgress(this.phase, this.fraction, this.text, {this.version = '', this.got = 0, this.total = 0, this.started});
+
+  /// Übertragungsrate in Byte/s (beim Laden).
+  double get rate {
+    final s = started;
+    if (s == null || got == 0) return 0;
+    final ms = DateTime.now().difference(s).inMilliseconds;
+    return ms <= 0 ? 0 : got * 1000 / ms;
+  }
 }
 
 class SelfUpdater {
@@ -81,16 +92,28 @@ class SelfUpdater {
       final total = res.contentLength ?? 0;
       var got = 0;
       final sink = file.openWrite();
+      final started = DateTime.now();
+      var last = DateTime(2000);
+      UpdateProgress p() => UpdateProgress('laden', total > 0 ? got / total : 0,
+          'Lade Version $version … ${(got / 1048576).toStringAsFixed(1)}${total > 0 ? ' / ${(total / 1048576).toStringAsFixed(1)}' : ''} MB',
+          version: version, got: got, total: total, started: started);
+      progress(p());
       await for (final chunk in res.stream) {
         sink.add(chunk);
         got += chunk.length;
-        if (total > 0) progress(UpdateProgress('laden', got / total, 'Lade Version $version … ${(got / 1048576).toStringAsFixed(1)} / ${(total / 1048576).toStringAsFixed(1)} MB'));
+        // höchstens 8 Anzeigen pro Sekunde – ruhige Anzeige, wenig Arbeit
+        final now = DateTime.now();
+        if (now.difference(last).inMilliseconds >= 125) {
+          last = now;
+          progress(p());
+        }
       }
+      progress(p());
       await sink.close();
       if (total > 0 && got != total) throw 'Download unvollständig';
       String ready = file.path;
       if (!Platform.isAndroid) {
-        progress(UpdateProgress('entpacken', 1, 'Entpacke …'));
+        progress(UpdateProgress('entpacken', 1, 'Entpacke …', version: version));
         final out = Directory('${tmp.path}${Platform.pathSeparator}neu');
         await out.create();
         if (Platform.isMacOS) {
@@ -110,7 +133,7 @@ class SelfUpdater {
       }
       readyPath = ready;
       readyVersion = version;
-      progress(UpdateProgress('bereit', 1, 'Version $version ist bereit zur Installation'));
+      progress(UpdateProgress('bereit', 1, 'Version $version ist bereit zur Installation', version: version));
       return ready;
     } finally {
       busy = false;

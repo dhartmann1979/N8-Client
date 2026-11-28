@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../audio/bt_audio.dart';
 import '../../core/app_controller.dart';
 import '../../core/stats.dart';
 import '../../frn/frn_client.dart';
@@ -2050,7 +2051,6 @@ class _BtLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ble = app.ble;
     final parts = <Widget>[];
     Widget item(IconData ic, String name, {int battery = -1, int rssi = 0, Color? dot}) => Padding(
       padding: EdgeInsets.zero,
@@ -2084,30 +2084,9 @@ class _BtLine extends StatelessWidget {
         ],
       ),
     );
-    if (app.demo) {
-      parts.add(item(Icons.radio_button_checked, 'PTT-Z', battery: 82, rssi: -58, dot: _okText));
-      parts.add(item(Icons.headset_mic_outlined, 'Jabra Talk 65', battery: 64));
-    } else {
-      if (app.settings.blePtt) {
-        final n = ble.name.isNotEmpty ? ble.name : (app.settings.bleDeviceName.isNotEmpty ? app.settings.bleDeviceName : 'PTT-Taste');
-        parts.add(
-          item(
-            Icons.radio_button_checked,
-            n,
-            battery: ble.connected ? ble.battery : -1,
-            rssi: ble.connected ? ble.rssi : 0,
-            dot: ble.connected ? _okText : _warnText,
-          ),
-        );
-      }
-      for (final d in app.btAudio.devices) {
-        parts.add(item(Icons.headset_mic_outlined, d.name, battery: d.battery));
-      }
-      if (app.btAudio.devices.isEmpty) {
-        for (final o in app.btAudio.outputs.where((o) => o.bt).take(1)) {
-          parts.add(item(Icons.headphones_outlined, o.name.isEmpty ? o.type : o.name));
-        }
-      }
+    // nur aktive Geräte: PTT-Taste, Lautsprecher, Mikrofon (bzw. ein Headset für beides)
+    for (final (role, icon, name, bat, rssi) in btActiveItems(app)) {
+      parts.add(item(icon, name, battery: bat, rssi: rssi, dot: role == 'ptt' ? _okText : null));
     }
     final dash = BorderSide(color: _lcdTint.withValues(alpha: .18));
     return Container(
@@ -2123,7 +2102,7 @@ class _BtLine extends StatelessWidget {
               height: 15,
               spacing: 14,
               children: [
-                if (parts.isEmpty) Text('keine Bluetooth-Taste oder -Headset', style: _mono.copyWith(fontSize: 10.5, color: _dim(.4))),
+                if (parts.isEmpty) Text('kein Bluetooth-Gerät aktiv', style: _mono.copyWith(fontSize: 10.5, color: _dim(.4))),
                 ...parts,
               ],
             ),
@@ -2134,14 +2113,35 @@ class _BtLine extends StatelessWidget {
   }
 }
 
-/// Bluetooth-Kopfhörer bzw. -Headsets für Beschriftungen außerhalb des Displays: (Name, Akku oder −1).
-List<(String, int)> btAudioItems(AppController app) {
-  if (app.demo) return [('Jabra Talk 65', 64)];
-  final out = [for (final d in app.btAudio.devices) (d.name, d.battery)];
-  if (out.isEmpty) {
-    for (final o in app.btAudio.outputs.where((o) => o.bt).take(1)) {
-      out.add((o.name.isEmpty ? o.type : o.name, -1));
-    }
+/// Aktive Bluetooth-Geräte für Funkdisplay und PTT-Status: nur, was gerade wirklich benutzt wird – die verbundene
+/// PTT-Taste, der Lautsprecher (Ton läuft darüber) und das Mikrofon. Ein Headset für beides erscheint einmal.
+/// (Rolle, Symbol, Name, Akku, Signal; Rolle: ptt · audio · speaker · mic)
+List<(String, IconData, String, int, int)> btActiveItems(AppController app) {
+  final out = <(String, IconData, String, int, int)>[];
+  final ble = app.ble;
+  if (app.demo || (app.settings.blePtt && ble.connected)) {
+    final n = app.demo ? 'PTT-Z' : (ble.name.isNotEmpty ? ble.name : (app.settings.bleDeviceName.isNotEmpty ? app.settings.bleDeviceName : 'PTT-Taste'));
+    out.add(('ptt', Icons.radio_button_checked, n, app.demo ? 82 : ble.battery, app.demo ? -58 : ble.rssi));
+  }
+  final devs = app.demo
+      ? const [
+          BtAudioDevice('Jabra Talk 65', 'DEMO:01', 64, profiles: ['hfp'], voice: true),
+          BtAudioDevice('Sony WH-1000XM5', 'DEMO:02', 80, profiles: ['a2dp', 'hfp']),
+        ]
+      : app.btAudio.devices;
+  final s = app.settings;
+  final voice = devs.where((d) => d.voice).firstOrNull ??
+      // Headset-Modus mit Sprachverbindung nach Bedarf: das gewählte Sprechgerät ist bereit, auch zwischen den Durchgängen
+      (s.btAudioRoute
+          ? (devs.where((d) => d.address == s.btVoiceAddress.toUpperCase() && d.canVoice).firstOrNull ?? devs.where((d) => d.canVoice).firstOrNull)
+          : null);
+  final media = devs.where((d) => d.media).firstOrNull;
+  final speaker = voice ?? media;
+  if (speaker != null && voice != null && speaker.address == voice.address) {
+    out.add(('audio', Icons.headset_mic_outlined, speaker.name, speaker.battery, 0));
+  } else {
+    if (speaker != null) out.add(('speaker', Icons.volume_up_outlined, speaker.name, speaker.battery, 0));
+    if (voice != null) out.add(('mic', Icons.mic_none_rounded, voice.name, voice.battery, 0));
   }
   return out;
 }

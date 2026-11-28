@@ -59,6 +59,8 @@ class AppController extends ChangeNotifier {
   final SleepGuard sleepGuard = SleepGuard();
   final SelfUpdater updater = SelfUpdater();
   UpdateProgress? updateProgress;
+  /// Vorführung/Screenshots: Update-Anzeige zeigen (N8_DEMO_UPDATE)
+  bool demoUpdate = false;
   bool _foreground = true;
   DateTime _lastActivity = DateTime.now();
   Timer? _installWait;

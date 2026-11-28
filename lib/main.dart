@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/app_controller.dart';
 import 'core/layout.dart';
+import 'core/self_update.dart';
 import 'theme/radio_skins.dart';
 import 'core/log.dart';
 import 'theme/n8_theme.dart';
@@ -59,6 +60,14 @@ void main() {
         app.settings.layouts = '';
       }
       if (env['N8_EDIT'] == '1') app.layoutEditing = true;
+      final up = env['N8_DEMO_UPDATE'];
+      if (up != null && up.isNotEmpty) {
+        app.demoUpdate = true;
+        app.updateProgress = up == 'bereit'
+            ? const UpdateProgress('bereit', 1, 'Version 1.18.0 ist bereit zur Installation', version: '1.18.0')
+            : UpdateProgress('laden', .43, 'Lade Version 1.18.0 …', version: '1.18.0', got: 18245000, total: 42430000,
+                started: DateTime.now().subtract(const Duration(seconds: 8)));
+      }
       final viz = env['N8_VIZ'];
       if (viz != null && viz.isNotEmpty) app.settings.vizStyle = viz;
       final skin = env['N8_SKIN'];

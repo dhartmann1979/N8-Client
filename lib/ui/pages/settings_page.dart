@@ -21,6 +21,7 @@ import '../widgets/radio_panel.dart';
 import '../widgets/viz.dart';
 import '../widgets/n8_widgets.dart';
 import '../widgets/layout_view.dart';
+import '../widgets/update_card.dart';
 import '../../core/layout.dart';
 import 'live_panels.dart';
 import '../../audio/bt_audio.dart';
@@ -70,6 +71,41 @@ class SettingsPage extends StatefulWidget {
 /// Beim nächsten Öffnen der Einstellungen direkt zu diesem Punkt springen (z. B. „Freigabe fehlt → Beheben“).
 String? settingsJump;
 
+/// Zurück-Taste (Android) in den Einstellungen am Handy: erst zur Übersicht. true = erledigt.
+bool Function()? settingsBackHandler;
+
+/// Kurzbeschreibung je Punkt – für die Übersicht am Handy und die Suche.
+const settingsNotes = <String, String>{
+  'account': 'Rufzeichen, Name, Passwort, Ort',
+  'password': 'Neues FRN-Passwort per E-Mail',
+  'server': 'Server, Port, Backup-Server, Raum',
+  'sysman': 'System Manager für Passwort-Anfragen',
+  'output': 'Ausgabegerät, Lautstärke, Bluetooth-Audio',
+  'input': 'Mikrofon, Verstärkung, AGC, Mikrofon-Test',
+  'pttmode': 'Halten oder Umschalten, Sendezeit',
+  'keys': 'Tastatur-PTT, Medientasten, PoC-Geräte',
+  'ble': 'BLE-Taste, Lautsprechermikrofon, Status-LEDs',
+  'radio': 'Design und Anzeige des Funkgeräts',
+  'layout': 'Blöcke der Funk-Ansicht anordnen',
+  'theme': 'Farbprofil und Schrift',
+  'display': 'Größe, Effekte, Bildschirm an',
+  'update': 'Version, automatische Updates',
+  'perm': 'Freigaben prüfen und korrigieren',
+  'cache': 'Datenbank, Aufbewahrung, Löschen',
+  'background': 'Im Hintergrund verbunden bleiben',
+  'log': 'Verbindungen, Fehler, Moderation',
+  'about': 'Version, Lizenzen, Projekt',
+};
+
+const _groupColors = <String, Color>{
+  'user': Color(0xFF3D9BFF),
+  'net': Color(0xFF40C8E0),
+  'audio': Color(0xFF30D158),
+  'ptt': Color(0xFFFF2DD1),
+  'look': Color(0xFFBF5AF2),
+  'system': Color(0xFFFF9F0A),
+};
+
 class _SettingsPageState extends State<SettingsPage> {
   late String active = _takeJump() ?? widget.initial;
 
@@ -80,17 +116,33 @@ class _SettingsPageState extends State<SettingsPage> {
   }
   final Set<String> open = {};
   bool treeOpen = false;
+  /// Handy/schmal: Übersicht (true) oder eine Seite
+  late bool home = !(_jumped || widget.initial != 'account' || !widget.app.settings.account.complete);
+  late final bool _jumped = active != widget.initial;
+  bool _wide = true;
+  String query = '';
+
+  @override
+  void dispose() {
+    settingsBackHandler = null;
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    settingsBackHandler = () {
+      if (_wide || home || !mounted) return false;
+      setState(() => home = true);
+      return true;
+    };
     // nur die Gruppe des aktiven Punkts aufklappen, alle anderen bleiben zu
     for (final g in settingsTree) {
       if (g.items.any((i) => i.key == active)) open.add(g.key);
     }
-    // Vorführung/Screenshots: Menü aufgeklappt mit allen Gruppen (N8_TREE=open)
+    // Vorführung/Screenshots: Übersicht am Handy (N8_TREE=open)
     if (Platform.environment['N8_TREE'] == 'open') {
-      treeOpen = true;
+      home = true;
       open.addAll(settingsTree.map((g) => g.key));
     }
   }
@@ -106,6 +158,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
     final wide = MediaQuery.sizeOf(context).width >= 860;
+    _wide = wide;
     final leaf = settingsTree.expand((g) => g.items).firstWhere((i) => i.key == active);
     final tree = N8Tree(
       groups: [
@@ -127,15 +180,19 @@ class _SettingsPageState extends State<SettingsPage> {
       }),
     );
     final content = Glass(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      padding: wide ? const EdgeInsets.fromLTRB(20, 18, 20, 20) : const EdgeInsets.fromLTRB(14, 14, 14, 16),
       child: SingleChildScrollView(
+        key: ValueKey('page-$active'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Icon(leaf.icon, color: l.accent, size: 22),
-            const SizedBox(width: 10),
-            Expanded(child: Text(leaf.label, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: l.text))),
-          ]),
-          const SizedBox(height: 16),
+          // am Handy steht der Titel in der Leiste mit Zurück-Knopf
+          if (wide) ...[
+            Row(children: [
+              Icon(leaf.icon, color: l.accent, size: 22),
+              const SizedBox(width: 10),
+              Expanded(child: Text(leaf.label, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: l.text))),
+            ]),
+            const SizedBox(height: 16),
+          ],
           _section(context, l),
         ]),
       ),
@@ -147,30 +204,138 @@ class _SettingsPageState extends State<SettingsPage> {
         Expanded(child: content),
       ]);
     }
-    // Schmal (Handy): Menü klappt auf und füllt dann die Höhe – der Baum blättert, wenn alles aufgeklappt ist
-    final menu = Glass(
+    // Schmal (Handy, kleines Tablet): Übersicht mit Gruppen und Suche, Seiten mit Zurück-Knopf
+    if (home) return _mobileHome(l);
+    final group = settingsTree.firstWhere((g) => g.items.any((i) => i.key == active));
+    final gc = _groupColors[group.key] ?? l.accent;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Glass(
         radius: 18,
-        padding: const EdgeInsets.all(6),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => setState(() => treeOpen = !treeOpen),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: Row(children: [
-                Icon(Icons.menu, size: 18, color: l.text),
-                const SizedBox(width: 8),
-                Expanded(child: Text('Menü · ${leaf.label}', style: TextStyle(fontWeight: FontWeight.w700, color: l.text))),
-                Icon(treeOpen ? Icons.expand_less : Icons.expand_more, color: l.textDim),
-              ]),
+        padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+        child: Row(children: [
+          Tooltip(
+            message: 'Zurück zur Übersicht',
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => setState(() => home = true),
+                child: SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back_rounded, color: l.text)),
+              ),
             ),
           ),
-          if (treeOpen) Flexible(child: SingleChildScrollView(padding: const EdgeInsets.only(bottom: 4), child: tree)),
+          const SizedBox(width: 4),
+          _IconTile(leaf.icon, gc, size: 34),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(group.label, style: TextStyle(fontSize: 11.5, color: l.textDim, fontWeight: FontWeight.w600)),
+              Text(leaf.label, softWrap: true, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: l.text, height: 1.2)),
+            ]),
+          ),
         ]),
+      ),
+      const SizedBox(height: 10),
+      Expanded(child: content),
+    ]);
+  }
+
+  /// Übersicht am Handy: Suche, je Gruppe eine Karte mit großen, tippbaren Zeilen (Symbol, Name, Kurzbeschreibung).
+  Widget _mobileHome(N8Look l) {
+    final q = query.trim().toLowerCase();
+    String note(String k) => switch (k) {
+          'update' => app.updateAvailable ? 'Neue Version ${app.latest?.version ?? ''} verfügbar' : 'Version ${app.version} · ${settingsNotes[k]}',
+          'perm' => app.permBanner.isEmpty ? 'Alles in Ordnung' : '${app.permBanner.length} ${app.permBanner.length == 1 ? 'Punkt' : 'Punkte'} offen – antippen',
+          'account' => s.account.callsign.isEmpty ? 'Noch nicht eingerichtet' : '${s.account.callsign}${s.account.opName.isEmpty ? '' : ' · ${s.account.opName}'}',
+          'server' => '${s.server.host}:${s.server.port}',
+          _ => settingsNotes[k] ?? '',
+        };
+    Widget row(TreeGroup g, TreeLeaf i, {bool last = false}) {
+      final gc = _groupColors[g.key] ?? l.accent;
+      final badge = i.key == 'update' && app.updateAvailable ? 'neu' : (i.key == 'perm' && app.permBanner.isNotEmpty ? '!' : null);
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => setState(() {
+            active = i.key;
+            home = false;
+          }),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 58),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: l.glassBorder.withValues(alpha: .6)))),
+            child: Row(children: [
+              _IconTile(i.icon, gc),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(i.label, softWrap: true, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: l.text, height: 1.2)),
+                  const SizedBox(height: 2),
+                  Text(note(i.key), softWrap: true, style: TextStyle(fontSize: 12, color: l.textDim, height: 1.3)),
+                ]),
+              ),
+              if (badge != null) ...[
+                const SizedBox(width: 8),
+                N8Chip(badge, small: true, tone: badge == '!' ? N8Tone.warn : N8Tone.info),
+              ],
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_right_rounded, color: l.textDim),
+            ]),
+          ),
+        ),
       );
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (treeOpen) Expanded(child: Align(alignment: Alignment.topCenter, child: menu)) else menu,
-      if (!treeOpen) ...[const SizedBox(height: 12), Expanded(child: content)],
+    }
+
+    final groups = <Widget>[];
+    for (final g in settingsTree) {
+      final items = g.items.where((i) => q.isEmpty || '${i.label} ${g.label} ${settingsNotes[i.key] ?? ''}'.toLowerCase().contains(q)).toList();
+      if (items.isEmpty) continue;
+      groups.add(Padding(
+        padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
+        child: Row(children: [
+          Icon(g.icon, size: 15, color: _groupColors[g.key] ?? l.accent),
+          const SizedBox(width: 6),
+          Text(g.label.toUpperCase(), style: TextStyle(fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: l.textDim)),
+        ]),
+      ));
+      groups.add(Glass(
+        radius: 16,
+        padding: EdgeInsets.zero,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Column(children: [for (var n = 0; n < items.length; n++) row(g, items[n], last: n == items.length - 1)]),
+        ),
+      ));
+    }
+    return ListView(padding: const EdgeInsets.only(bottom: 16), children: [
+      // Suche
+      Container(
+        decoration: BoxDecoration(color: l.inputBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: l.glassBorder)),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(children: [
+          Icon(Icons.search_rounded, color: l.textDim, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              onChanged: (v) => setState(() => query = v),
+              style: TextStyle(color: l.text, fontSize: 15),
+              decoration: InputDecoration(
+                hintText: 'Einstellung suchen …',
+                hintStyle: TextStyle(color: l.textDim),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
+          ),
+        ]),
+      ),
+      ...groups,
+      if (groups.isEmpty)
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('Nichts gefunden für „$query“.', textAlign: TextAlign.center, style: TextStyle(color: l.textDim)),
+        ),
     ]);
   }
 
@@ -1085,15 +1250,13 @@ class _UpdateSettings extends StatelessWidget {
           }),
       if (app.updateProgress != null) ...[
         const SizedBox(height: 10),
-        Text(app.updateProgress!.text,
-            style: TextStyle(fontSize: 12.5, color: app.updateProgress!.phase == 'fehler' ? N8Colors.orange : l.text, fontWeight: FontWeight.w600)),
-        if (app.updateProgress!.phase == 'laden') ...[
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(value: app.updateProgress!.fraction, minHeight: 7, color: l.accent, backgroundColor: l.inputBg),
-          ),
-        ],
+        UpdateCard(
+          app.updateProgress!,
+          center: false,
+          compact: MediaQuery.sizeOf(context).width < 700,
+          action: app.updateProgress!.phase == 'bereit' && app.updater.readyPath != null ? 'Jetzt installieren' : null,
+          onAction: app.installUpdate,
+        ),
       ],
       if (app.ownSigning != null && app.ownSigning!.ownDebug && app.keyMismatch == null) ...[
         const SizedBox(height: 10),
@@ -1149,7 +1312,7 @@ class _UpdateSettings extends StatelessWidget {
         const SizedBox(height: 16),
         Text('Änderungen in ${r.version}', style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
         const SizedBox(height: 6),
-        Text(r.body, style: TextStyle(fontSize: 12.5, color: l.textDim, height: 1.45)),
+        ReleaseNotes(r.body),
       ],
     ]);
   }
@@ -1544,6 +1707,101 @@ Future<void> selectAudio(AppController app, int? v, List<AudioDevice> devs, {req
   output ? await app.setOutputDevice(d) : await app.setInputDevice(d);
 }
 
+
+/// Release-Notizen (Markdown aus GitHub) lesbar dargestellt: Überschriften, Aufzählungen, **fett**, `Code`, Tabellen
+/// als Zeilen – statt der rohen Zeichen.
+class ReleaseNotes extends StatelessWidget {
+  final String md;
+  const ReleaseNotes(this.md, {super.key});
+
+  List<InlineSpan> _inline(String t, TextStyle base, N8Look l) {
+    final out = <InlineSpan>[];
+    final re = RegExp(r'(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)');
+    var pos = 0;
+    for (final m in re.allMatches(t)) {
+      if (m.start > pos) out.add(TextSpan(text: t.substring(pos, m.start)));
+      final g = m.group(0)!;
+      if (g.startsWith('**')) {
+        out.add(TextSpan(text: g.substring(2, g.length - 2), style: TextStyle(fontWeight: FontWeight.w700, color: l.text)));
+      } else if (g.startsWith('`')) {
+        out.add(TextSpan(text: g.substring(1, g.length - 1), style: TextStyle(fontFamily: n8Mono, fontSize: base.fontSize! - .5, color: l.accent)));
+      } else {
+        out.add(TextSpan(text: g.substring(1, g.length - 1), style: const TextStyle(fontStyle: FontStyle.italic)));
+      }
+      pos = m.end;
+    }
+    if (pos < t.length) out.add(TextSpan(text: t.substring(pos)));
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final base = TextStyle(fontSize: 12.5, color: l.textDim, height: 1.45);
+    final kids = <Widget>[];
+    for (final raw in md.split('\n')) {
+      final line = raw.trimRight();
+      if (line.trim().isEmpty) {
+        kids.add(const SizedBox(height: 6));
+        continue;
+      }
+      if (RegExp(r'^\|?\s*-{3,}').hasMatch(line.trim())) continue; // Tabellen-Trennzeile
+      final h = RegExp(r'^(#{1,4})\s+(.*)').firstMatch(line);
+      if (h != null) {
+        final lvl = h.group(1)!.length;
+        kids.add(Padding(
+          padding: EdgeInsets.only(top: lvl <= 3 ? 8 : 4, bottom: 4),
+          child: Text.rich(TextSpan(children: _inline(h.group(2)!, base, l)),
+              style: TextStyle(fontSize: lvl <= 2 ? 15 : (lvl == 3 ? 14 : 13), fontWeight: FontWeight.w800, color: l.text, height: 1.3)),
+        ));
+        continue;
+      }
+      final b = RegExp(r'^(\s*)([-*]|\d+\.)\s+(.*)').firstMatch(line);
+      if (b != null) {
+        final indent = (b.group(1)!.length / 2).floor();
+        final mark = b.group(2)!.endsWith('.') ? b.group(2)! : '•';
+        kids.add(Padding(
+          padding: EdgeInsets.only(left: 4.0 + indent * 16, bottom: 2),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 18, child: Text(mark, style: base.copyWith(color: l.accent, fontWeight: FontWeight.w700))),
+            Expanded(child: Text.rich(TextSpan(children: _inline(b.group(3)!, base, l)), style: base)),
+          ]),
+        ));
+        continue;
+      }
+      if (line.trim().startsWith('|')) {
+        // Tabellenzeile: Zellen mit „ · “
+        final cells = line.trim().split('|').map((c) => c.trim()).where((c) => c.isNotEmpty).join('  ·  ');
+        kids.add(Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 2),
+          child: Text.rich(TextSpan(children: _inline(cells, base, l)), style: base),
+        ));
+        continue;
+      }
+      kids.add(Padding(padding: const EdgeInsets.only(bottom: 2), child: Text.rich(TextSpan(children: _inline(line, base, l)), style: base)));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: kids);
+  }
+}
+
+/// Symbol in einer farbigen Kachel (Übersicht der Einstellungen).
+class _IconTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final double size;
+  const _IconTile(this.icon, this.color, {this.size = 38});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * .3),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color.withValues(alpha: .32), color.withValues(alpha: .14)]),
+          border: Border.all(color: color.withValues(alpha: .55)),
+        ),
+        child: Icon(icon, size: size * .52, color: color),
+      );
+}
 
 /// Hinweis-Kasten (farbiger Rand, Symbol, Text).
 class _Hint extends StatelessWidget {

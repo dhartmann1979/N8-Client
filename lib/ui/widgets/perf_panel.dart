@@ -117,7 +117,8 @@ class BtKeyFooter extends StatelessWidget {
           const SizedBox(width: 3),
           Text(t, style: st(11, lcdTextDim(.85))),
         ]);
-    final headsets = btAudioItems(app);
+    // aktive Audio-Geräte: Lautsprecher und Mikrofon (bzw. ein Headset für beides) – die Taste steht schon oben
+    final audio = btActiveItems(app).where((e) => e.$1 != 'ptt').toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Row(children: [
         Icon(icon, size: tx ? 18 : 16, color: col),
@@ -133,7 +134,7 @@ class BtKeyFooter extends StatelessWidget {
       Wrap(spacing: 12, runSpacing: 2, children: [
         bit(Icons.radio_button_checked, name, c: lcdTextOk),
         bit(Icons.touch_app_outlined, '$presses× gedrückt'),
-        for (final (n, b) in headsets) bit(Icons.headset_mic_outlined, b >= 0 ? '$n $b %' : n),
+        for (final (_, icon, n, b, _) in audio) bit(icon, b >= 0 ? '$n $b %' : n),
       ]),
     ]);
   }

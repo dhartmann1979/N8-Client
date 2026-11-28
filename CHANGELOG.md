@@ -2,6 +2,40 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.18.0] – 2026-11-28
+
+### 📲 Einstellungen fürs Smartphone, Update-Karte mit fester Größe, nur aktive BT-Geräte im Funkdisplay
+
+**Einstellungen am Smartphone: übersichtlich und gut bedienbar**
+- Statt des aufklappbaren Baum-Menüs gibt es am Handy (und auf schmalen Tablets) eine **Übersicht** wie in den System-Einstellungen von Android und iOS:
+  - **Suchfeld** „Einstellung suchen …“ – findet Punkte nach Name, Gruppe und Beschreibung,
+  - je Gruppe eine Karte mit **großen Zeilen** (mind. 58 px hoch): farbiges Symbol je Gruppe, Name, Kurzbeschreibung bzw. aktueller Stand (Rufzeichen und Name, Server und Port, Version, „Alles in Ordnung“ / „2 Punkte offen“), Kennzeichen „neu“ bzw. „!“ und Pfeil,
+  - Texte umbrechen statt abzuschneiden.
+- Ein Tipp öffnet die **Seite**; oben eine Leiste mit **Zurück-Knopf**, Gruppe und Titel. Die **Zurück-Taste von Android** führt erst zur Übersicht, dann wie gewohnt zum Funk-Reiter.
+- Seiteninhalte am Handy mit etwas weniger Rand – mehr Platz für die Einstellungen.
+- Springt der Client gezielt zu einem Punkt (z. B. „Freigabe fehlt → Beheben“, „Update → Details“), öffnet er direkt die Seite.
+- Am Desktop bleibt das Baum-Menü links.
+
+**Update- und Download-Anzeige mit fester Größe**
+- Neue **Update-Karte** – gleiche Höhe und Breite in jeder Phase (Laden, Entpacken, bereit, Installieren, Fehler), höchstens 820 px breit, oben mittig bzw. in den Einstellungen linksbündig:
+  - Ring mit Fortschritt bzw. Häkchen, Titel mit Version, **Prozent** in fester Breite, Fortschrittsbalken,
+  - darunter **geladen / gesamt in MB**, **Geschwindigkeit** und **Restzeit** in Ziffern fester Breite – nichts springt mehr,
+  - rechts ein Knopf fester Breite: „Jetzt installieren“ bzw. „Details“ (am Handy als Symbol).
+- Fortschritt höchstens achtmal pro Sekunde – ruhige Anzeige, weniger Arbeit.
+- Die **Änderungen** der neuen Version werden lesbar formatiert (Überschriften, Aufzählungen, fett, Code, Tabellen) statt als rohes Markdown.
+
+**Funkdisplay und PTT-Status: nur aktive Bluetooth-Geräte**
+- Die Bluetooth-Zeile im Funkdisplay und der Zustand der BT-Taste zeigen nur noch, was gerade benutzt wird:
+  - die verbundene **PTT-Taste** (Signal, Akku),
+  - den **Lautsprecher** – das Gerät, über das der Ton gerade läuft,
+  - das **Mikrofon** – im Headset-Modus das gewählte Sprechgerät, auch zwischen den Durchgängen.
+  - Ein Headset für Ton und Mikrofon erscheint einmal (Headset-Symbol), sonst mit Lautsprecher- bzw. Mikrofon-Symbol.
+- Weitere verbundene Geräte, die gerade nichts tun, stehen nur noch in den Einstellungen. Ist nichts aktiv: „kein Bluetooth-Gerät aktiv“.
+
+**Doku**
+- Anleitung: Einstellungen am Handy (Übersicht, Suche, Zurück), Update-Karte in Abschnitt 10 mit Bild, aktive BT-Geräte in Abschnitt 12.
+- README, Changelog, Screenshots neu (Übersicht, Seite, Update lädt bzw. bereit).
+
 ## [1.17.0] – 2026-11-28
 
 ### 🎧 Nur aktive Bluetooth-Geräte, sichere Auswahl bei mehreren Geräten, keine abgeschnittenen Texte

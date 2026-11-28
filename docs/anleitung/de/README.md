@@ -214,6 +214,13 @@ Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System �
 - **Update & Version:** prüft stündlich zur vollen Stunde, ob es eine neue Version gibt. Mit **„Updates automatisch laden und
   installieren“** (Standard: an) lädt der Client die neue Version selbst und installiert sie in einem ruhigen Moment – niemand
   spricht, zwei Minuten Pause. Danach startet er neu und verbindet sich wieder; man muss nichts tun.
+  Laden, Entpacken, „bereit“ und Installieren zeigt eine **Update-Karte mit fester Größe** oben in der App und auf der Seite
+  *Update & Version*: Ring und Balken mit Fortschritt, Prozent, geladene und gesamte Megabyte, Geschwindigkeit und
+  Restzeit – in Ziffern fester Breite, damit nichts springt. „Jetzt installieren“ bzw. „Details“ rechts; die
+  Änderungen der neuen Version stehen darunter lesbar formatiert.
+
+  ![Update wird geladen](bilder/10-update.webp)
+
   Windows, macOS und Linux tauschen die Dateien selbst aus und setzen dabei jedes Mal **Rechte und Icons** neu:
   - **Linux:** Berechtigungen prüfen und korrigieren, dazu Startmenü-Eintrag und das Icon-Set für GNOME, KDE & Co. samt
     Menü- und Icon-Caches. Liegt der Client systemweit (z. B. `/opt`), fragt die Arbeitsumgebung einmal nach dem
@@ -327,6 +334,10 @@ Listen. Auf dem Hauptbildschirm steht nur die kleine Info-Zeile im Funkdisplay.
 Der Client erkennt das, öffnet das Mikrofon neu und setzt eine laufende Sendung fort. Zusätzlich wacht er beim Senden über
 den Mikrofon-Datenstrom: Kommen länger als 0,6 s keine Daten, startet er die Aufnahme selbst neu. Jeder Neustart steht im
 *Protokoll* („Mikrofon neu gestartet: …“).
+
+**Im Funkdisplay und im Zustand der BT-Taste** stehen nur die **aktiven** Bluetooth-Geräte: die verbundene **PTT-Taste**, der
+**Lautsprecher** (über den der Ton gerade läuft) und das **Mikrofon** – ein Headset für beides erscheint einmal. Weitere
+verbundene Geräte, die gerade nichts tun, stehen nur in den Einstellungen.
 
 Bei **Bluetooth-PTT-Tasten** (Schritt 8) liest der Client zusätzlich den Gerätenamen, das Modell und den **Akkustand**
 (Battery Service), misst alle 15 s die Signalstärke und zählt die Tastendrücke. Schon gekoppelte Tasten stehen beim Suchen oben
@@ -538,10 +549,19 @@ PTT-Taste sofort wieder da. Abschalten: *PTT & Tasten → Bluetooth-Taste → PT
 ![Tablet](bilder/13-tablet.webp)
 
 
-<img src="bilder/handy-menue.webp" width="200" alt="Einstellungen: Menü aufgeklappt" align="right">
+<p>
+<img src="bilder/handy-menue.webp" width="200" alt="Einstellungen am Handy: Übersicht">
+<img src="bilder/handy-einstellung-seite.webp" width="200" alt="Einstellungen am Handy: Seite mit Zurück-Knopf">
+</p>
 
-**Einstellungen am Handy:** Das Baum-Menü klappt oben über „Menü“ auf und nimmt dann die ganze Höhe ein. Sind viele Gruppen
-aufgeklappt, lässt es sich blättern; ein Tipp auf einen Punkt schließt das Menü und zeigt die Seite.
+**Einstellungen am Handy (und auf schmalen Tablets):** Statt des Baum-Menüs gibt es eine **Übersicht** wie in den
+System-Einstellungen von Android und iOS:
+
+- oben ein **Suchfeld** („Einstellung suchen …“) – findet Punkte nach Name, Gruppe und Beschreibung,
+- je Gruppe eine Karte mit **großen, tippbaren Zeilen**: farbiges Symbol, Name und eine kurze Beschreibung bzw. der aktuelle
+  Stand (z. B. Rufzeichen, Server, „Alles in Ordnung“, „Neue Version verfügbar“), Hinweis-Kennzeichen „neu“ bzw. „!“,
+- ein Tipp öffnet die **Seite** mit Gruppe und Titel oben und einem **Zurück-Knopf**; auch die Zurück-Taste von Android führt
+  erst zur Übersicht.
 
 Der Client darf in den Hintergrund: unter Android bleibt er über die Benachrichtigung *N8 Client verbunden* aktiv,
 unter iOS über Hintergrund-Audio (siehe [System](#10-system-berechtigungen-und-updates)). Zum Senden im Hintergrund eine
