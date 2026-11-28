@@ -27,6 +27,7 @@ import 'power.dart';
 import '../theme/radio_skins.dart';
 import 'cache_db.dart';
 import 'mac_permissions.dart';
+import 'permissions.dart';
 import 'self_update.dart';
 import 'layout.dart';
 import 'settings.dart';
@@ -37,7 +38,13 @@ class PermissionInfo {
   final String key, label, detail;
   final bool ok;
   final bool fixable;
-  const PermissionInfo(this.key, this.label, this.detail, this.ok, {this.fixable = true});
+  /// nötig (ohne geht etwas Wichtiges nicht) oder nur für eine Zusatzfunktion
+  final bool need;
+  /// Beschriftung des Knopfs zum Beheben (sonst „Beheben“)
+  final String? action;
+  /// Hinweis ohne Fehler (gelb statt rot, z. B. Stromsparmodus)
+  final bool info;
+  const PermissionInfo(this.key, this.label, this.detail, this.ok, {this.fixable = true, this.need = true, this.action, this.info = false});
 }
 
 class AppController extends ChangeNotifier {
@@ -174,8 +181,15 @@ class AppController extends ChangeNotifier {
     unawaited(_initAudio());
     if (settings.blePtt) unawaited(_startBle());
     _life = AppLifecycleListener(onStateChange: (st) {
+      final back = !_foreground && st == AppLifecycleState.resumed;
       _foreground = st == AppLifecycleState.resumed;
       if (_foreground) _maybeInstall();
+      // zurück aus den Systemeinstellungen: Freigaben neu prüfen, ggf. Mikrofon neu öffnen
+      if (back && !demo) {
+        unawaited(checkPermissions().then((_) async {
+          if (!audio.inputReady && permissions.any((p) => p.key == 'mic' && p.ok)) await _initInput();
+        }));
+      }
     });
     final resume = settings.resumeAfterUpdate;
     if (resume) {
@@ -277,16 +291,18 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _initInput() async {
-    if (Platform.isMacOS) {
-      // macOS: eigene Abfrage (AVFoundation) – löst beim ersten Mal den System-Dialog aus
+    if (Platform.isMacOS || Platform.isIOS) {
+      // macOS/iOS: eigene Abfrage (AVFoundation) – löst beim ersten Mal den System-Dialog aus. permission_handler
+      // kann das auf macOS gar nicht und meldet auf iOS ohne Podfile-Schalter immer „abgelehnt“.
       var st = await MacMic.status();
+      if (st == 'unknown') st = 'granted'; // Kanal nicht erreichbar: Aufnahme versuchen, iOS/macOS fragt dann selbst
       if (st == 'notDetermined') st = await MacMic.request() ? 'granted' : 'denied';
       if (st != 'granted') {
         audio.inputError = 'Kein Zugriff auf das Mikrofon – ${MacMic.describe(st)}';
         log.warn(audio.inputError);
         return;
       }
-    } else if (Platform.isAndroid || Platform.isIOS) {
+    } else if (Platform.isAndroid) {
       final st = await Permission.microphone.status;
       if (!st.isGranted) {
         final r = await Permission.microphone.request();
@@ -1060,77 +1076,79 @@ class AppController extends ChangeNotifier {
       requestPassword(settings.account, host: settings.sysmanHost, port: settings.sysmanPort);
 
   // ------------------------------------------------------------ System: Berechtigungen & Updates
+  late final PermissionChecker permChecker = PermissionChecker(this);
+  bool permBusy = false;
+  List<String> permMessages = [];
+  DateTime? permCheckedAt;
+  String _permSig = '';
+
+  /// Nötige Punkte, die nicht in Ordnung sind (für den Hinweis in der Kopfzeile).
+  List<PermissionInfo> get permProblems => permissions.where((p) => !p.ok && p.need && !p.info).toList();
+
+  /// Fehlende Freigaben für den Hinweis in der Kopfzeile – ohne Netzwerk und Audio-Geräte (die haben eigene Anzeigen).
+  List<PermissionInfo> get permBanner => permProblems.where((p) => !const {'net', 'in', 'out'}.contains(p.key)).toList();
+
   Future<void> checkPermissions() async {
     if (demo) return;
-    final out = <PermissionInfo>[];
-    final mobile = Platform.isAndroid || Platform.isIOS;
-    if (Platform.isMacOS) {
-      final st = await MacMic.status();
-      out.add(PermissionInfo('mic', 'Mikrofon', MacMic.describe(st), st == 'granted', fixable: st != 'restricted'));
-    } else if (mobile) {
-      try {
-        final m = await Permission.microphone.status;
-        out.add(PermissionInfo('mic', 'Mikrofon', m.isGranted ? 'freigegeben' : 'nicht freigegeben – zum Senden nötig', m.isGranted));
-      } catch (_) {}
-    } else {
-      out.add(PermissionInfo('mic', 'Mikrofon', audio.inputReady ? 'bereit' : (audio.inputError.isEmpty ? 'wird geprüft' : audio.inputError),
-          audio.inputReady, fixable: false));
-    }
-    if (mobile) {
-      try {
-        final b = Platform.isAndroid ? await Permission.bluetoothConnect.status : await Permission.bluetooth.status;
-        out.add(PermissionInfo('bt', 'Bluetooth', b.isGranted ? 'freigegeben' : 'nicht freigegeben – nur für BLE-PTT-Tasten nötig', b.isGranted));
-      } catch (_) {}
-      if (Platform.isAndroid) {
-        try {
-          final n = await Permission.notification.status;
-          out.add(PermissionInfo('notify', 'Benachrichtigungen', n.isGranted ? 'freigegeben' : 'nicht freigegeben – für Chat-Hinweise', n.isGranted));
-        } catch (_) {}
+    permissions = await permChecker.check();
+    permCheckedAt = DateTime.now();
+    final sig = permProblems.map((p) => '${p.key}:${p.detail}').join('|');
+    if (sig != _permSig) {
+      for (final p in permProblems) {
+        log.warn('Berechtigung: ${p.label} – ${p.detail}');
       }
+      _permSig = sig;
     }
-    if (BackgroundService.supported) {
-      final ok = await background.batteryExempt;
-      out.add(PermissionInfo('bg', 'Hintergrund', ok ? 'Akku-Optimierung aus – Verbindung bleibt im Hintergrund' : 'Akku-Optimierung an – Android kann die Verbindung im Hintergrund trennen', ok));
-    } else if (mobile) {
-      out.add(const PermissionInfo('bg', 'Hintergrund', 'iOS: läuft im Hintergrund weiter, solange die Audioausgabe aktiv ist', true, fixable: false));
-    } else {
-      out.add(const PermissionInfo('bg', 'Hintergrund', 'läuft weiter, wenn das Fenster minimiert oder verdeckt ist', true, fixable: false));
-    }
-    out.add(PermissionInfo('out', 'Audioausgabe', audio.outputReady ? 'bereit' : (audio.outputError.isEmpty ? 'wird geprüft' : audio.outputError),
-        audio.outputReady, fixable: false));
-    out.add(PermissionInfo('net', 'Netzwerk', 'FRN nutzt TCP zum Server (Standard-Port 10024)', true, fixable: false));
-    permissions = out;
     notifyListeners();
+  }
+
+  /// Einen Punkt beheben, danach Audio neu starten (falls betroffen) und neu prüfen.
+  Future<void> fixPermission(String key) async {
+    permBusy = true;
+    notifyListeners();
+    try {
+      final m = await permChecker.fix(key);
+      if (m.isNotEmpty) {
+        permMessages = [m];
+        log.info('Berechtigung $key: $m');
+      }
+      if (const {'mic', 'in', 'out', 'audioServer', 'audioGroup'}.contains(key)) await _initAudio();
+      if (key == 'db') await reopenCache();
+      // Einstellungen anderer Apps: nach der Rückkehr noch einmal prüfen
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    } finally {
+      permBusy = false;
+      await checkPermissions();
+    }
   }
 
   /// Fehlende Berechtigungen anfordern und Audio neu starten („prüfen und korrigieren“).
   Future<void> fixPermissions() async {
-    final mobile = Platform.isAndroid || Platform.isIOS;
+    if (demo) return;
+    permBusy = true;
+    notifyListeners();
     try {
-      if (Platform.isMacOS) {
-        // nicht gefragt → System-Dialog; schon abgelehnt → macOS fragt nie wieder, also Einstellungen öffnen
-        final st = await MacMic.status();
-        if (st == 'notDetermined') {
-          await MacMic.request();
-        } else if (st == 'denied') {
-          await MacMic.openSettings();
-        }
-      } else if (mobile) {
-        final r = await Permission.microphone.request();
-        if (r.isPermanentlyDenied) await openAppSettings();
+      await checkPermissions();
+      permMessages = await permChecker.fixAll(permissions);
+      for (final m in permMessages) {
+        log.info('Berechtigung: $m');
       }
-      if (mobile) {
-        if (Platform.isAndroid) {
-          await [Permission.bluetoothConnect, Permission.bluetoothScan, Permission.notification].request();
-          if (settings.backgroundMode) await background.requestBatteryExemption();
-        } else {
-          await Permission.bluetooth.request();
-        }
-      }
-    } catch (_) {}
-    await _initAudio();
-    await checkPermissions();
+      await _initAudio();
+    } finally {
+      permBusy = false;
+      await checkPermissions();
+    }
+    if (permMessages.isEmpty) permMessages = [permProblems.isEmpty ? 'Alles in Ordnung.' : 'Die übrigen Punkte bitte einzeln mit ihrem Knopf beheben.'];
     log.info('Berechtigungen geprüft und Audio neu gestartet');
+    notifyListeners();
+  }
+
+  /// Cache-Datenbank erneut öffnen (z. B. nach korrigierten Rechten im Datenordner).
+  Future<void> reopenCache() async {
+    try {
+      db.close();
+    } catch (_) {}
+    await _openCache();
   }
 
   void _scheduleUpdateCheck() {
@@ -1535,13 +1553,22 @@ class AppController extends ChangeNotifier {
     frn.lists['access'] = [];
     latest = null;
     updateStatus = 'Aktuell (Version $version)';
+    // Vorführung: typisches Bild eines Android-Handys mit zwei offenen Punkten
     permissions = const [
       PermissionInfo('mic', 'Mikrofon', 'freigegeben', true),
-      PermissionInfo('bt', 'Bluetooth', 'freigegeben', true),
-      PermissionInfo('notify', 'Benachrichtigungen', 'freigegeben', true),
-      PermissionInfo('bg', 'Hintergrund', 'Akku-Optimierung aus – Verbindung bleibt im Hintergrund', true),
-      PermissionInfo('out', 'Audioausgabe', 'bereit', true, fixable: false),
-      PermissionInfo('net', 'Netzwerk', 'FRN nutzt TCP zum Server (Standard-Port 10024)', true, fixable: false),
+      PermissionInfo('nearby', 'Geräte in der Nähe', 'freigegeben (Bluetooth-Tasten, Headsets)', true),
+      PermissionInfo('btOn', 'Bluetooth', 'eingeschaltet', true),
+      PermissionInfo('notify', 'Benachrichtigungen', 'erlaubt', true),
+      PermissionInfo('bg', 'Akku-Optimierung', 'an – Android kann die Verbindung im Hintergrund drosseln oder trennen', false,
+          need: false, action: 'Abschalten'),
+      PermissionInfo('storage', 'Datenordner', 'beschreibbar · Datenbank geöffnet', true),
+      PermissionInfo('in', 'Audio-Eingang', 'bereit', true),
+      PermissionInfo('out', 'Audio-Ausgang', 'bereit', true),
+      PermissionInfo('net', 'Netzwerk', 'Server frn.auf-der-nachtschicht.de:10024 erreichbar (38 ms)', true, fixable: false),
+      PermissionInfo('install', 'Updates installieren', 'nicht erlaubt – für automatische Updates „Apps aus dieser Quelle zulassen“', false,
+          need: false, action: 'Zulassen'),
+      PermissionInfo('powerSave', 'Energiesparmodus', 'eingeschaltet – Android kann Hintergrund-Apps stärker drosseln', true,
+          fixable: false, info: true, need: false),
     ];
     ready = true;
     notifyListeners();

@@ -37,14 +37,17 @@ class SelfUpdater {
     return exe.parent.path;
   }
 
-  /// Kann das Update installiert werden? Schreibbarer Ordner oder – unter Linux – Administratorrechte per pkexec.
+  /// Kann das Update installiert werden? Schreibbarer Ordner oder Administratorrechte mit Rückfrage
+  /// (Linux: pkexec, Windows: UAC, macOS: Administrator-Passwort).
   static Future<bool> canInstall() async {
     if (await installWritable()) return true;
     if (Platform.isLinux) {
       final r = await Process.run('sh', ['-c', 'command -v pkexec']);
       return r.exitCode == 0;
     }
-    return false;
+    // App-Translokation (macOS, aus „Downloads“ gestartet): Ziel ist schreibgeschützt und nur vorübergehend
+    if (Platform.isMacOS) return !installDir.contains('/AppTranslocation/');
+    return Platform.isWindows;
   }
 
   static Future<bool> installWritable() async {
@@ -155,11 +158,12 @@ class SelfUpdater {
     final dst = installDir;
     final tmp = Directory(src).parent.parent.path;
     if (Platform.isWindows) {
-      final script = File('$tmp\\n8-update.ps1');
-      await script.writeAsString('''
+      // Arbeitsskript: Dateien ersetzen, Download-Sperre entfernen, Rechte prüfen und korrigieren. Läuft ohne
+      // Administratorrechte, wenn der Programmordner beschreibbar ist – sonst einmal mit UAC-Rückfrage; danach dürfen
+      // alle Benutzer ändern, künftige Updates laufen ohne Rückfrage.
+      final work = File('$tmp\\n8-update-work.ps1');
+      await work.writeAsString('''
 \$ErrorActionPreference = 'SilentlyContinue'
-Wait-Process -Id $pid -Timeout 60
-Start-Sleep -Milliseconds 800
 \$src = '${src.replaceAll("'", "''")}'
 \$dst = '${dst.replaceAll("'", "''")}'
 for (\$i = 0; \$i -lt 10; \$i++) {
@@ -167,10 +171,20 @@ for (\$i = 0; \$i -lt 10; \$i++) {
   if (\$LASTEXITCODE -lt 8) { break }
   Start-Sleep -Seconds 1
 }
-# Rechte: Download-Sperre (Zone.Identifier) entfernen, Benutzer braucht Ändern-Rechte für künftige Updates
-Get-ChildItem -Path \$dst -Recurse -File | Unblock-File
+Get-ChildItem -LiteralPath \$dst -Recurse -File | Unblock-File
 icacls \$dst /grant "\${env:USERNAME}:(OI)(CI)M" /T /C /Q | Out-Null
-# Startmenü-Verknüpfung (und vorhandene Desktop-Verknüpfung) mit Icon anlegen bzw. erneuern
+icacls \$dst /grant "*S-1-5-32-545:(OI)(CI)M" /T /C /Q | Out-Null
+''');
+      final writable = await installWritable();
+      final script = File('$tmp\\n8-update.ps1');
+      await script.writeAsString('''
+\$ErrorActionPreference = 'SilentlyContinue'
+Wait-Process -Id $pid -Timeout 60
+Start-Sleep -Milliseconds 800
+\$dst = '${dst.replaceAll("'", "''")}'
+\$work = '${work.path.replaceAll("'", "''")}'
+${writable ? '& powershell.exe -NoProfile -ExecutionPolicy Bypass -File \$work' : "Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',\"`\"\$work`\"\""}
+# Startmenü-Verknüpfung (und vorhandene Desktop-Verknüpfung) mit Icon für den angemeldeten Benutzer
 \$exe = Join-Path \$dst 'n8_client.exe'
 \$sh = New-Object -ComObject WScript.Shell
 \$links = @((Join-Path ([Environment]::GetFolderPath('Programs')) 'N8 Client.lnk'))
@@ -188,14 +202,27 @@ Start-Process -FilePath \$exe -WorkingDirectory \$dst
     }
     final script = File('$tmp/n8-update.sh');
     if (Platform.isMacOS) {
-      await script.writeAsString('''#!/bin/sh
-while kill -0 $pid 2>/dev/null; do sleep 0.5; done
-sleep 0.5
+      // Arbeitsskript: ersetzen, Quarantäne entfernen, Rechte prüfen und korrigieren. Ist „Programme“ für den Benutzer
+      // nicht beschreibbar (Standardbenutzer), einmal mit Administrator-Passwort – danach gehört die App dem Benutzer.
+      final work = File('$tmp/n8-update-work.sh');
+      final user = Platform.environment['USER'] ?? '';
+      await work.writeAsString('''#!/bin/sh
 rm -rf "$dst.alt"
 mv "$dst" "$dst.alt" && ditto "$src" "$dst" && rm -rf "$dst.alt" || { rm -rf "$dst"; mv "$dst.alt" "$dst"; }
 xattr -dr com.apple.quarantine "$dst" 2>/dev/null
+[ "\$(id -u)" -eq 0 ] && [ -n "$user" ] && chown -R "$user" "$dst"
 chmod -R u+rwX,go+rX "$dst"
 chmod 755 "$dst/Contents/MacOS/"* 2>/dev/null
+exit 0
+''');
+      await script.writeAsString('''#!/bin/sh
+while kill -0 $pid 2>/dev/null; do sleep 0.5; done
+sleep 0.5
+if [ -w "\$(dirname "$dst")" ] && [ -w "$dst" ]; then
+  /bin/sh "${work.path}"
+else
+  osascript -e 'do shell script "/bin/sh \\"${work.path}\\"" with administrator privileges'
+fi
 # Icon in Finder, Dock und Launchpad erneuern
 touch "$dst"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dst" 2>/dev/null

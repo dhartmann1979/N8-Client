@@ -2,6 +2,62 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.16.0] – 2026-11-28
+
+### 🛡️ Berechtigungen auf allen Plattformen genau geprüft und korrigiert
+
+**Neue Berechtigungsprüfung (System → Berechtigungen)**
+- Eigene Prüf- und Korrektur-Komponente für alle fünf Plattformen. Jeder Punkt zeigt Zustand und Grund, getrennt nach **Nötig** und **Zusatzfunktionen & Hinweise**:
+  - grün = in Ordnung, rot = nötig und fehlt, gelb = Zusatzfunktion, blau = Hinweis.
+- **Ein Knopf je Punkt** („Freigeben“, „App-Einstellungen“, „Einschalten“, „Rechte korrigieren“ …) behebt ihn oder öffnet genau die richtige Stelle in den Systemeinstellungen.
+- **Prüfen und korrigieren** erledigt alles, was ohne Umweg geht – nötige Punkte zuerst –, startet das Audio neu und zeigt, was getan wurde.
+- **Automatische Neuprüfung**, sobald man aus den Systemeinstellungen zurückkommt; ist das Mikrofon dann frei, wird es sofort geöffnet.
+- **Hinweis in der Kopfzeile** („Freigabe fehlt: … – Beheben“), wenn eine nötige Freigabe fehlt; „Beheben“ springt direkt zur Prüfung. Im Menübaum markiert ein „!“ den Punkt.
+- Probleme kommen einmal ins Protokoll (nicht bei jeder Prüfung erneut).
+
+**Android**
+- Mikrofon: „abgelehnt“ und „dauerhaft abgelehnt“ werden unterschieden (dann App-Einstellungen statt einer Abfrage, die Android stumm verwirft); vom System stummgeschaltetes Mikrofon wird erkannt.
+- **Geräte in der Nähe** (Android 12+) bzw. **Standort und Standortdienst** (bis Android 11 – ohne beides findet Android keine BLE-Tasten; `ACCESS_COARSE_LOCATION` ergänzt).
+- **Bluetooth an/aus** mit Einschalt-Dialog.
+- Benachrichtigungen (Laufzeit-Freigabe ab Android 13 und System-Schalter), Akku-Optimierung, **Hintergrund-Beschränkung**, **Standby-Gruppe** (selten/eingeschränkt), **Datensparmodus** (sperrt Hintergrunddaten), Energiesparmodus als Hinweis.
+- **„Apps aus dieser Quelle“** für Selbst-Updates, mit direktem Weg zur Einstellung.
+- Zusatzfunktionen (Bluetooth, Hintergrund) gelten nur als *nötig*, wenn sie auch benutzt werden.
+
+**iOS**
+- **Behoben:** Mikrofon und Bluetooth wurden über `permission_handler` geprüft, der auf iOS ohne Podfile-Schalter immer „abgelehnt“ meldet – die Prüfung zeigte dann fälschlich „nicht freigegeben“, und der Mikrofonstart konnte abbrechen. Jetzt direkt über iOS (AVAudioSession bzw. AVAudioApplication, CoreBluetooth), mit Abfrage beim ersten Mal und Weg in die Einstellungen danach.
+- Hintergrundmodi (Audio, Bluetooth) werden geprüft; `NSLocalNetworkUsageDescription` für Server im eigenen Netz ergänzt.
+
+**macOS**
+- Bluetooth-Freigabe (CoreBluetooth) zusätzlich zum Mikrofon.
+- **App-Translokation** erkannt (aus „Downloads“ gestartet – dann sind Updates unmöglich) mit „Im Finder zeigen“ und Anleitung.
+- **Quarantäne-Markierung** erkannt und entfernbar; **Schreibrechte fürs Update** prüfbar und einmal mit Administrator-Passwort korrigierbar.
+- `NSLocalNetworkUsageDescription` ergänzt (macOS 15+ fragt bei Servern im Heimnetz).
+
+**Windows**
+- **Mikrofon-Datenschutz** vollständig: Geräte-Schalter, App-Schalter, „Desktop-Apps“-Schalter und Gruppenrichtlinie. Die Benutzer-Schalter setzt der Client selbst, den Geräte-Schalter mit UAC-Rückfrage; eine Richtlinie wird als solche gemeldet.
+- Bluetooth-Zustand, **Schreibrechte im Programmordner** (einmal per UAC für Benutzer freigeben), **Download-Sperre** (Zone.Identifier) entsperren.
+
+**Linux**
+- **Audio-Server** (PipeWire/PulseAudio) erkannt und neu startbar; ohne Audio-Server Prüfung der Gruppe `audio` (Hinzufügen per pkexec).
+- **Bluetooth**: rfkill-Sperre (soft/hard) und Dienst `bluetoothd`, Entsperren und Starten per Knopf.
+- **Programmordner**: Programm ausführbar, Bibliotheken lesbar, Updates möglich (schreibbar oder pkexec) – Rechte per Knopf korrigierbar.
+- **Startmenü & Icons**: fehlender Eintrag wird erkannt und mit `install.sh --integrate` eingerichtet.
+- **Behoben:** Ohne System-D-Bus bzw. BlueZ (Container, minimale Systeme) warf die Bluetooth-Bibliothek einen unbehandelten Fehler, der als Absturz gemeldet wurde. Der Client fasst Bluetooth dort jetzt gar nicht erst an und meldet „nicht verfügbar“.
+
+**Überall**
+- **Datenordner** beschreibbar und **Datenbank** geöffnet (Korrektur der Rechte, Datenbank neu öffnen).
+- **Audio-Ein- und -Ausgang** mit Fehlermeldung und „Audio neu starten“.
+- **Netzwerk**: Name des Servers auflösbar und Verbindung zum FRN-Port mit Antwortzeit – bei Fehlern mit Unterscheidung DNS bzw. Firewall/Proxy/Server.
+
+**Updates holen sich fehlende Rechte selbst**
+- **Windows:** Ist der Programmordner nicht beschreibbar (z. B. unter *Programme*), läuft der Austausch einmal mit UAC-Rückfrage; danach dürfen Benutzer dort ändern. Verknüpfungen entstehen für den angemeldeten Benutzer, der Client startet ohne Administratorrechte.
+- **macOS:** Ist *Programme* nicht beschreibbar, einmal mit Administrator-Passwort; danach gehört die App dem Benutzer. Aus „Downloads“ gestartet (Translokation) wird kein Update versucht.
+- Linux wie bisher per pkexec.
+
+**Doku**
+- Anleitung Abschnitt 10 mit Übersicht „geprüft und korrigiert“ je Plattform, Updates unter Windows/macOS ergänzt.
+- README, Changelog, Screenshots neu.
+
 ## [1.15.0] – 2026-11-28
 
 ### 🧩 Eigene Anordnung: die Funk-Ansicht frei gestalten – Bearbeiten-Modus, Vorlagen, Layout je Gerät

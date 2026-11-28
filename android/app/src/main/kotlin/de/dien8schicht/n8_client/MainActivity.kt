@@ -61,6 +61,8 @@ class MainActivity : FlutterActivity() {
                     "installApk" -> result.success(installApk(call.argument<String>("path") ?: ""))
                     "btLink" -> btLink(call.argument<Boolean>("on") ?: false, call.argument<String>("address") ?: "") { result.success(it) }
                     "bondedDevices" -> result.success(bondedDevices())
+                    "permState" -> result.success(permState())
+                    "openSettings" -> result.success(openSettings(call.argument<String>("kind") ?: "app"))
                     "sppStart" -> {
                         spp.start(call.argument<String>("address") ?: "")
                         result.success(true)
@@ -347,6 +349,86 @@ class MainActivity : FlutterActivity() {
         } catch (_: SecurityException) {
         }
         return out
+    }
+
+    // ------------------------------------------------------------ Berechtigungen
+    /**
+     * Zustände, die permission_handler nicht liefert: Bluetooth an, Standortdienst an (BLE-Suche bis Android 11),
+     * Hintergrund-Beschränkung, Datensparmodus, „Apps aus dieser Quelle“ (Updates), Benachrichtigungen, Mikrofon-
+     * und Kamera-Schalter (Android 12+ Schnelleinstellungen) – soweit abfragbar.
+     */
+    @SuppressLint("MissingPermission")
+    private fun permState(): Map<String, Any?> {
+        val out = mutableMapOf<String, Any?>("sdk" to Build.VERSION.SDK_INT)
+        runCatching {
+            val bm = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+            out["btPresent"] = bm.adapter != null
+            out["btOn"] = bm.adapter?.isEnabled == true
+        }
+        runCatching {
+            val lm = getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+            out["locationOn"] = if (Build.VERSION.SDK_INT >= 28) lm.isLocationEnabled
+            else lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER)
+        }
+        runCatching {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            out["bgRestricted"] = if (Build.VERSION.SDK_INT >= 28) am.isBackgroundRestricted else false
+        }
+        runCatching {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            // 1 = aus, 2 = Ausnahme für diese App, 3 = aktiv (Hintergrunddaten gesperrt)
+            out["dataSaver"] = cm.restrictBackgroundStatus
+        }
+        runCatching {
+            out["canInstall"] = if (Build.VERSION.SDK_INT >= 26) packageManager.canRequestPackageInstalls() else true
+        }
+        runCatching {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            out["notifyOn"] = nm.areNotificationsEnabled()
+        }
+        runCatching {
+            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            out["batteryExempt"] = pm.isIgnoringBatteryOptimizations(packageName)
+            out["powerSave"] = pm.isPowerSaveMode
+        }
+        runCatching {
+            // App-Standby-Gruppe: 45 = selten, 50 = eingeschränkt (Android 9+)
+            if (Build.VERSION.SDK_INT >= 28) {
+                val us = getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+                out["standbyBucket"] = us.appStandbyBucket
+            }
+        }
+        runCatching {
+            // Mikrofon-Schalter der Schnelleinstellungen (Android 12+): gesperrt = Aufnahme liefert nur Stille
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            out["micMuted"] = am.isMicrophoneMute
+        }
+        return out
+    }
+
+    private fun openSettings(kind: String): Boolean {
+        val pkg = android.net.Uri.parse("package:$packageName")
+        val i = when (kind) {
+            "bluetooth" -> Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
+            "bluetoothSettings" -> Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
+            "location" -> Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            "install" -> if (Build.VERSION.SDK_INT >= 26) Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkg)
+                         else Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)
+            "notifications" -> if (Build.VERSION.SDK_INT >= 26) Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+            "datasaver" -> if (Build.VERSION.SDK_INT >= 24) Intent(android.provider.Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, pkg)
+                           else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+            "battery" -> Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            else -> Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+        }
+        return try {
+            if (kind == "bluetooth") startActivity(i) else startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (_: Exception) {
+            runCatching { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            false
+        }
     }
 
     // ------------------------------------------------------------ Selbst-Update

@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Der N8 Client verbindet sich mit FRN-Servern und Diensten im eigenen Netzwerk (z. B. Server im Heimnetz).</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Der N8 Client braucht das Mikrofon, um auf dem FRN-Server zu sprechen (PTT).</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>

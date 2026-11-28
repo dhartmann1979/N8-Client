@@ -190,12 +190,25 @@ Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System �
 
 **System ①**:
 
-- **Berechtigungen ②:** zeigt Mikrofon, Bluetooth, Benachrichtigungen und Audioausgabe. **Prüfen und korrigieren** fragt
-  fehlende Freigaben erneut an (oder öffnet die System-Einstellungen) und startet das Audio neu.
+- **Berechtigungen ②:** prüft **alles, was der Client braucht**, getrennt nach **Nötig** und **Zusatzfunktionen & Hinweise**.
+  Jeder Punkt zeigt Zustand und Grund (grün = in Ordnung, rot = nötig und fehlt, gelb = Zusatzfunktion, blau = Hinweis) und –
+  wenn etwas fehlt – einen eigenen Knopf, der es behebt oder direkt die richtige Stelle in den Systemeinstellungen öffnet.
+  **Prüfen und korrigieren** erledigt alles, was ohne Umweg geht, und startet das Audio neu. Kommt man aus den
+  Systemeinstellungen zurück, prüft der Client von selbst noch einmal und öffnet das Mikrofon neu. Fehlt eine nötige Freigabe,
+  steht oben in der App ein Hinweis mit **Beheben**.
+
+  | Plattform | geprüft und korrigiert |
+  |---|---|
+  | **Android** | Mikrofon (auch „dauerhaft abgelehnt“ → App-Einstellungen; vom System stummgeschaltet), *Geräte in der Nähe* (Android 12+) bzw. Standort und Standortdienst (bis Android 11, für die BLE-Suche), Bluetooth an, Benachrichtigungen, Akku-Optimierung, Hintergrund-Beschränkung, Standby-Gruppe, Datensparmodus, Energiesparmodus, „Apps aus dieser Quelle“ für Updates |
+  | **iOS** | Mikrofon und Bluetooth direkt über iOS, Hintergrund-Audio, Hinweis zum lokalen Netzwerk |
+  | **macOS** | Mikrofon und Bluetooth (Datenschutz & Sicherheit), **App-Translokation** (aus „Downloads“ gestartet → in „Programme“ ziehen), Download-Sperre (Quarantäne), Schreibrechte für Updates (einmal mit Administrator-Passwort korrigierbar), Hinweis zum lokalen Netzwerk |
+  | **Windows** | Mikrofon-Datenschutz für Gerät, Apps und Desktop-Apps sowie Gruppenrichtlinie (Benutzer-Schalter setzt der Client selbst, den Geräte-Schalter mit UAC-Rückfrage), Bluetooth, Schreibrechte im Programmordner (einmal mit UAC korrigierbar), Download-Sperre (Zone.Identifier) |
+  | **Linux** | Audio-Server (PipeWire/PulseAudio, neu starten), Gruppe `audio` ohne Audio-Server, Bluetooth (rfkill entsperren, `bluetoothd` starten), Rechte im Programmordner (Programm und Bibliotheken, ggf. per pkexec), Startmenü-Eintrag und Icons |
+  | **überall** | Datenordner beschreibbar und Datenbank geöffnet, Audio-Ein- und -Ausgang, Netzwerk: Name des Servers auflösbar und Verbindung zum FRN-Port mit Antwortzeit |
+
   **macOS:** Beim ersten Start (spätestens beim Mikrofon-Test oder beim ersten PTT) fragt macOS „N8 Client möchte auf das
-  Mikrofon zugreifen“ – *Erlauben* wählen. Wurde das einmal abgelehnt, fragt macOS nicht erneut: dann
-  **Mikrofon-Freigabe in macOS öffnen** tippen und unter *Datenschutz & Sicherheit → Mikrofon* den Schalter bei
-  *N8 Client* einschalten, danach **Prüfen und korrigieren**.
+  Mikrofon zugreifen“ – *Erlauben* wählen. Wurde das einmal abgelehnt, fragt macOS nicht erneut: dann beim Punkt *Mikrofon*
+  **Systemeinstellungen** tippen und unter *Datenschutz & Sicherheit → Mikrofon* den Schalter bei *N8 Client* einschalten.
 - **Update & Version:** prüft stündlich zur vollen Stunde, ob es eine neue Version gibt. Mit **„Updates automatisch laden und
   installieren“** (Standard: an) lädt der Client die neue Version selbst und installiert sie in einem ruhigen Moment – niemand
   spricht, zwei Minuten Pause. Danach startet er neu und verbindet sich wieder; man muss nichts tun.
@@ -204,8 +217,14 @@ Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System �
     Menü- und Icon-Caches. Liegt der Client systemweit (z. B. `/opt`), fragt die Arbeitsumgebung einmal nach dem
     Administrator-Passwort (pkexec).
   - **Windows:** Download-Sperre der Dateien aufheben, Schreibrechte für künftige Updates, Startmenü-Verknüpfung „N8 Client“
-    (und eine vorhandene Desktop-Verknüpfung) mit Icon anlegen bzw. erneuern.
-  - **macOS:** Quarantäne-Kennzeichen entfernen, Rechte setzen, Icon in Finder, Dock und Launchpad auffrischen.
+    (und eine vorhandene Desktop-Verknüpfung) mit Icon anlegen bzw. erneuern. Liegt der Client unter *Programme* und ist der
+    Ordner nicht beschreibbar, fragt Windows einmal per UAC nach Administratorrechten; danach dürfen Benutzer dort ändern und
+    künftige Updates laufen ohne Rückfrage. Die Verknüpfungen entstehen immer für den angemeldeten Benutzer, und der Client
+    startet danach **ohne** Administratorrechte.
+  - **macOS:** Quarantäne-Kennzeichen entfernen, Rechte setzen, Icon in Finder, Dock und Launchpad auffrischen. Ist *Programme*
+    für den Benutzer nicht beschreibbar (Standardbenutzer), fragt macOS einmal nach dem Administrator-Passwort; danach gehört
+    die App dem Benutzer. Aus „Downloads“ gestartet (App-Translokation) ist kein Update möglich – die Berechtigungsprüfung
+    weist darauf hin.
   Android zeigt einmal den System-Dialog „Installieren“ (beim ersten Mal „Apps aus dieser Quelle zulassen“ erlauben);
   der Client meldet danach, ob die Installation geklappt hat oder warum nicht. Android installiert ein Update nur, wenn es mit
   **demselben Schlüssel** signiert ist wie die installierte App. Ist das nicht so (z. B. beim Wechsel vom Test-Schlüssel auf den

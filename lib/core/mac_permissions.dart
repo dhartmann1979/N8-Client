@@ -1,4 +1,4 @@
-// macOS: Mikrofon-Freigabe über den eigenen Kanal (AVFoundation). permission_handler hat für macOS keine Umsetzung –
+// macOS und iOS: Mikrofon-Freigabe über den eigenen Kanal (AVFoundation). permission_handler hat für macOS keine Umsetzung –
 // die Abfrage lief deshalb ins Leere, der Client öffnete das Mikrofon nie und macOS fragte nie nach der Freigabe.
 
 import 'dart:io';
@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 class MacMic {
   static const _ch = MethodChannel('de.dien8schicht.n8/system');
 
-  static bool get supported => Platform.isMacOS;
+  static bool get supported => Platform.isMacOS || Platform.isIOS;
 
   /// granted · denied · restricted · notDetermined · unknown
   static Future<String> status() async {

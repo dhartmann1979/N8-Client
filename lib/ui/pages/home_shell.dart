@@ -253,6 +253,20 @@ class _HomeShellState extends State<HomeShell> {
                   SizedBox(height: tiny ? 6 : 12),
                   _banner(l, app.updateProgress!.text, 'Details', () => setState(() => this.tab = 'settings')),
                 ],
+                // Nötige Freigabe fehlt (z. B. Mikrofon): Hinweis mit direktem Weg zur Prüfung
+                if (app.permBanner.isNotEmpty && !app.demo && tab != 'settings') ...[
+                  SizedBox(height: tiny ? 6 : 12),
+                  _banner(
+                    l,
+                    'Freigabe fehlt: ${app.permBanner.map((p) => p.label).join(', ')} – ${app.permBanner.first.detail}',
+                    'Beheben',
+                    () => setState(() {
+                      settingsJump = 'perm';
+                      this.tab = 'settings';
+                    }),
+                    warn: true,
+                  ),
+                ],
                 if (frn.state == FrnState.error && !app.demo) ...[
                   const SizedBox(height: 12),
                   _banner(l, frn.stateDetail, 'Konto prüfen', () => setState(() => this.tab = 'settings'), warn: true),

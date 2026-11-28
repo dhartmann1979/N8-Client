@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreBluetooth
 import Flutter
 import UIKit
 
@@ -7,6 +8,8 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, FlutterStreamHandler {
   private var sink: FlutterEventSink?
+  /// hält den CBCentralManager, der die Bluetooth-Freigabe anfragt
+  private var btManager: CBCentralManager?
 
   override func application(
     _ application: UIApplication,
@@ -32,11 +35,55 @@ import UIKit
         let media = (call.arguments as? [String: Any])?["media"] as? Bool ?? false
         result(self.setBluetoothRoute(on, media: media))
         self.routeChanged()
+      // Freigaben direkt über iOS – permission_handler meldet ohne Podfile-Schalter immer „abgelehnt“
+      case "micStatus": result(self.micStatus())
+      case "requestMic":
+        if #available(iOS 17.0, *) {
+          AVAudioApplication.requestRecordPermission { ok in DispatchQueue.main.async { result(ok) } }
+        } else {
+          AVAudioSession.sharedInstance().requestRecordPermission { ok in DispatchQueue.main.async { result(ok) } }
+        }
+      case "btStatus": result(self.btStatus())
+      case "requestBt":
+        if self.btManager == nil { self.btManager = CBCentralManager(delegate: nil, queue: nil) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { result(self.btStatus()) }
+      case "openPrivacy", "openSettings":
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        result(true)
+      case "backgroundModes":
+        result(Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? [])
       case "moveToBack", "setPttActions", "btLink": result(false)
       default: result(FlutterMethodNotImplemented)
       }
     }
     FlutterEventChannel(name: "de.dien8schicht.n8/events", binaryMessenger: reg.messenger()).setStreamHandler(self)
+  }
+
+  func micStatus() -> String {
+    if #available(iOS 17.0, *) {
+      switch AVAudioApplication.shared.recordPermission {
+      case .granted: return "granted"
+      case .denied: return "denied"
+      case .undetermined: return "notDetermined"
+      @unknown default: return "unknown"
+      }
+    }
+    switch AVAudioSession.sharedInstance().recordPermission {
+    case .granted: return "granted"
+    case .denied: return "denied"
+    case .undetermined: return "notDetermined"
+    @unknown default: return "unknown"
+    }
+  }
+
+  func btStatus() -> String {
+    switch CBManager.authorization {
+    case .allowedAlways: return "granted"
+    case .denied: return "denied"
+    case .restricted: return "restricted"
+    case .notDetermined: return "notDetermined"
+    @unknown default: return "unknown"
+    }
   }
 
   /// Wiedergabe und Aufnahme gleichzeitig, Bluetooth erlaubt, Lautsprecher statt Hörmuschel, läuft im Hintergrund weiter.

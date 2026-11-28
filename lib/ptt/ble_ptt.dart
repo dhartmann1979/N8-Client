@@ -9,6 +9,7 @@
 // Headset-Taste), braucht man nicht hier: die lernt man unter „Tastatur & Medientasten“ an.
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:universal_ble/universal_ble.dart';
@@ -117,7 +118,20 @@ class BlePtt {
     onChanged?.call();
   }
 
+  /// Linux: BlueZ läuft über den System-D-Bus – fehlt er (Container, minimale Systeme), würde die BLE-Bibliothek
+  /// einen unbehandelten Fehler werfen. Dann gar nicht erst anfassen.
+  static bool get platformReady {
+    if (!Platform.isLinux) return true;
+    final bus = Platform.environment['DBUS_SYSTEM_BUS_ADDRESS'];
+    if (bus != null && bus.isNotEmpty) return true;
+    return File('/var/run/dbus/system_bus_socket').existsSync() || File('/run/dbus/system_bus_socket').existsSync();
+  }
+
   Future<bool> ensureReady() async {
+    if (!platformReady) {
+      _set('Bluetooth nicht verfügbar (kein System-D-Bus/BlueZ)');
+      return false;
+    }
     try {
       final st = await UniversalBle.getBluetoothAvailabilityState();
       if (st != AvailabilityState.poweredOn) {

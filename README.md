@@ -50,7 +50,8 @@ Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und lä
 | 🌙 **Hintergrund** | Bleibt verbunden, gibt Durchgänge wieder und reagiert auf die Bluetooth-Taste, auch wenn die App nicht im Vordergrund ist – Android über einen Vordergrunddienst mit Benachrichtigung, iOS über Hintergrund-Audio, am Desktop minimiert |
 | 🔄 **Selbst-Update** | Lädt neue Versionen selbst und installiert sie in einer ruhigen Minute, startet neu und verbindet sich wieder – Windows, macOS, Linux ohne Zutun, Android mit einer Bestätigung. Setzt dabei immer **Rechte und Icons** neu (Linux: Startmenü und Icon-Set für GNOME/KDE, systemweite Installationen per pkexec; Windows: Startmenü-Verknüpfung; macOS: Dock-Icon) |
 | 🌙 **Display aus** | Läuft weiter, wenn Bildschirm/Monitor ausgehen: Android-Vordergrunddienst, iOS-Hintergrund-Audio, am Rechner wird der Ruhezustand verhindert (Monitor darf aus) |
-| ⚙️ **System** | Update-Prüfung stündlich zur vollen Stunde, **Berechtigungen prüfen und korrigieren**, Protokoll, Absturzerkennung mit Hinweis beim nächsten Start |
+| ⚙️ **System** | Update-Prüfung stündlich zur vollen Stunde, Protokoll, Absturzerkennung mit Hinweis beim nächsten Start |
+| 🛡️ **Berechtigungen** | Genaue Prüfung auf **allen fünf Plattformen** – Mikrofon, Bluetooth, Hintergrund, Datenschutz-Schalter, Programm- und Datenordner, Download-Sperre, Netzwerk zum Server – getrennt nach *nötig* und *Zusatzfunktion*, mit Knopf zum Beheben je Punkt, automatischer Neuprüfung nach den Systemeinstellungen und Hinweis in der Kopfzeile, wenn etwas Nötiges fehlt; Updates holen sich fehlende Schreibrechte selbst (pkexec, UAC, Administrator-Passwort) |
 
 **Technik:** Flutter (Dart) – eine Codebasis für alle fünf Systeme. Der FRN-Sprachcodec **GSM 06.10** ist in reinem Dart
 umgesetzt und **bit-genau identisch mit libgsm** (Test gegen Referenzdaten), daher braucht der Client keine native Codec-Bibliothek.

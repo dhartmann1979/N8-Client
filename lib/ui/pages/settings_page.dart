@@ -12,7 +12,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../audio/audio_engine.dart';
 import '../../core/app_controller.dart';
 import '../../core/settings.dart';
-import '../../core/mac_permissions.dart';
 import '../../core/self_update.dart';
 import '../../core/updater.dart';
 import '../../ptt/ble_ptt.dart';
@@ -68,8 +67,17 @@ class SettingsPage extends StatefulWidget {
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
+/// Beim nächsten Öffnen der Einstellungen direkt zu diesem Punkt springen (z. B. „Freigabe fehlt → Beheben“).
+String? settingsJump;
+
 class _SettingsPageState extends State<SettingsPage> {
-  late String active = widget.initial;
+  late String active = _takeJump() ?? widget.initial;
+
+  static String? _takeJump() {
+    final j = settingsJump;
+    settingsJump = null;
+    return j;
+  }
   final Set<String> open = {};
   bool treeOpen = false;
 
@@ -107,7 +115,7 @@ class _SettingsPageState extends State<SettingsPage> {
               TreeLeaf(i.key, i.label, i.icon,
                   badge: i.key == 'update' && app.updateAvailable
                       ? 'neu'
-                      : (i.key == 'perm' && app.permissions.any((p) => !p.ok && p.fixable) ? '!' : null)),
+                      : (i.key == 'perm' && app.permBanner.isNotEmpty ? '!' : null)),
           ]),
       ],
       open: open,
@@ -1150,30 +1158,69 @@ class _UpdateSettings extends StatelessWidget {
 class _PermSettings extends StatelessWidget {
   final AppController app;
   const _PermSettings(this.app);
+
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
+    final need = app.permissions.where((p) => p.need).toList();
+    final opt = app.permissions.where((p) => !p.need).toList();
+    final bad = app.permProblems.length;
+    final warn = opt.where((p) => !p.ok && !p.info).length;
+    Widget row(PermissionInfo p) {
+      final tone = p.ok ? (p.info ? N8Tone.info : N8Tone.ok) : (p.info ? N8Tone.info : (p.need ? N8Tone.bad : N8Tone.warn));
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(top: 5), child: StatusDot(tone, size: 9)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              SizedBox(width: 190, child: Text(p.label, style: TextStyle(fontWeight: FontWeight.w700, color: l.text))),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Text(p.detail, style: TextStyle(fontSize: 12.5, color: p.ok ? l.textDim : l.text, height: 1.35)),
+              ),
+            ]),
+          ),
+          if (!p.ok && p.fixable && !p.info) ...[
+            const SizedBox(width: 8),
+            N8Button(p.action ?? 'Beheben', small: true, icon: Icons.build_outlined, onPressed: app.permBusy ? null : () => app.fixPermission(p.key)),
+          ],
+        ]),
+      );
+    }
+
+    Widget head(String t) => Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 8),
+          child: Text(t, style: TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: l.textDim)),
+        );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Der N8 Client prüft, ob er alles darf, was er braucht, und korrigiert fehlende Freigaben auf Wunsch.',
-          style: TextStyle(fontSize: 12.5, color: l.textDim)),
-      const SizedBox(height: 12),
-      for (final p in app.permissions)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Row(children: [
-            StatusDot(p.ok ? N8Tone.ok : (p.fixable ? N8Tone.warn : N8Tone.bad), size: 9),
-            const SizedBox(width: 10),
-            SizedBox(width: 150, child: Text(p.label, style: TextStyle(fontWeight: FontWeight.w700, color: l.text))),
-            Expanded(child: Text(p.detail, style: TextStyle(fontSize: 12.5, color: l.textDim))),
-          ]),
-        ),
-      const SizedBox(height: 10),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        N8Button('Prüfen und korrigieren', icon: Icons.build_circle_outlined, kind: N8BtnKind.primary, onPressed: app.fixPermissions),
-        N8Button('Nur prüfen', icon: Icons.fact_check_outlined, onPressed: app.checkPermissions),
-        if (Platform.isMacOS)
-          N8Button('Mikrofon-Freigabe in macOS öffnen', icon: Icons.settings_outlined, onPressed: () => MacMic.openSettings()),
+      _Hint(
+        l,
+        bad > 0 ? N8Colors.red : (warn > 0 ? N8Colors.amber : N8Colors.green),
+        bad > 0 ? Icons.error_outline : (warn > 0 ? Icons.info_outline : Icons.verified_outlined),
+        bad > 0
+            ? '$bad ${bad == 1 ? 'Punkt verhindert' : 'Punkte verhindern'} den vollen Betrieb. „Prüfen und korrigieren“ behebt, was ohne Umweg geht; '
+                'für den Rest öffnet der jeweilige Knopf die richtige Stelle in den Systemeinstellungen.'
+            : warn > 0
+                ? 'Alles Nötige ist in Ordnung. $warn ${warn == 1 ? 'Zusatzfunktion braucht' : 'Zusatzfunktionen brauchen'} noch eine Freigabe.'
+                : 'Alles in Ordnung – der N8 Client hat alle Freigaben und Rechte, die er braucht.',
+      ),
+      const SizedBox(height: 14),
+      if (app.permissions.isEmpty) Text('Noch nicht geprüft.', style: TextStyle(color: l.textDim)),
+      if (need.isNotEmpty) ...[head('NÖTIG'), for (final p in need) row(p)],
+      if (opt.isNotEmpty) ...[head('ZUSATZFUNKTIONEN & HINWEISE'), for (final p in opt) row(p)],
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        N8Button(app.permBusy ? 'Läuft …' : 'Prüfen und korrigieren',
+            icon: Icons.build_circle_outlined, kind: N8BtnKind.primary, onPressed: app.permBusy ? null : app.fixPermissions),
+        N8Button('Nur prüfen', icon: Icons.fact_check_outlined, onPressed: app.permBusy ? null : app.checkPermissions),
+        if (app.permCheckedAt != null) Text('geprüft ${hhmm(app.permCheckedAt!)}', style: TextStyle(fontSize: 12, color: l.textDim)),
       ]),
+      if (app.permMessages.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        for (final m in app.permMessages) Text('• $m', style: TextStyle(fontSize: 12.5, color: l.accent, height: 1.4)),
+      ],
     ]);
   }
 }
