@@ -247,15 +247,28 @@ SPP oder Medientaste – im Zweifel alle drei probieren und im Protokoll nachseh
 
 Wer auf dem FRN-Server als **ADMIN, OWNER oder NETOWNER** eingetragen ist, sieht im Menü **Verwalten ①**. In **②**:
 
-- **Stationen:** stumm schalten / aufheben, sperren, Admin-Rechte vergeben.
+- **Stationen:** stumm schalten / aufheben, sperren, Admin-Rechte vergeben. **Admin-Rechte vergeben und entziehen darf laut
+  FRN-Protokoll nur der Server-Owner** (Zugang `OWNER`) – für Raum-Owner und Admins ist der Knopf ausgegraut und zeigt das als Hinweis.
 - **Stumm, Gesperrt, Admins:** Listen des Servers mit Aufheben, Entsperren bzw. Entfernen.
-- **Zugangsliste:** E-Mail-Adressen für den aktuellen Raum eintragen oder entfernen (wirkt, wenn die Zugangsliste für den Raum aktiv ist).
-  Eingetragen werden nur gültige Adressen (`name@domain.tld`); Unsinn landet so nicht auf der Liste des Servers.
+
+Die neue Rolle sieht die Station sofort mit 🛡️ in der Stationsliste, wenn der Server das N8-Portal ab 2.47 nutzt; der FRN-Server
+selbst meldet sie ihr sonst erst bei der nächsten Anmeldung.
+
+![Zugangsliste](bilder/09b-zugangsliste.webp)
+
+**Zugangsliste ①** – gilt für den Raum, in dem du gerade bist:
+
+- **②** **Zugangskontrolle an/aus**: Ist sie an, dürfen nur eingetragene E-Mail-Adressen in den Raum. **Senderechte-Kontrolle an/aus**:
+  Ist sie an, dürfen nur Stationen mit Senderecht senden, alle anderen nur hören.
+- **③** E-Mail-Adresse eingeben und **Eintragen** bzw. **Senderecht geben**. Eingetragen werden nur gültige Adressen (`name@domain.tld`).
+- **④** je Eintrag: **Senderecht** geben, **Nur hören** (Senderecht entziehen) oder **Entfernen**.
+
+Ob der Server einen Befehl übernommen hat, zeigen die Listen, sobald er sie neu schickt; jeder gesendete Befehl steht im Protokoll.
 
 Auf dem Handy stehen die Knöpfe **Stumm · Sperren · Admin** in einer eigenen Zeile unter Rufzeichen und Ort – Rufzeichen,
 Ort und Band werden dort nicht mehr abgeschnitten.
 
-![Verwalten am Handy](../../screenshots/handy-verwalten.png)
+![Verwalten am Handy](../../screenshots/handy-verwalten.png) ![Zugangsliste am Handy](../../screenshots/handy-zugangsliste.png)
 
 Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System → Protokoll).
 

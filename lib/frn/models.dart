@@ -54,8 +54,8 @@ class FrnStation {
     );
   }
 
-  /// Kennung für Moderationsbefehle (MC/UM/BC/AA/DA): der Server erwartet das Feld `<IP>` der Client-Liste.
-  String get modId => ip.isNotEmpty ? ip : id;
+  /// Kennung für Moderationsbefehle (MC/UM/BC/UC/AA/DA): laut Protokoll das Feld `<ID>` der Client-Liste.
+  String get modId => id.isNotEmpty ? id : ip;
 
   String get initials {
     final c = callsign.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
@@ -104,8 +104,10 @@ class FrnListEntry {
     return tags['EA'] ?? stripHtml(raw);
   }
 
-  String get id => tags['IP'] ?? tags['ID'] ?? '';
-  String get email => tags['EA'] ?? '';
+  /// Kennung für UC/UM/DA – wie bei der Client-Liste `<ID>`, ersatzweise `<IP>`.
+  String get id => _nz(tags['ID']) ?? _nz(tags['IP']) ?? '';
+  String get email => _nz(tags['EA']) ?? _nz(tags['EMailAddress']) ?? '';
+  static String? _nz(String? s) => s == null || s.trim().isEmpty ? null : s.trim();
   String get subtitle => [tags['CT'], tags['NN'], tags['BC'], tags['EA']].where((e) => e != null && e.isNotEmpty).join(' · ');
 }
 

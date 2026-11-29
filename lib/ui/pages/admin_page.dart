@@ -1,5 +1,7 @@
 // Verwalten: Moderation des FRN-Servers (nur mit Zugang ADMIN, OWNER oder NETOWNER).
 
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_controller.dart';
@@ -16,7 +18,7 @@ class AdminPage extends StatefulWidget {
 }
 
 class _AdminPageState extends State<AdminPage> {
-  String tab = 'stations';
+  String tab = Platform.environment['N8_ADMIN_TAB'] ?? 'stations'; // Screenshots: stations|mutes|blocks|admins|access
   String accessMail = '';
 
   @override
@@ -109,20 +111,27 @@ class _AdminPageState extends State<AdminPage> {
                   N8Button(s.muted ? 'Aufheben' : 'Stumm', small: true, icon: s.muted ? Icons.mic_none : Icons.mic_off_outlined,
                       kind: s.muted ? N8BtnKind.good : N8BtnKind.normal, onPressed: () {
                     s.muted ? app.frn.unmute(s.modId) : app.frn.mute(s.modId);
-                    app.log.info('${s.muted ? 'Stummschaltung aufgehoben' : 'Stumm geschaltet'}: ${s.callsign}');
+                    app.log.info('${s.muted ? 'Stummschaltung aufheben' : 'Stumm schalten'}: ${s.callsign} (ID ${s.modId}) gesendet');
                   }),
                   N8Button('Sperren', small: true, icon: Icons.block, kind: N8BtnKind.danger, onPressed: () async {
                     if (await confirmN8(context, 'Station sperren?', '${s.callsign} wird getrennt und kann sich nicht mehr anmelden.')) {
                       app.frn.block(s.modId);
-                      app.log.info('Gesperrt: ${s.callsign}');
+                      app.log.info('Sperre für ${s.callsign} (ID ${s.modId}) gesendet');
                     }
                   }),
-                  N8Button('Admin', small: true, icon: Icons.add_moderator_outlined, onPressed: () async {
-                    if (await confirmN8(context, 'Admin-Rechte vergeben?', '${s.callsign} darf danach selbst moderieren.')) {
-                      app.frn.addAdmin(s.modId);
-                      app.log.info('Admin hinzugefügt: ${s.callsign}');
-                    }
-                  }),
+                  // AA nimmt der Server nur vom Server-Owner an – sonst Knopf aus, mit Hinweis
+                  Tooltip(
+                    message: app.frn.canGrantAdmin ? 'Admin-Rechte vergeben' : 'Admin-Rechte vergeben kann nur der Server-Owner (Zugang OWNER)',
+                    child: N8Button('Admin', small: true, icon: Icons.add_moderator_outlined,
+                        onPressed: !app.frn.canGrantAdmin
+                            ? null
+                            : () async {
+                                if (await confirmN8(context, 'Admin-Rechte vergeben?', '${s.callsign} darf danach selbst moderieren.')) {
+                                  app.frn.addAdmin(s.modId);
+                                  app.log.info('Admin-Rechte an ${s.callsign} gesendet (AA, ID ${s.modId})');
+                                }
+                              }),
+                  ),
                 ];
           // schmal (Handy): Knöpfe in eine eigene Zeile unter Name und Ort – nichts wird abgeschnitten
           return Padding(
@@ -154,6 +163,12 @@ class _AdminPageState extends State<AdminPage> {
     };
     return ListView(children: [
       SectionHeader(title, icon: icon, count: '${entries.length}'),
+      if (kind == 'admins' && !app.frn.canGrantAdmin)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          child: Text('Admins ernennen und entfernen kann laut FRN-Protokoll nur der Server-Owner (Zugang OWNER). '
+              'Dein Zugang: ${app.frn.access}.', style: TextStyle(fontSize: 12.5, color: l.textDim, height: 1.4)),
+        ),
       if (entries.isEmpty)
         Padding(
           padding: const EdgeInsets.all(8),
@@ -172,7 +187,7 @@ class _AdminPageState extends State<AdminPage> {
               ]),
             ),
             N8Button(action, small: true, icon: actionIcon, kind: kind == 'mutes' || kind == 'blocks' ? N8BtnKind.good : N8BtnKind.danger,
-                onPressed: e.id.isEmpty
+                onPressed: e.id.isEmpty || (kind == 'admins' && !app.frn.canGrantAdmin)
                     ? null
                     : () {
                         switch (kind) {
@@ -193,42 +208,93 @@ class _AdminPageState extends State<AdminPage> {
   Widget _access(N8Look l, AppController app) {
     final entries = app.frn.lists['access'] ?? const <FrnListEntry>[];
     final mode = app.frn.lists['access_mode'];
-    final netIndex = app.rooms.indexOf(app.currentRoom);
+    final modeText = mode == null || mode.isEmpty ? '' : mode.map((e) => e.title).join(', ');
+    bool valid(String m) => RegExp(r'^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$').hasMatch(m);
+    String? mail() {
+      final m = accessMail.trim();
+      // nur gültig aussehende Adressen – sonst nimmt der Server Unsinn in die Liste auf
+      if (!valid(m)) {
+        app.log.warn('Zugangsliste: „$m“ ist keine gültige E-Mail-Adresse');
+        return null;
+      }
+      return m;
+    }
+
     return ListView(children: [
-      SectionHeader('Zugangsliste', icon: Icons.how_to_reg_outlined, count: '${entries.length}'),
+      SectionHeader('Zugangsliste · Raum ${app.currentRoom}', icon: Icons.how_to_reg_outlined, count: '${entries.length}'),
       Text(
-        'Ist für einen Raum die Zugangsliste aktiv, dürfen nur die eingetragenen E-Mail-Adressen hinein. '
-        '${mode != null && mode.isNotEmpty ? 'Modus laut Server: ${mode.map((e) => e.title).join(', ')}.' : ''}',
+        'Mit aktiver Zugangskontrolle dürfen nur eingetragene E-Mail-Adressen in den Raum, mit aktiver Senderechte-Kontrolle '
+        'dürfen nur Stationen mit Senderecht senden. Einträge gelten für den Raum, in dem du gerade bist.'
+        '${modeText.isNotEmpty ? ' Modus laut Server: $modeText.' : ''}',
         style: TextStyle(fontSize: 12.5, color: l.textDim, height: 1.4),
       ),
+      const SizedBox(height: 12),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        N8Button('Zugangskontrolle an', small: true, icon: Icons.lock_outline, onPressed: () {
+          app.frn.setAccessControl(true);
+          app.log.info('Zugangskontrolle einschalten gesendet (ENA:1)');
+        }),
+        N8Button('Zugangskontrolle aus', small: true, icon: Icons.lock_open, onPressed: () {
+          app.frn.setAccessControl(false);
+          app.log.info('Zugangskontrolle ausschalten gesendet (ENA:0)');
+        }),
+        N8Button('Senderechte-Kontrolle an', small: true, icon: Icons.mic_external_on_outlined, onPressed: () {
+          app.frn.setTxControl(true);
+          app.log.info('Senderechte-Kontrolle einschalten gesendet (TXR:1)');
+        }),
+        N8Button('Senderechte-Kontrolle aus', small: true, icon: Icons.mic_external_off_outlined, onPressed: () {
+          app.frn.setTxControl(false);
+          app.log.info('Senderechte-Kontrolle ausschalten gesendet (TXR:0)');
+        }),
+      ]),
       const SizedBox(height: 12),
       Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.end, children: [
         ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 240, maxWidth: 520),
           child: N8Field(label: 'E-Mail-Adresse', icon: Icons.alternate_email, value: accessMail, onChanged: (v) => accessMail = v),
         ),
-        N8Button('Für Raum ${app.currentRoom} eintragen', icon: Icons.person_add_alt, kind: N8BtnKind.primary,
-            onPressed: () {
-              final m = accessMail.trim();
-              // nur gültig aussehende Adressen – sonst nimmt der Server Unsinn in die Liste auf
-              if (!RegExp(r'^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$').hasMatch(m)) {
-                app.log.warn('Zugangsliste: „$m“ ist keine gültige E-Mail-Adresse');
-                return;
-              }
-              app.frn.addAccess(m, netIndex < 0 ? 0 : netIndex);
-              app.log.info('Zugangsliste: $m eingetragen');
-            }),
+        N8Button('Eintragen', icon: Icons.person_add_alt, kind: N8BtnKind.primary, onPressed: () {
+          final m = mail();
+          if (m == null) return;
+          app.frn.addAccess(m);
+          app.log.info('Zugangsliste: $m für Raum ${app.currentRoom} gesendet (AT)');
+        }),
+        N8Button('Senderecht geben', icon: Icons.mic_none, onPressed: () {
+          final m = mail();
+          if (m == null) return;
+          app.frn.grantTx(m);
+          app.log.info('Senderecht für $m gesendet (ETX)');
+        }),
       ]),
       const SizedBox(height: 14),
       for (final e in entries)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Row(children: [
+          child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             Icon(Icons.mail_outline, size: 18, color: l.textDim),
-            const SizedBox(width: 10),
-            Expanded(child: Text(e.title, style: TextStyle(color: l.text, fontWeight: FontWeight.w600))),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 160, maxWidth: 420),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(e.title, softWrap: true, style: TextStyle(color: l.text, fontWeight: FontWeight.w600)),
+                if (e.email.isNotEmpty && e.email != e.title)
+                  Text(e.email, softWrap: true, style: TextStyle(fontSize: 12, color: l.textDim)),
+              ]),
+            ),
+            N8Button('Senderecht', small: true, icon: Icons.mic_none, kind: N8BtnKind.good,
+                onPressed: e.email.isEmpty ? null : () {
+                  app.frn.grantTx(e.email);
+                  app.log.info('Senderecht für ${e.email} gesendet (ETX)');
+                }),
+            N8Button('Nur hören', small: true, icon: Icons.mic_off_outlined,
+                onPressed: e.email.isEmpty ? null : () {
+                  app.frn.revokeTx(e.email);
+                  app.log.info('Senderecht für ${e.email} entzogen (RTX)');
+                }),
             N8Button('Entfernen', small: true, kind: N8BtnKind.danger, icon: Icons.person_remove_outlined,
-                onPressed: e.email.isEmpty ? null : () => app.frn.removeAccess(e.email)),
+                onPressed: e.email.isEmpty ? null : () {
+                  app.frn.removeAccess(e.email);
+                  app.log.info('Zugangsliste: ${e.email} entfernen gesendet (DT)');
+                }),
           ]),
         ),
     ]);

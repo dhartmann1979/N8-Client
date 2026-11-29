@@ -2,6 +2,43 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.23.0] – 2026-11-29
+
+### 🛡️ Admin-Rechte, Sperren und Zugangsliste funktionieren jetzt wirklich
+
+**Der Fehler:** Stumm schalten, Sperren, Admin-Rechte vergeben und das Aufheben/Entfernen in den Listen kamen beim FRN-Server
+nicht an. Der Client schickte die Befehle mit der Kennung im Feld `<IP>…</IP>` (dazu ein Feld `<CMNT>`), der Server sucht die
+Station laut [FRN-Protokoll](https://freeradionetwork.eu/frnprotocol.htm) (Abschnitt 2.2.1) aber über `<ID>…</ID>` – die Kennung,
+die auch in der Stationsliste steht. Die Befehle wurden deshalb still verworfen.
+
+**Behoben – alle Befehle im Protokollformat:**
+- `MC`/`UM` (stumm/aufheben), `BC`/`UC` (sperren/entsperren), `AA`/`DA` (Admin vergeben/entziehen) mit `<ID>` der Station.
+  Die Listen *Stumm*, *Gesperrt* und *Admins* nehmen beim Aufheben/Entfernen ebenfalls die `<ID>` (ersatzweise `<IP>`).
+- **Zugangsliste:** `AT:<EA>…</EA><NI>-1</NI>` – `-1` heißt „aktueller Raum“. Bisher ging die Position des Raums in der
+  Raumliste mit, die nicht dem Raum-Index des Servers entsprechen muss.
+
+**Neu in „Verwalten → Zugangsliste“:**
+- **Senderecht geben / Nur hören** je Eintrag oder für eine eingegebene Adresse (`ETX`/`RTX`).
+- **Zugangskontrolle an/aus** (`ENA:1`/`ENA:0`): nur Eingetragene dürfen in den Raum.
+- **Senderechte-Kontrolle an/aus** (`TXR:1`/`TXR:0`): nur Stationen mit Senderecht dürfen senden.
+- Einträge zeigen Rufzeichen und darunter die E-Mail-Adresse; auf dem Handy brechen die Knöpfe sauber um.
+
+**Admin-Rechte nur als Server-Owner:** Das FRN-Protokoll erlaubt `AA`/`DA` nur dem Owner des Servers. Mit Zugang `ADMIN` oder
+`NETOWNER` ist der Knopf **Admin** deshalb ausgegraut (Tooltip erklärt warum), im Stations-Fenster fehlt *Zum Admin machen*, und
+in der Liste *Admins* steht ein Hinweis statt eines wirkungslosen *Entfernen*.
+
+**Rolle sofort sichtbar:** Mit dem N8-Portal ab **adn-frn-server 2.47.0** erscheint das 🛡️-Abzeichen eines frisch ernannten Admins
+sofort in Stationsliste und Stations-Fenster (über `/api/n8/hello`) – vorher erst nach dessen Neuanmeldung.
+
+**Protokoll (System → Protokoll):** Jeder Befehl wird mit Rufzeichen, ID und Befehlskürzel festgehalten, z. B.
+*„Admin-Rechte an DL2XYZ gesendet (AA, ID c3)“* – so lässt sich nachvollziehen, was an den Server ging.
+
+**Doku & Bilder:** Anleitung Kapitel 9 (Zugangsliste mit Bild `09b-zugangsliste.webp`), README (Protokollformat), neue Screenshots
+`desktop-zugangsliste.png`, `handy-zugangsliste.png`, aktualisiert `desktop-verwalten.png`, `handy-verwalten.png` (als Owner).
+Vorführmodus: `N8_ACCESS=OWNER` und `N8_ADMIN_TAB=access` für Screenshots.
+
+**Tests:** Alle Moderations- und Zugangsbefehle werden im Protokollformat geprüft (27 Tests).
+
 ## [1.22.0] – 2026-11-29
 
 ### 👑 Wer ist Owner, wer Admin – und wer nutzt den N8-Client?

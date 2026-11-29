@@ -45,7 +45,8 @@ shotclick desktop-raum   1440 900 160 188
 shotclick desktop-status 1440 900 955 437
 shot desktop-qrl         1440 900 N8_STATUS=1
 shot handy-qrt            412 892 N8_STATUS=2
-shot desktop-verwalten   1440 900 N8_TAB=admin
+shot desktop-verwalten   1440 900 N8_TAB=admin N8_ACCESS=OWNER
+shot desktop-zugangsliste 1440 900 N8_TAB=admin N8_ACCESS=OWNER N8_ADMIN_TAB=access
 shot desktop-konto       1440 900 N8_TAB=settings N8_SETTINGS=account
 shot desktop-passwort    1440 900 N8_TAB=settings N8_SETTINGS=password
 shot desktop-server      1440 900 N8_TAB=settings N8_SETTINGS=server
@@ -110,5 +111,6 @@ shot tablet               1024 768
 shot desktop-gross        1920 1080
 shot desktop-statistik    1440 900 N8_TAB=stats
 shot handy-statistik       412 892 N8_TAB=stats
-shot handy-verwalten      412 892 N8_TAB=admin
+shot handy-verwalten      412 892 N8_TAB=admin N8_ACCESS=OWNER
+shot handy-zugangsliste  412 892 N8_TAB=admin N8_ACCESS=OWNER N8_ADMIN_TAB=access
 rm -rf "$HOME_DIR"
