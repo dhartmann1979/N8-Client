@@ -119,8 +119,13 @@ class AppController extends ChangeNotifier {
   Timer? _roomInfoTimer;
   // N8-Client am Server erkennbar machen (POST /api/n8/hello) und Rollen der Stationen im Raum holen
   Timer? _helloTimer;
-  String? _helloScheme;
+  String? _helloBase; // Portal-Adresse, die zuletzt antwortete
   int _helloTries = 0;
+
+  /// Stand der N8-Kennung für die Einstellungen (1.23.1): erkannt ja/nein, Text, Zeitpunkt.
+  bool helloOk = false;
+  String helloInfo = '';
+  DateTime? helloAt;
   Map<String, StationExtra> extrasById = {}, extrasByCall = {};
   Timer? _txTimeout;
   Timer? _updateTimer;
@@ -502,6 +507,7 @@ class AppController extends ChangeNotifier {
     _stopHello();
     if (demo || !settings.n8Hello) return;
     _helloTries = 0;
+    _helloState(false, 'Melde mich beim N8-Portal …');
     _helloTimer = Timer(const Duration(seconds: 3), _hello);
   }
 
@@ -509,14 +515,23 @@ class AppController extends ChangeNotifier {
     _helloTimer?.cancel();
     _helloTimer = null;
     if (demo) return;
+    helloOk = false;
+    helloInfo = '';
     extrasById = {};
     extrasByCall = {};
   }
 
+  void _helloState(bool ok, String info) {
+    helloOk = ok;
+    helloInfo = info;
+    helloAt = DateTime.now();
+    notifyListeners();
+  }
+
   Future<void> _hello() async {
     if (!frn.online || frn.ownId.isEmpty || !settings.n8Hello) return;
-    final host = (frn.connectedHost.isNotEmpty ? frn.connectedHost : settings.server.host).trim();
-    final (r, scheme) = await sendN8Hello(host, {
+    final bases = n8PortalBases(settings.n8Portal, {frn.connectedHost, settings.server.host});
+    final a = await sendN8Hello(bases, {
       'callsign': settings.account.callsign.trim().toUpperCase(),
       'id': frn.ownId,
       'room': currentRoom,
@@ -524,32 +539,43 @@ class AppController extends ChangeNotifier {
       'version': version,
       'os': platformKey,
       'mode': settings.opMode,
-    }, scheme: _helloScheme);
+    }, last: _helloBase);
     if (!frn.online) return;
-    _helloScheme = scheme ?? _helloScheme;
-    Duration? next;
+    final r = a.result;
+    _helloBase = a.base ?? _helloBase;
+    Duration next;
     switch (r.status) {
       case 200:
-        if (_helloTries >= 0) log.info('Am Server als N8-Client gemeldet (${r.byId.length} Stationen im Raum)');
+        if (_helloTries >= 0) log.info('Am Server als N8-Client gemeldet: ${a.base} (${r.byId.length} Stationen im Raum)');
         _helloTries = -1; // ab jetzt nur noch auffrischen
         extrasById = r.byId;
         extrasByCall = r.byCallsign;
-        notifyListeners();
+        _helloState(true, 'Erkannt über ${a.base} · ${r.byId.length} Stationen im Raum');
         next = const Duration(seconds: 60);
-      case 404: // der Server hat die Anmeldung noch nicht im Protokoll – kurz warten
+      case 404: // der Server hat die Anmeldung noch nicht im Protokoll – kurz warten, dann jede Minute
         if (_helloTries < 0) {
           next = const Duration(seconds: 30);
         } else if (++_helloTries <= 6) {
           next = const Duration(seconds: 5);
+          _helloState(false, 'Warte, bis das Portal (${a.base}) die Anmeldung sieht …');
+        } else {
+          next = const Duration(seconds: 60);
+          if (_helloTries == 7) log.warn('N8-Kennung: ${a.base} findet ${settings.account.callsign} (ID ${frn.ownId}) nicht im Raum $currentRoom');
+          _helloState(false, 'Das Portal ${a.base} findet diese Station nicht (Rufzeichen ${settings.account.callsign}, ID ${frn.ownId}, Raum $currentRoom) – neuer Versuch jede Minute');
         }
       case 429:
         next = const Duration(seconds: 90);
+        _helloState(false, 'Zu viele Anfragen an ${a.base} – neuer Versuch in 90 s');
       case 403:
-        log.info('N8-Kennung: Der Server ordnet die Anfrage keiner Verbindung zu (andere Adresse) – Rollen bleiben unbekannt');
-      default: // kein Portal mit /api/n8/hello – bis zur nächsten Anmeldung Ruhe
-        break;
+        log.warn('N8-Kennung: ${a.base} ordnet die Anfrage keiner Verbindung zu (andere Adresse)');
+        _helloState(false, 'Das Portal ${a.base} ordnet die Anfrage keiner Verbindung zu (andere Adresse) – neuer Versuch in 5 min');
+        next = const Duration(minutes: 5);
+      default: // kein Portal erreichbar – seltener erneut versuchen (Portal kann später dazukommen)
+        log.warn('N8-Kennung: kein N8-Portal erreichbar – ${a.error}');
+        _helloState(false, 'Kein N8-Portal erreichbar (${bases.join(', ')}). Portal-Adresse unten eintragen, z. B. https://www.example.org');
+        next = const Duration(minutes: 5);
     }
-    if (next != null) _helloTimer = Timer(next, _hello);
+    _helloTimer = Timer(next, _hello);
   }
 
   FrnStation? stationByIndex(int i) => (i > 0 && i <= stations.length) ? stations[i - 1] : null;
@@ -2040,6 +2066,9 @@ class AppController extends ChangeNotifier {
       'c4': const StationExtra(role: 'owner', n8Version: '1.22.0', n8Os: 'linux', n8Mode: 'gateway'),
       'c6': const StationExtra(n8Version: '1.21.0', n8Os: 'ios', n8Mode: 'client'),
     };
+    helloOk = true;
+    helloInfo = 'Erkannt über https://frn.auf-der-nachtschicht.de · 7 Stationen im Raum';
+    helloAt = DateTime.now();
     final now = DateTime.now();
     talker = transmitting ? null : Talker(frn.stations[2], 3, now.subtract(const Duration(seconds: 14)));
     if (transmitting) {

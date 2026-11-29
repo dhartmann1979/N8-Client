@@ -2,6 +2,32 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.23.1] – 2026-11-29
+
+### 🌙 N8-Kennung kommt an – und man sieht, ob sie angekommen ist
+
+**Der Fehler:** Nach 1.22.0/1.23.0 war weder im Portal noch in der App zu sehen, wer den N8-Client nutzt. Zwei Ursachen:
+
+- **Client:** Die Meldung an `/api/n8/hello` ging nur an `https://<server>` und `http://<server>` und folgte **keiner Umleitung**
+  (bei POST tut das die HTTP-Bibliothek nicht von selbst). Leitete der Server um (Port 80 → HTTPS, andere Domain) oder lief das
+  Portal unter einem anderen Port, gab der Client still auf – bis zur nächsten Anmeldung. Kam die Station nach 30 Sekunden
+  nicht in der Liste des Portals an, gab er ebenfalls auf.
+- **Portal (adn-frn-server bis 2.47.0):** Die IP-Adresse einer Anmeldung wurde falsch zugeordnet (siehe Portal 2.47.1); das Portal
+  lehnte die Meldung dann als „andere Adresse“ ab.
+
+**Neu in 1.23.1**
+- Meldung folgt Umleitungen (301/302/303/307/308, POST bleibt POST) und probiert der Reihe nach: eingetragene Portal-Adresse,
+  `https://<verbundener Server>`, `https://<Server aus dem Profil>`, dann `http://…` und `http://…:8080` (Vorgabe des Portals ohne HTTPS).
+  Die Adresse, die geantwortet hat, wird gemerkt.
+- **Status unter „Am Server als N8-Client erkennbar sein“** (*Konto & Server → Profile & Server*): *Erkannt über … · N Stationen*,
+  *Kein N8-Portal erreichbar*, *Das Portal findet diese Station nicht* (mit Rufzeichen, ID und Raum) oder *andere Adresse* – mit Uhrzeit.
+- Neues Feld **N8-Portal-Adresse** (leer = automatisch) für Portale unter einer anderen Adresse als der FRN-Server; in *⟲ Standard* enthalten.
+- Kein Aufgeben mehr: Findet das Portal die Station nicht, versucht der Client es jede Minute erneut; ist kein Portal erreichbar
+  oder lehnt es ab, alle fünf Minuten. Jeder Fehlschlag steht mit Grund im Protokoll.
+- **🛡️ Verwalten → Stationen im Raum** zeigt jetzt ebenfalls Rolle (👑/🛡️) und N8-Abzeichen.
+- Tests für Adressreihenfolge, Umleitungen und Ausweichen (29 → 31 Tests).
+- Gegenstück: **adn-frn-server / N8-Portal 2.47.1**.
+
 ## [1.23.0] – 2026-11-29
 
 ### 🛡️ Admin-Rechte, Sperren und Zugangsliste funktionieren jetzt wirklich
