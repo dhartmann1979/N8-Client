@@ -30,6 +30,13 @@ dependencies:
   crypto: ^3.0.6
   sqlite3: ^3.9.2
 
+# SQLite3 Multiple Ciphers statt der reinen SQLite-Bibliothek: kann den Cache auf Wunsch verschlüsseln (Standard aus).
+# Unverschlüsselte Dateien liest und schreibt sie wie gewohnt. Lizenz MIT.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

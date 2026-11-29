@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../audio/audio_engine.dart';
 import '../../core/app_controller.dart';
+import '../../core/cache_key.dart';
 import '../../core/settings.dart';
 import '../../core/settings_reset.dart';
 import '../../core/self_update.dart';
@@ -3190,6 +3191,41 @@ class _CacheSettingsState extends State<_CacheSettings> {
       if (mounted) setState(() {});
     }
 
+    final last = app.db.lastMaintenance;
+    String when(DateTime t) {
+      final now = DateTime.now();
+      final today = t.year == now.year && t.month == now.month && t.day == now.day;
+      return today ? 'heute ${hhmm(t)}' : 'am ${t.day}.${t.month}. ${hhmm(t)}';
+    }
+
+    Widget head(String t) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(t, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim)),
+    );
+
+    Future<void> crypt(bool on) async {
+      if (on) {
+        final salt = await showCacheCryptWizard(context);
+        if (salt == null) return;
+        final err = await app.setCacheEncryption(salt);
+        if (!mounted) return;
+        setState(() {});
+        if (!context.mounted) return;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(err.isEmpty ? 'Cache ist jetzt verschlüsselt.' : 'Verschlüsseln fehlgeschlagen: $err')));
+      } else {
+        if (!await confirmN8(context, 'Verschlüsselung ausschalten?',
+            'Der Cache wird entschlüsselt und bleibt erhalten. Der Schlüssel wird gelöscht.', yes: 'Ausschalten')) {
+          return;
+        }
+        final err = await app.setCacheEncryption('');
+        if (!mounted) return;
+        setState(() {});
+        if (err.isNotEmpty && context.mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('Entschlüsseln fehlgeschlagen: $err')));
+        }
+      }
+    }
+
     Widget stat(String k, String v, IconData i) => Container(
       width: 150,
       padding: const EdgeInsets.all(10),
@@ -3249,6 +3285,45 @@ class _CacheSettingsState extends State<_CacheSettings> {
             app.db.path,
             style: TextStyle(fontFamily: n8Mono, fontSize: 11, color: l.textFaint),
           ),
+          const SizedBox(height: 16),
+          head('WARTUNG'),
+          Text(
+            'Der Client räumt den Cache beim Start und danach alle ${AppController.cacheMaintainEvery.inHours} Stunden selbst auf: '
+            'alte Einträge löschen, freien Platz an das System zurückgeben, Abfragen optimieren. Einmal pro Woche wird die Datei '
+            'bei Bedarf komplett neu geschrieben (VACUUM).',
+            style: TextStyle(fontSize: 12, color: l.textDim, height: 1.4),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            last == null
+                ? 'Noch nicht gewartet.'
+                : 'Zuletzt ${when(last.time)}: ${last.removed} alte Einträge entfernt, ${mb(last.saved)} frei geworden'
+                      '${last.vacuumed ? ', Datei neu geschrieben' : ''}.',
+            style: TextStyle(fontSize: 12, color: last != null && !last.ok ? N8Colors.orange : l.text),
+          ),
+          if (st.freeBytes > 0)
+            Text('Ungenutzt in der Datei: ${mb(st.freeBytes)}', style: TextStyle(fontSize: 12, color: l.textDim)),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: N8Button(
+              'Jetzt aufräumen & optimieren',
+              small: true,
+              icon: Icons.cleaning_services_outlined,
+              onPressed: () {
+                final m = app.maintainCache();
+                if (!mounted) return;
+                setState(() {});
+                if (m != null) {
+                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+                    content: Text(m.ok
+                        ? 'Cache optimiert: ${mb(m.bytesBefore)} → ${mb(m.bytesAfter)}, ${m.removed} alte Einträge entfernt.'
+                        : 'Wartung fehlgeschlagen: ${app.db.error}'),
+                  ));
+                }
+              },
+            ),
+          ),
         ],
         const SizedBox(height: 16),
         N8Slider(
@@ -3258,13 +3333,13 @@ class _CacheSettingsState extends State<_CacheSettings> {
           min: 7,
           max: 365,
           divisions: 51,
-          help: 'Ältere Einträge löscht der Client beim Start selbst.',
+          help: 'Ältere Einträge löscht der Client beim Start und bei der regelmäßigen Wartung selbst.',
           onChanged: (v) => setState(() => s.cacheDays = v.round()),
           onChangeEnd: (_) => unawaited(app.saveSettings()),
         ),
         N8Switch(
           label: 'Chat-Verlauf speichern',
-          help: 'Aus: Nachrichten gibt es nur bis zum Beenden des Clients.',
+          help: 'Aus: Nachrichten gibt es nur bis zum Beenden des Clients; schon gespeicherter Verlauf wird bei der nächsten Wartung gelöscht.',
           value: s.cacheChat,
           onChanged: (v) => setState(() {
             s.cacheChat = v;
@@ -3318,6 +3393,23 @@ class _CacheSettingsState extends State<_CacheSettings> {
         if (!s.fridLookup)
           Text('Braucht die FreeRadioID-Liste (Schalter darüber) – nur so ist die DMR-ID bekannt.',
               style: TextStyle(fontSize: 12, color: l.textDim)),
+        if (app.db.ready) ...[
+          const SizedBox(height: 18),
+          head('VERSCHLÜSSELUNG (OPTIONAL)'),
+          N8Switch(
+            label: 'Cache verschlüsseln',
+            help: app.db.cipherAvailable
+                ? (app.db.encrypted
+                      ? 'An: Die Datei ist verschlüsselt (SQLite3 Multiple Ciphers, ChaCha20-Poly1305). Der Schlüssel liegt ${CacheKey.where}.'
+                      : 'Aus (Standard). Wer will, verschlüsselt die Datei – etwa für Laptops, die auch andere benutzen. '
+                            'Ein Assistent führt in drei Schritten durch.')
+                : 'Die eingebaute SQLite-Bibliothek kann auf diesem Gerät nicht verschlüsseln.',
+            value: app.db.encrypted,
+            onChanged: app.db.cipherAvailable ? (v) => unawaited(crypt(v)) : null,
+          ),
+          if (app.db.recovered.isNotEmpty)
+            Text(app.db.recovered, style: const TextStyle(fontSize: 12, color: N8Colors.orange)),
+        ],
         const SizedBox(height: 18),
         Text(
           'LÖSCHEN',
@@ -3338,6 +3430,111 @@ class _CacheSettingsState extends State<_CacheSettings> {
         ),
       ],
     );
+  }
+}
+
+// ------------------------------------------------------------------ Daten & Cache: Verschlüsselungs-Assistent
+/// Drei Schritte: 1. was passiert · 2. Salz (zufällig oder eigenes) · 3. bestätigen. Liefert das Salz oder null.
+Future<String?> showCacheCryptWizard(BuildContext context) => showN8Dialog<String>(
+  context,
+  title: 'Cache verschlüsseln',
+  subtitle: 'Optional – der Client funktioniert auch ohne.',
+  body: (ctx) => const _CacheCryptWizard(),
+  actions: (ctx) => const [],
+);
+
+class _CacheCryptWizard extends StatefulWidget {
+  const _CacheCryptWizard();
+  @override
+  State<_CacheCryptWizard> createState() => _CacheCryptWizardState();
+}
+
+class _CacheCryptWizardState extends State<_CacheCryptWizard> {
+  int step = 0;
+  bool own = false;
+  String salt = CacheKey.random();
+  String ownSalt = '';
+
+  String get value => own ? ownSalt.trim() : salt;
+  bool get valid => value.length >= 16;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    Widget dots() => Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < 3; i++)
+          Container(
+            width: i == step ? 22 : 8,
+            height: 8,
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(99), color: i <= step ? l.accent : l.glassBorder),
+          ),
+      ],
+    );
+    TextStyle t([Color? c]) => TextStyle(fontSize: 13, color: c ?? l.text, height: 1.45);
+    final pages = <Widget>[
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('1 · Was passiert', style: t().copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(
+          'Stationen, Durchgänge, Chat-Verlauf und Avatare werden auf diesem Gerät verschlüsselt gespeichert. '
+          'Der Schlüssel wird aus einem Salz abgeleitet und liegt ${CacheKey.where}. '
+          'Geht der Schlüssel verloren, legt der Client den Cache einfach neu an – auf dem Server bleibt alles erhalten.',
+          style: t(l.textDim),
+        ),
+      ]),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('2 · Salz', style: t().copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        N8Switch(
+          label: 'Eigenes Salz verwenden',
+          help: own ? 'Mindestens 16 Zeichen. Nur nötig, wenn du die Datei auch woanders öffnen willst.' : 'Empfohlen: zufällig erzeugt (32 Byte).',
+          value: own,
+          onChanged: (v) => setState(() => own = v),
+        ),
+        if (own)
+          N8Field(label: 'Salz', value: ownSalt, password: true, mono: true, onChanged: (v) => setState(() => ownSalt = v))
+        else
+          Row(children: [
+            Expanded(
+              child: SelectableText(
+                '${salt.substring(0, 16)}…${salt.substring(salt.length - 8)}',
+                style: TextStyle(fontFamily: n8Mono, fontSize: 12, color: l.text),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Neu würfeln',
+              icon: Icon(Icons.casino_outlined, color: l.textDim),
+              onPressed: () => setState(() => salt = CacheKey.random()),
+            ),
+          ]),
+      ]),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('3 · Verschlüsseln', style: t().copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(
+          'Der vorhandene Cache wird jetzt verschlüsselt neu geschrieben – das dauert nur einen Augenblick. '
+          'Ausschalten geht jederzeit über denselben Schalter.',
+          style: t(l.textDim),
+        ),
+      ]),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      dots(),
+      const SizedBox(height: 14),
+      pages[step],
+      const SizedBox(height: 16),
+      Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
+        N8Button(step == 0 ? 'Abbrechen' : 'Zurück',
+            onPressed: () => step == 0 ? Navigator.pop(context) : setState(() => step--)),
+        if (step < 2)
+          N8Button('Weiter', kind: N8BtnKind.primary, onPressed: step == 1 && !valid ? null : () => setState(() => step++))
+        else
+          N8Button('Verschlüsseln', icon: Icons.lock_outline, kind: N8BtnKind.primary, onPressed: () => Navigator.pop(context, value)),
+      ]),
+    ]);
   }
 }
 
