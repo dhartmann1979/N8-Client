@@ -361,6 +361,23 @@ class AppSettings {
         'lastUpdateCheck': lastUpdateCheck,
       };
 
+  /// Setzt die genannten Einstellungen (Schlüssel wie in [toJson]) auf den Werkszustand zurück – alles andere bleibt.
+  void resetKeys(Iterable<String> keys) {
+    Map<String, dynamic> rt(Map<String, dynamic> m) => jsonDecode(jsonEncode(m)) as Map<String, dynamic>;
+    final d = rt(AppSettings().toJson());
+    final j = rt(toJson());
+    for (final k in keys) {
+      if (d.containsKey(k)) {
+        j[k] = d[k];
+      } else {
+        j.remove(k);
+      }
+    }
+    final pw = account.password; // steht nicht in toJson()
+    _fromJson(j);
+    account.password = pw;
+  }
+
   void _fromJson(Map<String, dynamic> j) {
     final a = (j['account'] ?? {}) as Map<String, dynamic>;
     account = FrnAccount(

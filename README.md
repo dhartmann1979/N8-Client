@@ -21,6 +21,7 @@ Der N8 Client ist der FRN-Client der N8schicht-Familie ([DMR Die N8schicht](http
 [ADN FRN Server](https://github.com/dhartmann1979/adn-frn-server), [N8 Crosslink](https://github.com/dhartmann1979/N8Crosslink),
 [N8-HotSpot](https://github.com/dhartmann1979/N8-HotSpot)). Er sieht aus wie die Portale – Glas-Optik, Kopfzeile mit Statusleiste,
 Baum-Menü in den Einstellungen, dieselben Farbprofile und Schriften – und läuft auf dem Rechner genauso wie auf dem Handy.
+Jeder Einstellungs-Abschnitt und jede Seite lässt sich mit **⟲ Standard** auf die Werkseinstellung zurücksetzen.
 
 ---
 

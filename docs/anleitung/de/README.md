@@ -7,6 +7,15 @@ Schritt für Schritt vom Download bis zum ersten Durchgang. Gelbe Rahmen mit Zif
 **Darstellung** – und darunter **System**. Jede Seite ist in **Abschnitte** gegliedert (Karte mit Symbol, Titel und
 Kurzbeschreibung); ein Tipp auf den Kopf klappt den Abschnitt auf oder zu.
 
+**Auf Standard zurücksetzen:** Jeder Abschnitt mit Einstellungen hat rechts im Kopf den Knopf **⟲ Standard** (am Handy nur
+das Symbol) – er setzt genau diesen Abschnitt auf die Werkseinstellung zurück, z. B. *Wiedergabe* (Lautstärke, Töne),
+*Mikrofon* (Verstärkung, Pegelregelung, Rauschsperre) oder *VOX*. **Seite auf Standard** oben rechts (am Handy ⟲ in der
+Titelleiste) setzt die ganze Seite zurück. Vorher fragt der Client nach. **Erhalten bleiben** immer: Konto und Passwort,
+Server-Profile, angelernte Bluetooth-Tasten sowie gekoppelte Headsets und Mikrofone. (*Tastatur & PoC* stellt die
+Tastatur-PTT wieder auf die Standard-Taste.) Nach dem Zurücksetzen gilt alles sofort und steht im Protokoll.
+
+![Zurücksetzen auf Standard](../../screenshots/desktop-zuruecksetzen.png)
+
 **Inhalt:** [1 Installieren](#1-installieren) · [2 FRN-Konto](#2-frn-konto-eintragen) · [3 Passwort anfordern](#3-noch-kein-konto-passwort-anfordern) ·
 [4 Server](#4-server-und-raum) · [5 Verbinden & Funken](#5-verbinden-und-funken) · [6 Audio](#6-mikrofon-und-lautsprecher) ·
 [7 Tastatur & Medientasten](#7-tastatur-und-medientasten) · [8 Bluetooth-Taste](#8-bluetooth-ptt-taste-anlernen) ·

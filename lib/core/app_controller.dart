@@ -795,6 +795,25 @@ class AppController extends ChangeNotifier {
     _gatewayMonitor();
   }
 
+  // ------------------------------------------------------------ Zurücksetzen
+  /// Setzt die genannten Einstellungen auf den Standard zurück, speichert und wendet sie sofort an. [what] fürs Protokoll.
+  Future<void> resetSettings(List<String> keys, String what) async {
+    if (keys.isEmpty) return;
+    settings.resetKeys(keys);
+    await saveSettings(); // Funkgerät-Design, Lautstärke, Mikrofon-Verstärkung usw. gelten damit sofort
+    bool any(Iterable<String> k) => k.any(keys.contains);
+    if (any(['opMode', 'gwIf', 'gwPort', 'gwHid', 'gwPttLine', 'gwCosLine', 'gwCmCos', 'gwGpio', 'gwVox'])) await applyGateway();
+    if (any(['bleLedOff', 'bleLedRx', 'bleLedTx'])) applyBleLed();
+    if (any(['pocDown', 'pocUp'])) await applyPocActions();
+    if (any(['backgroundMode', 'preventSleep']) && !demo) {
+      await _updateBackground();
+      await _keepAwake(frn.online);
+    }
+    if (keys.contains('screenOn')) _applyWakelock();
+    log.info('Auf Standard zurückgesetzt: $what');
+    notifyListeners();
+  }
+
   // ------------------------------------------------------------ Gateway / Crosslink
   /// Betriebsart oder Gateway-Einstellungen geändert: Interface neu öffnen, VOX-Überwachung an/aus.
   Future<void> applyGateway() async {

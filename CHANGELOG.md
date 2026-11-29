@@ -2,6 +2,29 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.20.3] – 2026-11-29
+
+### ⟲ Zurücksetzen auf Standard – in jedem Abschnitt und auf jeder Seite
+
+- **Knopf „⟲ Standard“** rechts im Kopf jedes Einstellungs-Abschnitts (am Handy nur das Symbol): setzt genau diesen
+  Abschnitt auf die Werkseinstellung zurück. Beispiele:
+  - **Audio → Wiedergabe**: Lautstärke Empfang 100 %, Freigabeton an, Roger-Piep aus.
+  - **Audio → Mikrofon**: Verstärkung 0 dB, automatische Pegelregelung an, Rauschsperre aus (−50 dB), robuster Aufnahmemodus aus.
+  - **Audio → Bluetooth-Audio**: Verbindung nur beim Sprechen, Haltezeit.
+  - **PTT & Tasten**: Sendetaste (Halten, Sendezeitbegrenzung), Bluetooth-Taste (Verhalten), Status-LEDs, Tastatur & PoC.
+  - **Gateway**: Interface, **VOX** (aus, −38 dBFS, 80 ms, 1,2 s), Zeiten & Schutz.
+  - **Darstellung**: Stilvorlagen, Funk-Ansicht (Anordnung, Abstand), Farbprofil & Schrift, Inhalt des Funkgeräts, Oberfläche.
+  - **Konto & Server**: Verbindungsoptionen (automatisch verbinden, Backup-Server, Raumzahlen), System Manager.
+- **„Seite auf Standard“** oben rechts auf jeder Einstellungsseite (am Handy ⟲ in der Titelleiste) setzt die ganze Seite
+  zurück – auch Seiten ohne Abschnitte: **Betriebsart**, **Update & Version**, **Daten & Cache**, **Hintergrundbetrieb**.
+- **Mit Rückfrage**, und alles gilt **sofort**: Lautstärke und Mikrofon im Audio, Funkgerät-Design und Farben in der
+  Anzeige, das Gateway-Interface wird neu geöffnet, LEDs, PoC-Tasten, Hintergrunddienst und Ruhezustand werden neu gesetzt.
+  Eingabefelder und Regler zeigen die Standardwerte direkt. Jede Rücksetzung steht im Protokoll.
+- **Bleibt immer erhalten**: FRN-Konto und Passwort, Server-Profile, angelernte Bluetooth-Tasten und -Mikrofone, gekoppelte
+  Headsets, gespeicherte eigene Anordnungen.
+- Neuer Test: Zurücksetzen ändert nur den gewählten Bereich, Konto und Passwort bleiben; jeder Schlüssel existiert.
+- **Doku**: Anleitung (Aufbau der Einstellungen) mit Bild, README, neuer Screenshot „Zurücksetzen“.
+
 ## [1.20.2] – 2026-11-29
 
 ### 🎚️ Gateway: VOX ein- und abschaltbar (Standard: aus)

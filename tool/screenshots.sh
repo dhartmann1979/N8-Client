@@ -48,6 +48,7 @@ shot desktop-konto       1440 900 N8_TAB=settings N8_SETTINGS=account
 shot desktop-passwort    1440 900 N8_TAB=settings N8_SETTINGS=password
 shot desktop-server      1440 900 N8_TAB=settings N8_SETTINGS=server
 shot desktop-audio       1440 900 N8_TAB=settings N8_SETTINGS=audio
+shotclick desktop-zuruecksetzen 1440 900 1318 462 N8_TAB=settings N8_SETTINGS=audio
 shot desktop-mikrofon    1440 900 N8_TAB=settings N8_SETTINGS=input
 shot desktop-bluetooth   1440 900 N8_TAB=settings N8_SETTINGS=ble
 shot desktop-tasten      1440 900 N8_TAB=settings N8_SETTINGS=keys

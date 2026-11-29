@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../audio/audio_engine.dart';
 import '../../core/app_controller.dart';
 import '../../core/settings.dart';
+import '../../core/settings_reset.dart';
 import '../../core/self_update.dart';
 import '../../core/updater.dart';
 import '../../ptt/ble_ptt.dart';
@@ -120,6 +121,60 @@ const _groupColors = <String, Color>{
   'system': Color(0xFFFF9F0A),
 };
 
+/// Für „Zurücksetzen“ in den Blöcken: der laufende Client und ein Zähler, der nach jedem Zurücksetzen die Seite neu aufbaut
+/// (Eingabefelder und Regler übernehmen so die Standardwerte).
+AppController? _resetApp;
+int _resetGen = 0;
+
+/// Fragt nach und setzt [keys] auf den Standard zurück.
+Future<void> confirmReset(BuildContext context, AppController app, List<String> keys, String what) async {
+  if (keys.isEmpty) return;
+  final ok = await confirmN8(context, '„$what“ zurücksetzen?',
+      'Alle Einstellungen in „$what“ bekommen wieder ihre Standardwerte. Konto, Passwort, Server-Profile, angelernte Tasten '
+      'und gekoppelte Geräte bleiben erhalten.',
+      yes: 'Zurücksetzen');
+  if (!ok) return;
+  _resetGen++;
+  await app.resetSettings(keys, what);
+}
+
+/// Kleiner Knopf „Standard“ (Zurücksetzen auf Standardwerte).
+class ResetButton extends StatelessWidget {
+  final VoidCallback onPressed;
+  final bool compact;
+  const ResetButton({super.key, required this.onPressed, this.compact = false});
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    return Tooltip(
+      message: 'Auf Standardwerte zurücksetzen',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onPressed,
+          child: Container(
+            height: 30,
+            padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 9),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: l.glassBorder),
+              color: l.light ? Colors.black.withValues(alpha: .03) : Colors.white.withValues(alpha: .04),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.restart_alt_rounded, size: 16, color: l.textDim),
+              if (!compact) ...[
+                const SizedBox(width: 5),
+                Text('Standard', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: l.textDim)),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SettingsPageState extends State<SettingsPage> {
   /// Menü passend zur Betriebsart (im Client-Betrieb ohne Gateway).
   List<TreeGroup> get settingsTree => settingsTreeFor(widget.app.settings.opMode);
@@ -184,6 +239,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    _resetApp = app;
     final l = N8Scope.of(context);
     final wide = MediaQuery.sizeOf(context).width >= 860;
     _wide = wide;
@@ -214,7 +270,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final content = Glass(
       padding: wide ? const EdgeInsets.fromLTRB(20, 18, 20, 20) : const EdgeInsets.fromLTRB(14, 14, 14, 16),
       child: SingleChildScrollView(
-        key: ValueKey('page-$active'),
+        key: ValueKey('page-$active-$_resetGen'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -230,6 +286,9 @@ class _SettingsPageState extends State<SettingsPage> {
                       style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: l.text),
                     ),
                   ),
+                  if (resetPage(active).isNotEmpty)
+                    N8Button('Seite auf Standard', small: true, icon: Icons.restart_alt_rounded,
+                        onPressed: () => confirmReset(context, app, resetPage(active), leaf.label)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -308,6 +367,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   ],
                 ),
               ),
+              if (resetPage(active).isNotEmpty)
+                ResetButton(compact: true, onPressed: () => confirmReset(context, app, resetPage(active), leaf.label)),
             ],
           ),
         ),
@@ -2691,6 +2752,13 @@ class _SettingsSectionState extends State<SettingsSection> {
                         ],
                       ),
                     ),
+                    if (resetSections[widget.id] != null && _resetApp != null) ...[
+                      ResetButton(
+                        compact: MediaQuery.sizeOf(context).width < 700,
+                        onPressed: () => confirmReset(context, _resetApp!, resetSections[widget.id]!, widget.title),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     AnimatedRotation(
                       turns: open ? .5 : 0,
                       duration: const Duration(milliseconds: 180),
