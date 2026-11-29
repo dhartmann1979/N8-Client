@@ -78,6 +78,7 @@ class AppSettings {
   bool autoConnect = false;
   bool useBackup = true;
   bool roomCountsFromDashboard = true;
+  bool n8Hello = true; // am Server-Portal als N8-Client melden, Rollen der Stationen holen
 
   // Audio
   int inputDevice = -1; // -1 = Standard
@@ -267,6 +268,7 @@ class AppSettings {
         'autoConnect': autoConnect,
         'useBackup': useBackup,
         'roomCountsFromDashboard': roomCountsFromDashboard,
+        'n8Hello': n8Hello,
         'inputDevice': inputDevice,
         'inputDeviceName': inputDeviceName,
         'outputDevice': outputDevice,
@@ -409,6 +411,7 @@ class AppSettings {
     autoConnect = v('autoConnect', false);
     useBackup = v('useBackup', true);
     roomCountsFromDashboard = v('roomCountsFromDashboard', true);
+    n8Hello = v('n8Hello', true);
     inputDevice = v('inputDevice', -1);
     inputDeviceName = v('inputDeviceName', '');
     outputDevice = v('outputDevice', -1);

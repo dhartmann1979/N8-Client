@@ -37,7 +37,7 @@ Jeder Einstellungs-Abschnitt und jede Seite lässt sich mit **⟲ Standard** auf
 | 📟 **PoC & jede Bildschirmgröße** | Eigene Ansichten für Desktop, Tablet, Handy hochkant und **quer** und **PoC-Funkgeräte** ab 240×320; PTT-Taste von PoC-Geräten (Hersteller-Nachrichten, auch im Hintergrund), Bedienung per Steuerkreuz, Effekte reduzierbar |
 | 💬 **Chat** | Raum-Chat und **private Nachrichten** an einzelne Stationen, Zähler für ungelesene Nachrichten, Server-Meldungen, **Chat leeren** (Raum, privat oder alle) |
 | 🏠 **Räume** | Raum-Auswahl als **Dropdown** – links über der Stationsliste und direkt im Funkdisplay (Raumname antippen), Stationszahl je Raum (bei Servern mit ADN-FRN-Dashboard), ungelesene Nachrichten anderer Räume |
-| 👥 **Stationen** | Rufzeichen, Name, Ort, Band, Typ (PC/Gateway/Crosslink), Status, stumm geschaltet, wer gerade spricht |
+| 👥 **Stationen** | Rufzeichen, Name, Ort, Band, Typ (PC/Gateway/Crosslink), Status, stumm geschaltet, wer gerade spricht; **Rolle (Owner, Raum-Owner, Admin)** und **N8-Abzeichen** für Stationen mit N8-Client – in der Liste und im Stations-Fenster (Server mit N8-Portal ab 2.45) |
 | 🛡️ **Verwalten** | Für Admins/Owner: Stationen **stumm schalten / aufheben, sperren / entsperren, Admins vergeben / entfernen**, Zugangsliste pflegen |
 | 🔑 **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort (im Schlüsselbund), Ort, Land, Band – und **Passwort anfordern** direkt beim FRN System Manager |
 | 🌐 **Konto & Server** | Unter *Benutzer & Zugang* auf einer Seite: mehrere **Server-Profile**, Port, **Backup-Server** mit automatischem Ausweichen, automatischer Neuaufbau der Verbindung, Passwort anfordern, System Manager |
@@ -81,6 +81,7 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 | Desktop | |
 |---|---|
 | <img src="docs/screenshots/desktop-status.png" width="440" alt="Betriebsart QRV QRL QRT"><br>Betriebsart QRV · QRL · QRT an der PTT-Taste | <img src="docs/screenshots/handy-qrt.png" width="170" alt="QRT"><br>Handy in QRT (stumm) |
+| <img src="docs/screenshots/desktop-station.png" width="440" alt="Stations-Fenster"><br>Stations-Fenster: Rolle und N8-Client | <img src="docs/screenshots/handy-station.png" width="170" alt="Station am Handy"><br>Dasselbe am Handy |
 | <img src="docs/screenshots/desktop-raum.png" width="440" alt="Raum-Dropdown"><br>Raum wechseln über das Dropdown | <img src="docs/screenshots/desktop-senden.png" width="440" alt="Senden"><br>Senden – TX magenta, Wellenform und Zeit |
 | <img src="docs/screenshots/desktop-verwalten.png" width="440" alt="Verwalten"><br>Verwalten – stumm, sperren, Admin | <img src="docs/screenshots/desktop-gross.png" width="440" alt="1920×1080"><br>Großer Bildschirm (1920×1080) |
 | <img src="docs/screenshots/desktop-konto.png" width="440" alt="FRN-Konto"><br>Einstellungen → Konto & Server | <img src="docs/screenshots/desktop-server.png" width="440" alt="Server"><br>Konto & Server → Profile & Server |

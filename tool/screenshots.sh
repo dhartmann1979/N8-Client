@@ -38,6 +38,8 @@ shotclick() { # name breite höhe x y [VAR=WERT ...]
 }
 
 shot desktop-funk        1440 900
+shot desktop-station     1440 900 N8_STATION=DG9ABC
+shotclick handy-station  412 892 200 435 N8_TAB=stations
 shot desktop-senden      1440 900 N8_DEMO_TX=1
 shotclick desktop-raum   1440 900 160 188
 shotclick desktop-status 1440 900 955 437

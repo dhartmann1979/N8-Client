@@ -2,6 +2,45 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.22.0] – 2026-11-29
+
+### 👑 Wer ist Owner, wer Admin – und wer nutzt den N8-Client?
+
+**Stationsliste**: Vor dem Rufzeichen steht jetzt die **Rolle** – gelbes Abzeichen für **Owner** (Besitzer des Servers) und
+**Raum-Owner**, blaues Schild für **Admin**. Hinter dem Rufzeichen zeigt das **N8-Abzeichen**, wer ebenfalls den N8-Client
+nutzt (Tooltip mit Version). Die eigene Station zeigt beides auch ohne Portal.
+
+**Stations-Fenster** (Station antippen): Chips mit Rolle und **„N8-Client 1.22.0 · Android“** – bei Crosslink/Gateway auch die
+Betriebsart, z. B. *N8-Client 1.22.0 · Linux · Gateway*.
+
+**Wie der Client sich zu erkennen gibt – ohne die FRN-Kompatibilität zu brechen**
+
+- Die FRN-Anmeldung (`CT:<VX>2014003</VX>…`) bleibt **unverändert**; jeder FRN-Server nimmt den Client weiter wie bisher an.
+  Eine eigene Kennung im Feld `VX`, im Typ `CL` oder in der Beschreibung hätte ältere Server bzw. die Anzeige bei allen
+  anderen Clients verändert – darum ein eigener Weg.
+- Nach dem Verbinden meldet sich der Client beim **N8-Portal desselben Servers**: `POST https://<server>/api/n8/hello`
+  (Header `X-N8: 1`) mit Rufzeichen, der **Kennung aus der Anmeldung** (`<ID>`), Raum, Name, App-Version, System
+  (Windows, macOS, Linux, Android, iOS) und Betriebsart (Client, Crosslink, Gateway). HTTPS zuerst, sonst HTTP.
+- Das Portal glaubt das nur, wenn **genau diese Station mit dieser Kennung gerade in diesem Raum** angemeldet ist und die
+  Anfrage von der Adresse der FRN-Verbindung kommt. Als Antwort liefert es **Rolle und N8-Kennung aller Stationen im
+  Raum** – auch wenn das Dashboard nicht öffentlich ist.
+- Danach einmal pro Minute auffrischen, bei neuen Stationen im Raum nach 4 Sekunden. Kennt der Server die Anmeldung noch
+  nicht, versucht der Client es bis zu sechsmal im Abstand von 5 Sekunden. Server ohne Portal (oder mit älterem Portal)
+  werden bis zur nächsten Anmeldung nicht mehr gefragt – dann fehlen nur die Abzeichen.
+- Die Rollen kommen vom Server: die eigene aus dem Feld `AL` der Anmeldung (`OWNER`, `NETOWNER`, `ADMIN`), die der anderen
+  aus der Antwort des Portals, das sie aus dem Protokoll des Java-FRN-Servers liest.
+
+**Einstellung**: *Konto & Server → Profile & Server* → **Am Server als N8-Client erkennbar sein** (Standard **an**, gehört zu
+„⟲ Standard“ des Blocks). Aus: keine Meldung beim Portal, keine Rollen der anderen Stationen.
+
+**Server-Seite**: adn-frn-server / N8-Portal **2.45.0** – Endpunkt `/api/n8/hello`, Rolle und N8-Abzeichen in der
+Live-Stationsliste, im Stations-Fenster und im Stationsverzeichnis.
+
+**Technik & Tests**: neu `lib/frn/n8hello.dart` (Meldung, Auswertung der Antwort, Rollen), `AppController.roleOf` /
+`n8VersionOf`, Abzeichen `RoleBadge` / `N8Badge` in `lib/ui/pages/live_panels.dart`, neue Einstellung `n8Hello`.
+3 neue Tests in `test/n8hello_test.dart` – jetzt 27 Tests. Vorführmodus: `N8_STATION=<Rufzeichen>` öffnet das
+Stations-Fenster (Screenshots). Neue Screenshots `desktop-station.png`, `handy-station.png`, Anleitung *Rollen und N8-Kennung*.
+
 ## [1.21.0] – 2026-11-29
 
 ### 🧹 Cache (SQLite) räumt sich selbst auf, bleibt klein und schnell – Verschlüsselung optional

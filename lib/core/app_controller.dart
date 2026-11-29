@@ -20,6 +20,7 @@ import '../audio/bt_audio.dart';
 import '../frn/dashboard.dart';
 import '../frn/frn_client.dart';
 import '../frn/models.dart';
+import '../frn/n8hello.dart';
 import '../frn/sysman.dart';
 import '../ptt/ble_ptt.dart';
 import '../theme/n8_theme.dart';
@@ -116,6 +117,11 @@ class AppController extends ChangeNotifier {
 
   StreamSubscription<FrnEvent>? _frnSub;
   Timer? _roomInfoTimer;
+  // N8-Client am Server erkennbar machen (POST /api/n8/hello) und Rollen der Stationen im Raum holen
+  Timer? _helloTimer;
+  String? _helloScheme;
+  int _helloTries = 0;
+  Map<String, StationExtra> extrasById = {}, extrasByCall = {};
   Timer? _txTimeout;
   Timer? _updateTimer;
   Timer? _cacheTimer;
@@ -415,6 +421,7 @@ class AppController extends ChangeNotifier {
     await background.stop();
     await _keepAwake(false);
     _roomInfoTimer?.cancel();
+    _stopHello();
     // laufenden Empfang ordentlich beenden (Wiedergabe stoppen, Funkgerät im Gateway-Betrieb abtasten)
     if (talker != null) _endRx();
     _applyWakelock();
@@ -452,6 +459,99 @@ class AppController extends ChangeNotifier {
     _roomInfoTimer = Timer.periodic(const Duration(seconds: 30), (_) => load());
   }
 
+  // ------------------------------------------------------------ N8-Kennung und Rollen (Portal ab 2.45)
+  /// Rolle einer Station: eigene aus der FRN-Anmeldung (AL), andere aus der Antwort des Portals.
+  String roleOf(FrnStation s) {
+    if (isOwn(s)) return roleOfAccess(frn.access);
+    return extraOf(s)?.role ?? '';
+  }
+
+  /// N8-Client-Version einer Station (null = anderer Client oder unbekannt). Die eigene Station kennt sich selbst.
+  String? n8VersionOf(FrnStation s) {
+    final x = extraOf(s);
+    if (x != null && x.isN8) return x.n8Version;
+    if (isOwn(s) && (settings.n8Hello || demo)) return version;
+    return null;
+  }
+
+  StationExtra? extraOf(FrnStation s) => extrasById[s.id] ?? extrasByCall[s.callsign.toUpperCase()];
+
+  static String get platformKey => Platform.isAndroid
+      ? 'android'
+      : Platform.isIOS
+          ? 'ios'
+          : Platform.isMacOS
+              ? 'macos'
+              : Platform.isWindows
+                  ? 'windows'
+                  : Platform.isLinux
+                      ? 'linux'
+                      : 'other';
+
+  /// Einstellung „Am Server als N8-Client erkennbar sein“ umgeschaltet.
+  void n8HelloChanged() {
+    if (settings.n8Hello && frn.online) {
+      _startHello();
+    } else {
+      _stopHello();
+    }
+    notifyListeners();
+  }
+
+  void _startHello() {
+    _stopHello();
+    if (demo || !settings.n8Hello) return;
+    _helloTries = 0;
+    _helloTimer = Timer(const Duration(seconds: 3), _hello);
+  }
+
+  void _stopHello() {
+    _helloTimer?.cancel();
+    _helloTimer = null;
+    if (demo) return;
+    extrasById = {};
+    extrasByCall = {};
+  }
+
+  Future<void> _hello() async {
+    if (!frn.online || frn.ownId.isEmpty || !settings.n8Hello) return;
+    final host = (frn.connectedHost.isNotEmpty ? frn.connectedHost : settings.server.host).trim();
+    final (r, scheme) = await sendN8Hello(host, {
+      'callsign': settings.account.callsign.trim().toUpperCase(),
+      'id': frn.ownId,
+      'room': currentRoom,
+      'name': 'N8-Client',
+      'version': version,
+      'os': platformKey,
+      'mode': settings.opMode,
+    }, scheme: _helloScheme);
+    if (!frn.online) return;
+    _helloScheme = scheme ?? _helloScheme;
+    Duration? next;
+    switch (r.status) {
+      case 200:
+        if (_helloTries >= 0) log.info('Am Server als N8-Client gemeldet (${r.byId.length} Stationen im Raum)');
+        _helloTries = -1; // ab jetzt nur noch auffrischen
+        extrasById = r.byId;
+        extrasByCall = r.byCallsign;
+        notifyListeners();
+        next = const Duration(seconds: 60);
+      case 404: // der Server hat die Anmeldung noch nicht im Protokoll – kurz warten
+        if (_helloTries < 0) {
+          next = const Duration(seconds: 30);
+        } else if (++_helloTries <= 6) {
+          next = const Duration(seconds: 5);
+        }
+      case 429:
+        next = const Duration(seconds: 90);
+      case 403:
+        log.info('N8-Kennung: Der Server ordnet die Anfrage keiner Verbindung zu (andere Adresse) – Rollen bleiben unbekannt');
+      default: // kein Portal mit /api/n8/hello – bis zur nächsten Anmeldung Ruhe
+        break;
+    }
+    if (next != null) _helloTimer = Timer(next, _hello);
+  }
+
   FrnStation? stationByIndex(int i) => (i > 0 && i <= stations.length) ? stations[i - 1] : null;
   FrnStation? stationById(String id) {
     for (final s in stations) {
@@ -469,11 +569,13 @@ class AppController extends ChangeNotifier {
         _gatewayMonitor(); // Client-VOX nur, solange verbunden
         if (e.state == FrnState.online) {
           _applyWakelock();
+          _startHello();
           unawaited(_updateBackground());
           try {
             frn.setStatus(settings.status);
           } catch (_) {}
         }
+        if (e.state != FrnState.online) _stopHello();
         if (e.state == FrnState.offline) {
           _applyWakelock();
           unawaited(background.stop());
@@ -483,6 +585,11 @@ class AppController extends ChangeNotifier {
         }
       case FrnClientsEvent():
         if (!demo) db.upsertStations(e.stations);
+        // neue Station im Raum: Rollen bald auffrischen statt erst nach einer Minute
+        if (_helloTries < 0 && e.stations.any((st) => !extrasById.containsKey(st.id))) {
+          _helloTimer?.cancel();
+          _helloTimer = Timer(const Duration(seconds: 4), _hello);
+        }
         unawaited(_updateBackground());
       case FrnRoomsEvent():
         rooms = e.rooms;
@@ -1869,6 +1976,7 @@ class AppController extends ChangeNotifier {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _frnSub?.cancel();
     _roomInfoTimer?.cancel();
+    _helloTimer?.cancel();
     _txTimeout?.cancel();
     _updateTimer?.cancel();
     _cacheTimer?.cancel();
@@ -1925,6 +2033,13 @@ class AppController extends ChangeNotifier {
       FrnStation.parse(6, line('DM5QRP, Sabine', 'Lübbecke - Nord', 'PC Only', '2', s: '1', id: 'c6')),
       FrnStation.parse(7, line('DK7LNK, Crosslink DMR', 'Minden - Server', 'Crosslink', '0', m: '1', id: 'c7')),
     ];
+    // Rollen und N8-Kennung, wie sie das Portal liefert
+    extrasById = {
+      'c2': const StationExtra(role: 'netowner'),
+      'c3': const StationExtra(n8Version: '1.22.0', n8Os: 'android', n8Mode: 'client'),
+      'c4': const StationExtra(role: 'owner', n8Version: '1.22.0', n8Os: 'linux', n8Mode: 'gateway'),
+      'c6': const StationExtra(n8Version: '1.21.0', n8Os: 'ios', n8Mode: 'client'),
+    };
     final now = DateTime.now();
     talker = transmitting ? null : Talker(frn.stations[2], 3, now.subtract(const Duration(seconds: 14)));
     if (transmitting) {
