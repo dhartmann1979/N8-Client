@@ -524,10 +524,11 @@ Unter **System → Daten & Cache ①** verwaltet man die lokale **SQLite-Datenba
 Programmdaten-Ordner des Benutzers (Pfad steht unter den Zahlen) – nichts davon verlässt das Gerät.
 
 - **② Inhalt:** Anzahl gespeicherter Stationen, Durchgänge, Chat-Nachrichten, Avatare, FreeRadioID-Einträge und die Größe der Datei.
-- **③ Einstellungen:**
-  - **Durchgänge und Chat aufheben** (7–365 Tage, Standard 90). Ältere Einträge löscht der Client beim Start selbst.
+- **③ Wartung & Einstellungen:**
+  - **Durchgänge und Chat aufheben** (7–365 Tage, Standard 90). Ältere Einträge löscht der Client bei der Wartung selbst.
     Die Statistik *Durchgänge heute* übersteht so Neustarts und Updates.
-  - **Chat-Verlauf speichern** – aus: Nachrichten gibt es nur bis zum Beenden. *Chat leeren* löscht auch den gespeicherten Verlauf.
+  - **Chat-Verlauf speichern** – aus: Nachrichten gibt es nur bis zum Beenden, schon gespeicherter Verlauf wird bei der
+    nächsten Wartung gelöscht. *Chat leeren* löscht auch den gespeicherten Verlauf.
   - **Stammdaten von FreeRadioID.net laden** – einmal am Tag die öffentliche Liste der bei FreeRadioID.net registrierten
     Rufzeichen (DMR-ID, Vorname, Ort, Land). Bei bekannten Stationen steht im Stations-Fenster dann
     „FreeRadioID · DMR-ID … · Land“. *Jetzt neu laden* holt sie sofort.
@@ -538,7 +539,18 @@ Programmdaten-Ordner des Benutzers (Pfad steht unter den Zahlen) – nichts davo
     Rufzeichen werden nie angefragt, höchstens drei Bilder gleichzeitig geladen. Angezeigt in der Stationsliste, im
     Stations-Fenster und im Funkdisplay beim Sprecher; ohne Bild farbige Initialen. Die Adresse ist nicht änderbar; der
     Schalter braucht die FreeRadioID-Liste (sonst ist die DMR-ID unbekannt). Ausschalten löscht die gespeicherten Bilder.
-- **④ Löschen:** einzeln *Avatare*, *Durchgänge*, *Chat-Verlauf*, *Stationen*, *FreeRadioID-Daten* oder mit
+- **Wartung** (automatisch, oben in ③): Beim Start und danach alle 6 Stunden räumt der Client selbst auf – alte Einträge
+  (Aufbewahrung, höchstens 2000 Nachrichten je Unterhaltung, alte Avatare), freien Platz an das System zurückgeben,
+  Abfragen optimieren, das Protokoll (WAL) kürzen. Einmal pro Woche wird die Datei bei Bedarf komplett neu geschrieben.
+  Der Block zeigt, wann zuletzt gewartet wurde und was es gebracht hat; **Jetzt aufräumen & optimieren** macht es sofort.
+  Ist die Datei beschädigt, legt der Client sie zur Seite (`n8-cache.sqlite.broken`) und beginnt neu.
+- **④ Verschlüsselung (optional, Standard aus):** Der Schalter **Cache verschlüsseln** öffnet einen Assistenten mit drei
+  Schritten – was passiert, **Salz** (zufällig erzeugt oder ein eigenes mit mindestens 16 Zeichen) und Verschlüsseln.
+  Der Inhalt bleibt erhalten. Der Schlüssel liegt im Schlüsselbund des Systems, unter Linux in einer nur für dich lesbaren
+  Datei im Datenordner. Ausschalten über denselben Schalter entschlüsselt wieder.
+
+  ![Verschlüsselungs-Assistent](../../screenshots/desktop-cache-crypt.png)
+- **Löschen** (ganz unten): einzeln *Avatare*, *Durchgänge*, *Chat-Verlauf*, *Stationen*, *FreeRadioID-Daten* oder mit
   **Alles löschen (Purge)** die ganze Datenbank (mit Rückfrage). Die Datei wird danach verkleinert.
 
 ## 17. Eigene Anordnung

@@ -2,6 +2,57 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.21.0] – 2026-11-29
+
+### 🧹 Cache (SQLite) räumt sich selbst auf, bleibt klein und schnell – Verschlüsselung optional
+
+**Automatische Wartung** – beim Start und danach alle 6 Stunden im Hintergrund (nicht während eines eigenen Durchgangs):
+
+- **Aufräumen**: Durchgänge, Chat und gehörte Stationen älter als die eingestellte Aufbewahrung (Standard 90 Tage) werden
+  gelöscht – bisher nur beim Start. Neu: je Unterhaltung höchstens **2000 Nachrichten** (angezeigt werden die letzten 300),
+  Avatare ohne eigenes Bild nach 2 Tagen (es wird ohnehin neu gefragt), Avatare mit Bild nach 30 Tagen.
+  Ist *Chat-Verlauf speichern* aus, wird schon gespeicherter Verlauf gelöscht; ist *Stammdaten von FreeRadioID.net* aus,
+  auch die FreeRadioID-Liste.
+- **Verkleinern**: Die Datenbank läuft jetzt mit `auto_vacuum = INCREMENTAL`. Freier Platz (z. B. nach dem täglichen
+  Neuladen der FreeRadioID-Liste) geht bei jeder Wartung per `incremental_vacuum` an das System zurück. Einmal pro Woche
+  wird die Datei komplett neu geschrieben (`VACUUM`, entfragmentiert), wenn mindestens 10 % ungenutzt sind, spätestens
+  nach 30 Tagen. Ältere Caches werden beim ersten Start einmalig umgestellt.
+- **Optimieren**: neue Indizes für das Aufräumen (`chat(time)`, `stations(last_seen)`, `avatars(fetched)`),
+  `PRAGMA optimize` beim Öffnen, bei jeder Wartung und beim Beenden (aktuelle Statistik für den Abfrageplaner),
+  `ANALYZE` nach der Umstellung.
+- **WAL bleibt klein**: `wal_checkpoint(TRUNCATE)` nach jeder Wartung, `journal_size_limit` 4 MB; dazu `temp_store = MEMORY`
+  und `busy_timeout`. Aufräumen läuft in einer Transaktion.
+- **Robust**: Beim Öffnen prüft `quick_check` die Datei. Ist sie beschädigt, wird sie als `n8-cache.sqlite.broken` zur
+  Seite gelegt und neu angelegt – es ist nur ein Cache, auf dem Server bleibt alles erhalten. Der Hinweis steht im Log und
+  unter *Daten & Cache*.
+- **Schema-Version** (`PRAGMA user_version = 2`) für künftige Umstellungen.
+
+**System → Daten & Cache**:
+
+- Neuer Block **Wartung**: was automatisch passiert, wann zuletzt gewartet wurde (entfernte Einträge, frei gewordener
+  Platz, ob neu geschrieben), ungenutzter Platz in der Datei und der Knopf **„Jetzt aufräumen & optimieren“**
+  (mit vollständigem VACUUM, Meldung vorher → nachher).
+- Neuer Block **Verschlüsselung (optional)** – Schalter **„Cache verschlüsseln“**, **Standard: aus**. Eingeschaltet führt ein
+  **Assistent in drei Schritten** durch: ① was passiert, ② **Salz** – zufällig erzeugt (32 Byte, empfohlen, „neu würfeln“)
+  oder ein eigenes mit mindestens 16 Zeichen, ③ verschlüsseln. Der vorhandene Cache bleibt erhalten.
+  - Verschlüsselt wird mit **SQLite3 Multiple Ciphers** (ChaCha20-Poly1305), das jetzt statt der reinen SQLite-Bibliothek
+    eingebaut ist. Unverschlüsselte Dateien liest und schreibt sie wie bisher – für alle, die nichts einschalten,
+    ändert sich nichts.
+  - Der Schlüssel liegt im **Schlüsselbund des Systems** (Android Keystore, iOS/macOS Keychain, Windows Credential
+    Manager), unter Linux in einer nur für den eigenen Benutzer lesbaren Datei (`0600`) im Datenordner.
+  - Ausschalten über denselben Schalter (mit Rückfrage) entschlüsselt den Cache und löscht den Schlüssel.
+  - Passt der Schlüssel nicht mehr (z. B. Schlüsselbund zurückgesetzt), wird der Cache neu angelegt.
+- Hilfetexte zu *Aufheben* und *Chat-Verlauf speichern* erklären das Aufräumen.
+
+**Technik & Tests**: `lib/core/cache_db.dart` (Wartung, Umstellung, Verschlüsselung), neu `lib/core/cache_key.dart`
+(Schlüssel), `pubspec.yaml` (`hooks: user_defines: sqlite3: source: sqlite3mc`). 5 neue Tests in
+`test/cache_db_test.dart` (neuer Cache, Umstellung alter Caches, Aufräumen, Verkleinern, Verschlüsselung ein/aus/falscher
+Schlüssel) – jetzt 24 Tests. Keine neuen Einstellungen in `settings.json`; „⟲ Standard“ lässt die Verschlüsselung
+bewusst unverändert.
+
+**Doku**: Anleitung (Abschnitt 16) und README, neue Screenshots `desktop-cache-crypt` und `handy-cache`,
+aktualisiertes `desktop-cache`.
+
 ## [1.20.4] – 2026-11-29
 
 ### 🗣️ VOX auch im Client-Betrieb – Senden per Stimme (Standard: aus)

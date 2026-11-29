@@ -3177,6 +3177,18 @@ class _CacheSettingsState extends State<_CacheSettings> {
   bool loading = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Screenshots: N8_CRYPT=1…3 öffnet den Verschlüsselungs-Assistenten bei diesem Schritt
+    final step = int.tryParse(Platform.environment['N8_CRYPT'] ?? '');
+    if (step != null && step >= 1 && step <= 3) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(showCacheCryptWizard(context, step: step - 1));
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
     final app = widget.app;
@@ -3435,22 +3447,23 @@ class _CacheSettingsState extends State<_CacheSettings> {
 
 // ------------------------------------------------------------------ Daten & Cache: Verschlüsselungs-Assistent
 /// Drei Schritte: 1. was passiert · 2. Salz (zufällig oder eigenes) · 3. bestätigen. Liefert das Salz oder null.
-Future<String?> showCacheCryptWizard(BuildContext context) => showN8Dialog<String>(
+Future<String?> showCacheCryptWizard(BuildContext context, {int step = 0}) => showN8Dialog<String>(
   context,
   title: 'Cache verschlüsseln',
   subtitle: 'Optional – der Client funktioniert auch ohne.',
-  body: (ctx) => const _CacheCryptWizard(),
+  body: (ctx) => _CacheCryptWizard(step),
   actions: (ctx) => const [],
 );
 
 class _CacheCryptWizard extends StatefulWidget {
-  const _CacheCryptWizard();
+  final int initialStep;
+  const _CacheCryptWizard(this.initialStep);
   @override
   State<_CacheCryptWizard> createState() => _CacheCryptWizardState();
 }
 
 class _CacheCryptWizardState extends State<_CacheCryptWizard> {
-  int step = 0;
+  late int step = widget.initialStep.clamp(0, 2);
   bool own = false;
   String salt = CacheKey.random();
   String ownSalt = '';

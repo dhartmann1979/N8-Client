@@ -1,6 +1,6 @@
 # N8 Client – Entwicklungsstand (Übergabe)
 
-Kompakte Notizen für die Weiterarbeit. Stand: **v1.20.4 (Build 31), 29.11.2026**.
+Kompakte Notizen für die Weiterarbeit. Stand: **v1.21.0 (Build 32), 29.11.2026**.
 
 ## Ablauf
 - Flutter/Dart. `flutter analyze` und `flutter test` müssen sauber sein (aktuell 19 Tests).
@@ -22,6 +22,7 @@ Kompakte Notizen für die Weiterarbeit. Stand: **v1.20.4 (Build 31), 29.11.2026*
 | Zentrale Steuerung | `lib/core/app_controller.dart`: PTT (`pttDown`/`pttUp`, Quellen: screen, key, ble, poc, gateway, vox), RX, Client-VOX (`_voxTick`), Mikrofon-Abhören (`_gatewayMonitor`), Zurücksetzen (`resetSettings`) |
 | Einstellungen | `lib/core/settings.dart` (`AppSettings`, `toJson`/`_fromJson`, `resetKeys`). Zuordnung Abschnitt bzw. Seite → Schlüssel für „⟲ Standard“ in `lib/core/settings_reset.dart`; neue Einstellungen dort eintragen. |
 | Gateway | `lib/gateway/` mit COM-Port (FFI ioctl bzw. EscapeCommFunction), CM108 (hidraw, Windows HID, Android USB-Host in Kotlin) und VOX. Bei Interface-Verlust wird alle 5 s neu geöffnet. |
+| Cache | `lib/core/cache_db.dart` (SQLite3 Multiple Ciphers, `maintain()`/`prune()`, `rekey()`, Schema-Version `user_version`), `lib/core/cache_key.dart` (Schlüssel im Schlüsselbund bzw. Linux-Datei 0600). Wartung aus `AppController._maintainCache` (Timer, `cacheMaintainEvery`). |
 | Updates | `lib/core/updater.dart` (nur `github.com/<repo>/releases/download/`), `lib/core/self_update.dart` (SHA-256, Pfadprüfung) |
 | Rechte | `lib/core/permissions.dart` prüft und korrigiert, Pfade nur als Argument an `sh -c`. Dateien werden mit `go-rwx` angelegt. |
 | Oberfläche | `lib/ui/pages/settings_page.dart` (Baum, Abschnitte `SettingsSection`, `ResetButton`), `gateway_settings.dart`, `admin_page.dart`, `home_shell.dart` (Statusleiste) |
@@ -32,10 +33,9 @@ Kompakte Notizen für die Weiterarbeit. Stand: **v1.20.4 (Build 31), 29.11.2026*
 - **1.20.2**: Gateway-VOX ein-/abschaltbar (Standard aus).
 - **1.20.3**: „⟲ Standard“ in jedem Abschnitt und „Seite auf Standard“ auf jeder Seite.
 - **1.20.4**: VOX im Client-Betrieb unter PTT & Tasten (Standard aus).
+- **1.21.0**: Cache-Wartung automatisch (Start + alle 6 h: Aufräumen, auto_vacuum, Indizes, optimize, WAL kürzen, VACUUM bei Bedarf), Verschlüsselung optional (sqlite3mc, Assistent mit Salz, Standard aus).
 
 ## Offen / Ideen
-- **SQLite-Datenbank verschlüsseln** (N8-weite Vorgabe): Salz über einen Schritt-für-Schritt-Assistenten. Bei Neuinstallation
-  Standard, bei Updates aktivierbar mit Hinweisbalken.
 - **AUR-Paket** `n8-client-bin` (PKGBUILD, Selbst-Update im Paket abschalten, GitHub-Action mit AUR-SSH-Secret). Das
   Secret muss der Nutzer setzen.
 - Zurücksetzen der Audiogeräte (Ein-/Ausgabe) ist bewusst nicht in „⟲ Standard“ enthalten. Auf Wunsch ergänzen.
