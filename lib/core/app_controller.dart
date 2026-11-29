@@ -28,6 +28,7 @@ import 'log.dart';
 import 'power.dart';
 import '../theme/radio_skins.dart';
 import 'cache_db.dart';
+import 'cache_key.dart';
 import 'mac_permissions.dart';
 import 'permissions.dart';
 import 'self_update.dart';
@@ -117,6 +118,7 @@ class AppController extends ChangeNotifier {
   Timer? _roomInfoTimer;
   Timer? _txTimeout;
   Timer? _updateTimer;
+  Timer? _cacheTimer;
   Timer? _tick;
 
   N8Look get look => N8Look(
@@ -1579,12 +1581,19 @@ class AppController extends ChangeNotifier {
 
   // ------------------------------------------------------------ Cache (SQLite), Avatare, FreeRadioID
   Future<void> _openCache() async {
-    await db.open();
+    await db.open(key: await CacheKey.read());
     if (!db.ready) {
       log.warn('Cache nicht verfügbar: ${db.error}');
       return;
     }
-    db.prune(settings.cacheDays);
+    if (db.recovered.isNotEmpty) log.warn(db.recovered);
+    // aufräumen, verkleinern, optimieren – beim Start und danach regelmäßig im Hintergrund
+    _maintainCache();
+    _cacheTimer?.cancel();
+    _cacheTimer = Timer.periodic(const Duration(minutes: 30), (_) {
+      // nicht mitten in einem Durchgang
+      if (!pttActive && db.maintenanceDue(cacheMaintainEvery)) _maintainCache();
+    });
     // Statistik von heute wiederherstellen (übersteht Neustart und Update)
     final now = DateTime.now();
     for (final c in db.callsSince(DateTime(now.year, now.month, now.day))) {
@@ -1714,6 +1723,48 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  /// So oft räumt der Client den Cache von selbst auf.
+  static const cacheMaintainEvery = Duration(hours: 6);
+
+  CacheMaintenance? _maintainCache({bool full = false}) {
+    final m = db.maintain(settings.cacheDays, keepChat: settings.cacheChat, keepFrid: settings.fridLookup, full: full);
+    if (m == null) return null;
+    if (!m.ok) {
+      log.warn('Cache-Wartung fehlgeschlagen: ${db.error}');
+    } else if (m.removed > 0 || m.saved > 0 || m.vacuumed) {
+      log.info('Cache gewartet: ${m.removed} alte Einträge entfernt, ${(m.saved / 1024).round()} kB frei'
+          '${m.vacuumed ? ' (neu geschrieben)' : ''}');
+    }
+    return m;
+  }
+
+  /// „Jetzt aufräumen & optimieren“ (System → Daten & Cache): wie die automatische Wartung, aber mit VACUUM.
+  CacheMaintenance? maintainCache() {
+    final m = _maintainCache(full: true);
+    notifyListeners();
+    return m;
+  }
+
+  /// Cache-Verschlüsselung ein ([salt] nicht leer) oder aus ([salt] leer). Die Daten bleiben erhalten.
+  /// Liefert '' bei Erfolg, sonst die Fehlermeldung.
+  Future<String> setCacheEncryption(String salt) async {
+    final old = await CacheKey.read();
+    try {
+      await CacheKey.write(salt);
+    } catch (e) {
+      return 'Schlüssel ließ sich nicht speichern: $e';
+    }
+    final err = db.rekey(salt);
+    if (err.isNotEmpty) {
+      await CacheKey.write(old);
+      log.warn('Cache-Verschlüsselung: $err');
+    } else {
+      log.info(salt.isEmpty ? 'Cache-Verschlüsselung ausgeschaltet' : 'Cache verschlüsselt');
+    }
+    notifyListeners();
+    return err;
+  }
+
   /// Cache leeren (System → Daten & Cache).
   void purgeCache(String what) {
     db.purge(what);
@@ -1820,6 +1871,7 @@ class AppController extends ChangeNotifier {
     _roomInfoTimer?.cancel();
     _txTimeout?.cancel();
     _updateTimer?.cancel();
+    _cacheTimer?.cancel();
     _tick?.cancel();
     _installWait?.cancel();
     _life?.dispose();

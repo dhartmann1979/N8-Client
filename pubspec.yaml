@@ -2,7 +2,7 @@ name: n8_client
 description: "N8 Client – FRN-Client (FreeRadioNetwork) im Die-N8schicht-Design für Windows, macOS, Linux, Android und iOS"
 publish_to: 'none'
 
-version: 1.20.4+31
+version: 1.21.0+32
 
 environment:
   sdk: ^3.14.0
@@ -29,6 +29,13 @@ dependencies:
   archive: ^4.7.1
   crypto: ^3.0.6
   sqlite3: ^3.9.2
+
+# SQLite3 Multiple Ciphers statt der reinen SQLite-Bibliothek: kann den Cache auf Wunsch verschlüsseln (Standard aus).
+# Unverschlüsselte Dateien liest und schreibt sie wie gewohnt. Lizenz MIT.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc
 
 dev_dependencies:
   flutter_test:

@@ -29,7 +29,7 @@ ann $S/desktop-statistik.png $B/14-statistik.webp "30,128,1415,192,1" "30,230,14
 ann $S/desktop-darstellung.png $B/15-stil.webp "28,341,262,381,1" "305,200,1410,716,2" "305,724,1410,860,3"
 ann $S/desktop-design.png $B/15-design.webp "560,30,880,72,1" "385,112,1060,375,2" "385,382,960,520,3" "385,532,1060,765,4"
 cp $S/anzeigen.png $B/15-anzeigen.png
-ann $S/desktop-cache.png $B/16-cache.webp "24,130,262,540,1" "295,255,1260,325,2" "295,355,1410,680,3" "295,690,1215,760,4"
+ann $S/desktop-cache.png $B/16-cache.webp "24,130,262,540,1" "295,255,1260,325,2" "295,352,1410,770,3" "295,780,1410,860,4"
 cp $S/designs.png $B/15-designs.png
 ann $S/desktop-bearbeiten.png $B/17-bearbeiten.webp "1262,28,1300,66,1" "18,122,1424,174,2" "372,186,1068,468,3" "1030,430,1068,468,4"
 ann $S/desktop-anordnung.png $B/17-anordnung.webp "28,341,262,381,1" "318,214,690,250,2" "556,262,1168,606,3"
