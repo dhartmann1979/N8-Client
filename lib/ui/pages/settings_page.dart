@@ -1452,6 +1452,17 @@ class _ServerSettingsState extends State<_ServerSettings> {
             save();
           }),
         ),
+        N8Switch(
+          label: 'Am Server als N8-Client erkennbar sein',
+          help: 'Meldet Rufzeichen, App-Version, System und Betriebsart beim N8-Portal des Servers (https://<server>/api/n8/hello). '
+              'Dafür zeigt die Stationsliste, wer Owner oder Admin ist und wer ebenfalls den N8-Client nutzt. Die FRN-Anmeldung bleibt unverändert.',
+          value: s.n8Hello,
+          onChanged: (v) => setState(() {
+            s.n8Hello = v;
+            save();
+            widget.app.n8HelloChanged();
+          }),
+        ),
         const SizedBox(height: 10),
         Text(
           'Verbunden mit: ${widget.app.frn.online ? '${widget.app.frn.connectedHost}:${widget.app.frn.connectedPort}' : '–'}',

@@ -1,9 +1,9 @@
 # N8 Client – Entwicklungsstand (Übergabe)
 
-Kompakte Notizen für die Weiterarbeit. Stand: **v1.21.0 (Build 32), 29.11.2026**.
+Kompakte Notizen für die Weiterarbeit. Stand: **v1.22.0 (Build 33), 29.11.2026**.
 
 ## Ablauf
-- Flutter/Dart. `flutter analyze` und `flutter test` müssen sauber sein (aktuell 19 Tests).
+- Flutter/Dart. `flutter analyze` und `flutter test` müssen sauber sein (aktuell 27 Tests).
 - **Release**: pubspec-Version erhöhen und auf `main` pushen. Die CI baut alle Plattformen und legt das Release selbst an,
   wenn die Version neu ist. Release-Assets haben einen SHA-256-`digest`, den das Selbst-Update prüft.
 - Zu jeder Version gehören: `CHANGELOG.md` (ausführlich), `packaging/linux/…metainfo.xml` (`<release>`),
@@ -34,6 +34,7 @@ Kompakte Notizen für die Weiterarbeit. Stand: **v1.21.0 (Build 32), 29.11.2026*
 - **1.20.3**: „⟲ Standard“ in jedem Abschnitt und „Seite auf Standard“ auf jeder Seite.
 - **1.20.4**: VOX im Client-Betrieb unter PTT & Tasten (Standard aus).
 - **1.21.0**: Cache-Wartung automatisch (Start + alle 6 h: Aufräumen, auto_vacuum, Indizes, optimize, WAL kürzen, VACUUM bei Bedarf), Verschlüsselung optional (sqlite3mc, Assistent mit Salz, Standard aus).
+- **1.22.0**: Rollen (Owner/Raum-Owner/Admin) und N8-Abzeichen in Stationsliste und Stations-Fenster. Kennung ohne FRN-Änderung per `POST https://<server>/api/n8/hello` (`lib/frn/n8hello.dart`, Portal adn-frn-server ab 2.46; prüft Rufzeichen + Login-ID + Raum + Adresse). Einstellung `n8Hello` (Standard an). Vorführmodus `N8_STATION=<Rufzeichen>` (nur Desktop-Layout zuverlässig, Handy per Klick in `tool/screenshots.sh`).
 
 ## Offen / Ideen
 - **AUR-Paket** `n8-client-bin` (PKGBUILD, Selbst-Update im Paket abschalten, GitHub-Action mit AUR-SSH-Secret). Das

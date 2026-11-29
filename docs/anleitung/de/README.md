@@ -91,7 +91,27 @@ Rubrik „Netz, Ports & Domains“ gibt es hier nicht. Vorbelegt ist der Server 
 
 Über **Neu** legt man weitere **Server-Profile** an, wechselt oben im Feld *Server-Profil* zwischen ihnen und entfernt sie mit
 **Löschen**. Der Abschnitt **System Manager** (zugeklappt) ist nur nötig, wenn euer Netz einen eigenen betreibt. Schalter darunter: automatisch verbinden beim
-Start, auf Backup ausweichen, Stationszahl je Raum vom Dashboard holen (für Server mit ADN-FRN-Dashboard).
+Start, auf Backup ausweichen, Stationszahl je Raum vom Dashboard holen (für Server mit ADN-FRN-Dashboard) und
+**Am Server als N8-Client erkennbar sein** (Standard an, siehe [Rollen und N8-Kennung](#rollen-und-n8-kennung)).
+
+### Rollen und N8-Kennung
+
+![Stations-Fenster mit Rolle und N8-Client](bilder/05d-station.webp)
+
+Ein Tipp auf eine Station öffnet ihr Fenster. Unter dem Bild stehen, wenn bekannt:
+
+- **Rolle** – *Owner* (Besitzer des Servers), *Raum-Owner* (Besitzer dieses Raums) oder *Admin*. Die eigene Rolle meldet der
+  FRN-Server bei der Anmeldung (sie steht auch in der Statusleiste unter *Zugang*). Die Rollen der anderen Stationen kommen
+  vom **N8-Portal** des Servers (adn-frn-server ab 2.46) – das FRN-Protokoll selbst verrät sie nicht.
+- **N8-Client** mit Version, System und – bei Crosslink/Gateway – Betriebsart, z. B. *N8-Client 1.22.0 · Linux · Gateway*.
+
+**Wie der Client sich zu erkennen gibt:** Die FRN-Anmeldung bleibt unverändert, der Client funktioniert also weiter an jedem
+FRN-Server. Zusätzlich meldet er sich nach dem Verbinden beim Portal desselben Servers (`https://<server>/api/n8/hello`) mit
+Rufzeichen, der Kennung aus der Anmeldung, Raum, App-Version, System und Betriebsart – und frischt das einmal pro Minute auf.
+Das Portal nimmt die Meldung nur an, wenn genau diese Station gerade in diesem Raum angemeldet ist; als Antwort kommen die
+Rollen und N8-Kennungen aller Stationen im Raum. Server ohne Portal antworten nicht – dann fehlen nur die Abzeichen.
+Wer das nicht möchte, schaltet unter *Konto & Server → Profile & Server* **Am Server als N8-Client erkennbar sein** aus;
+dann sieht man auch die Rollen der anderen nicht mehr (die eigene schon).
 
 ## 5. Verbinden und Funken
 
@@ -122,6 +142,8 @@ In QRL/QRT zeigt die PTT-Taste das Ohr bzw. den durchgestrichenen Lautsprecher, 
   Genauso öffnet ein Tipp auf den **Raumnamen im Funkdisplay** die Liste – praktisch auf dem Handy und auf PoC-Geräten.
   Station antippen für eine private Nachricht (Admins: Moderation).
   Ein grüner Rahmen zeigt, wer gerade spricht; das Mikrofon-Symbol mit Strich: stumm geschaltet.
+  Vor dem Rufzeichen steht die **Rolle** (gelbes Abzeichen: Owner bzw. Raum-Owner, blaues Schild: Admin), dahinter das
+  **N8-Abzeichen**, wenn die Station ebenfalls den N8-Client nutzt – mehr unter [Rollen und N8-Kennung](#rollen-und-n8-kennung).
 - **② PTT:** gedrückt halten und sprechen, loslassen zum Hören. Die Taste füllt den Platz unter dem Funkdisplay und wird beim
   Senden **magenta**; „Warte auf Freigabe“ heißt, der Server hat noch nicht freigegeben (z. B. weil gerade jemand spricht).
   Statt der Maus geht auch die **Leertaste** (nicht beim Tippen im Chat) oder eine Bluetooth-Taste.

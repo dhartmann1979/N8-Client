@@ -1,5 +1,7 @@
 // Funk-Ansicht: aktiver Sprecher, PTT-Taste, Räume, Stationen, Chat, zuletzt gehört.
 
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../audio/bt_audio.dart';
@@ -7,6 +9,7 @@ import '../../core/app_controller.dart';
 import '../../core/settings.dart';
 import '../../frn/frn_client.dart';
 import '../../frn/models.dart';
+import '../../frn/n8hello.dart';
 import '../../theme/n8_theme.dart';
 import '../../theme/radio_skins.dart';
 import '../widgets/n8_widgets.dart';
@@ -343,6 +346,7 @@ class StationsPanel extends StatelessWidget {
     final l = N8Scope.of(context);
     final list = app.stations;
     final talking = app.talker?.index ?? -1;
+    _demoStation(context, app);
     Widget row(FrnStation s) {
       final own = app.isOwn(s);
       final tone = switch (s.status) { '1' => N8Tone.warn, '2' => N8Tone.idle, _ => N8Tone.ok };
@@ -371,7 +375,9 @@ class StationsPanel extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     // Rufzeichen, Name, Ort und Band umbrechen statt abzuschneiden
                     Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      if (app.roleOf(s) case final r when r.isNotEmpty) RoleBadge(r),
                       Text(s.callsign, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: l.text)),
+                      if (app.n8VersionOf(s) case final v?) N8Badge(v),
                       if (s.name.isNotEmpty) Text(s.name, softWrap: true, style: TextStyle(fontSize: 13, color: l.textDim)),
                       if (own) const N8Chip('Ich', small: true, tone: N8Tone.info),
                     ]),
@@ -411,6 +417,73 @@ class StationsPanel extends StatelessWidget {
   }
 }
 
+/// Vorführung/Screenshots: N8_STATION=Rufzeichen öffnet nach dem Start die Details dieser Station (nur mit N8_DEMO=1).
+bool _demoStationShown = false;
+BuildContext? _demoStationCtx; // zuletzt gebaute Stationsliste – nach dem Umstellen der Fenstergröße ist die erste schon weg
+void _demoStation(BuildContext context, AppController app) {
+  final call = Platform.environment['N8_STATION'] ?? '';
+  if (!app.demo || call.isEmpty) return;
+  _demoStationCtx = context;
+  if (_demoStationShown) return;
+  _demoStationShown = true;
+  Future<void>.delayed(const Duration(milliseconds: 3500), () {
+    final s = app.stations.where((x) => x.callsign == call).firstOrNull;
+    final ctx = _demoStationCtx;
+    if (s != null && ctx != null && ctx.mounted) showStationMenu(ctx, app, s);
+  });
+}
+
+IconData roleIcon(String role) => role == 'admin' ? Icons.shield_outlined : Icons.workspace_premium_outlined;
+
+/// „N8-Client 1.22.0 · Android · Gateway“
+String n8Line(AppController app, FrnStation s, String version) {
+  final own = app.isOwn(s);
+  final os = own ? AppController.platformKey : app.extraOf(s)?.n8Os ?? '';
+  final mode = own ? app.settings.opMode : app.extraOf(s)?.n8Mode ?? '';
+  return [
+    'N8-Client $version',
+    n8OsLabels[os] ?? '',
+    switch (mode) { 'crosslink' => 'Crosslink', 'gateway' => 'Gateway', _ => '' },
+  ].where((e) => e.isNotEmpty).join(' · ');
+}
+
+/// Kleines Abzeichen vor dem Rufzeichen: Owner (Server), Raum-Owner, Admin.
+class RoleBadge extends StatelessWidget {
+  final String role;
+  const RoleBadge(this.role, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final c = role == 'admin' ? N8Colors.blue : N8Colors.amber;
+    return Tooltip(
+      message: roleLabel(role),
+      child: Container(
+        width: 20,
+        height: 20,
+        decoration: BoxDecoration(
+          color: c.withValues(alpha: .18),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: c.withValues(alpha: .5)),
+        ),
+        child: Icon(roleIcon(role), size: 13, color: c),
+      ),
+    );
+  }
+}
+
+/// Abzeichen hinter dem Rufzeichen: die Station nutzt den N8-Client.
+class N8Badge extends StatelessWidget {
+  final String version;
+  const N8Badge(this.version, {super.key});
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: 'N8-Client $version',
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(5),
+          child: Image.asset('assets/brand/n8-client-256.png', width: 18, height: 18, filterQuality: FilterQuality.medium),
+        ),
+      );
+}
+
 /// Aktionen zu einer Station (privat schreiben, Moderation).
 Future<void> showStationMenu(BuildContext context, AppController app, FrnStation s) async {
   final admin = app.frn.isAdmin;
@@ -431,6 +504,15 @@ Future<void> showStationMenu(BuildContext context, AppController app, FrnStation
             icon: Icons.verified_outlined,
           ),
         ),
+        const SizedBox(height: 10),
+      ],
+      // Rolle (Owner/Admin) und N8-Client – vom Server-Portal bzw. aus der eigenen Anmeldung
+      if (app.roleOf(s).isNotEmpty || app.n8VersionOf(s) != null) ...[
+        Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
+          if (app.roleOf(s) case final r when r.isNotEmpty)
+            N8Chip(roleLabel(r), small: true, tone: r == 'admin' ? N8Tone.info : N8Tone.warn, icon: roleIcon(r)),
+          if (app.n8VersionOf(s) case final v?) N8Chip(n8Line(app, s, v), small: true, tone: N8Tone.ok, icon: Icons.nightlight_round),
+        ]),
         const SizedBox(height: 10),
       ],
       if (s.description.isNotEmpty) ...[
