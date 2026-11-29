@@ -102,7 +102,7 @@ Ein Tipp auf eine Station öffnet ihr Fenster. Unter dem Bild stehen, wenn bekan
 
 - **Rolle** – *Owner* (Besitzer des Servers), *Raum-Owner* (Besitzer dieses Raums) oder *Admin*. Die eigene Rolle meldet der
   FRN-Server bei der Anmeldung (sie steht auch in der Statusleiste unter *Zugang*). Die Rollen der anderen Stationen kommen
-  vom **N8-Portal** des Servers (adn-frn-server ab 2.45) – das FRN-Protokoll selbst verrät sie nicht.
+  vom **N8-Portal** des Servers (adn-frn-server ab 2.46) – das FRN-Protokoll selbst verrät sie nicht.
 - **N8-Client** mit Version, System und – bei Crosslink/Gateway – Betriebsart, z. B. *N8-Client 1.22.0 · Linux · Gateway*.
 
 **Wie der Client sich zu erkennen gibt:** Die FRN-Anmeldung bleibt unverändert, der Client funktioniert also weiter an jedem

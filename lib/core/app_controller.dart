@@ -459,7 +459,7 @@ class AppController extends ChangeNotifier {
     _roomInfoTimer = Timer.periodic(const Duration(seconds: 30), (_) => load());
   }
 
-  // ------------------------------------------------------------ N8-Kennung und Rollen (Portal ab 2.45)
+  // ------------------------------------------------------------ N8-Kennung und Rollen (Portal ab 2.46)
   /// Rolle einer Station: eigene aus der FRN-Anmeldung (AL), andere aus der Antwort des Portals.
   String roleOf(FrnStation s) {
     if (isOwn(s)) return roleOfAccess(frn.access);

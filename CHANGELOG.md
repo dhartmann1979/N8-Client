@@ -33,7 +33,7 @@ Betriebsart, z. B. *N8-Client 1.22.0 · Linux · Gateway*.
 **Einstellung**: *Konto & Server → Profile & Server* → **Am Server als N8-Client erkennbar sein** (Standard **an**, gehört zu
 „⟲ Standard“ des Blocks). Aus: keine Meldung beim Portal, keine Rollen der anderen Stationen.
 
-**Server-Seite**: adn-frn-server / N8-Portal **2.45.0** – Endpunkt `/api/n8/hello`, Rolle und N8-Abzeichen in der
+**Server-Seite**: adn-frn-server / N8-Portal **2.46.0** – Endpunkt `/api/n8/hello`, Rolle und N8-Abzeichen in der
 Live-Stationsliste, im Stations-Fenster und im Stationsverzeichnis.
 
 **Technik & Tests**: neu `lib/frn/n8hello.dart` (Meldung, Auswertung der Antwort, Rollen), `AppController.roleOf` /

@@ -1,7 +1,7 @@
 // N8-Client am Server erkennbar machen – ohne das FRN-Protokoll zu verändern.
 //
 // Die FRN-Anmeldung (CT:<VX>2014003</VX>…) bleibt genau so, wie jeder FRN-Server sie erwartet. Nach der Anmeldung
-// meldet sich der Client zusätzlich beim Portal desselben Servers (adn-frn-server / N8-Portal ab 2.45):
+// meldet sich der Client zusätzlich beim Portal desselben Servers (adn-frn-server / N8-Portal ab 2.46):
 //
 //   POST https://<server>/api/n8/hello   Header X-N8: 1
 //   {"callsign": "DO1ADN", "id": "<ID aus der Anmeldung>", "room": "Nachtschicht",
