@@ -2015,8 +2015,8 @@ class AppController extends ChangeNotifier {
     };
     frn
       ..state = FrnState.online
-      ..stateDetail = 'Nachtschicht · ADMIN'
-      ..access = 'ADMIN'
+      ..stateDetail = 'Nachtschicht · ${Platform.environment['N8_ACCESS'] ?? 'ADMIN'}'
+      ..access = Platform.environment['N8_ACCESS'] ?? 'ADMIN' // Screenshots „Verwalten“ als Owner: N8_ACCESS=OWNER
       ..serverVersion = '4.15.0'
       ..connectedHost = 'frn.auf-der-nachtschicht.de'
       ..connectedPort = 10024
@@ -2122,7 +2122,10 @@ class AppController extends ChangeNotifier {
     frn.lists['admins'] = [FrnListEntry(parseTags('<ON>DO1ADN, Daniel</ON><EA>daniel@example.org</EA><ID>c1</ID>'), '')];
     frn.lists['mutes'] = [FrnListEntry(parseTags('<ON>DK7LNK, Crosslink DMR</ON><CT>Minden - Server</CT><ID>c7</ID>'), '')];
     frn.lists['blocks'] = [FrnListEntry(parseTags('<ON>XX0SPAM, Unbekannt</ON><EA>spam@example.com</EA><ID>b1</ID>'), '')];
-    frn.lists['access'] = [];
+    frn.lists['access'] = [
+      FrnListEntry(parseTags('<ON>DL2XYZ, Anke</ON><EA>anke@example.org</EA>'), ''),
+      FrnListEntry(parseTags('<ON>DG9ABC, Jürgen</ON><EA>juergen@example.org</EA>'), ''),
+    ];
     latest = null;
     updateStatus = 'Aktuell (Version $version)';
     // Vorführung: typisches Bild eines Android-Handys mit zwei offenen Punkten

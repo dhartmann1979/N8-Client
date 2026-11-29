@@ -1,5 +1,7 @@
 // Verwalten: Moderation des FRN-Servers (nur mit Zugang ADMIN, OWNER oder NETOWNER).
 
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_controller.dart';
@@ -16,7 +18,7 @@ class AdminPage extends StatefulWidget {
 }
 
 class _AdminPageState extends State<AdminPage> {
-  String tab = 'stations';
+  String tab = Platform.environment['N8_ADMIN_TAB'] ?? 'stations'; // Screenshots: stations|mutes|blocks|admins|access
   String accessMail = '';
 
   @override

@@ -22,6 +22,7 @@ convert $S/desktop-mikrofon.png -quality 82 $B/06b-mikrofon.webp
 ann $S/desktop-tasten.png $B/07-tasten.webp "28,259,262,299,1" "305,378,1410,860,2"
 ann $S/desktop-bluetooth.png $B/08-bluetooth.webp "28,259,262,299,1" "305,160,1410,736,2"
 ann $S/desktop-verwalten.png $B/09-verwalten.webp "395,25,525,70,1" "20,180,1415,520,2"
+ann $S/desktop-zugangsliste.png $B/09b-zugangsliste.webp "405,125,525,158,1" "30,248,785,280,2" "30,312,865,356,3" "220,370,552,446,4"
 ann $S/desktop-system.png $B/10-system.webp "24,130,262,730,1" "290,190,1415,560,2"
 ann $S/desktop-version.png $B/10-version.webp "305,240,1410,412,1"
 convert $S/desktop-funk.png -crop 700x285+320+110 +repage /tmp/n8-radio.png

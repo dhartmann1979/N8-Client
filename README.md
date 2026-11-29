@@ -38,7 +38,7 @@ Jeder Einstellungs-Abschnitt und jede Seite lässt sich mit **⟲ Standard** auf
 | 💬 **Chat** | Raum-Chat und **private Nachrichten** an einzelne Stationen, Zähler für ungelesene Nachrichten, Server-Meldungen, **Chat leeren** (Raum, privat oder alle) |
 | 🏠 **Räume** | Raum-Auswahl als **Dropdown** – links über der Stationsliste und direkt im Funkdisplay (Raumname antippen), Stationszahl je Raum (bei Servern mit ADN-FRN-Dashboard), ungelesene Nachrichten anderer Räume |
 | 👥 **Stationen** | Rufzeichen, Name, Ort, Band, Typ (PC/Gateway/Crosslink), Status, stumm geschaltet, wer gerade spricht; **Rolle (Owner, Raum-Owner, Admin)** und **N8-Abzeichen** für Stationen mit N8-Client – in der Liste und im Stations-Fenster (Server mit N8-Portal ab 2.46) |
-| 🛡️ **Verwalten** | Für Admins/Owner: Stationen **stumm schalten / aufheben, sperren / entsperren, Admins vergeben / entfernen**, Zugangsliste pflegen |
+| 🛡️ **Verwalten** | Für Admins/Owner: Stationen **stumm schalten / aufheben, sperren / entsperren**, als Server-Owner **Admins vergeben / entfernen**, Zugangsliste und **Senderechte** pflegen, **Zugangs- und Senderechte-Kontrolle** ein/aus |
 | 🔑 **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort (im Schlüsselbund), Ort, Land, Band – und **Passwort anfordern** direkt beim FRN System Manager |
 | 🌐 **Konto & Server** | Unter *Benutzer & Zugang* auf einer Seite: mehrere **Server-Profile**, Port, **Backup-Server** mit automatischem Ausweichen, automatischer Neuaufbau der Verbindung, Passwort anfordern, System Manager |
 | 📻 **Funkgerät-Designs** | 7 Designs nach Vorbild echter Funkgeräte – N8 Nacht, Bernstein-LCD, Grün-LCD, OLED Schwarz, Feldfunk Oliv, Arktis Weiß, Röhre & Holz – mit Gehäusestruktur, Schrauben, Display-Einfassung, Glasreflexion und 7-Segment-Ziffern; Auswahl mit Vorschaubildern und Live-Vorschau |
@@ -223,7 +223,9 @@ test/          gsm610_test.dart, frn_client_test.dart (+ Referenzdaten aus tool/
 Anmeldung mit `CT:<VX>2014003</VX><EA>…</EA><PW>…</PW><ON>Rufzeichen, Name</ON><CL>2</CL><BC>PC Only</BC>…<NT>Raum</NT>`.
 Danach fragt der Client mit `P` ab; der Server antwortet mit einem Typ-Byte (0 nichts, 1 Sendefreigabe, 2 Sprache mit 325 Byte
 GSM, 3 Stationsliste, 4 Text, 5 Räume, 6–10 Moderationslisten). Senden: `TX0` → Freigabe → je 200 ms `TX1` + 325 Byte → `RX0`.
-Text: `TM:<ID>…</ID><MS>…</MS>`. Moderation: `MC`/`UM`, `BC`/`UC`, `AA`/`DA` mit `<IP>…</IP>`, Zugangsliste `AT`/`DT`.
+Text: `TM:<ID>…</ID><MS>…</MS>`. Moderation (ab 1.23.0 laut [Protokoll](https://freeradionetwork.eu/frnprotocol.htm)): `MC`/`UM`, `BC`/`UC`,
+`AA`/`DA` (nur Server-Owner) mit `<ID>…</ID>` aus der Stationsliste, Zugangsliste `AT:<EA>…</EA><NI>-1</NI>`/`DT`, Senderecht
+`ETX`/`RTX` (`<EA>`, `<NI>`), Zugangskontrolle `ENA:0|1`, Senderechte-Kontrolle `TXR:0|1`.
 Kommentierte Beschreibung im Kopf von [`lib/frn/frn_client.dart`](lib/frn/frn_client.dart).
 
 ## Sicherheit
