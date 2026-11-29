@@ -161,6 +161,8 @@ Details und Bilder zu jedem Schritt: **[Anleitung](docs/anleitung/de/README.md)*
 
 ## Selbst bauen
 
+**Entwicklungsstand, Aufbau und offene Punkte** (Übergabe für die Weiterarbeit): [docs/entwicklung.md](docs/entwicklung.md)
+
 Voraussetzung: [Flutter](https://docs.flutter.dev/get-started/install) **3.50** (stable) und die Werkzeuge der Zielplattform
 (Visual Studio mit „Desktop development with C++“ für Windows, Xcode für macOS/iOS, Android Studio/SDK für Android).
 
