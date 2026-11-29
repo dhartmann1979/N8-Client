@@ -139,7 +139,7 @@ void main() {
     expect(st[1].muted, isTrue);
     expect(st[1].status, '2');
     expect(st[1].type, 'Gateway');
-    expect(st[1].modId, 'ip2');
+    expect(st[1].modId, 'c2');
     final ct = srv.commands.first;
     expect(ct, startsWith('CT:<VX>2014003</VX><EA>daniel@example.org</EA><PW>geheim</PW><ON>DO1ADN, Daniel</ON><CL>2</CL>'));
     expect(ct, contains('<NT>Test</NT>'));
@@ -201,21 +201,36 @@ void main() {
     c.sendText('Moin <alle>');
     c.sendText('Nur für dich', toId: 'c2');
     c.setStatus(2);
-    c.mute('ip2');
-    c.unmute('ip2');
-    c.block('ip2', comment: 'Test');
-    c.addAdmin('ip2');
+    c.mute('c2');
+    c.unmute('c2');
+    c.block('c2');
+    c.unblock('c2');
+    c.addAdmin('c2');
+    c.removeAdmin('c2');
+    c.addAccess('a@b.de');
     c.removeAccess('a@b.de');
+    c.grantTx('a@b.de');
+    c.revokeTx('a@b.de', netIndex: 2);
+    c.setAccessControl(true);
+    c.setTxControl(false);
     await Future<void>.delayed(const Duration(milliseconds: 300));
     expect(srv.commands, containsAll([
       'TM:<ID></ID><MS>Moin  alle</MS>',
       'TM:<ID>c2</ID><MS>Nur für dich</MS>',
       'ST:2',
-      'MC:<IP>ip2</IP><CMNT></CMNT>',
-      'UM:<IP>ip2</IP>',
-      'BC:<IP>ip2</IP><CMNT>Test</CMNT>',
-      'AA:<IP>ip2</IP>',
+      // Protokoll freeradionetwork.eu 2.2.1: Kennung im Feld <ID>, Raum-Index -1 = aktueller Raum
+      'MC:<ID>c2</ID>',
+      'UM:<ID>c2</ID>',
+      'BC:<ID>c2</ID>',
+      'UC:<ID>c2</ID>',
+      'AA:<ID>c2</ID>',
+      'DA:<ID>c2</ID>',
+      'AT:<EA>a@b.de</EA><NI>-1</NI>',
       'DT:<EA>a@b.de</EA>',
+      'ETX:<EA>a@b.de</EA><NI>-1</NI>',
+      'RTX:<EA>a@b.de</EA><NI>2</NI>',
+      'ENA:1',
+      'TXR:0',
     ]));
   });
 
@@ -224,11 +239,12 @@ void main() {
     unawaited(c.connect(login(srv.port)));
     await waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
     final l = waitFor<FrnListEvent>(events, (e) => e is FrnListEvent);
-    srv.queueList(9, ['<ON>DL2XYZ, Anke</ON><CT>Bielefeld</CT><IP>ip2</IP>']);
+    srv.queueList(9, ['<ON>DL2XYZ, Anke</ON><CT>Bielefeld</CT><ID>c2</ID><IP>ip2</IP>']);
     final r = await l;
     expect(r.kind, 'mutes');
     expect(r.entries.single.title, 'DL2XYZ, Anke');
-    expect(r.entries.single.id, 'ip2');
+    expect(r.entries.single.id, 'c2', reason: 'Aufheben (UM) braucht die <ID>, nicht die <IP>');
+    expect(c.stations[1].modId, 'c2');
   });
 
   test('OWNER: Verwaltungslisten in abweichendem Format trennen die Verbindung nicht', () async {

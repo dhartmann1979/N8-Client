@@ -10,8 +10,11 @@
 //   5 Räume · 6 Admins · 7 Zugangsliste · 8 Sperrliste · 9 Stummliste · 10 Zugangsmodus
 // Senden:     TX0 → Freigabe (Typ 1) → je 200 ms „TX1\r\n“ + 325 Byte GSM → RX0
 // Text:       TM:<ID>Client-ID oder leer</ID><MS>Text</MS>
-// Moderation: MC/UM (stumm/aufheben), BC/UC (sperren/entsperren), AA/DA (Admin +/-) mit <IP>Kennung</IP>,
-//             AT/DT (Zugangsliste) mit <EA>E-Mail</EA>, ST:n (eigener Status)
+// Moderation (freeradionetwork.eu/frnprotocol.htm, 2.2.1): MC/UM (stumm/aufheben), BC/UC (sperren/entsperren),
+//             AA/DA (Admin +/-, nur Server-Owner) jeweils mit <ID>Client-ID aus der Client-Liste</ID>;
+//             AT/DT (Zugangsliste) mit <EA>E-Mail</EA><NI>Raum-Index, -1 = aktueller Raum</NI>,
+//             ETX/RTX (Senderecht +/-) mit <EA>…</EA><NI>…</NI>, ENA:0|1 (Zugangskontrolle), TXR:0|1 (Senderechte-Kontrolle),
+//             ST:n (eigener Status)
 
 import 'dart:async';
 import 'dart:convert';
@@ -159,6 +162,9 @@ class FrnClient {
   int txPackets = 0;
 
   bool get isAdmin => access == 'ADMIN' || access == 'OWNER' || access == 'NETOWNER';
+
+  /// AA/DA nimmt der Server laut Protokoll nur vom Server-Owner an.
+  bool get canGrantAdmin => access == 'OWNER';
   bool get online => state == FrnState.online;
 
   void _emit(FrnEvent e) {
@@ -561,14 +567,31 @@ class FrnClient {
   void setStatus(int s) => _cmd('ST:$s');
 
   // ------------------------------------------------------------ Moderation (nur ADMIN/OWNER/NETOWNER)
-  void mute(String id, {String comment = ''}) => _cmd('MC:<IP>${_c(id)}</IP><CMNT>${_c(comment)}</CMNT>');
-  void unmute(String id) => _cmd('UM:<IP>${_c(id)}</IP>');
-  void block(String id, {String comment = ''}) => _cmd('BC:<IP>${_c(id)}</IP><CMNT>${_c(comment)}</CMNT>');
-  void unblock(String id) => _cmd('UC:<IP>${_c(id)}</IP>');
-  void addAdmin(String id) => _cmd('AA:<IP>${_c(id)}</IP>');
-  void removeAdmin(String id) => _cmd('DA:<IP>${_c(id)}</IP>');
-  void addAccess(String email, int netIndex) => _cmd('AT:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
+  // Bis 1.22.0 gingen diese Befehle mit <IP>…</IP> (und <CMNT>) hinaus – der Server sucht die Station aber über
+  // <ID>, deshalb kam weder Stummschalten, Sperren noch Admin-Vergabe an.
+  void mute(String id) => _cmd('MC:<ID>${_c(id)}</ID>');
+  void unmute(String id) => _cmd('UM:<ID>${_c(id)}</ID>');
+  void block(String id) => _cmd('BC:<ID>${_c(id)}</ID>');
+  void unblock(String id) => _cmd('UC:<ID>${_c(id)}</ID>');
+
+  /// Admin-Rechte vergeben/entziehen – laut Protokoll nur als Server-Owner ([canGrantAdmin]).
+  void addAdmin(String id) => _cmd('AA:<ID>${_c(id)}</ID>');
+  void removeAdmin(String id) => _cmd('DA:<ID>${_c(id)}</ID>');
+
+  /// Zugangsliste: [netIndex] -1 = aktueller Raum.
+  void addAccess(String email, {int netIndex = -1}) => _cmd('AT:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
   void removeAccess(String email) => _cmd('DT:<EA>${_c(email)}</EA>');
+
+  /// Senderecht für eine E-Mail-Adresse geben/entziehen ([netIndex] -1 = aktueller Raum).
+  void grantTx(String email, {int netIndex = -1}) => _cmd('ETX:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
+  void revokeTx(String email, {int netIndex = -1}) => _cmd('RTX:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
+
+  /// Zugangskontrolle: nur Einträge der Zugangsliste dürfen sich verbinden.
+  void setAccessControl(bool on) => _cmd('ENA:${on ? 1 : 0}');
+
+  /// Senderechte-Kontrolle: nur Stationen mit Senderecht dürfen senden.
+  void setTxControl(bool on) => _cmd('TXR:${on ? 1 : 0}');
+
   String _c(String s) => s.replaceAll(RegExp(r'[<>\r\n]'), ' ');
 
   Future<void> dispose() async {

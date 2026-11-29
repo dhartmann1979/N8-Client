@@ -549,14 +549,15 @@ Future<void> showStationMenu(BuildContext context, AppController app, FrnStation
               if (ctx.mounted) Navigator.pop(ctx);
             }
           }),
-          N8Button('Zum Admin machen', icon: Icons.admin_panel_settings_outlined, onPressed: () async {
-            final ok = await confirmN8(ctx, 'Admin-Rechte vergeben?', '${s.callsign} darf danach selbst Stationen stumm schalten und sperren.');
-            if (ok) {
-              app.frn.addAdmin(s.modId);
-              app.log.info('Admin hinzugefügt: ${s.callsign}');
-              if (ctx.mounted) Navigator.pop(ctx);
-            }
-          }),
+          if (app.frn.canGrantAdmin)
+            N8Button('Zum Admin machen', icon: Icons.admin_panel_settings_outlined, onPressed: () async {
+              final ok = await confirmN8(ctx, 'Admin-Rechte vergeben?', '${s.callsign} darf danach selbst Stationen stumm schalten und sperren.');
+              if (ok) {
+                app.frn.addAdmin(s.modId);
+                app.log.info('Admin hinzugefügt: ${s.callsign}');
+                if (ctx.mounted) Navigator.pop(ctx);
+              }
+            }),
         ]),
       ],
     ]),

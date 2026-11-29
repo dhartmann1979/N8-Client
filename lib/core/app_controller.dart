@@ -2119,9 +2119,9 @@ class AppController extends ChangeNotifier {
     ];
     chat['@DL2XYZ'] = [m('DL2XYZ · Anke', 'c3', 'Kannst du mir nachher die Relais-Daten schicken?', 3, ChatKind.private)];
     unread['@DL2XYZ'] = 1;
-    frn.lists['admins'] = [FrnListEntry(parseTags('<ON>DO1ADN, Daniel</ON><EA>daniel@example.org</EA><IP>c1</IP>'), '')];
-    frn.lists['mutes'] = [FrnListEntry(parseTags('<ON>DK7LNK, Crosslink DMR</ON><CT>Minden - Server</CT><IP>c7</IP>'), '')];
-    frn.lists['blocks'] = [FrnListEntry(parseTags('<ON>XX0SPAM, Unbekannt</ON><EA>spam@example.com</EA><IP>b1</IP>'), '')];
+    frn.lists['admins'] = [FrnListEntry(parseTags('<ON>DO1ADN, Daniel</ON><EA>daniel@example.org</EA><ID>c1</ID>'), '')];
+    frn.lists['mutes'] = [FrnListEntry(parseTags('<ON>DK7LNK, Crosslink DMR</ON><CT>Minden - Server</CT><ID>c7</ID>'), '')];
+    frn.lists['blocks'] = [FrnListEntry(parseTags('<ON>XX0SPAM, Unbekannt</ON><EA>spam@example.com</EA><ID>b1</ID>'), '')];
     frn.lists['access'] = [];
     latest = null;
     updateStatus = 'Aktuell (Version $version)';
