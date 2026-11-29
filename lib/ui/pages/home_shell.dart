@@ -125,6 +125,13 @@ class _HomeShellState extends State<HomeShell> {
                   : (app.gateway.cos ? 'Squelch offen' : app.gateway.ifName),
           long: true,
         ),
+      if (app.settings.opMode == 'client' && app.settings.vox)
+        StripItem(
+          app.pttActive && app.pttSource == 'vox' ? N8Tone.bad : (app.voxReady ? N8Tone.ok : N8Tone.idle),
+          'VOX',
+          value: app.pttActive && app.pttSource == 'vox' ? 'sendet' : (app.voxOpen && app.voxReady ? 'Stimme' : 'ein'),
+          long: true,
+        ),
       if (app.settings.blePtt)
         StripItem(
           app.ble.connected ? N8Tone.ok : N8Tone.warn,

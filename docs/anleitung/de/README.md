@@ -167,6 +167,19 @@ Medientaste meldet. Im Abschnitt **Sendetaste** oben auf derselben Seite stellt 
 Sendezeitbegrenzung (Standard 180 s). Weitere Abschnitte: **Bluetooth-Taste** (Abschnitt 8), **Lautsprechermikrofon (SPP)**
 und **Status-LEDs**.
 
+**VOX – Senden per Stimme:** Im Abschnitt **VOX (Senden per Stimme)** lässt sich die VOX mit *VOX verwenden* einschalten
+(Standard: **aus**). Dann sendet der Client, sobald am Mikrofon gesprochen wird – ohne Taste. Die Schwelle stellt man am
+**Mikrofon-Pegel** darunter ein: deutlich über dem Raumgeräusch, unter der Stimme. **Ansprechzeit** (Standard 120 ms)
+verhindert Auslösen durch Klicks, **Haltezeit** (Standard 1,5 s) überbrückt Sprechpausen. Anzeigen: *VOX bereit*,
+*Stimme erkannt*, *Sendet per VOX*; in der Statusleiste steht **VOX** mit „ein“, „Stimme“ oder „sendet“.
+
+- Gilt nur in der Betriebsart **Client** und nur, solange verbunden; im Gateway-Betrieb gibt es die eigene VOX unter *Gateway*.
+- Während jemand anderes spricht und 0,8 s danach löst die VOX **nicht** aus – sonst würde der Lautsprecher sie selbst auslösen.
+  In QRL/QRT wird nicht gesendet, die Sendezeitbegrenzung gilt auch für VOX-Durchgänge.
+- Am besten mit Headset. Die PTT-Taste funktioniert weiterhin. Solange die VOX an ist, hört der Client das Mikrofon dauerhaft ab.
+
+![VOX – Senden per Stimme](../../screenshots/desktop-vox.png)
+
 ## 8. Bluetooth-PTT-Taste anlernen
 
 ![Bluetooth-Taste](bilder/08-bluetooth.webp)

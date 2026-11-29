@@ -12,6 +12,7 @@ const Map<String, List<String>> resetSections = {
   'btaudio': ['btOnDemand', 'btHangMs'],
   // PTT & Tasten
   'pttmode': ['pttMode', 'txTimeoutSec'],
+  'vox': ['vox', 'voxDb', 'voxAttackMs', 'voxHangMs'],
   'ble': ['blePttMode', 'hidePttWithBle'],
   'leds': ['bleLedOff', 'bleLedRx', 'bleLedTx'],
   'keys': ['keyboardPtt', 'keyId', 'keyLabel', 'pocDown', 'pocUp'],
@@ -41,7 +42,7 @@ const Map<String, List<String>> _resetPagesOnly = {
 const Map<String, List<String>> _pageSections = {
   'account': ['server', 'sysman'],
   'audio': ['output', 'input', 'btaudio'],
-  'ptt': ['pttmode', 'ble', 'leds', 'keys'],
+  'ptt': ['pttmode', 'vox', 'ble', 'leds', 'keys'],
   'gateway': ['gwif', 'gwvox', 'gwtimes'],
   'look': ['styles', 'arrange', 'colors', 'radiocontent', 'display'],
 };

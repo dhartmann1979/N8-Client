@@ -61,7 +61,7 @@ List<TreeGroup> settingsTreeFor(String opMode) => [
 String settingsPageFor(String key) => switch (key) {
   'password' || 'server' || 'sysman' || 'account' => 'account',
   'output' || 'input' || 'audio' || 'test' || 'btaudio' => 'audio',
-  'pttmode' || 'keys' || 'ble' || 'spp' || 'leds' || 'ptt' => 'ptt',
+  'pttmode' || 'vox' || 'keys' || 'ble' || 'spp' || 'leds' || 'ptt' => 'ptt',
   'radio' || 'layout' || 'theme' || 'display' || 'styles' || 'arrange' || 'colors' || 'radiocontent' || 'look' => 'look',
   _ => key,
 };
@@ -90,7 +90,7 @@ const settingsKeywords = <String, String>{
   'gateway': 'gateway funkgerät ptt squelch cos vox com-port seriell rts dtr cts dsr dcd cm108 cm119 gpio soundkarte interface aioc digirig uri nachlauf',
   'account': 'rufzeichen callsign passwort e-mail profil server port backup raum system manager sysman frn-konto anfordern',
   'audio': 'lautsprecher kopfhörer ausgabe lautstärke mikrofon eingabe verstärkung agc rauschsperre bluetooth headset test aufnahme wiedergabe piep testton',
-  'ptt': 'sendetaste halten umschalten sendezeit timeout tastatur medientasten poc bluetooth ble taste anlernen lautsprechermikrofon spp led',
+  'ptt': 'sendetaste halten umschalten sendezeit timeout tastatur medientasten poc bluetooth ble taste anlernen lautsprechermikrofon spp led vox sprachsteuerung stimme freihand',
   'look': 'design farbe farbprofil schrift skin funkgerät anzeige wellenform spektrum wasserfall vu oszilloskop layout anordnung blöcke vorlagen größe effekte bildschirm',
   'update': 'version hardware gerät cpu speicher ram system',
 };
@@ -100,7 +100,7 @@ const settingsNotes = <String, String>{
   'mode': 'Client, Crosslink oder Gateway',
   'gateway': 'Funkgerät: PTT, Squelch, COM-Port, CM108, VOX',
   'audio': 'Wiedergabe, Mikrofon, Bluetooth-Audio, Test',
-  'ptt': 'Sendetaste, Tastatur, Bluetooth-Taste, PoC',
+  'ptt': 'Sendetaste, VOX, Tastatur, Bluetooth-Taste, PoC',
   'look': 'Stilvorlagen, Funk-Ansicht, Farben, Schrift',
   'update': 'Version, automatische Updates',
   'perm': 'Freigaben prüfen und korrigieren',
@@ -652,6 +652,14 @@ class _SettingsPageState extends State<SettingsPage> {
               child: _part(context, l, 'pttmode'),
             ),
             SettingsSection(
+              'vox',
+              'VOX (Senden per Stimme)',
+              Icons.record_voice_over_outlined,
+              s.vox ? (s.opMode == 'client' ? 'Ein – sendet, sobald ihr sprecht' : 'Ein – wirkt nur in der Betriebsart Client') : 'Aus',
+              open: s.vox,
+              child: _part(context, l, 'vox'),
+            ),
+            SettingsSection(
               'ble',
               'Bluetooth-Taste',
               Icons.bluetooth,
@@ -880,6 +888,72 @@ class _SettingsPageState extends State<SettingsPage> {
               onChanged: (v) => setState(() => s.txTimeoutSec = v.round()),
               onChangeEnd: (_) => _save(),
             ),
+          ],
+        );
+      case 'vox':
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            N8Switch(
+              label: 'VOX verwenden',
+              help: 'Der Client sendet, sobald am Mikrofon gesprochen wird – ohne Taste. Standard: aus. Nur in der Betriebsart '
+                  'Client (das Gateway hat eine eigene VOX). Während jemand anderes spricht und kurz danach löst die VOX nicht aus; '
+                  'in QRL/QRT wird nicht gesendet. Am besten mit Headset, sonst kann Umgebungslärm auslösen.',
+              value: s.vox,
+              onChanged: (v) => setState(() {
+                s.vox = v;
+                _save();
+                app.applyVox();
+              }),
+            ),
+            if (s.vox) ...[
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                GwLed(app.voxReady ? 'VOX bereit' : (s.opMode == 'client' ? 'VOX wartet auf Verbindung' : 'nur im Client-Betrieb'),
+                    app.voxReady, N8Colors.green),
+                GwLed('Stimme erkannt', app.voxOpen, N8Colors.blue),
+                GwLed('Sendet per VOX', app.pttActive && app.pttSource == 'vox', N8Colors.red),
+              ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                SizedBox(width: 120, child: Text('Mikrofon-Pegel', style: TextStyle(fontSize: 12, color: l.textDim))),
+                Expanded(child: LevelMeter(read: () => app.audio.lastMicRawDb, height: 12, segments: 36, showDb: true)),
+              ]),
+              const SizedBox(height: 12),
+              N8Slider(
+                label: 'Schwelle',
+                valueText: '${s.voxDb.round()} dBFS',
+                value: s.voxDb,
+                min: -70,
+                max: -10,
+                divisions: 60,
+                help: 'Liegt das Mikrofon darüber, wird gesendet. Am Pegel einstellen: deutlich über dem Raumgeräusch, unter der Stimme.',
+                onChanged: (v) => setState(() => s.voxDb = v),
+                onChangeEnd: (_) => _save(),
+              ),
+              N8Slider(
+                label: 'Ansprechzeit',
+                valueText: '${s.voxAttackMs} ms',
+                value: s.voxAttackMs.toDouble(),
+                min: 20,
+                max: 500,
+                divisions: 24,
+                help: 'So lange muss die Stimme anliegen – verhindert Auslösen durch Klicks und Klopfen.',
+                onChanged: (v) => setState(() => s.voxAttackMs = v.round()),
+                onChangeEnd: (_) => _save(),
+              ),
+              N8Slider(
+                label: 'Haltezeit',
+                valueText: '${(s.voxHangMs / 1000).toStringAsFixed(1)} s',
+                value: s.voxHangMs.toDouble(),
+                min: 300,
+                max: 5000,
+                divisions: 47,
+                help: 'So lange wird nach dem letzten Wort weiter gesendet – überbrückt Sprechpausen.',
+                onChanged: (v) => setState(() => s.voxHangMs = v.round()),
+                onChangeEnd: (_) => _save(),
+              ),
+            ],
           ],
         );
       case 'keys':

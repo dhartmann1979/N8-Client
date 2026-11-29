@@ -68,6 +68,7 @@ void main() {
             : UpdateProgress('laden', .43, 'Lade Version 1.18.0 …', version: '1.18.0', got: 18245000, total: 42430000,
                 started: DateTime.now().subtract(const Duration(seconds: 8)));
       }
+      if (env['N8_VOX'] == '1') app.settings.vox = true; // Vorführung Client-VOX
       // Vorführung Gateway: N8_MODE=gateway|crosslink, N8_GW=serial|cm108|vox, N8_GW_STATE=cos|ptt
       final mode = env['N8_MODE'];
       if (mode != null && mode.isNotEmpty) {

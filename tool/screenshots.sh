@@ -52,6 +52,7 @@ shotclick desktop-zuruecksetzen 1440 900 1318 462 N8_TAB=settings N8_SETTINGS=au
 shot desktop-mikrofon    1440 900 N8_TAB=settings N8_SETTINGS=input
 shot desktop-bluetooth   1440 900 N8_TAB=settings N8_SETTINGS=ble
 shot desktop-tasten      1440 900 N8_TAB=settings N8_SETTINGS=keys
+shot desktop-vox         1440 900 N8_TAB=settings N8_SETTINGS=vox N8_VOX=1
 shot desktop-darstellung 1440 900 N8_TAB=settings N8_SETTINGS=look
 shot desktop-farben      1440 900 N8_TAB=settings N8_SETTINGS=theme
 SHOT_WAIT=12 shot desktop-design      1440 900 N8_TAB=settings N8_SETTINGS=layout N8_SKIN=amber N8_BLOCKMENU=radio
@@ -99,6 +100,7 @@ shot handy-bt-audio      412 1250 N8_TAB=settings N8_SETTINGS=btaudio
 shot handy-audio         412 892 N8_TAB=settings N8_SETTINGS=audio
 shot handy-darstellung   412 892 N8_TAB=settings N8_SETTINGS=look
 shot handy-ptt           412 892 N8_TAB=settings N8_SETTINGS=ptt
+shot handy-vox           412 892 N8_TAB=settings N8_SETTINGS=vox N8_VOX=1
 shot handy-quer-bt        892 412 N8_DEMO_BTPTT=1
 shot tablet               1024 768
 shot desktop-gross        1920 1080

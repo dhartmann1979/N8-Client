@@ -2,6 +2,29 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.20.4] – 2026-11-29
+
+### 🗣️ VOX auch im Client-Betrieb – Senden per Stimme (Standard: aus)
+
+- **Neuer Abschnitt „VOX (Senden per Stimme)“** unter *Einstellungen → PTT & Tasten*, direkt unter *Sendetaste*. Schalter
+  **„VOX verwenden“** – **Standard: aus**.
+- Eingeschaltet sendet der Client, sobald am Mikrofon gesprochen wird, und beendet den Durchgang nach der Haltezeit.
+  Einstellbar: **Schwelle** (Standard −35 dBFS, gemessen am ungeregelten Mikrofonpegel vor Verstärkung und AGC),
+  **Ansprechzeit** (120 ms) und **Haltezeit** (1,5 s). Live: Mikrofon-Pegel und die Anzeigen *VOX bereit*,
+  *Stimme erkannt*, *Sendet per VOX*.
+- **Statusleiste**: „VOX ein“, „VOX Stimme“ bzw. „VOX sendet“, solange die VOX eingeschaltet ist.
+- **Schutz**:
+  - Löst nicht aus, während jemand anderes spricht und 0,8 s danach – der Lautsprecher kann die VOX so nicht selbst triggern.
+  - In QRL/QRT wird nicht gesendet (ohne ständige Wiederholversuche), die **Sendezeitbegrenzung** gilt auch für VOX.
+  - Schnelltest und Mikrofontest haben Vorrang; die VOX ruht, solange sie laufen.
+  - Nur in der Betriebsart **Client** und nur, solange verbunden – getrennt wird das Mikrofon nicht abgehört.
+    Wechsel der Betriebsart, Trennen oder Ausschalten beendet einen laufenden VOX-Durchgang sofort.
+  - Die PTT-Taste (Bildschirm, Tastatur, Bluetooth) funktioniert weiter wie gewohnt.
+- Gateway und Crosslink behalten ihre eigene VOX unter *Gateway* (v1.20.2).
+- **⟲ Standard** im neuen Abschnitt setzt die VOX auf aus und die Werkswerte zurück; auch über *Seite auf Standard*.
+- Suche in den Einstellungen findet den Abschnitt über „VOX“, „Sprachsteuerung“, „Stimme“ oder „freihand“.
+- **Doku**: Anleitung (Abschnitt 7) und README mit neuem Bild, neue Screenshots `desktop-vox` und `handy-vox`.
+
 ## [1.20.3] – 2026-11-29
 
 ### ⟲ Zurücksetzen auf Standard – in jedem Abschnitt und auf jeder Seite

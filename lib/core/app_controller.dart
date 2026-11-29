@@ -464,6 +464,7 @@ class AppController extends ChangeNotifier {
   void _onFrn(FrnEvent e) {
     switch (e) {
       case FrnStateEvent():
+        _gatewayMonitor(); // Client-VOX nur, solange verbunden
         if (e.state == FrnState.online) {
           _applyWakelock();
           unawaited(_updateBackground());
@@ -520,6 +521,7 @@ class AppController extends ChangeNotifier {
   /// Ausnahme, bleibt die Anzeige trotzdem nicht auf „RX“ hängen.
   void _endRx() {
     _lastActivity = DateTime.now();
+    _rxEndAt = _lastActivity;
     final t = talker;
     final c = rxCall;
     talker = null;
@@ -659,7 +661,7 @@ class AppController extends ChangeNotifier {
   // ------------------------------------------------------------ PTT
   void pttDown(String source) {
     if (loopPhase.isNotEmpty) stopLoopTest(); // Senden hat Vorrang vor dem Schnelltest
-    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' || source == 'gateway' ? PttMode.hold : settings.pttMode);
+    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' || source == 'gateway' || source == 'vox' ? PttMode.hold : settings.pttMode);
     if (mode == PttMode.toggle) {
       if (pttActive) {
         pttUp(source, force: true);
@@ -672,7 +674,7 @@ class AppController extends ChangeNotifier {
   }
 
   void pttUp(String source, {bool force = false}) {
-    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' || source == 'gateway' ? PttMode.hold : settings.pttMode);
+    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' || source == 'gateway' || source == 'vox' ? PttMode.hold : settings.pttMode);
     if (!pttActive) return;
     if (!force && mode == PttMode.toggle) return;
     if (!force && pttSource != source) return;
@@ -810,6 +812,7 @@ class AppController extends ChangeNotifier {
       await _keepAwake(frn.online);
     }
     if (keys.contains('screenOn')) _applyWakelock();
+    if (keys.contains('vox')) applyVox();
     log.info('Auf Standard zurückgesetzt: $what');
     notifyListeners();
   }
@@ -823,14 +826,76 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// VOX: Mikrofon (Soundkarte) dauerhaft abhören, damit der Pegel auch ohne Senden bekannt ist.
+  /// VOX (Gateway bzw. Client): Mikrofon dauerhaft abhören, damit der Pegel auch ohne Senden bekannt ist.
   void _gatewayMonitor() {
-    if (!gateway.enabled || !gateway.usesVox) {
+    final client = clientVoxActive;
+    if (client) {
+      _voxTimer ??= Timer.periodic(const Duration(milliseconds: 20), (_) => _voxTick());
+    } else {
+      _voxTimer?.cancel();
+      _voxTimer = null;
+      voxOpen = false;
+      if (pttActive && pttSource == 'vox') pttUp('vox', force: true);
+    }
+    if (!(gateway.enabled && gateway.usesVox) && !client) {
       if (!pttActive && micTestRunning == false && loopPhase.isEmpty) audio.stopCapture();
       return;
     }
-    if (pttActive || !audio.inputReady) return;
+    if (pttActive || !audio.inputReady || micTestRunning || loopPhase.isNotEmpty) return;
     audio.startCapture((Int16List pcm) => gateway.level = audio.lastMicRawDb);
+  }
+
+  // ------------------------------------------------------------ Client-VOX (Senden per Stimme)
+  /// VOX im Client-Betrieb eingeschaltet und verbunden?
+  bool get clientVoxActive => !gateway.enabled && settings.vox && frn.online && !demo;
+
+  /// Für die Anzeige: VOX bereit (in der Vorführung ohne echte Verbindung).
+  bool get voxReady => clientVoxActive || (demo && !gateway.enabled && settings.vox);
+
+  /// Pegel liegt über der Schwelle (für die Anzeige).
+  bool voxOpen = false;
+  Timer? _voxTimer;
+  DateTime _voxRawSince = DateTime(2000), _voxLastAbove = DateTime(2000), _rxEndAt = DateTime(2000);
+  bool _voxRaw = false;
+
+  /// Mikrofon-Einstellungen geändert (Schalter VOX): Abhören an bzw. aus.
+  void applyVox() {
+    _gatewayMonitor();
+    notifyListeners();
+  }
+
+  void _voxTick() {
+    final now = DateTime.now();
+    final raw = audio.lastMicRawDb > settings.voxDb;
+    if (raw != _voxRaw) {
+      _voxRaw = raw;
+      _voxRawSince = now;
+      voxOpen = raw;
+      notifyListeners();
+    }
+    if (raw) _voxLastAbove = now;
+    if (pttActive) {
+      // VOX-Durchgang: endet, wenn der Pegel länger als die Haltezeit unter der Schwelle bleibt
+      if (pttSource == 'vox' && !raw && now.difference(_voxLastAbove) > Duration(milliseconds: settings.voxHangMs)) {
+        pttUp('vox', force: true);
+      }
+      return;
+    }
+    // nicht auslösen, solange (oder kurz nachdem) jemand spricht – der Lautsprecher würde die VOX sonst selbst auslösen
+    final blocked = talker != null ||
+        now.difference(_rxEndAt) < const Duration(milliseconds: 800) ||
+        pttLocked ||
+        micTestRunning ||
+        loopPhase.isNotEmpty ||
+        !audio.inputReady;
+    if (!blocked && raw && now.difference(_voxRawSince) >= Duration(milliseconds: settings.voxAttackMs)) {
+      _voxLastAbove = now;
+      pttDown('vox');
+      if (!pttActive) {
+        // nicht begonnen (z. B. gesperrt): nicht jede 20 ms erneut versuchen
+        _voxRawSince = now.add(const Duration(seconds: 2));
+      }
+    }
   }
 
   /// Squelch des Funkgeräts geöffnet bzw. geschlossen → nach FRN senden.
@@ -1749,6 +1814,7 @@ class AppController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _voxTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(_onKey);
     _frnSub?.cancel();
     _roomInfoTimer?.cancel();

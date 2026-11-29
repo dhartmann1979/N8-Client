@@ -111,6 +111,10 @@ class AppSettings {
   bool gwGpioInvert = false;
   String gwCmCos = 'voldn'; // CM108: Squelch-Eingang voldn · volup · play · rec · none (none = VOX)
   bool gwCmCosInvert = false;
+  bool vox = false; // Client-VOX: Senden per Stimme statt Taste (Standard: aus)
+  double voxDb = -35.0; // Schwelle dBFS (ungeregelter Mikrofonpegel)
+  int voxAttackMs = 120;
+  int voxHangMs = 1500;
   bool gwVox = false; // VOX ein/aus (Standard: aus) – nur wirksam ohne Squelch-Leitung
   double gwVoxDb = -38.0; // VOX: Schwelle dBFS
   int gwVoxAttackMs = 80;
@@ -292,6 +296,10 @@ class AppSettings {
         'gwGpioInvert': gwGpioInvert,
         'gwCmCos': gwCmCos,
         'gwCmCosInvert': gwCmCosInvert,
+        'vox': vox,
+        'voxDb': voxDb,
+        'voxAttackMs': voxAttackMs,
+        'voxHangMs': voxHangMs,
         'gwVox': gwVox,
         'gwVoxDb': gwVoxDb,
         'gwVoxAttackMs': gwVoxAttackMs,
@@ -430,6 +438,10 @@ class AppSettings {
     gwGpioInvert = v('gwGpioInvert', false);
     gwCmCos = v('gwCmCos', 'voldn');
     gwCmCosInvert = v('gwCmCosInvert', false);
+    vox = j['vox'] == true;
+    voxDb = (j['voxDb'] ?? -35.0).toDouble();
+    voxAttackMs = v('voxAttackMs', 120);
+    voxHangMs = v('voxHangMs', 1500);
     gwVox = j['gwVox'] == true;
     gwVoxDb = (j['gwVoxDb'] ?? -38.0).toDouble();
     gwVoxAttackMs = v('gwVoxAttackMs', 80);
