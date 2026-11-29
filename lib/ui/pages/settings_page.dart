@@ -1463,6 +1463,40 @@ class _ServerSettingsState extends State<_ServerSettings> {
             widget.app.n8HelloChanged();
           }),
         ),
+        if (s.n8Hello) ...[
+          ListenableBuilder(
+            listenable: widget.app,
+            builder: (context, _) {
+              final app = widget.app;
+              final t = app.helloAt;
+              final info = !app.frn.online && !app.demo
+                  ? 'Wird nach dem Verbinden gemeldet.'
+                  : app.helloInfo.isEmpty
+                      ? 'Noch nicht gemeldet.'
+                      : '${app.helloInfo}${t == null ? '' : ' · ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}'}';
+              return Padding(
+                padding: const EdgeInsets.only(left: 4, top: 2, bottom: 8),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(app.helloOk ? Icons.check_circle : Icons.info_outline, size: 16, color: app.helloOk ? N8Colors.green : l.textDim),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(info, softWrap: true, style: TextStyle(fontSize: 12.5, color: app.helloOk ? l.text : l.textDim))),
+                ]),
+              );
+            },
+          ),
+          N8Field(
+            label: 'N8-Portal-Adresse (leer = automatisch)',
+            hint: 'https://www.example.org',
+            help: 'Nur nötig, wenn das Portal unter einer anderen Adresse als der FRN-Server läuft. Leer: https://<server>, danach http://<server> und Port 8080.',
+            icon: Icons.language,
+            value: s.n8Portal,
+            keyboard: TextInputType.url,
+            onChanged: (v) {
+              s.n8Portal = v.trim();
+              save();
+            },
+          ),
+        ],
         const SizedBox(height: 10),
         Text(
           'Verbunden mit: ${widget.app.frn.online ? '${widget.app.frn.connectedHost}:${widget.app.frn.connectedPort}' : '–'}',

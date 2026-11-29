@@ -113,6 +113,21 @@ Rollen und N8-Kennungen aller Stationen im Raum. Server ohne Portal antworten ni
 Wer das nicht möchte, schaltet unter *Konto & Server → Profile & Server* **Am Server als N8-Client erkennbar sein** aus;
 dann sieht man auch die Rollen der anderen nicht mehr (die eigene schon).
 
+![Status der N8-Kennung in den Einstellungen](bilder/04c-n8-kennung.webp)
+
+**Ist die Kennung angekommen?** (seit 1.23.1) Direkt unter dem Schalter steht, was das Portal geantwortet hat:
+
+- ✅ *Erkannt über https://… · 7 Stationen im Raum* – alles in Ordnung, die Abzeichen erscheinen in der Stationsliste,
+  im Stations-Fenster und unter **🛡️ Verwalten**.
+- *Kein N8-Portal erreichbar* – unter der Adresse des FRN-Servers antwortet kein Portal. Läuft das Portal unter einer anderen
+  Adresse (z. B. `https://www.example.org`), diese ins Feld **N8-Portal-Adresse** eintragen. Leer sucht der Client
+  `https://<server>`, dann `http://<server>` und `http://<server>:8080` und folgt dabei Umleitungen (z. B. von HTTP auf HTTPS).
+  Android und iOS erlauben nur HTTPS.
+- *Das Portal findet diese Station nicht* – Rufzeichen, Kennung und Raum stehen dabei; das Portal muss mindestens 2.47.1 sein.
+  Der Client versucht es jede Minute erneut.
+
+Admins sehen auf dem Server unter `/api/admin/n8hello` die letzten Meldungen mit Ergebnis; abgelehnte stehen im Ereignisprotokoll.
+
 ## 5. Verbinden und Funken
 
 ![Funk-Ansicht](bilder/03-verbinden.webp)

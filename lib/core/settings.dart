@@ -79,6 +79,7 @@ class AppSettings {
   bool useBackup = true;
   bool roomCountsFromDashboard = true;
   bool n8Hello = true; // am Server-Portal als N8-Client melden, Rollen der Stationen holen
+  String n8Portal = ''; // Adresse des N8-Portals, leer = automatisch (Adresse des FRN-Servers)
 
   // Audio
   int inputDevice = -1; // -1 = Standard
@@ -269,6 +270,7 @@ class AppSettings {
         'useBackup': useBackup,
         'roomCountsFromDashboard': roomCountsFromDashboard,
         'n8Hello': n8Hello,
+        'n8Portal': n8Portal,
         'inputDevice': inputDevice,
         'inputDeviceName': inputDeviceName,
         'outputDevice': outputDevice,
@@ -412,6 +414,7 @@ class AppSettings {
     useBackup = v('useBackup', true);
     roomCountsFromDashboard = v('roomCountsFromDashboard', true);
     n8Hello = v('n8Hello', true);
+    n8Portal = v('n8Portal', '');
     inputDevice = v('inputDevice', -1);
     inputDeviceName = v('inputDeviceName', '');
     outputDevice = v('outputDevice', -1);

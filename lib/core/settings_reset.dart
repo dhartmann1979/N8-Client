@@ -4,7 +4,7 @@
 /// Block (SettingsSection-ID) → Einstellungen, die „Zurücksetzen“ auf den Standard setzt.
 const Map<String, List<String>> resetSections = {
   // Konto & Server
-  'server': ['autoConnect', 'useBackup', 'roomCountsFromDashboard', 'n8Hello'],
+  'server': ['autoConnect', 'useBackup', 'roomCountsFromDashboard', 'n8Hello', 'n8Portal'],
   'sysman': ['sysmanHost', 'sysmanPort'],
   // Audio
   'output': ['rxVolume', 'grantBeep', 'rogerBeep'],

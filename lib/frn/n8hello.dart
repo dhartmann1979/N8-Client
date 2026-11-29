@@ -83,23 +83,89 @@ N8HelloResult parseHello(int status, String body) {
   }
 }
 
-/// Beim Portal melden. [scheme] merkt sich, was beim letzten Mal ging (https bevorzugt).
-Future<(N8HelloResult, String?)> sendN8Hello(String host, Map<String, String> payload, {String? scheme}) async {
-  final schemes = scheme != null ? [scheme] : ['https', 'http'];
-  for (final s in schemes) {
-    try {
-      final r = await http
-          .post(
-            Uri.parse('$s://$host/api/n8/hello'),
-            headers: {'Content-Type': 'application/json', 'X-N8': '1', 'User-Agent': 'N8-Client/${payload['version'] ?? ''}'},
-            body: jsonEncode(payload),
-          )
-          .timeout(const Duration(seconds: 6));
-      // 404/403/429 kommen vom Portal selbst – das Schema stimmt also
-      if (r.statusCode == 200 || r.statusCode == 403 || r.statusCode == 404 || r.statusCode == 429) {
-        return (parseHello(r.statusCode, utf8.decode(r.bodyBytes)), s);
-      }
-    } catch (_) {}
+/// Adressen, unter denen das Portal gesucht wird – in dieser Reihenfolge (1.23.1).
+/// Eingetragene Portal-Adresse, dann HTTPS auf den Adressen des FRN-Servers, zuletzt HTTP (Port 80 und 8080, die Vorgabe
+/// des Portals ohne HTTPS). Android und iOS lassen unverschlüsseltes HTTP nicht zu – dort zählt nur HTTPS.
+List<String> n8PortalBases(String portal, Iterable<String> hosts) {
+  final out = <String>[];
+  void add(String u) {
+    u = u.trim();
+    while (u.endsWith('/')) {
+      u = u.substring(0, u.length - 1);
+    }
+    if (u.endsWith('/api/n8/hello')) u = u.substring(0, u.length - '/api/n8/hello'.length);
+    if (u.isNotEmpty && !out.contains(u)) out.add(u);
   }
-  return (const N8HelloResult(0), null);
+
+  if (portal.trim().isNotEmpty) add(portal.contains('://') ? portal : 'https://${portal.trim()}');
+  final hs = [for (final h in hosts) if (h.trim().isNotEmpty) h.trim()];
+  for (final h in hs) {
+    add('https://$h');
+  }
+  for (final h in hs) {
+    add('http://$h');
+    add('http://$h:8080');
+  }
+  return out;
+}
+
+/// Ergebnis einer Meldung: Antwort, Portal-Adresse, die geantwortet hat, und – wenn keins erreichbar war – warum.
+class N8HelloAttempt {
+  final N8HelloResult result;
+  final String? base;
+  final String error;
+  const N8HelloAttempt(this.result, this.base, this.error);
+}
+
+const _redirects = {301, 302, 303, 307, 308};
+
+/// POST, der Umleitungen folgt (bis zu 4) – http folgt bei POST keiner Umleitung von selbst. So klappt die Meldung auch,
+/// wenn Port 80 auf HTTPS umleitet oder eine Domain auf eine andere zeigt. Rückgabe: Antwort und die Adresse, die antwortete.
+Future<(http.Response, Uri)> _post(http.Client c, Uri u, Map<String, String> headers, String body) async {
+  for (var i = 0; i < 5; i++) {
+    final rq = http.Request('POST', u)
+      ..followRedirects = false
+      ..headers.addAll(headers)
+      ..body = body;
+    final r = await http.Response.fromStream(await c.send(rq).timeout(const Duration(seconds: 6)));
+    final loc = r.headers['location'];
+    if (_redirects.contains(r.statusCode) && loc != null && loc.isNotEmpty && i < 4) {
+      u = u.resolve(loc);
+      continue;
+    }
+    return (r, u);
+  }
+  throw StateError('zu viele Umleitungen');
+}
+
+String _short(Object e) {
+  final t = e.toString().split('\n').first;
+  return t.length > 90 ? '${t.substring(0, 90)}…' : t;
+}
+
+/// Beim Portal melden. [bases] aus [n8PortalBases]; [last] = Adresse, die beim letzten Mal antwortete (zuerst versucht).
+Future<N8HelloAttempt> sendN8Hello(List<String> bases, Map<String, String> payload, {String? last, http.Client? client}) async {
+  final order = [?last, ...bases.where((b) => b != last)];
+  final c = client ?? http.Client();
+  final errors = <String>[];
+  try {
+    for (final b in order) {
+      try {
+        final (r, at) = await _post(c, Uri.parse('$b/api/n8/hello'), {
+          'Content-Type': 'application/json',
+          'X-N8': '1',
+          'User-Agent': 'N8-Client/${payload['version'] ?? ''}',
+        }, jsonEncode(payload));
+        // 404/403/429 kommen vom Portal selbst – die Adresse stimmt also
+        final res = parseHello(r.statusCode, utf8.decode(r.bodyBytes, allowMalformed: true));
+        if (res.status != 0) return N8HelloAttempt(res, '${at.scheme}://${at.authority}', '');
+        errors.add('$b: HTTP ${r.statusCode}');
+      } catch (e) {
+        errors.add('$b: ${_short(e)}');
+      }
+    }
+  } finally {
+    if (client == null) c.close();
+  }
+  return N8HelloAttempt(const N8HelloResult(0), null, errors.join(' · '));
 }

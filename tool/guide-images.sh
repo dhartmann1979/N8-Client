@@ -17,6 +17,7 @@ ann $S/desktop-funk.png $B/05-funk.webp "24,160,300,860,1" "330,405,1015,880,2" 
 convert $S/desktop-raum.png -crop 760x520+0+70 +repage -quality 82 $B/05b-raum.webp
 convert $S/desktop-status.png -crop 760x440+560+380 +repage -quality 82 $B/05c-status.webp
 convert $S/desktop-station.png -crop 460x490+490+205 +repage -quality 82 $B/05d-station.webp
+convert $S/desktop-server.png -crop 1100x160+305+712 +repage -quality 82 $B/04c-n8-kennung.webp
 ann $S/desktop-audio.png $B/06-audio.webp "28,218,262,258,1" "305,195,1410,425,2" "305,440,1410,860,3"
 convert $S/desktop-mikrofon.png -quality 82 $B/06b-mikrofon.webp
 ann $S/desktop-tasten.png $B/07-tasten.webp "28,259,262,299,1" "305,378,1410,860,2"

@@ -102,6 +102,8 @@ class _AdminPageState extends State<AdminPage> {
                     softWrap: true, style: TextStyle(fontSize: 12, color: l.textDim)),
               ]),
             ),
+            if (app.roleOf(s) case final r when r.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 8), child: RoleBadge(r)),
+            if (app.n8VersionOf(s) case final v?) Padding(padding: const EdgeInsets.only(left: 6), child: N8Badge(v)),
             if (s.muted) const Padding(padding: EdgeInsets.only(left: 8), child: N8Chip('stumm', small: true, tone: N8Tone.bad)),
             if (app.isOwn(s)) const Padding(padding: EdgeInsets.only(left: 8), child: N8Chip('Ich', small: true, tone: N8Tone.info)),
           ]);
