@@ -111,6 +111,7 @@ class AppSettings {
   bool gwGpioInvert = false;
   String gwCmCos = 'voldn'; // CM108: Squelch-Eingang voldn · volup · play · rec · none (none = VOX)
   bool gwCmCosInvert = false;
+  bool gwVox = false; // VOX ein/aus (Standard: aus) – nur wirksam ohne Squelch-Leitung
   double gwVoxDb = -38.0; // VOX: Schwelle dBFS
   int gwVoxAttackMs = 80;
   int gwVoxHangMs = 1200;
@@ -291,6 +292,7 @@ class AppSettings {
         'gwGpioInvert': gwGpioInvert,
         'gwCmCos': gwCmCos,
         'gwCmCosInvert': gwCmCosInvert,
+        'gwVox': gwVox,
         'gwVoxDb': gwVoxDb,
         'gwVoxAttackMs': gwVoxAttackMs,
         'gwVoxHangMs': gwVoxHangMs,
@@ -411,6 +413,7 @@ class AppSettings {
     gwGpioInvert = v('gwGpioInvert', false);
     gwCmCos = v('gwCmCos', 'voldn');
     gwCmCosInvert = v('gwCmCosInvert', false);
+    gwVox = j['gwVox'] == true;
     gwVoxDb = (j['gwVoxDb'] ?? -38.0).toDouble();
     gwVoxAttackMs = v('gwVoxAttackMs', 80);
     gwVoxHangMs = v('gwVoxHangMs', 1200);

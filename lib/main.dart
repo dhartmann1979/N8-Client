@@ -76,6 +76,7 @@ void main() {
         app.settings.opMode = mode;
         final gi = env['N8_GW'] ?? 'serial';
         app.settings.gwIf = gi;
+        app.settings.gwVox = gi == 'vox';
         app.settings.gwPort = Platform.isWindows ? 'COM3' : '/dev/ttyUSB0';
         app.settings.gwHid = '/dev/hidraw2';
         app.settings.gwHidName = 'C-Media USB Audio Device (/dev/hidraw2)';

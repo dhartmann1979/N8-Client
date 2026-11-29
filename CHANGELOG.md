@@ -2,6 +2,24 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.20.2] – 2026-11-29
+
+### 🎚️ Gateway: VOX ein- und abschaltbar (Standard: aus)
+
+- **Neuer Schalter „VOX verwenden“** in *Einstellungen → Gateway → VOX*. **Standard: aus** – auch für bestehende
+  Installationen. Wer bisher mit VOX gearbeitet hat, schaltet sie dort einmal wieder ein.
+- Die VOX wirkt wie bisher nur, wenn **keine Squelch-Leitung** gewählt ist (Interface *Ohne Steuerleitung* oder Squelch
+  „keine“ bei COM-Port bzw. CM108). Ist eine Leitung gewählt, steuert immer die Leitung.
+- **VOX aus und keine Squelch-Leitung**: Ton aus FRN geht weiterhin zum Funkgerät, nach FRN wird aber **nichts gesendet** –
+  ein Hinweis in der VOX-Karte sagt das. Der Client hört die Soundkarte dann **nicht dauerhaft ab** (Mikrofon nur beim
+  eigenen Senden offen).
+- Schwelle, Ansprechzeit und Haltezeit erscheinen nur bei eingeschalteter VOX; die Kopfzeile der Karte zeigt
+  „Aus“, „Aktiv“ oder „Eingeschaltet – wirkt erst ohne Squelch-Leitung“.
+- Begriffe angepasst: Interface **„Nur VOX“ heißt jetzt „Ohne Steuerleitung“**, die Squelch-Auswahl „keine (VOX)“ heißt
+  „keine“ – die VOX ist ja nicht mehr automatisch dabei. Status und Statusleiste zeigen „ohne Steuerleitung“ bzw. beim Squelch
+  „aus (keine Leitung, VOX abgeschaltet)“.
+- **Doku**: Anleitung (Abschnitt Gateway) mit neuem Bild der VOX-Karte, README, Screenshots „Gateway“ erneuert.
+
 ## [1.20.1] – 2026-11-29
 
 ### 🔍 Prüfbericht: alle Funktionen auf Sicherheit, Stabilität und Optik durchgesehen

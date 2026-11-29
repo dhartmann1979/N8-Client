@@ -33,18 +33,21 @@ class Gateway {
 
   bool get enabled => app.settings.opMode != 'client';
 
-  /// Squelch über den Pegel (VOX) statt über eine Leitung.
-  bool get usesVox {
+  /// Keine Squelch-Leitung gewählt (Interface „ohne Steuerleitung“ oder Squelch „keine“).
+  bool get noCosLine {
     final s = app.settings;
     return s.gwIf == 'vox' || (s.gwIf == 'serial' && s.gwCosLine == 'none') || (s.gwIf == 'cm108' && s.gwCmCos == 'none');
   }
+
+  /// Squelch über den Pegel (VOX) statt über eine Leitung – nur, wenn die VOX eingeschaltet ist (Standard: aus).
+  bool get usesVox => app.settings.gwVox && noCosLine;
 
   String get ifName {
     final s = app.settings;
     return switch (s.gwIf) {
       'serial' => s.gwPort.isEmpty ? 'COM-Port' : s.gwPort,
       'cm108' => s.gwHidName.isEmpty ? 'USB-Soundkarte' : s.gwHidName,
-      _ => 'VOX',
+      _ => s.gwVox ? 'VOX' : 'ohne Steuerleitung',
     };
   }
 
@@ -136,6 +139,7 @@ class Gateway {
   String _cosDesc() {
     final s = app.settings;
     if (usesVox) return 'VOX ${s.gwVoxDb.round()} dBFS';
+    if (noCosLine) return 'aus (keine Leitung, VOX abgeschaltet)';
     return s.gwIf == 'serial' ? s.gwCosLine.toUpperCase() : cm108Inputs.firstWhere((e) => e.$1 == s.gwCmCos).$2;
   }
 
@@ -196,7 +200,7 @@ class Gateway {
   // ------------------------------------------------------------ Squelch (Funkgerät empfängt → nach FRN senden)
   bool _readRaw() {
     final s = app.settings;
-    if (usesVox) return level > s.gwVoxDb;
+    if (noCosLine) return usesVox && level > s.gwVoxDb; // VOX aus → es wird nie nach FRN gesendet
     if (_serial != null) {
       final m = _serial!.inputs();
       if (m == null) {

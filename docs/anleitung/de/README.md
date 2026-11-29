@@ -613,12 +613,18 @@ Eingangspegel. **PTT testen** tastet das Funkgerät zwei Sekunden lang.
 |---|---|---|---|
 | **COM-Port** (USB-Seriell-Adapter, Digirig Mobile, Selbstbau mit Optokoppler) | RTS oder DTR | CTS, DSR, DCD oder RI | Windows, macOS, Linux |
 | **USB-Soundkarte mit CM108/CM119** (URI, AIOC, Digirig Lite, CM108-Selbstbau) | GPIO 1–4 (üblich GPIO 3) | Eingang „Lautstärke leiser“ (üblich), „lauter“, „Wiedergabe stumm“ oder „Aufnahme stumm“ | Windows, Linux, Android (USB-OTG) |
-| **Nur VOX** (Notlösung) | – (Funkgerät per VOX) | Pegel am Eingang | alle |
+| **Ohne Steuerleitung** (Notlösung) | – (Funkgerät per VOX) | VOX am Eingang (muss eingeschaltet sein) | alle |
 
-PTT und Squelch lassen sich jeweils **umkehren**, falls das Interface andersherum schaltet. Ist keine Squelch-Leitung
-gewählt, übernimmt die **VOX**: Liegt der Eingangspegel länger als die *Ansprechzeit* über der *Schwelle*, gilt der
-Squelch als offen; nach dem Abfallen hält die *Haltezeit* Sprechpausen zusammen. Die Schwelle stellt man am Pegel im
-Status ein – knapp über dem Rauschen. Für VOX sollte der Squelch des Funkgeräts geschlossen sein.
+PTT und Squelch lassen sich jeweils **umkehren**, falls das Interface andersherum schaltet.
+
+**VOX** ist **ein- und abschaltbar** (*VOX verwenden*, Standard: **aus**). Sie wirkt nur, wenn keine Squelch-Leitung
+gewählt ist (Interface *Ohne Steuerleitung* oder Squelch „keine“): Liegt der Eingangspegel länger als die *Ansprechzeit*
+über der *Schwelle*, gilt der Squelch als offen; nach dem Abfallen hält die *Haltezeit* Sprechpausen zusammen. Die Schwelle
+stellt man am Pegel im Status ein – knapp über dem Rauschen. Für VOX sollte der Squelch des Funkgeräts geschlossen sein.
+Ist die VOX aus und keine Squelch-Leitung gewählt, geht nur Ton aus FRN zum Funkgerät – nach FRN wird nichts gesendet, und
+der Client hört die Soundkarte nicht dauerhaft ab.
+
+![VOX ein- und ausschalten](../../screenshots/gateway-vox.png)
 
 **Zeiten & Schutz:** PTT-Nachlauf, Squelch-Nachlauf, Sperre nach eigenem Senden und die **Höchstdauer**, die das
 Funkgerät getastet werden darf (Schutz für Sender und Frequenz). Die Sendezeitbegrenzung nach FRN steht wie bisher unter

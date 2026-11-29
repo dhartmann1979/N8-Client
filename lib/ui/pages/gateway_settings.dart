@@ -294,7 +294,7 @@ class _GatewaySettingsState extends State<GatewaySettings> {
               }),
             ]),
           ])),
-      SettingsSection('gwif', 'Interface', Icons.cable_rounded, 'COM-Port, USB-Soundkarte (CM108/CM119) oder nur VOX',
+      SettingsSection('gwif', 'Interface', Icons.cable_rounded, 'COM-Port, USB-Soundkarte (CM108/CM119) oder ohne Steuerleitung',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -302,7 +302,7 @@ class _GatewaySettingsState extends State<GatewaySettings> {
                 items: [
                   if (_serialOk) ('serial', 'COM-Port'),
                   if (cm108Supported) ('cm108', 'USB-Soundkarte (CM108)'),
-                  ('vox', 'Nur VOX'),
+                  ('vox', 'Ohne Steuerleitung'),
                 ],
                 value: s.gwIf,
                 onChanged: (v) => unawaited(_set(() => s.gwIf = v)),
@@ -313,14 +313,31 @@ class _GatewaySettingsState extends State<GatewaySettings> {
             if (s.gwIf == 'cm108') ..._cm108(l),
             if (s.gwIf == 'vox')
               _note(l, N8Colors.amber, Icons.warning_amber_rounded,
-                  'Notlösung ohne Steuerleitungen: Der Client sendet nach FRN, sobald am Eingang Ton anliegt (VOX unten). '
+                  'Notlösung ohne Steuerleitungen: Mit eingeschalteter VOX (unten) sendet der Client nach FRN, sobald am Eingang Ton anliegt – '
+                  'ist sie aus, geht nur Ton aus FRN zum Funkgerät. '
                   'Das Funkgerät muss selbst per VOX senden, wenn Ton aus FRN kommt – oder die PTT über ein anderes Interface. '
                   'Der Squelch des Funkgeräts sollte geschlossen sein, sonst sendet Rauschen dauerhaft nach FRN.'),
           ])),
       SettingsSection('gwvox', 'VOX', Icons.multitrack_audio_rounded,
-          g.usesVox ? 'Aktiv: Squelch aus dem Eingangspegel' : 'Nur aktiv, wenn keine Squelch-Leitung gewählt ist',
-          open: g.usesVox,
+          !s.gwVox
+              ? 'Aus'
+              : g.usesVox
+                  ? 'Aktiv: Squelch aus dem Eingangspegel'
+                  : 'Eingeschaltet – wirkt erst ohne Squelch-Leitung',
+          open: s.gwVox || g.noCosLine,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            N8Switch(
+              label: 'VOX verwenden',
+              help: 'Squelch aus dem Eingangspegel statt über eine Leitung – nur wirksam, wenn keine Squelch-Leitung gewählt ist. '
+                  'Standard: aus. Solange die VOX aus ist, hört der Client die Soundkarte nicht dauerhaft ab.',
+              value: s.gwVox,
+              onChanged: (v) => unawaited(_set(() => s.gwVox = v)),
+            ),
+            const SizedBox(height: 8),
+            if (g.noCosLine && !s.gwVox)
+              _note(l, N8Colors.amber, Icons.info_outline,
+                  'Keine Squelch-Leitung gewählt und VOX aus: Ton aus FRN geht zum Funkgerät, aber nichts wird nach FRN gesendet.'),
+            if (s.gwVox) ...[
             N8Slider(
               label: 'Schwelle',
               valueText: '${s.gwVoxDb.round()} dBFS',
@@ -354,6 +371,7 @@ class _GatewaySettingsState extends State<GatewaySettings> {
               onChanged: (v) => setState(() => s.gwVoxHangMs = v.round()),
               onChangeEnd: (_) => unawaited(_set(() {}, reopen: false)),
             ),
+            ],
           ])),
       SettingsSection('gwtimes', 'Zeiten & Schutz', Icons.timer_outlined, 'Nachlauf, Sperre nach dem Senden, Höchstdauer',
           open: !narrow,
@@ -444,7 +462,7 @@ class _GatewaySettingsState extends State<GatewaySettings> {
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: N8Seg<String>(
-          items: const [('cts', 'CTS'), ('dsr', 'DSR'), ('dcd', 'DCD'), ('ri', 'RI'), ('none', 'keine (VOX)')],
+          items: const [('cts', 'CTS'), ('dsr', 'DSR'), ('dcd', 'DCD'), ('ri', 'RI'), ('none', 'keine')],
           value: s.gwCosLine,
           onChanged: (v) => unawaited(_set(() => s.gwCosLine = v)),
         ),
@@ -498,7 +516,7 @@ class _GatewaySettingsState extends State<GatewaySettings> {
       N8Select<String>(
         label: 'Squelch-Eingang',
         value: s.gwCmCos,
-        items: [for (final i in cm108Inputs) (i.$1, i.$2), ('none', 'keiner (VOX)')],
+        items: [for (final i in cm108Inputs) (i.$1, i.$2), ('none', 'keiner')],
         onChanged: (v) => unawaited(_set(() => s.gwCmCos = v ?? 'voldn')),
       ),
       N8Switch(label: 'Squelch umkehren', value: s.gwCmCosInvert, onChanged: (v) => unawaited(_set(() => s.gwCmCosInvert = v))),

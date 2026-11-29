@@ -62,6 +62,7 @@ shot desktop-betriebsart 1440 900 N8_TAB=settings N8_SETTINGS=mode N8_MODE=gatew
 shot desktop-gateway     1440 900 N8_TAB=settings N8_SETTINGS=gateway N8_MODE=gateway N8_GW_STATE=cos
 shot desktop-gateway-funk 1440 900 N8_MODE=gateway N8_GW_STATE=ptt
 shot handy-gateway        412 892 N8_TAB=settings N8_SETTINGS=gateway N8_MODE=gateway N8_GW=cm108
+shot gateway-vox          720 1500 N8_TAB=settings N8_SETTINGS=gateway N8_MODE=gateway N8_GW=vox
 shot desktop-version     1440 900 N8_TAB=settings N8_SETTINGS=update
 shot desktop-cache       1440 900 N8_TAB=settings N8_SETTINGS=cache
 shot desktop-bearbeiten  1440 900 N8_EDIT=1 N8_LAYOUT=desktop:cockpit
