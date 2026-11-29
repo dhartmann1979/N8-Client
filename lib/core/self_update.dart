@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -75,7 +76,8 @@ class SelfUpdater {
   }
 
   /// Lädt das Paket und bereitet es vor (entpackt). Gibt den Pfad des fertigen Updates zurück.
-  Future<String> download(String url, String version, void Function(UpdateProgress) progress) async {
+  /// Lädt ein Update. [sha256] (von GitHub zum Paket gemeldet): Prüfsumme muss stimmen, sonst wird verworfen.
+  Future<String> download(String url, String version, void Function(UpdateProgress) progress, {String? sha256Hex}) async {
     busy = true;
     try {
       // eigener Cache-Ordner des Benutzers (Linux: ~/.cache/de.dien8schicht.n8_client) – nicht das gemeinsame /tmp,
@@ -98,8 +100,11 @@ class SelfUpdater {
           'Lade Version $version … ${(got / 1048576).toStringAsFixed(1)}${total > 0 ? ' / ${(total / 1048576).toStringAsFixed(1)}' : ''} MB',
           version: version, got: got, total: total, started: started);
       progress(p());
+      final hashOut = _DigestSink();
+      final hasher = sha256.startChunkedConversion(hashOut);
       await for (final chunk in res.stream) {
         sink.add(chunk);
+        hasher.add(chunk);
         got += chunk.length;
         // höchstens 8 Anzeigen pro Sekunde – ruhige Anzeige, wenig Arbeit
         final now = DateTime.now();
@@ -110,7 +115,12 @@ class SelfUpdater {
       }
       progress(p());
       await sink.close();
+      hasher.close();
       if (total > 0 && got != total) throw 'Download unvollständig';
+      if (sha256Hex != null && sha256Hex.isNotEmpty && hashOut.value.toString() != sha256Hex) {
+        await file.delete();
+        throw 'Prüfsumme stimmt nicht – Download verworfen';
+      }
       String ready = file.path;
       if (!Platform.isAndroid) {
         progress(UpdateProgress('entpacken', 1, 'Entpacke …', version: version));
@@ -180,6 +190,10 @@ class SelfUpdater {
     }
     final dst = installDir;
     final tmp = Directory(src).parent.parent.path;
+    // Pfade landen in Installationsskripten: Zeichen, die dort etwas auslösen könnten, gar nicht erst zulassen
+    if (!Platform.isWindows && [src, dst, tmp].any((p) => p.contains(RegExp(r'["`$\\]')))) {
+      throw 'Installationspfad enthält Sonderzeichen (", `, \$ oder \\) – bitte manuell aktualisieren';
+    }
     if (Platform.isWindows) {
       // Arbeitsskript: Dateien ersetzen, Download-Sperre entfernen, Rechte prüfen und korrigieren. Läuft ohne
       // Administratorrechte, wenn der Programmordner beschreibbar ist – sonst einmal mit UAC-Rückfrage; danach dürfen
@@ -321,4 +335,12 @@ class KeyMismatch implements Exception {
   KeyMismatch(this.check);
   @override
   String toString() => 'Signierschlüssel passt nicht';
+}
+
+class _DigestSink implements Sink<Digest> {
+  Digest? value;
+  @override
+  void add(Digest data) => value = data;
+  @override
+  void close() {}
 }

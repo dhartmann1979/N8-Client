@@ -234,6 +234,14 @@ class AppSettings {
     }
     // Linux bzw. kein Schlüsselbund: in den Einstellungen des Benutzers (nur verschleiert, nicht verschlüsselt)
     await p.setString('n8client.pw', _hide(account.password));
+    // die Datei darf nur der eigene Benutzer lesen (shared_preferences legt sie sonst mit 0644 an)
+    if (Platform.isLinux) {
+      try {
+        final home = Platform.environment['HOME'] ?? '';
+        final f = File('${Platform.environment['XDG_DATA_HOME'] ?? '$home/.local/share'}/de.dien8schicht.n8_client/shared_preferences.json');
+        if (await f.exists()) await Process.run('chmod', ['600', f.path]);
+      } catch (_) {}
+    }
   }
 
   Map<String, dynamic> toJson() => {

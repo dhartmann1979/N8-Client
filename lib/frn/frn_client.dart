@@ -134,6 +134,7 @@ class FrnClient {
 
   // Netzwerk-Messwerte
   DateTime? connectedAt;
+  DateTime sessionStart = DateTime(2000);
   int connects = 0; // erfolgreiche Anmeldungen seit Programmstart (>1 = Neuverbindungen)
   double rttMs = 0; // geglättete Antwortzeit auf „P“
   final List<double> rttHistory = []; // je Messung (max. 300)
@@ -200,6 +201,7 @@ class FrnClient {
         _reader = ByteReader(s);
         connectedHost = host;
         connectedPort = port;
+        sessionStart = DateTime.now();
         await _session0(session);
       } on _LoginRejected catch (e) {
         _info('error', e.message);
@@ -217,7 +219,9 @@ class FrnClient {
       await _close();
       if (!_wantOnline || session != _session) break;
       // Bei Fehlschlag abwechselnd Haupt- und Backup-Server
-      if (_reachedOnline) delay = 3;
+      // nach längerer Verbindung schnell wieder verbinden; wirft der Server sofort wieder hinaus (z. B. Konto doppelt
+      // angemeldet), wächst die Wartezeit weiter – kein Neuverbinden im 3-s-Takt
+      if (_reachedOnline && DateTime.now().difference(sessionStart) > const Duration(seconds: 30)) delay = 3;
       if (!_reachedOnline && (backupHost.isNotEmpty || fallbackHost.isNotEmpty)) useBackup = !useBackup;
       _setState(FrnState.connecting, 'neuer Versuch in $delay s');
       await Future<void>.delayed(Duration(seconds: delay));
@@ -402,7 +406,10 @@ class FrnClient {
 
   void _cmd(String text) {
     if (text == 'P' && _pSent == 0) _pSent = DateTime.now().microsecondsSinceEpoch;
-    _send(latin1.encode(text.replaceAll(RegExp(r'[^\x00-\xff]'), '?')) + const [13, 10]);
+    // jeder Befehl ist genau eine Zeile: Zeilenumbrüche und Steuerzeichen aus Feldern können keinen zweiten Befehl
+    // einschleusen (z. B. über Stations-IDs vom Server oder Text aus der Zwischenablage)
+    final line = text.replaceAll(RegExp(r'[\x00-\x1f\x7f]'), ' ').replaceAll(RegExp(r'[^\x00-\xff]'), '?');
+    _send(latin1.encode(line) + const [13, 10]);
   }
 
   Future<void> _close() async {
@@ -548,18 +555,18 @@ class FrnClient {
   void sendText(String msg, {String toId = ''}) {
     final m = msg.replaceAll(RegExp(r'[<>\r\n]'), ' ').trim();
     if (m.isEmpty) return;
-    _cmd('TM:<ID>$toId</ID><MS>${m.length > 400 ? m.substring(0, 400) : m}</MS>');
+    _cmd('TM:<ID>${_c(toId)}</ID><MS>${m.length > 400 ? m.substring(0, 400) : m}</MS>');
   }
 
   void setStatus(int s) => _cmd('ST:$s');
 
   // ------------------------------------------------------------ Moderation (nur ADMIN/OWNER/NETOWNER)
-  void mute(String id, {String comment = ''}) => _cmd('MC:<IP>$id</IP><CMNT>${_c(comment)}</CMNT>');
-  void unmute(String id) => _cmd('UM:<IP>$id</IP>');
-  void block(String id, {String comment = ''}) => _cmd('BC:<IP>$id</IP><CMNT>${_c(comment)}</CMNT>');
-  void unblock(String id) => _cmd('UC:<IP>$id</IP>');
-  void addAdmin(String id) => _cmd('AA:<IP>$id</IP>');
-  void removeAdmin(String id) => _cmd('DA:<IP>$id</IP>');
+  void mute(String id, {String comment = ''}) => _cmd('MC:<IP>${_c(id)}</IP><CMNT>${_c(comment)}</CMNT>');
+  void unmute(String id) => _cmd('UM:<IP>${_c(id)}</IP>');
+  void block(String id, {String comment = ''}) => _cmd('BC:<IP>${_c(id)}</IP><CMNT>${_c(comment)}</CMNT>');
+  void unblock(String id) => _cmd('UC:<IP>${_c(id)}</IP>');
+  void addAdmin(String id) => _cmd('AA:<IP>${_c(id)}</IP>');
+  void removeAdmin(String id) => _cmd('DA:<IP>${_c(id)}</IP>');
   void addAccess(String email, int netIndex) => _cmd('AT:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
   void removeAccess(String email) => _cmd('DT:<EA>${_c(email)}</EA>');
   String _c(String s) => s.replaceAll(RegExp(r'[<>\r\n]'), ' ');

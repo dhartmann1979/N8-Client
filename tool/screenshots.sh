@@ -102,4 +102,5 @@ shot tablet               1024 768
 shot desktop-gross        1920 1080
 shot desktop-statistik    1440 900 N8_TAB=stats
 shot handy-statistik       412 892 N8_TAB=stats
+shot handy-verwalten      412 892 N8_TAB=admin
 rm -rf "$HOME_DIR"

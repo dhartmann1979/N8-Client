@@ -53,9 +53,20 @@ class Gateway {
     if (app.demo) return; // Vorführung: Zustände kommen aus main.dart
     await stop();
     if (!enabled) return;
+    await _openIo(log: true);
+    _poll = Timer.periodic(const Duration(milliseconds: 20), (_) => _tick());
+    app.notify();
+  }
+
+  int _ioFails = 0;
+  DateTime _lastTry = DateTime(2000);
+
+  Future<void> _openIo({bool log = false}) async {
     final s = app.settings;
-    error = '';
+    _lastTry = DateTime.now();
+    _ioFails = 0;
     try {
+      _closeIo();
       if (s.gwIf == 'serial') {
         if (s.gwPort.isEmpty) throw const SerialException('Kein COM-Port gewählt');
         _serial = SerialPort.open(s.gwPort);
@@ -63,15 +74,41 @@ class Gateway {
         if (s.gwHid.isEmpty) throw const Cm108Exception('Keine USB-Soundkarte gewählt');
         _cm = await Cm108.open(s.gwHid);
       }
+      final was = ready;
       ready = true;
-      await _writePtt(false);
-      app.log.info('Gateway: $ifName bereit (PTT ${_pttDesc()}, Squelch ${_cosDesc()})');
+      error = '';
+      await _writePtt(radioPtt);
+      if (log || !was) app.log.info('Gateway: $ifName bereit (PTT ${_pttDesc()}, Squelch ${_cosDesc()})');
     } catch (e) {
+      final was = ready || error.isEmpty;
       ready = false;
       error = '$e';
-      app.log.warn('Gateway: $error');
+      if (log || was) app.log.warn('Gateway: $error');
     }
-    _poll = Timer.periodic(const Duration(milliseconds: 20), (_) => _tick());
+    app.notify();
+  }
+
+  void _closeIo() {
+    try {
+      _serial?.close();
+    } catch (_) {}
+    final cm = _cm;
+    if (cm != null) unawaited(cm.close().catchError((_) {}));
+    _serial = null;
+    _cm = null;
+  }
+
+  /// Interface abgezogen: Squelch zu, nach FRN nicht mehr senden, alle 5 s neu versuchen.
+  void _lost(String why) {
+    if (!ready) return;
+    ready = false;
+    error = '$why – neuer Versuch alle 5 s';
+    app.log.warn('Gateway: $error');
+    _closeIo();
+    if (cos) {
+      cos = cosRaw = false;
+      app.gatewayCos(false);
+    }
     app.notify();
   }
 
@@ -83,14 +120,7 @@ class Gateway {
     radioPtt = false;
     if (cos) app.gatewayCos(false);
     cos = cosRaw = false;
-    try {
-      _serial?.close();
-    } catch (_) {}
-    try {
-      await _cm?.close();
-    } catch (_) {}
-    _serial = null;
-    _cm = null;
+    _closeIo();
     ready = false;
   }
 
@@ -169,7 +199,12 @@ class Gateway {
     if (usesVox) return level > s.gwVoxDb;
     if (_serial != null) {
       final m = _serial!.inputs();
-      if (m == null) return false;
+      if (m == null) {
+        // Leitungen nicht lesbar: USB-Seriell-Adapter abgezogen?
+        if (++_ioFails > 50) _lost('COM-Port ${app.settings.gwPort} nicht mehr erreichbar');
+        return false;
+      }
+      _ioFails = 0;
       final line = switch (s.gwCosLine) {
         'dsr' => SerialLine.dsr,
         'dcd' => SerialLine.dcd,
@@ -179,6 +214,10 @@ class Gateway {
       return (m[line] ?? false) != s.gwCosInvert;
     }
     if (_cm != null) {
+      if (_cm!.lost) {
+        _lost('USB-Soundkarte nicht mehr erreichbar');
+        return false;
+      }
       final b = _cm!.input;
       if (b < 0) return false;
       final bit = cm108Inputs.firstWhere((e) => e.$1 == s.gwCmCos, orElse: () => cm108Inputs.first).$3;
@@ -191,6 +230,11 @@ class Gateway {
     if (!enabled) return;
     final s = app.settings;
     final now = DateTime.now();
+    // Interface fehlt (abgezogen, belegt): regelmäßig neu öffnen
+    if (!ready && s.gwIf != 'vox' && now.difference(_lastTry) > const Duration(seconds: 5)) {
+      _lastTry = now;
+      unawaited(_openIo());
+    }
     final raw = _readRaw();
     if (raw != cosRaw) {
       cosRaw = raw;

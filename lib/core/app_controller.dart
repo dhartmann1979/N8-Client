@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -128,6 +129,7 @@ class AppController extends ChangeNotifier {
   // ------------------------------------------------------------ Start
   Future<void> init() async {
     await log.init();
+    await _protectFiles();
     await settings.load();
     radioSkin = RadioSkin.byId(settings.radioSkin);
     audio.muted = settings.status == 2;
@@ -193,7 +195,10 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     unawaited(_initAudio());
     if (settings.blePtt) unawaited(_startBle());
-    _life = AppLifecycleListener(onStateChange: (st) {
+    _life = AppLifecycleListener(onDetach: () {
+      // App wird beendet: Funkgerät auf keinen Fall getastet lassen (CM108-GPIO bliebe sonst gesetzt)
+      unawaited(gateway.stop());
+    }, onStateChange: (st) {
       final back = !_foreground && st == AppLifecycleState.resumed;
       _foreground = st == AppLifecycleState.resumed;
       if (_foreground) _maybeInstall();
@@ -238,6 +243,7 @@ class AppController extends ChangeNotifier {
     if (settings.btAudioRoute || settings.btMedia) await _applyBtRoute();
     if (settings.sppAddress.isNotEmpty) await btAudio.sppStart(settings.sppAddress);
     await setPocActions(_split(settings.pocDown), _split(settings.pocUp));
+    _gatewayMonitor(); // VOX des Gateways: Mikrofon ist jetzt bereit
     notifyListeners();
   }
 
@@ -407,7 +413,8 @@ class AppController extends ChangeNotifier {
     await background.stop();
     await _keepAwake(false);
     _roomInfoTimer?.cancel();
-    talker = null;
+    // laufenden Empfang ordentlich beenden (Wiedergabe stoppen, Funkgerät im Gateway-Betrieb abtasten)
+    if (talker != null) _endRx();
     _applyWakelock();
     notifyListeners();
   }
@@ -1449,7 +1456,7 @@ class AppController extends ChangeNotifier {
       await updater.download(url, r.version, (p) {
         updateProgress = p;
         notifyListeners();
-      });
+      }, sha256Hex: r.digests[url]);
       log.info('Update ${r.version} heruntergeladen – wird in einem ruhigen Moment installiert');
       if (auto) _maybeInstall();
     } catch (e) {
@@ -1472,6 +1479,18 @@ class AppController extends ChangeNotifier {
     settings.radioSkin = id;
     radioSkin = RadioSkin.byId(id);
     await saveSettings();
+  }
+
+  /// Linux/macOS: Einstellungen (unter Linux mit dem FRN-Passwort), Datenbank, Protokoll und Update-Cache nur für den
+  /// eigenen Benutzer lesbar – andere Benutzer desselben Rechners sehen nichts davon.
+  Future<void> _protectFiles() async {
+    if (!(Platform.isLinux || Platform.isMacOS)) return;
+    for (final f in [getApplicationSupportDirectory, getApplicationCacheDirectory]) {
+      try {
+        final d = await f();
+        if (await d.exists()) await Process.run('chmod', ['-R', 'go-rwx', d.path]);
+      } catch (_) {}
+    }
   }
 
   // ------------------------------------------------------------ Cache (SQLite), Avatare, FreeRadioID
@@ -1719,6 +1738,7 @@ class AppController extends ChangeNotifier {
     _tick?.cancel();
     _installWait?.cancel();
     _life?.dispose();
+    unawaited(gateway.stop());
     unawaited(frn.dispose());
     unawaited(audio.dispose());
     unawaited(ble.stop());

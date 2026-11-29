@@ -96,10 +96,10 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 |---|---|
 | <img src="docs/screenshots/desktop-statistik.png" width="520" alt="Statistik-Reiter mit Grafen zu Audio, Netzwerk und Qualität"> | <img src="docs/screenshots/tablet.png" width="360" alt="Tablet"> |
 
-| Handy | | | | |
-|---|---|---|---|---|
-| <img src="docs/screenshots/handy-funk.png" width="170" alt="Funk"> | <img src="docs/screenshots/handy-senden.png" width="170" alt="Senden"> | <img src="docs/screenshots/handy-chat.png" width="170" alt="Chat"> | <img src="docs/screenshots/handy-stationen.png" width="170" alt="Stationen"> | <img src="docs/screenshots/handy-statistik.png" width="170" alt="Statistik"> |
-| Funk | Senden | Chat | Räume & Stationen | Statistik |
+| Handy | | | | | |
+|---|---|---|---|---|---|
+| <img src="docs/screenshots/handy-funk.png" width="170" alt="Funk"> | <img src="docs/screenshots/handy-senden.png" width="170" alt="Senden"> | <img src="docs/screenshots/handy-chat.png" width="170" alt="Chat"> | <img src="docs/screenshots/handy-stationen.png" width="170" alt="Stationen"> | <img src="docs/screenshots/handy-statistik.png" width="170" alt="Statistik"> | <img src="docs/screenshots/handy-verwalten.png" width="170" alt="Verwalten"> |
+| Funk | Senden | Chat | Räume & Stationen | Statistik | Verwalten (Admins) |
 
 | Handy quer – Anzeige rechts hinter der PTT-Taste | Handy quer mit Bluetooth-PTT-Taste – Zustand unter der Anzeige |
 |---|---|
@@ -220,6 +220,20 @@ Danach fragt der Client mit `P` ab; der Server antwortet mit einem Typ-Byte (0 n
 GSM, 3 Stationsliste, 4 Text, 5 Räume, 6–10 Moderationslisten). Senden: `TX0` → Freigabe → je 200 ms `TX1` + 325 Byte → `RX0`.
 Text: `TM:<ID>…</ID><MS>…</MS>`. Moderation: `MC`/`UM`, `BC`/`UC`, `AA`/`DA` mit `<IP>…</IP>`, Zugangsliste `AT`/`DT`.
 Kommentierte Beschreibung im Kopf von [`lib/frn/frn_client.dart`](lib/frn/frn_client.dart).
+
+## Sicherheit
+
+- **Updates**: nur von den GitHub-Releases dieses Repos (`https://github.com/dhartmann1979/N8-Client/releases/download/…`),
+  jede Datei wird gegen die **SHA-256-Prüfsumme** des Release-Pakets geprüft – stimmt sie nicht, wird nichts installiert.
+- **FRN-Befehle**: Text aus Chat, Rufzeichen, Raumnamen und Moderation wird vor dem Senden von Steuerzeichen und
+  Zeilenumbrüchen bereinigt – eine Chat-Nachricht kann keinen zweiten Server-Befehl „einschmuggeln“.
+- **Systembefehle** (Rechte korrigieren, Update installieren) bekommen Pfade nur als eigene Argumente, nie in den Befehlstext
+  eingesetzt; Installationspfade mit Shell-Sonderzeichen werden abgelehnt.
+- **Eigene Daten** (Einstellungen, Datenbank, Avatare, Protokoll) sind unter Linux und macOS nur für den eigenen Benutzer
+  lesbar (`chmod go-rwx` beim Start). Das FRN-Passwort liegt im Schlüsselbund des Systems (Windows, macOS, Android, iOS);
+  unter Linux ohne Schlüsselbund in den Einstellungen mit Rechten `600`.
+- **FRN selbst** ist ein unverschlüsseltes TCP-Protokoll (so vom Server vorgegeben) – Passwort und Chat gehen im Klartext
+  über die Leitung. Das kann der Client nicht ändern.
 
 ## Bekannte Einschränkungen
 

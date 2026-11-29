@@ -88,44 +88,60 @@ class _AdminPageState extends State<AdminPage> {
     return ListView(children: [
       SectionHeader('Stationen im Raum ${app.currentRoom}', icon: Icons.people_alt_outlined, count: '${app.stations.length}'),
       for (final s in app.stations)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(children: [
+        LayoutBuilder(builder: (context, c) {
+          final narrow = c.maxWidth < 600;
+          final head = Row(children: [
             N8Avatar(s.initials, size: 34),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s.label, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
+                Text(s.label, softWrap: true, style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
                 Text([s.city, s.band, if (s.type != s.band) s.type].where((e) => e.isNotEmpty).join(' · '),
-                    overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: l.textDim)),
+                    softWrap: true, style: TextStyle(fontSize: 12, color: l.textDim)),
               ]),
             ),
-            if (s.muted) const Padding(padding: EdgeInsets.only(right: 8), child: N8Chip('stumm', small: true, tone: N8Tone.bad)),
-            if (app.isOwn(s))
-              const N8Chip('Ich', small: true, tone: N8Tone.info)
-            else ...[
-              N8Button(s.muted ? 'Aufheben' : 'Stumm', small: true, icon: s.muted ? Icons.mic_none : Icons.mic_off_outlined,
-                  kind: s.muted ? N8BtnKind.good : N8BtnKind.normal, onPressed: () {
-                s.muted ? app.frn.unmute(s.modId) : app.frn.mute(s.modId);
-                app.log.info('${s.muted ? 'Stummschaltung aufgehoben' : 'Stumm geschaltet'}: ${s.callsign}');
-              }),
-              const SizedBox(width: 6),
-              N8Button('Sperren', small: true, icon: Icons.block, kind: N8BtnKind.danger, onPressed: () async {
-                if (await confirmN8(context, 'Station sperren?', '${s.callsign} wird getrennt und kann sich nicht mehr anmelden.')) {
-                  app.frn.block(s.modId);
-                  app.log.info('Gesperrt: ${s.callsign}');
-                }
-              }),
-              const SizedBox(width: 6),
-              N8Button('Admin', small: true, icon: Icons.add_moderator_outlined, onPressed: () async {
-                if (await confirmN8(context, 'Admin-Rechte vergeben?', '${s.callsign} darf danach selbst moderieren.')) {
-                  app.frn.addAdmin(s.modId);
-                  app.log.info('Admin hinzugefügt: ${s.callsign}');
-                }
-              }),
-            ],
-          ]),
-        ),
+            if (s.muted) const Padding(padding: EdgeInsets.only(left: 8), child: N8Chip('stumm', small: true, tone: N8Tone.bad)),
+            if (app.isOwn(s)) const Padding(padding: EdgeInsets.only(left: 8), child: N8Chip('Ich', small: true, tone: N8Tone.info)),
+          ]);
+          final actions = app.isOwn(s)
+              ? const <Widget>[]
+              : <Widget>[
+                  N8Button(s.muted ? 'Aufheben' : 'Stumm', small: true, icon: s.muted ? Icons.mic_none : Icons.mic_off_outlined,
+                      kind: s.muted ? N8BtnKind.good : N8BtnKind.normal, onPressed: () {
+                    s.muted ? app.frn.unmute(s.modId) : app.frn.mute(s.modId);
+                    app.log.info('${s.muted ? 'Stummschaltung aufgehoben' : 'Stumm geschaltet'}: ${s.callsign}');
+                  }),
+                  N8Button('Sperren', small: true, icon: Icons.block, kind: N8BtnKind.danger, onPressed: () async {
+                    if (await confirmN8(context, 'Station sperren?', '${s.callsign} wird getrennt und kann sich nicht mehr anmelden.')) {
+                      app.frn.block(s.modId);
+                      app.log.info('Gesperrt: ${s.callsign}');
+                    }
+                  }),
+                  N8Button('Admin', small: true, icon: Icons.add_moderator_outlined, onPressed: () async {
+                    if (await confirmN8(context, 'Admin-Rechte vergeben?', '${s.callsign} darf danach selbst moderieren.')) {
+                      app.frn.addAdmin(s.modId);
+                      app.log.info('Admin hinzugefügt: ${s.callsign}');
+                    }
+                  }),
+                ];
+          // schmal (Handy): Knöpfe in eine eigene Zeile unter Name und Ort – nichts wird abgeschnitten
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: narrow
+                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    head,
+                    if (actions.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 44, top: 6),
+                        child: Wrap(spacing: 6, runSpacing: 6, children: actions),
+                      ),
+                  ])
+                : Row(children: [
+                    Expanded(child: head),
+                    for (final a in actions) ...[const SizedBox(width: 6), a],
+                  ]),
+          );
+        }),
     ]);
   }
 
@@ -151,8 +167,8 @@ class _AdminPageState extends State<AdminPage> {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(e.title, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
-                if (e.subtitle.isNotEmpty) Text(e.subtitle, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: l.textDim)),
+                Text(e.title, softWrap: true, style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
+                if (e.subtitle.isNotEmpty) Text(e.subtitle, softWrap: true, style: TextStyle(fontSize: 12, color: l.textDim)),
               ]),
             ),
             N8Button(action, small: true, icon: actionIcon, kind: kind == 'mutes' || kind == 'blocks' ? N8BtnKind.good : N8BtnKind.danger,
@@ -186,14 +202,21 @@ class _AdminPageState extends State<AdminPage> {
         style: TextStyle(fontSize: 12.5, color: l.textDim, height: 1.4),
       ),
       const SizedBox(height: 12),
-      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(child: N8Field(label: 'E-Mail-Adresse', icon: Icons.alternate_email, value: accessMail, onChanged: (v) => accessMail = v)),
-        const SizedBox(width: 10),
+      Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.end, children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 240, maxWidth: 520),
+          child: N8Field(label: 'E-Mail-Adresse', icon: Icons.alternate_email, value: accessMail, onChanged: (v) => accessMail = v),
+        ),
         N8Button('Für Raum ${app.currentRoom} eintragen', icon: Icons.person_add_alt, kind: N8BtnKind.primary,
             onPressed: () {
-              if (accessMail.trim().isEmpty) return;
-              app.frn.addAccess(accessMail.trim(), netIndex < 0 ? 0 : netIndex);
-              app.log.info('Zugangsliste: ${accessMail.trim()} eingetragen');
+              final m = accessMail.trim();
+              // nur gültig aussehende Adressen – sonst nimmt der Server Unsinn in die Liste auf
+              if (!RegExp(r'^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$').hasMatch(m)) {
+                app.log.warn('Zugangsliste: „$m“ ist keine gültige E-Mail-Adresse');
+                return;
+              }
+              app.frn.addAccess(m, netIndex < 0 ? 0 : netIndex);
+              app.log.info('Zugangsliste: $m eingetragen');
             }),
       ]),
       const SizedBox(height: 14),

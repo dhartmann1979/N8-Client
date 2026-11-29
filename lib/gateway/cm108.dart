@@ -50,6 +50,8 @@ abstract class Cm108 {
   Future<void> gpio(int pin, bool on);
   /// Erstes Byte des letzten Eingangsberichts (-1 = noch nichts).
   int get input;
+  /// Soundkarte abgezogen bzw. nicht mehr erreichbar.
+  bool get lost;
   Future<void> close();
 
   static Future<Cm108> open(String id) async {
@@ -100,6 +102,8 @@ class _LinuxCm108 implements Cm108 {
   StreamSubscription<List<int>>? _sub;
   @override
   int input = -1;
+  @override
+  bool lost = false;
   _LinuxCm108(this.id, this._w);
 
   static Future<Cm108> open(String id) async {
@@ -109,7 +113,7 @@ class _LinuxCm108 implements Cm108 {
       // Eingangsberichte (4 Byte) laufend lesen
       c._sub = File(id).openRead().listen((d) {
         if (d.isNotEmpty) c.input = d[d.length >= 4 ? d.length - 4 : 0];
-      }, onError: (_) {});
+      }, onError: (_) => c.lost = true, onDone: () => c.lost = true);
       return c;
     } on FileSystemException {
       throw Cm108Exception(File(id).existsSync()
@@ -137,6 +141,9 @@ class _AndroidCm108 implements Cm108 {
   Timer? _poll;
   @override
   int input = -1;
+  @override
+  bool lost = false;
+  int _fails = 0;
   _AndroidCm108(this.id);
 
   static Future<Cm108> open(String id) async {
@@ -146,7 +153,10 @@ class _AndroidCm108 implements Cm108 {
     c._poll = Timer.periodic(const Duration(milliseconds: 40), (_) async {
       try {
         c.input = await n8System.invokeMethod<int>('cm108Input') ?? -1;
-      } catch (_) {}
+        c._fails = 0;
+      } catch (_) {
+        if (++c._fails > 25) c.lost = true;
+      }
     });
     return c;
   }
@@ -191,6 +201,9 @@ class _WinHid implements Cm108 {
   Timer? _poll;
   @override
   int input = -1;
+  @override
+  bool lost = false;
+  int _fails = 0;
   _WinHid(this.id, this._h);
 
   static final _hid = DynamicLibrary.open('hid.dll');
@@ -285,7 +298,12 @@ class _WinHid implements Cm108 {
     c._poll = Timer.periodic(const Duration(milliseconds: 40), (_) {
       final b = calloc<Uint8>(5);
       try {
-        if (_getIn(h, b, 5) != 0) c.input = b[1];
+        if (_getIn(h, b, 5) != 0) {
+          c.input = b[1];
+          c._fails = 0;
+        } else if (++c._fails > 50) {
+          c.lost = true; // Soundkarte abgezogen
+        }
       } finally {
         calloc.free(b);
       }

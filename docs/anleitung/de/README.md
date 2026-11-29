@@ -206,6 +206,12 @@ Wer auf dem FRN-Server als **ADMIN, OWNER oder NETOWNER** eingetragen ist, sieht
 - **Stationen:** stumm schalten / aufheben, sperren, Admin-Rechte vergeben.
 - **Stumm, Gesperrt, Admins:** Listen des Servers mit Aufheben, Entsperren bzw. Entfernen.
 - **Zugangsliste:** E-Mail-Adressen für den aktuellen Raum eintragen oder entfernen (wirkt, wenn die Zugangsliste für den Raum aktiv ist).
+  Eingetragen werden nur gültige Adressen (`name@domain.tld`); Unsinn landet so nicht auf der Liste des Servers.
+
+Auf dem Handy stehen die Knöpfe **Stumm · Sperren · Admin** in einer eigenen Zeile unter Rufzeichen und Ort – Rufzeichen,
+Ort und Band werden dort nicht mehr abgeschnitten.
+
+![Verwalten am Handy](../../screenshots/handy-verwalten.png)
 
 Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System → Protokoll).
 
@@ -243,6 +249,9 @@ Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System �
   Fehlermeldungen. Darunter: Der Client prüft stündlich zur vollen Stunde, ob es eine neue Version gibt. Mit **„Updates automatisch laden und
   installieren“** (Standard: an) lädt der Client die neue Version selbst und installiert sie in einem ruhigen Moment – niemand
   spricht, zwei Minuten Pause. Danach startet er neu und verbindet sich wieder; man muss nichts tun.
+  **Echtheit:** Der Client lädt Updates nur von `https://github.com/dhartmann1979/N8-Client/releases/download/…` und prüft
+  jede Datei gegen die **SHA-256-Prüfsumme**, die GitHub zum Release-Paket angibt. Stimmt sie nicht, wird der Download
+  verworfen und nichts installiert (im Protokoll: *Prüfsumme stimmt nicht – Download verworfen*).
   Laden, Entpacken, „bereit“ und Installieren zeigt eine **Update-Karte mit fester Größe** oben in der App und auf der Seite
   *Update & Version*: Ring und Balken mit Fortschritt, Prozent, geladene und gesamte Megabyte, Geschwindigkeit und
   Restzeit – in Ziffern fester Breite, damit nichts springt. „Jetzt installieren“ bzw. „Details“ rechts; die
@@ -618,6 +627,11 @@ Funkgerät getastet werden darf (Schutz für Sender und Frequenz). Die Sendezeit
 **Rechte:** Unter Linux braucht der COM-Port die Gruppe `dialout` und die USB-Soundkarte eine udev-Regel für
 `/dev/hidraw…` – beides prüft und korrigiert **System → Berechtigungen** (und das Installationsskript, wenn es als root
 läuft). Unter Android fragt das System beim ersten Öffnen der USB-Soundkarte nach der Freigabe.
+
+**Interface abgezogen?** Verschwindet der USB-Seriell-Adapter oder die USB-Soundkarte im Betrieb (Kabel, USB-Hub,
+Energiesparen), gibt der Client sofort PTT frei, meldet *„… – neuer Versuch alle 5 s“* und öffnet das Interface von
+selbst wieder, sobald es zurück ist – ohne Neustart. Beim Trennen von FRN und beim Beenden des Clients wird das Funkgerät
+immer entastet, auch mitten in einem Durchgang.
 
 In der Statusleiste oben steht im Gateway-Betrieb **Gateway** mit dem Zustand: Interface-Name, „Squelch offen“ oder
 „Funkgerät sendet“.

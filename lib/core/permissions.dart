@@ -368,7 +368,7 @@ class PermissionChecker {
     // Programmordner: ausführbar, Bibliotheken lesbar, Updates möglich
     final dir = SelfUpdater.installDir;
     final exeOk = (await _run('test', ['-x', Platform.resolvedExecutable]))?.exitCode == 0;
-    final libsOk = (await _run('sh', ['-c', 'find "$dir/lib" -name "*.so*" ! -perm -u=r | head -1 | grep -q . && exit 1 || exit 0']))?.exitCode == 0;
+    final libsOk = (await _run('sh', ['-c', r'find "$1/lib" -name "*.so*" ! -perm -u=r | head -1 | grep -q . && exit 1 || exit 0', 'sh', dir]))?.exitCode == 0;
     final writable = await SelfUpdater.installWritable();
     final pkexec = (await _run('sh', ['-c', 'command -v pkexec']))?.exitCode == 0;
     out.add(PermissionInfo(
@@ -609,15 +609,16 @@ class PermissionChecker {
       return r ? 'Rechte im App-Paket korrigiert' : 'Abgebrochen';
     }
     if (Platform.isLinux) {
-      final script = '''
-find "$dir" -type d -exec chmod 755 {} +
-find "$dir" -type f -exec chmod 644 {} +
-chmod 755 "$dir/n8_client"
-[ -f "$dir/install.sh" ] && chmod 755 "$dir/install.sh"
-find "$dir/lib" -name '*.so*' -exec chmod 755 {} +
+      // Pfad als Argument ($1), nicht in den Skripttext eingesetzt – Sonderzeichen im Pfad können nichts ausführen
+      const script = r'''
+find "$1" -type d -exec chmod 755 {} +
+find "$1" -type f -exec chmod 644 {} +
+chmod 755 "$1/n8_client"
+[ -f "$1/install.sh" ] && chmod 755 "$1/install.sh"
+find "$1/lib" -name '*.so*' -exec chmod 755 {} +
 ''';
       final writable = await SelfUpdater.installWritable();
-      final r = writable ? await _run('sh', ['-c', script]) : await _run('pkexec', ['sh', '-c', script]);
+      final r = writable ? await _run('sh', ['-c', script, 'sh', dir]) : await _run('pkexec', ['sh', '-c', script, 'sh', dir]);
       return r?.exitCode == 0 ? 'Rechte im Programmordner korrigiert' : 'Abgebrochen';
     }
     return '';

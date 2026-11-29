@@ -2,6 +2,61 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.20.1] – 2026-11-29
+
+### 🔍 Prüfbericht: alle Funktionen auf Sicherheit, Stabilität und Optik durchgesehen
+
+Komplette Durchsicht des Clients – Quelltext Datei für Datei, automatische Tests, statische Analyse und ein
+**Optik-Durchlauf im Debug-Build**: 49 Ansichten (alle Einstellungsseiten, alle Reiter, Senden, Bluetooth-Taste, Bearbeiten,
+Menü, Gateway) in Desktop- (1440×900), Tablet- (1024×768), Handy- (412×892), Handy-quer- und PoC-Größen (240×320,
+320×480, 480×320). Der Debug-Build meldet dabei jeden Layout-Überlauf und jede Ausnahme – nach den Korrekturen: **keine**.
+
+**Sicherheit**
+- **FRN-Befehle abgedichtet**: Chat-Text, Rufzeichen-IDs, Raumnamen und Moderationsziele werden vor dem Senden von
+  Steuerzeichen und Zeilenumbrüchen bereinigt (gilt jetzt auch für Stumm/Aufheben, Sperren/Entsperren, Admin vergeben/entfernen
+  und die Zugangsliste). Vorher hätte ein Zeilenumbruch in einer Eingabe einen zweiten Server-Befehl erzeugen können.
+- **Updates nur echt**: Der Client übernimmt nur Download-Adressen von `https://github.com/dhartmann1979/N8-Client/releases/download/…`
+  und prüft jede Datei gegen die **SHA-256-Prüfsumme**, die GitHub zum Release-Paket angibt. Stimmt sie nicht, wird die Datei
+  gelöscht und nichts installiert („Prüfsumme stimmt nicht – Download verworfen“).
+- **Systembefehle ohne Einschleusen**: Rechte prüfen/korrigieren (Linux, mit und ohne pkexec) übergibt den Programmordner als
+  eigenes Argument statt ihn in den Befehlstext einzusetzen; das Selbst-Update lehnt Installationspfade mit Shell-Sonderzeichen
+  (`"`, `` ` ``, `$`, `\`) ab.
+- **Eigene Dateien privat**: Unter Linux und macOS setzt der Client beim Start Einstellungs-, Datenbank-, Avatar- und
+  Protokollordner auf „nur ich“ (`go-rwx`); die Einstellungsdatei mit dem Passwort-Ersatz (Linux ohne Schlüsselbund) bekommt `600`.
+- **Zugangsliste** nimmt nur gültige E-Mail-Adressen an.
+
+**Stabilität**
+- **Trennen mitten im Empfang** beendet den Durchgang sauber: Anzeige, Statistik und – im Gateway-Betrieb – das **Entasten des
+  Funkgeräts**. Vorher konnte das Funkgerät nach einem Trennen getastet bleiben, bis die Höchstdauer griff.
+- **Beenden des Clients** (Fenster schließen, App beendet) gibt das Funkgerät frei und schließt COM-Port bzw. USB-Soundkarte.
+- **Interface abgezogen**: Verschwindet der USB-Seriell-Adapter oder die CM108-Soundkarte im Betrieb, erkennt der Gateway das
+  (Linux hidraw, Windows HID, Android USB, serielle Leitungen), gibt PTT frei, meldet „neuer Versuch alle 5 s“ und öffnet das
+  Interface **selbstständig wieder**, sobald es zurück ist.
+- **VOX-Abhören** startet jetzt auch direkt beim Programmstart im Gateway-Betrieb (vorher erst nach einem Wechsel der Einstellungen).
+- **Wiederverbinden mit Bremse**: Die Wartezeit zwischen Verbindungsversuchen springt nur dann auf 3 s zurück, wenn die letzte
+  Sitzung länger als 30 s stand. Wirft ein Server den Client direkt nach der Anmeldung wieder hinaus, wächst die Wartezeit
+  wie vorgesehen – kein Dauerfeuer auf den Server.
+
+**Optik**
+- **Verwalten am Handy**: Die Knöpfe Stumm · Sperren · Admin stehen auf schmalen Bildschirmen in einer eigenen Zeile unter der
+  Station. Vorher lief die Zeile 30 Pixel über den Rand und Rufzeichen wurden zu „DB0…“ gekürzt; jetzt sind Rufzeichen, Ort,
+  Band und Typ vollständig lesbar. Auch die Listen Stumm/Gesperrt/Admins brechen um statt abzuschneiden.
+- **Zugangsliste**: Eingabefeld und Knopf „Für Raum … eintragen“ brechen auf dem Handy untereinander um.
+- Alle übrigen 48 Ansichten ohne Befund.
+
+**Geprüft, ohne Änderungsbedarf**
+- Entpacken von Update-Paketen: die verwendete Archiv-Bibliothek verhindert Pfade außerhalb des Zielordners (Zip-Slip).
+- Avatare kommen nur von der festen FreeRadioID.net-Adresse; Platzhalterbilder werden erkannt.
+- Statische Analyse ohne Befund, alle 17 Tests grün.
+
+**Hinweise**
+- FRN ist ein unverschlüsseltes TCP-Protokoll; Passwort und Chat laufen im Klartext – das gibt das Protokoll vor.
+- **Empfehlung (noch offen):** die lokale SQLite-Datenbank (Stationen, Durchgänge, Chat) verschlüsseln, wie in den anderen
+  N8schicht-Projekten vorgesehen – kommt in einer eigenen Version.
+
+**Doku**: README mit neuem Abschnitt „Sicherheit“ und Handy-Bild „Verwalten“; Anleitung ergänzt um Update-Prüfsumme,
+Verhalten beim Abziehen des Gateway-Interfaces und die neue Handy-Ansicht in „Verwalten“.
+
 ## [1.20.0] – 2026-11-28
 
 ### 📡 Betriebsart und Gateway-Modus, Profilbilder von FreeRadioID.net
