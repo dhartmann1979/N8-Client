@@ -16,6 +16,6 @@ Dennis Prohl
 
 ## Hinweis
 
-Die App zeigt Impressum und Datenschutzerklärung unter „Info“. Für die Server, mit denen sich die App verbindet, ist deren jeweiliger Betreiber verantwortlich.
+Die App zeigt Impressum und Datenschutzerklärung unter „Einstellungen → System → Über“. Für die Server, mit denen sich die App verbindet, ist deren jeweiliger Betreiber verantwortlich.
 
 Dieses Projekt ist privat und nicht-kommerziell. Für Inhalte externer Links sind ausschließlich deren Betreiber verantwortlich.
