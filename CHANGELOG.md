@@ -2,6 +2,31 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.23.2] – 2026-11-30
+
+### 🔌 Keine Probe-Verbindungen mehr zum FRN-Server
+
+**Anlass:** Im Journal des Java-FRN-Servers stand etwa jede Minute
+`WARN - Client behaviour not FRN protocol compliant (no input)! The connection to the client will be terminated.`,
+und das N8-Portal hat den FRN-Server mehrmals als „nimmt keine Verbindungen an“ neu gestartet (27.11. 01:18, 29.11. 15:28
+und 17:00). Verdacht: der N8-Client.
+
+**Ergebnis der Prüfung**
+- Die eigentliche FRN-Verbindung des Clients ist in Ordnung: Gleich nach dem Verbindungsaufbau geht die Anmeldung (`CT:…`)
+  hinaus, danach jede Sekunde ein `P`. Neuaufbau mit wachsender Wartezeit (3 → 60 s). Das ist jetzt auch durch einen Test
+  abgesichert (jetzt 30 Tests).
+- Die minütlichen „no input“-Meldungen und die Neustarts kamen vom **Keep-Alive des Portals** (behoben in
+  **adn-frn-server / N8-Portal 2.47.2**, siehe dort).
+- Ein kleiner Beitrag kam doch vom Client: Der **Prüfbericht** (*Einstellungen → Berechtigungen & Prüfbericht*, läuft beim Start,
+  bei jeder Rückkehr in die App unter Android/iOS und nach „Korrigieren“) hat zur Netzwerkprüfung eine Verbindung zum FRN-Port
+  geöffnet und sofort wieder geschlossen – das ergab jedes Mal ein „no input“ im Server-Protokoll.
+
+**Neu in 1.23.2**
+- Ist der Client mit dem FRN-Server verbunden, zeigt der Prüfbericht unter *Netzwerk* „verbunden mit Server:Port, Antwortzeit …“
+  und baut **keine** zusätzliche Probe-Verbindung mehr auf. Nur ohne bestehende Verbindung wird wie bisher geprüft, ob der Server
+  erreichbar ist.
+- Test: Jede Verbindung – auch nach einem Hinauswurf durch den Server – sendet innerhalb einer Sekunde die Anmeldung.
+
 ## [1.23.1] – 2026-11-29
 
 ### 🌙 N8-Kennung kommt an – und man sieht, ob sie angekommen ist

@@ -307,7 +307,7 @@ Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System �
   | **macOS** | Mikrofon und Bluetooth (Datenschutz & Sicherheit), **App-Translokation** (aus „Downloads“ gestartet → in „Programme“ ziehen), Download-Sperre (Quarantäne), Schreibrechte für Updates (einmal mit Administrator-Passwort korrigierbar), Hinweis zum lokalen Netzwerk |
   | **Windows** | Mikrofon-Datenschutz für Gerät, Apps und Desktop-Apps sowie Gruppenrichtlinie (Benutzer-Schalter setzt der Client selbst, den Geräte-Schalter mit UAC-Rückfrage), Bluetooth, Schreibrechte im Programmordner (einmal mit UAC korrigierbar), Download-Sperre (Zone.Identifier) |
   | **Linux** | Audio-Server (PipeWire/PulseAudio, neu starten), Gruppe `audio` ohne Audio-Server, Bluetooth (rfkill entsperren, `bluetoothd` starten), Rechte im Programmordner (Programm und Bibliotheken, ggf. per pkexec), Startmenü-Eintrag und Icons |
-  | **überall** | Datenordner beschreibbar und Datenbank geöffnet, Audio-Ein- und -Ausgang, Netzwerk: Name des Servers auflösbar und Verbindung zum FRN-Port mit Antwortzeit |
+  | **überall** | Datenordner beschreibbar und Datenbank geöffnet, Audio-Ein- und -Ausgang, Netzwerk: Name des Servers auflösbar und Verbindung zum FRN-Port mit Antwortzeit (seit 1.23.2 ist der Client schon verbunden, zählt die bestehende Verbindung – es wird keine zusätzliche Probe-Verbindung zum Server aufgebaut) |
 
   **macOS:** Beim ersten Start (spätestens beim Mikrofon-Test oder beim ersten PTT) fragt macOS „N8 Client möchte auf das
   Mikrofon zugreifen“ – *Erlauben* wählen. Wurde das einmal abgelehnt, fragt macOS nicht erneut: dann beim Punkt *Mikrofon*
