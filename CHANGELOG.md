@@ -2,6 +2,22 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.24.0] – 2026-11-30
+
+### ⚖️ Impressum und Datenschutzerklärung in der App (N8 Legal – gleiche Angaben wie in allen N8schicht-Systemen)
+
+- Unter **Einstellungen → System → Über** gibt es neben *Projekt auf GitHub* und *Lizenzen* die Knöpfe **Impressum** und **Datenschutz**.
+  Beide öffnen ein Fenster im N8-Design.
+- **Impressum**: Angaben nach § 5 DDG und § 18 Abs. 2 MStV – **Dennis Prohl · info(at)auf-der-nachtschicht.de** (Die N8schicht) –,
+  Hinweis, dass für die verbundenen Server deren Betreiber verantwortlich ist (N8-Systeme zeigen dessen Angaben unter `/impressum` und
+  `/datenschutz`), und zur Verbraucherschlichtung.
+- **Datenschutzerklärung** für die App: alles bleibt **auf dem Gerät**, keine Werbung, kein Tracking, keine Analyse; welche Daten beim
+  Verbinden an den FRN-Server gehen; lokaler Zwischenspeicher (verschlüsselbar); **Profilbilder von FreeRadioID.net**; Erkennung im
+  **N8-Portal**; **FRN-Passwort anfordern** (System Manager); **Updates über GitHub**; Mikrofon/Bluetooth; Rechte nach Art. 15–21 und 77 DSGVO.
+- Die Texte stehen in `lib/core/legal.dart` (gleicher Baustein wie im N8-WalkiTalki und in N8DMR).
+- Vorführmodus: `N8_LEGAL=impressum|datenschutz` öffnet das Fenster gleich (für `tool/screenshots.sh`); neue Bilder
+  `docs/screenshots/desktop-impressum.png` und `desktop-datenschutz.png`; Anleitung Abschnitt 10 ergänzt; `IMPRESSUM.md` im Repository.
+
 ## [1.23.2] – 2026-11-30
 
 ### 🔌 Keine Probe-Verbindungen mehr zum FRN-Server

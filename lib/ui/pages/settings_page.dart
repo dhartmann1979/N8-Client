@@ -17,6 +17,7 @@ import '../../core/settings.dart';
 import '../../core/settings_reset.dart';
 import '../../core/self_update.dart';
 import '../../core/updater.dart';
+import '../../core/legal.dart';
 import '../../ptt/ble_ptt.dart';
 import '../../theme/n8_theme.dart';
 import '../../theme/radio_skins.dart';
@@ -228,6 +229,11 @@ class _SettingsPageState extends State<SettingsPage> {
     if (Platform.environment['N8_TREE'] == 'open') {
       home = true;
       open.addAll(settingsTree.map((g) => g.key));
+    }
+    // Vorführung/Screenshots: Impressum bzw. Datenschutz gleich öffnen (N8_LEGAL=impressum|datenschutz, nur im Vorführmodus)
+    final legal = Platform.environment['N8_LEGAL'];
+    if (widget.app.demo && (legal == 'impressum' || legal == 'datenschutz')) {
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) showLegal(context, legal == 'datenschutz'); });
     }
   }
 
@@ -2366,12 +2372,34 @@ class _About extends StatelessWidget {
               icon: Icons.gavel_outlined,
               onPressed: () => showLicensePage(context: context, applicationName: 'N8 Client', applicationVersion: app.version),
             ),
+            // ⚖️ Impressum & Datenschutz (N8 Legal – gleiche Angaben wie in allen N8schicht-Systemen)
+            N8Button('Impressum', icon: Icons.balance_outlined, onPressed: () => showLegal(context, false)),
+            N8Button('Datenschutz', icon: Icons.privacy_tip_outlined, onPressed: () => showLegal(context, true)),
           ],
         ),
       ],
     );
   }
 }
+
+/// ⚖️ Impressum bzw. Datenschutzerklärung der App als Fenster (Texte: lib/core/legal.dart).
+Future<void> showLegal(BuildContext context, bool privacy) => showN8Dialog<void>(
+      context,
+      title: privacy ? 'Datenschutz' : 'Impressum',
+      width: 620,
+      body: (_) => ReleaseNotes((privacy ? clientDatenschutz : legalImpressum('N8 Client')).replaceFirst(RegExp(r'^# .*\n+'), '')),
+    );
+
+final String clientDatenschutz = legalDatenschutz('N8 Client', extra: const [
+  '## Zwischenspeicher und Anmeldedaten\nFRN-Zugangsdaten, Profile und Einstellungen liegen in den App-Einstellungen; Avatare, Talkgroup-Namen und Statistiken in einer '
+      'lokalen SQLite-Datenbank, die verschlüsselt werden kann (System → Daten & Cache). Aufbewahrung und Löschen stellst du dort selbst ein.',
+  '## Profilbilder (FreeRadioID.net)\nProfilbilder und DMR-ID-Daten lädt die App von FreeRadioID.net; dabei erhält FreeRadioID.net deine IP-Adresse.',
+  '## Erkennung im N8-Portal\nNach der Anmeldung meldet sich die App beim Portal desselben Servers (falls vorhanden) mit Rufzeichen, Raum, App-Version, '
+      'Betriebssystem und Betriebsart, damit andere dort sehen, wer den N8 Client nutzt.',
+  '## FRN-Passwort anfordern\nNur wenn du „Passwort anfordern“ benutzt: Rufzeichen, Name, E-Mail-Adresse und Ort gehen an den FRN System Manager '
+      '(freeradionetwork), der das Passwort per E-Mail schickt.',
+  '## Updates\nDie App fragt bei GitHub (GitHub Inc., USA) nach neuen Versionen und lädt Updates von dort; dabei erhält GitHub deine IP-Adresse.',
+]);
 
 /// Karte eines verbundenen Bluetooth-Audio-Geräts: Name, Akku, Profile, was gerade darüber läuft, und Knöpfe
 /// „Ton hier“ (Medien) bzw. „Ton + Mikrofon hier“ (Freisprechen).

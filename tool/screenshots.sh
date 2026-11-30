@@ -58,6 +58,8 @@ shot desktop-tasten      1440 900 N8_TAB=settings N8_SETTINGS=keys
 shot desktop-vox         1440 900 N8_TAB=settings N8_SETTINGS=vox N8_VOX=1
 shot desktop-darstellung 1440 900 N8_TAB=settings N8_SETTINGS=look
 shot desktop-farben      1440 900 N8_TAB=settings N8_SETTINGS=theme
+shot desktop-impressum   1440 900 N8_TAB=settings N8_SETTINGS=about N8_LEGAL=impressum
+shot desktop-datenschutz 1440 900 N8_TAB=settings N8_SETTINGS=about N8_LEGAL=datenschutz
 SHOT_WAIT=12 shot desktop-design      1440 900 N8_TAB=settings N8_SETTINGS=layout N8_SKIN=amber N8_BLOCKMENU=radio
 SHOT_WAIT=12 shot desktop-block-menue 1440 900 N8_EDIT=1 N8_BLOCKMENU=stations
 shot handy-design         412 892 N8_SKIN=field

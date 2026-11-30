@@ -364,6 +364,14 @@ Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System �
 
 Stürzt der Client einmal ab, wird der Fehler festgehalten und beim nächsten Start in einem Fenster gezeigt.
 
+### ⚖️ Impressum & Datenschutz
+
+Unter **System → Über** öffnen die Knöpfe **Impressum** und **Datenschutz** die Angaben zur App. Für die FRN-Server, mit denen du dich
+verbindest, ist deren Betreiber verantwortlich – N8-Systeme zeigen dessen Impressum und Datenschutzerklärung unter
+`https://<server>/impressum` und `/datenschutz`.
+
+<img src="../../screenshots/desktop-impressum.png" width="640" alt="Impressum in der App">
+
 ## 11. Die Funkgerät-Anzeige lesen
 
 ![Funkgerät-Anzeige](bilder/11-funkgeraet.webp)

@@ -89,6 +89,7 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 | <img src="docs/screenshots/desktop-audio.png" width="440" alt="Audio"><br>Audio mit Schnelltest (aufnehmen & abspielen) | <img src="docs/screenshots/desktop-bluetooth.png" width="440" alt="Bluetooth"><br>PTT & Tasten → Bluetooth-Taste |
 | <img src="docs/screenshots/desktop-darstellung.png" width="440" alt="Darstellung"><br>Darstellung – Stilvorlagen und Funk-Ansicht | <img src="docs/screenshots/desktop-daylight.png" width="440" alt="Daylight"><br>Farbprofil „Daylight“ |
 | <img src="docs/screenshots/desktop-betriebsart.png" width="440" alt="Betriebsart"><br>Betriebsart: Client, Crosslink, Gateway | <img src="docs/screenshots/desktop-gateway.png" width="440" alt="Gateway"><br>Gateway: COM-Port, CM108, VOX, Live-Status |
+| <img src="docs/screenshots/desktop-impressum.png" width="440" alt="Impressum"><br>System → Über → ⚖️ Impressum | <img src="docs/screenshots/desktop-datenschutz.png" width="440" alt="Datenschutz"><br>System → Über → Datenschutzerklärung der App |
 
 | PoC-Funkgeräte & kleine Displays | | | |
 |---|---|---|---|
@@ -260,3 +261,7 @@ Kommentierte Beschreibung im Kopf von [`lib/frn/frn_client.dart`](lib/frn/frn_cl
 ## Lizenz
 
 GNU GPL v3 – siehe [LICENSE](LICENSE). Fremde Bestandteile (libgsm, Schriften, Pakete): [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+---
+
+⚖️ [Impressum](IMPRESSUM.md) · Datenschutz: in der App unter *System → Über*
