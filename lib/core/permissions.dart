@@ -432,6 +432,14 @@ class PermissionChecker {
 
   Future<PermissionInfo> _net() async {
     final s = app.settings.server;
+    // Schon angemeldet: die Verbindung selbst ist der Beweis. Eine zusätzliche Probe-Verbindung ohne Anmeldung
+    // protokolliert der Java-FRN-Server als „Client behaviour not FRN protocol compliant (no input)“ – bei jeder
+    // Rückkehr in die App (Android/iOS) wieder. Deshalb nur prüfen, wenn der Client nicht verbunden ist.
+    final frn = app.frn;
+    if (frn.online) {
+      final rtt = frn.rttMs > 0 ? ', Antwortzeit ${frn.rttMs.round()} ms' : '';
+      return PermissionInfo('net', 'Netzwerk', 'verbunden mit ${frn.connectedHost}:${frn.connectedPort}$rtt', true, fixable: false);
+    }
     final sw = Stopwatch()..start();
     try {
       final addrs = await InternetAddress.lookup(s.host).timeout(const Duration(seconds: 5));

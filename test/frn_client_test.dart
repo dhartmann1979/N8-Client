@@ -268,4 +268,32 @@ void main() {
     expect(c.state, FrnState.online);
     expect(infos.any((i) => i.contains('neu synchronisiert')), isTrue);
   });
+
+  test('Jede Verbindung meldet sich sofort an – auch nach einem Neuaufbau (kein „no input“ am Java-Server)', () async {
+    // Der Java-FRN-Server trennt Verbindungen, die nichts senden, und protokolliert „not FRN protocol compliant (no input)“.
+    final raw = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final firstLines = <String>[];
+    final delays = <int>[];
+    raw.listen((s) {
+      final sw = Stopwatch()..start();
+      var got = false;
+      s.listen((d) {
+        if (got) return;
+        got = true;
+        delays.add(sw.elapsedMilliseconds);
+        firstLines.add(latin1.decode(d).split('\r\n').first);
+        s.destroy(); // Server wirft hinaus → Client baut neu auf
+      }, onError: (_) {});
+    });
+    unawaited(c.connect(login(raw.port)));
+    final until = DateTime.now().add(const Duration(seconds: 12));
+    while (firstLines.length < 2 && DateTime.now().isBefore(until)) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    await c.disconnect(silent: true);
+    await raw.close();
+    expect(firstLines.length, greaterThanOrEqualTo(2));
+    expect(firstLines.every((l) => l.startsWith('CT:<VX>')), isTrue);
+    expect(delays.every((ms) => ms < 1000), isTrue);
+  }, timeout: const Timeout(Duration(seconds: 20)));
 }

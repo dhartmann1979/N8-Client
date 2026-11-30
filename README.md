@@ -226,6 +226,9 @@ GSM, 3 Stationsliste, 4 Text, 5 Räume, 6–10 Moderationslisten). Senden: `TX0`
 Text: `TM:<ID>…</ID><MS>…</MS>`. Moderation (ab 1.23.0 laut [Protokoll](https://freeradionetwork.eu/frnprotocol.htm)): `MC`/`UM`, `BC`/`UC`,
 `AA`/`DA` (nur Server-Owner) mit `<ID>…</ID>` aus der Stationsliste, Zugangsliste `AT:<EA>…</EA><NI>-1</NI>`/`DT`, Senderecht
 `ETX`/`RTX` (`<EA>`, `<NI>`), Zugangskontrolle `ENA:0|1`, Senderechte-Kontrolle `TXR:0|1`.
+Jede Verbindung sendet sofort die Anmeldung; der Java-FRN-Server trennt Verbindungen ohne Eingabe und protokolliert sie als
+„not FRN protocol compliant (no input)“. Deshalb öffnet der Client keine Probe-Verbindungen zum FRN-Port, solange er verbunden ist
+(Prüfbericht, seit 1.23.2).
 Kommentierte Beschreibung im Kopf von [`lib/frn/frn_client.dart`](lib/frn/frn_client.dart).
 
 ## Sicherheit
