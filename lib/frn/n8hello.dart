@@ -8,7 +8,8 @@
 //    "name": "N8-Client", "version": "1.22.0", "os": "android", "mode": "client"}
 //
 // Das Portal glaubt das nur, wenn die Station mit diesem Rufzeichen und dieser ID gerade in diesem Raum online ist
-// (und die Anfrage von derselben Adresse kommt). Die Antwort nennt für jede Station im Raum die Rolle
+// (und die Anfrage von derselben Adresse kommt). Seit 1.25.0 / Portal 2.69 nur verschlüsselt: der Client spricht das Portal
+// ausschließlich über HTTPS mit geprüftem Zertifikat an, das Portal nimmt Meldungen über HTTP nicht mehr an (426). Die Antwort nennt für jede Station im Raum die Rolle
 // (owner · netowner · admin) und ob sie den N8-Client nutzt. Server ohne Portal antworten nicht – dann bleibt alles wie bisher.
 
 import 'dart:convert';
@@ -53,7 +54,7 @@ String roleLabel(String role) => switch (role) {
 const Map<String, String> n8OsLabels = {'windows': 'Windows', 'macos': 'macOS', 'linux': 'Linux', 'android': 'Android', 'ios': 'iOS'};
 
 class N8HelloResult {
-  final int status; // 200 · 404 (noch nicht in der Liste des Servers) · 0 (kein Portal erreichbar) · …
+  final int status; // 200 · 404 (noch nicht in der Liste des Servers) · 426 (Portal verlangt HTTPS) · 0 (kein Portal erreichbar) · …
   final String role;
   final Map<String, StationExtra> byId;
   final Map<String, StationExtra> byCallsign;
@@ -83,28 +84,46 @@ N8HelloResult parseHello(int status, String body) {
   }
 }
 
-/// Adressen, unter denen das Portal gesucht wird – in dieser Reihenfolge (1.23.1).
-/// Eingetragene Portal-Adresse, dann HTTPS auf den Adressen des FRN-Servers, zuletzt HTTP (Port 80 und 8080, die Vorgabe
-/// des Portals ohne HTTPS). Android und iOS lassen unverschlüsseltes HTTP nicht zu – dort zählt nur HTTPS.
+/// Nur verschlüsselt (1.25.0): eine Portal-Adresse wird immer zu `https://…`. Ein eingetragenes `http://` wird hochgestuft
+/// (Port 80 und 8080 – die Klartext-Ports des Portals – fallen weg, ein anderer Port bleibt). `null` = keine Adresse.
+String? httpsBase(String u) {
+  u = u.trim();
+  if (u.isEmpty) return null;
+  final m = RegExp(r'^([A-Za-z][A-Za-z0-9+.-]*)://').firstMatch(u);
+  final scheme = m?.group(1)?.toLowerCase();
+  if (scheme != null && scheme != 'http' && scheme != 'https') return null;
+  var rest = m == null ? u : u.substring(m.end);
+  while (rest.endsWith('/')) {
+    rest = rest.substring(0, rest.length - 1);
+  }
+  if (rest.endsWith('/api/n8/hello')) rest = rest.substring(0, rest.length - '/api/n8/hello'.length);
+  while (rest.endsWith('/')) {
+    rest = rest.substring(0, rest.length - 1);
+  }
+  if (rest.isEmpty) return null;
+  if (scheme == 'http') {
+    final hp = RegExp(r'^(.*?)(?::(\d+))?((?:/.*)?)$').firstMatch(rest)!;
+    final port = hp.group(2);
+    rest = '${hp.group(1)}${port == null || port == '80' || port == '8080' ? '' : ':$port'}${hp.group(3) ?? ''}';
+  }
+  final b = 'https://$rest';
+  final p = Uri.tryParse(b);
+  return p == null || p.host.isEmpty ? null : b;
+}
+
+/// Adressen, unter denen das Portal gesucht wird – in dieser Reihenfolge: eingetragene Portal-Adresse, dann die Adressen
+/// des FRN-Servers. Seit 1.25.0 nur noch HTTPS mit geprüftem Zertifikat: die Login-ID in der Meldung ist der Beweis
+/// gegenüber dem Portal und darf nie im Klartext unterwegs sein (früher zuletzt auch http:// auf Port 80 und 8080).
 List<String> n8PortalBases(String portal, Iterable<String> hosts) {
   final out = <String>[];
   void add(String u) {
-    u = u.trim();
-    while (u.endsWith('/')) {
-      u = u.substring(0, u.length - 1);
-    }
-    if (u.endsWith('/api/n8/hello')) u = u.substring(0, u.length - '/api/n8/hello'.length);
-    if (u.isNotEmpty && !out.contains(u)) out.add(u);
+    final b = httpsBase(u);
+    if (b != null && !out.contains(b)) out.add(b);
   }
 
-  if (portal.trim().isNotEmpty) add(portal.contains('://') ? portal : 'https://${portal.trim()}');
-  final hs = [for (final h in hosts) if (h.trim().isNotEmpty) h.trim()];
-  for (final h in hs) {
-    add('https://$h');
-  }
-  for (final h in hs) {
-    add('http://$h');
-    add('http://$h:8080');
+  add(portal);
+  for (final h in hosts) {
+    add(h);
   }
   return out;
 }
@@ -119,10 +138,21 @@ class N8HelloAttempt {
 
 const _redirects = {301, 302, 303, 307, 308};
 
+/// Ein Ziel ohne HTTPS wird nie angesprochen – auch nicht über eine Umleitung (kein Herabstufen auf Klartext).
+class InsecureTarget implements Exception {
+  final Uri uri;
+  const InsecureTarget(this.uri);
+  @override
+  String toString() => 'unverschlüsselt (${uri.scheme}://${uri.authority}) – nur HTTPS erlaubt';
+}
+
 /// POST, der Umleitungen folgt (bis zu 4) – http folgt bei POST keiner Umleitung von selbst. So klappt die Meldung auch,
-/// wenn Port 80 auf HTTPS umleitet oder eine Domain auf eine andere zeigt. Rückgabe: Antwort und die Adresse, die antwortete.
+/// wenn eine Domain auf eine andere zeigt. Jede Adresse muss HTTPS sein (1.25.0); das Zertifikat prüft das System wie im
+/// Browser (gültig, passender Name, vertrauenswürdige Stelle) – ein ungültiges bricht die Verbindung ab.
+/// Rückgabe: Antwort und die Adresse, die antwortete.
 Future<(http.Response, Uri)> _post(http.Client c, Uri u, Map<String, String> headers, String body) async {
   for (var i = 0; i < 5; i++) {
+    if (u.scheme != 'https') throw InsecureTarget(u);
     final rq = http.Request('POST', u)
       ..followRedirects = false
       ..headers.addAll(headers)

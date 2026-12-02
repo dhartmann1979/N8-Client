@@ -550,7 +550,7 @@ class AppController extends ChangeNotifier {
         _helloTries = -1; // ab jetzt nur noch auffrischen
         extrasById = r.byId;
         extrasByCall = r.byCallsign;
-        _helloState(true, 'Erkannt über ${a.base} · ${r.byId.length} Stationen im Raum');
+        _helloState(true, '🔒 Erkannt über ${a.base} (verschlüsselt) · ${r.byId.length} Stationen im Raum');
         next = const Duration(seconds: 60);
       case 404: // der Server hat die Anmeldung noch nicht im Protokoll – kurz warten, dann jede Minute
         if (_helloTries < 0) {
@@ -566,13 +566,17 @@ class AppController extends ChangeNotifier {
       case 429:
         next = const Duration(seconds: 90);
         _helloState(false, 'Zu viele Anfragen an ${a.base} – neuer Versuch in 90 s');
+      case 426: // das Portal hat die Anfrage nicht als HTTPS erkannt (z. B. falsch eingerichteter Proxy davor)
+        log.warn('N8-Kennung: ${a.base} verlangt HTTPS und hat die Anfrage nicht als verschlüsselt erkannt');
+        _helloState(false, 'Das Portal ${a.base} nimmt die Meldung nur verschlüsselt an – Proxy/HTTPS des Portals prüfen. Neuer Versuch in 5 min');
+        next = const Duration(minutes: 5);
       case 403:
         log.warn('N8-Kennung: ${a.base} ordnet die Anfrage keiner Verbindung zu (andere Adresse)');
         _helloState(false, 'Das Portal ${a.base} ordnet die Anfrage keiner Verbindung zu (andere Adresse) – neuer Versuch in 5 min');
         next = const Duration(minutes: 5);
       default: // kein Portal erreichbar – seltener erneut versuchen (Portal kann später dazukommen)
         log.warn('N8-Kennung: kein N8-Portal erreichbar – ${a.error}');
-        _helloState(false, 'Kein N8-Portal erreichbar (${bases.join(', ')}). Portal-Adresse unten eintragen, z. B. https://www.example.org');
+        _helloState(false, 'Kein N8-Portal über HTTPS erreichbar (${bases.join(', ')}). Portal-Adresse unten eintragen, z. B. https://www.example.org');
         next = const Duration(minutes: 5);
     }
     _helloTimer = Timer(next, _hello);
@@ -2067,7 +2071,7 @@ class AppController extends ChangeNotifier {
       'c6': const StationExtra(n8Version: '1.21.0', n8Os: 'ios', n8Mode: 'client'),
     };
     helloOk = true;
-    helloInfo = 'Erkannt über https://frn.auf-der-nachtschicht.de · 7 Stationen im Raum';
+    helloInfo = '🔒 Erkannt über https://frn.auf-der-nachtschicht.de (verschlüsselt) · 7 Stationen im Raum';
     helloAt = DateTime.now();
     final now = DateTime.now();
     talker = transmitting ? null : Talker(frn.stations[2], 3, now.subtract(const Duration(seconds: 14)));

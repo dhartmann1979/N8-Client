@@ -2,6 +2,46 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.25.0] – 2026-12-02
+
+### 🔒 Kommunikation zwischen N8-Client und N8-Portal nur noch verschlüsselt
+
+**Anlass:** Die Kommunikation zwischen den N8-Systemen soll verschlüsselt sein. Geprüft wurden alle Wege, auf denen der
+N8-Client mit einem N8-System spricht:
+
+| Weg | bisher | jetzt |
+|---|---|---|
+| **N8-Kennung** (`/api/n8/hello`: Rufzeichen, **Login-ID**, Raum, Version) | zuerst HTTPS, bei Fehler **http://server** und **http://server:8080** im Klartext; Umleitungen auch auf `http://` | **nur HTTPS** mit geprüftem Zertifikat, keine Umleitung auf Klartext |
+| **Raumübersicht** (`/api/live`) | HTTPS, sonst HTTP | **nur HTTPS**, keine Umleitung auf Klartext |
+| Updates (GitHub), Profilbilder (FreeRadioID.net) | HTTPS | unverändert HTTPS |
+| Portal ↔ Portal (Master/Backup, N8-Feed) | HTTPS **plus** Ende-zu-Ende-Verschlüsselung mit gemeinsamem Schlüssel | unverändert |
+| **FRN** (Anmeldung, Sprache, Chat) | Klartext-TCP, vom FRN-Protokoll vorgegeben | unverändert – sonst könnte sich der Client an keinem FRN-Server mehr anmelden |
+
+Die Login-ID in der N8-Kennung ist für das Portal der Beweis, dass die Meldung wirklich von dieser Station kommt. Im Klartext
+hätte sie jeder im selben Netz (offenes WLAN, Router unterwegs) mitlesen und sich damit als diese Station ausgeben können.
+
+**Im Einzelnen**
+
+- **Nur HTTPS:** Der Client sucht das Portal nur noch unter `https://<Portal-Adresse>` und `https://<FRN-Server>`. Die Rückfälle
+  auf `http://<server>` und `http://<server>:8080` (seit 1.23.1) sind weg.
+- **Eingetragene `http://`-Adressen werden hochgestuft:** `http://portal.example.org` → `https://portal.example.org`;
+  die Klartext-Ports 80 und 8080 fallen dabei weg, ein anderer Port (z. B. `:8443`) bleibt.
+- **Kein Herabstufen:** Leitet ein Server auf eine `http://`-Adresse um, bricht der Client ab (`nur HTTPS erlaubt`) und
+  versucht die nächste Adresse. Umleitungen zwischen HTTPS-Adressen (andere Domain) funktionieren weiter.
+- **Zertifikat wird geprüft** wie im Browser (gültig, passender Name, vertrauenswürdige Stelle, mindestens TLS 1.2). Der
+  Client kennt keine Ausnahme dafür. Ein festes Zertifikat („Pinning“) gibt es bewusst nicht: Let's Encrypt erneuert
+  Zertifikat und Schlüssel alle paar Wochen – ein Pin würde die Erkennung bei jeder Erneuerung brechen.
+- **Status in den Einstellungen** zeigt jetzt *🔒 Erkannt über https://… (verschlüsselt)*. Neu: *Das Portal nimmt die Meldung
+  nur verschlüsselt an* (Antwort 426 – kommt vor, wenn vor dem Portal ein falsch eingerichteter Proxy sitzt).
+- **Gegenstück im Portal (adn-frn-server 2.69.0):** Das Portal nimmt `/api/n8/hello` nur noch über HTTPS an. Über HTTP
+  antwortet es mit **426 „HTTPS required“**, glaubt nichts und speichert nichts; die Ablehnung steht für Admins unter
+  `/api/admin/n8hello` und im Ereignisprotokoll.
+- Hilfetexte in **Konto & Server → Profile & Server** und Anleitung Abschnitt „N8-Kennung“ angepasst.
+- Tests: Adressen nur HTTPS (inkl. Hochstufen), Umleitung auf Klartext wird abgelehnt, Raumübersicht nur HTTPS, Antwort 426.
+
+**Hinweis für Betreiber:** Läuft ein Portal ohne HTTPS (nur `http://IP:8080`), wird der N8-Client dort nicht mehr erkannt –
+bitte unter *Einstellungen → HTTPS* des Portals Let's Encrypt einschalten. Die FRN-Verbindung selbst ist davon nicht betroffen.
+
 ## [1.24.0] – 2026-11-30
 
 ### ⚖️ Impressum und Datenschutzerklärung in der App (N8 Legal – gleiche Angaben wie in allen N8schicht-Systemen)

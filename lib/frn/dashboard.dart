@@ -12,14 +12,24 @@ class RoomInfo {
   const RoomInfo(this.name, this.clients, this.callsigns);
 }
 
-Future<Map<String, RoomInfo>> fetchRoomInfo(String host) async {
-  for (final scheme in ['https', 'http']) {
-    try {
-      final r = await http.get(Uri.parse('$scheme://$host/api/live')).timeout(const Duration(seconds: 6));
-      if (r.statusCode != 200) continue;
+/// Nur über HTTPS mit geprüftem Zertifikat (1.25.0) – keine Umleitung auf Klartext.
+Future<Map<String, RoomInfo>> fetchRoomInfo(String host, {http.Client? client}) async {
+  final c = client ?? http.Client();
+  try {
+    var u = Uri.parse('https://${host.trim()}/api/live');
+    for (var i = 0; i < 4; i++) {
+      if (u.scheme != 'https') return {};
+      final rq = http.Request('GET', u)..followRedirects = false;
+      final r = await http.Response.fromStream(await c.send(rq).timeout(const Duration(seconds: 6)));
+      final loc = r.headers['location'];
+      if ({301, 302, 303, 307, 308}.contains(r.statusCode) && loc != null && loc.isNotEmpty) {
+        u = u.resolve(loc);
+        continue;
+      }
+      if (r.statusCode != 200) return {};
       final d = jsonDecode(utf8.decode(r.bodyBytes));
       final rooms = d is Map ? d['rooms'] : null;
-      if (rooms is! List) continue;
+      if (rooms is! List) return {};
       final out = <String, RoomInfo>{};
       for (final x in rooms) {
         if (x is! Map || x['name'] == null || x['hidden'] == true) continue;
@@ -27,11 +37,14 @@ Future<Map<String, RoomInfo>> fetchRoomInfo(String host) async {
         out[x['name'].toString()] = RoomInfo(
           x['name'].toString(),
           cl.length,
-          [for (final c in cl) if (c is Map) (c['callsign'] ?? c['on'] ?? '').toString()],
+          [for (final st in cl) if (st is Map) (st['callsign'] ?? st['on'] ?? '').toString()],
         );
       }
       return out;
-    } catch (_) {}
+    }
+  } catch (_) {
+  } finally {
+    if (client == null) c.close();
   }
   return {};
 }

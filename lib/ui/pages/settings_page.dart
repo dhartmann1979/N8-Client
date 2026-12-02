@@ -1451,7 +1451,7 @@ class _ServerSettingsState extends State<_ServerSettings> {
         ),
         N8Switch(
           label: 'Stationszahl je Raum vom Server-Dashboard holen',
-          help: 'Für Server mit ADN-FRN-Dashboard (https://<server>/api/live) – zeigt, wo gerade etwas los ist.',
+          help: 'Für Server mit ADN-FRN-Dashboard (https://<server>/api/live) – zeigt, wo gerade etwas los ist. Nur verschlüsselt (HTTPS).',
           value: s.roomCountsFromDashboard,
           onChanged: (v) => setState(() {
             s.roomCountsFromDashboard = v;
@@ -1461,7 +1461,8 @@ class _ServerSettingsState extends State<_ServerSettings> {
         N8Switch(
           label: 'Am Server als N8-Client erkennbar sein',
           help: 'Meldet Rufzeichen, App-Version, System und Betriebsart beim N8-Portal des Servers (https://<server>/api/n8/hello). '
-              'Dafür zeigt die Stationsliste, wer Owner oder Admin ist und wer ebenfalls den N8-Client nutzt. Die FRN-Anmeldung bleibt unverändert.',
+              'Dafür zeigt die Stationsliste, wer Owner oder Admin ist und wer ebenfalls den N8-Client nutzt. Die FRN-Anmeldung bleibt unverändert. '
+              '🔒 Nur verschlüsselt: HTTPS mit geprüftem Zertifikat, nie Klartext.',
           value: s.n8Hello,
           onChanged: (v) => setState(() {
             s.n8Hello = v;
@@ -1493,7 +1494,8 @@ class _ServerSettingsState extends State<_ServerSettings> {
           N8Field(
             label: 'N8-Portal-Adresse (leer = automatisch)',
             hint: 'https://www.example.org',
-            help: 'Nur nötig, wenn das Portal unter einer anderen Adresse als der FRN-Server läuft. Leer: https://<server>, danach http://<server> und Port 8080.',
+            help: 'Nur nötig, wenn das Portal unter einer anderen Adresse als der FRN-Server läuft. Leer: https://<server>. '
+                'Immer verschlüsselt – eine Adresse mit http:// wird auf https:// umgestellt.',
             icon: Icons.language,
             value: s.n8Portal,
             keyboard: TextInputType.url,
