@@ -8,7 +8,7 @@
 //    "name": "N8-Client", "version": "1.22.0", "os": "android", "mode": "client"}
 //
 // Das Portal glaubt das nur, wenn die Station mit diesem Rufzeichen und dieser ID gerade in diesem Raum online ist
-// (und die Anfrage von derselben Adresse kommt). Seit 1.26.0 / Portal 2.70 nur verschlüsselt: der Client spricht das Portal
+// (und die Anfrage von derselben Adresse kommt). Seit 1.26.0 / Portal 2.71 nur verschlüsselt: der Client spricht das Portal
 // ausschließlich über HTTPS mit geprüftem Zertifikat an, das Portal nimmt Meldungen über HTTP nicht mehr an (426). Die Antwort nennt für jede Station im Raum die Rolle
 // (owner · netowner · admin) und ob sie den N8-Client nutzt. Server ohne Portal antworten nicht – dann bleibt alles wie bisher.
 
