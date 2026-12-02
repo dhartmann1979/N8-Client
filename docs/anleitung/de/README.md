@@ -125,7 +125,7 @@ dann sieht man auch die Rollen der anderen nicht mehr (die eigene schon).
   `https://<server>`. Seit 1.25.0 **nur HTTPS**: Eine eingetragene `http://`-Adresse wird auf `https://` umgestellt, eine
   Umleitung auf `http://` wird nicht befolgt. Läuft das Portal ohne HTTPS (nur `http://IP:8080`), dort Let's Encrypt
   einschalten – vorher kann der Client sich nicht melden.
-- *Das Portal nimmt die Meldung nur verschlüsselt an* – das Portal (ab 2.69) hat die Anfrage nicht als HTTPS erkannt, meist
+- *Das Portal nimmt die Meldung nur verschlüsselt an* – das Portal (ab 2.70) hat die Anfrage nicht als HTTPS erkannt, meist
   ein Proxy davor, der `X-Forwarded-Proto` nicht setzt. Der Client versucht es alle 5 Minuten erneut.
 - *Das Portal findet diese Station nicht* – Rufzeichen, Kennung und Raum stehen dabei; das Portal muss mindestens 2.47.1 sein.
   Der Client versucht es jede Minute erneut.

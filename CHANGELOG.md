@@ -33,7 +33,7 @@ hätte sie jeder im selben Netz (offenes WLAN, Router unterwegs) mitlesen und si
   Zertifikat und Schlüssel alle paar Wochen – ein Pin würde die Erkennung bei jeder Erneuerung brechen.
 - **Status in den Einstellungen** zeigt jetzt *🔒 Erkannt über https://… (verschlüsselt)*. Neu: *Das Portal nimmt die Meldung
   nur verschlüsselt an* (Antwort 426 – kommt vor, wenn vor dem Portal ein falsch eingerichteter Proxy sitzt).
-- **Gegenstück im Portal (adn-frn-server 2.69.0):** Das Portal nimmt `/api/n8/hello` nur noch über HTTPS an. Über HTTP
+- **Gegenstück im Portal (adn-frn-server 2.70.0):** Das Portal nimmt `/api/n8/hello` nur noch über HTTPS an. Über HTTP
   antwortet es mit **426 „HTTPS required“**, glaubt nichts und speichert nichts; die Ablehnung steht für Admins unter
   `/api/admin/n8hello` und im Ereignisprotokoll.
 - Hilfetexte in **Konto & Server → Profile & Server** und Anleitung Abschnitt „N8-Kennung“ angepasst.
