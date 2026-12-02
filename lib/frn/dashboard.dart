@@ -12,7 +12,7 @@ class RoomInfo {
   const RoomInfo(this.name, this.clients, this.callsigns);
 }
 
-/// Nur über HTTPS mit geprüftem Zertifikat (1.25.0) – keine Umleitung auf Klartext.
+/// Nur über HTTPS mit geprüftem Zertifikat (1.26.0) – keine Umleitung auf Klartext.
 Future<Map<String, RoomInfo>> fetchRoomInfo(String host, {http.Client? client}) async {
   final c = client ?? http.Client();
   try {

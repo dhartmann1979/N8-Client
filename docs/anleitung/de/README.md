@@ -107,10 +107,11 @@ Ein Tipp auf eine Station öffnet ihr Fenster. Unter dem Bild stehen, wenn bekan
 
 **Wie der Client sich zu erkennen gibt:** Die FRN-Anmeldung bleibt unverändert, der Client funktioniert also weiter an jedem
 FRN-Server. Zusätzlich meldet er sich nach dem Verbinden beim Portal desselben Servers (`https://<server>/api/n8/hello`,
-🔒 seit 1.25.0 **nur verschlüsselt** über HTTPS mit geprüftem Zertifikat) mit
+🔒 seit 1.26.0 **nur verschlüsselt** über HTTPS mit geprüftem Zertifikat) mit
 Rufzeichen, der Kennung aus der Anmeldung, Raum, App-Version, System und Betriebsart – und frischt das einmal pro Minute auf.
 Das Portal nimmt die Meldung nur an, wenn genau diese Station gerade in diesem Raum angemeldet ist; als Antwort kommen die
 Rollen und N8-Kennungen aller Stationen im Raum. Server ohne Portal antworten nicht – dann fehlen nur die Abzeichen.
+Seit 1.25.0 folgt die Meldung keiner Umleitung von `https://` auf unverschlüsseltes `http://` – was verschlüsselt beginnt, bleibt verschlüsselt.
 Wer das nicht möchte, schaltet unter *Konto & Server → Profile & Server* **Am Server als N8-Client erkennbar sein** aus;
 dann sieht man auch die Rollen der anderen nicht mehr (die eigene schon).
 
@@ -122,7 +123,7 @@ dann sieht man auch die Rollen der anderen nicht mehr (die eigene schon).
   im Stations-Fenster und unter **🛡️ Verwalten**.
 - *Kein N8-Portal erreichbar* – unter der Adresse des FRN-Servers antwortet kein Portal. Läuft das Portal unter einer anderen
   Adresse (z. B. `https://www.example.org`), diese ins Feld **N8-Portal-Adresse** eintragen. Leer sucht der Client
-  `https://<server>`. Seit 1.25.0 **nur HTTPS**: Eine eingetragene `http://`-Adresse wird auf `https://` umgestellt, eine
+  `https://<server>`. Seit 1.26.0 **nur HTTPS**: Eine eingetragene `http://`-Adresse wird auf `https://` umgestellt, eine
   Umleitung auf `http://` wird nicht befolgt. Läuft das Portal ohne HTTPS (nur `http://IP:8080`), dort Let's Encrypt
   einschalten – vorher kann der Client sich nicht melden.
 - *Das Portal nimmt die Meldung nur verschlüsselt an* – das Portal (ab 2.70) hat die Anfrage nicht als HTTPS erkannt, meist

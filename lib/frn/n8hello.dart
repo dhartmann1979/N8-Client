@@ -8,7 +8,7 @@
 //    "name": "N8-Client", "version": "1.22.0", "os": "android", "mode": "client"}
 //
 // Das Portal glaubt das nur, wenn die Station mit diesem Rufzeichen und dieser ID gerade in diesem Raum online ist
-// (und die Anfrage von derselben Adresse kommt). Seit 1.25.0 / Portal 2.70 nur verschlüsselt: der Client spricht das Portal
+// (und die Anfrage von derselben Adresse kommt). Seit 1.26.0 / Portal 2.70 nur verschlüsselt: der Client spricht das Portal
 // ausschließlich über HTTPS mit geprüftem Zertifikat an, das Portal nimmt Meldungen über HTTP nicht mehr an (426). Die Antwort nennt für jede Station im Raum die Rolle
 // (owner · netowner · admin) und ob sie den N8-Client nutzt. Server ohne Portal antworten nicht – dann bleibt alles wie bisher.
 
@@ -84,7 +84,7 @@ N8HelloResult parseHello(int status, String body) {
   }
 }
 
-/// Nur verschlüsselt (1.25.0): eine Portal-Adresse wird immer zu `https://…`. Ein eingetragenes `http://` wird hochgestuft
+/// Nur verschlüsselt (1.26.0): eine Portal-Adresse wird immer zu `https://…`. Ein eingetragenes `http://` wird hochgestuft
 /// (Port 80 und 8080 – die Klartext-Ports des Portals – fallen weg, ein anderer Port bleibt). `null` = keine Adresse.
 String? httpsBase(String u) {
   u = u.trim();
@@ -112,7 +112,7 @@ String? httpsBase(String u) {
 }
 
 /// Adressen, unter denen das Portal gesucht wird – in dieser Reihenfolge: eingetragene Portal-Adresse, dann die Adressen
-/// des FRN-Servers. Seit 1.25.0 nur noch HTTPS mit geprüftem Zertifikat: die Login-ID in der Meldung ist der Beweis
+/// des FRN-Servers. Seit 1.26.0 nur noch HTTPS mit geprüftem Zertifikat: die Login-ID in der Meldung ist der Beweis
 /// gegenüber dem Portal und darf nie im Klartext unterwegs sein (früher zuletzt auch http:// auf Port 80 und 8080).
 List<String> n8PortalBases(String portal, Iterable<String> hosts) {
   final out = <String>[];
@@ -147,7 +147,7 @@ class InsecureTarget implements Exception {
 }
 
 /// POST, der Umleitungen folgt (bis zu 4) – http folgt bei POST keiner Umleitung von selbst. So klappt die Meldung auch,
-/// wenn eine Domain auf eine andere zeigt. Jede Adresse muss HTTPS sein (1.25.0); das Zertifikat prüft das System wie im
+/// wenn eine Domain auf eine andere zeigt. Jede Adresse muss HTTPS sein (1.26.0); das Zertifikat prüft das System wie im
 /// Browser (gültig, passender Name, vertrauenswürdige Stelle) – ein ungültiges bricht die Verbindung ab.
 /// Rückgabe: Antwort und die Adresse, die antwortete.
 Future<(http.Response, Uri)> _post(http.Client c, Uri u, Map<String, String> headers, String body) async {
@@ -160,7 +160,7 @@ Future<(http.Response, Uri)> _post(http.Client c, Uri u, Map<String, String> hea
     final r = await http.Response.fromStream(await c.send(rq).timeout(const Duration(seconds: 6)));
     final loc = r.headers['location'];
     if (_redirects.contains(r.statusCode) && loc != null && loc.isNotEmpty && i < 4) {
-      u = u.resolve(loc);
+      u = u.resolve(loc); // ein http-Ziel bricht oben ab (InsecureTarget) – kein Herabstufen
       continue;
     }
     return (r, u);

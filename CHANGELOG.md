@@ -2,7 +2,7 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
-## [1.25.0] – 2026-12-02
+## [1.26.0] – 2026-12-02
 
 ### 🔒 Kommunikation zwischen N8-Client und N8-Portal nur noch verschlüsselt
 
@@ -41,6 +41,13 @@ hätte sie jeder im selben Netz (offenes WLAN, Router unterwegs) mitlesen und si
 
 **Hinweis für Betreiber:** Läuft ein Portal ohne HTTPS (nur `http://IP:8080`), wird der N8-Client dort nicht mehr erkannt –
 bitte unter *Einstellungen → HTTPS* des Portals Let's Encrypt einschalten. Die FRN-Verbindung selbst ist davon nicht betroffen.
+## [1.25.0] – 2026-12-02
+
+### 🔒 Sicherheit verbessert
+
+- **Erkennung im N8-Portal:** Die Meldung beim Portal (`/api/n8/hello`) folgt keiner Umleitung mehr von `https://` auf
+  unverschlüsseltes `http://` – was verschlüsselt beginnt, bleibt verschlüsselt. Die nächste Portal-Adresse wird wie bisher versucht.
+- Test in `test/n8hello_test.dart`; Anleitung (Abschnitt Portal-Erkennung) ergänzt.
 
 ## [1.24.0] – 2026-11-30
 
