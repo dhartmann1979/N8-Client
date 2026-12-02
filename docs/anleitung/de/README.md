@@ -110,6 +110,7 @@ FRN-Server. Zusätzlich meldet er sich nach dem Verbinden beim Portal desselben 
 Rufzeichen, der Kennung aus der Anmeldung, Raum, App-Version, System und Betriebsart – und frischt das einmal pro Minute auf.
 Das Portal nimmt die Meldung nur an, wenn genau diese Station gerade in diesem Raum angemeldet ist; als Antwort kommen die
 Rollen und N8-Kennungen aller Stationen im Raum. Server ohne Portal antworten nicht – dann fehlen nur die Abzeichen.
+Seit 1.25.0 folgt die Meldung keiner Umleitung von `https://` auf unverschlüsseltes `http://` – was verschlüsselt beginnt, bleibt verschlüsselt.
 Wer das nicht möchte, schaltet unter *Konto & Server → Profile & Server* **Am Server als N8-Client erkennbar sein** aus;
 dann sieht man auch die Rollen der anderen nicht mehr (die eigene schon).
 

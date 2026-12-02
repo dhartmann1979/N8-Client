@@ -2,6 +2,14 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.25.0] – 2026-12-02
+
+### 🔒 Sicherheit verbessert
+
+- **Erkennung im N8-Portal:** Die Meldung beim Portal (`/api/n8/hello`) folgt keiner Umleitung mehr von `https://` auf
+  unverschlüsseltes `http://` – was verschlüsselt beginnt, bleibt verschlüsselt. Die nächste Portal-Adresse wird wie bisher versucht.
+- Test in `test/n8hello_test.dart`; Anleitung (Abschnitt Portal-Erkennung) ergänzt.
+
 ## [1.24.0] – 2026-11-30
 
 ### ⚖️ Impressum und Datenschutzerklärung in der App (N8 Legal – gleiche Angaben wie in allen N8schicht-Systemen)

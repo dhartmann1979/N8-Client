@@ -63,4 +63,19 @@ void main() {
     expect(none.result.status, 0);
     expect(none.error, contains('dead.example.org'));
   });
+
+  test('Umleitung von https auf http wird nicht befolgt', () async {
+    final seen = <String>[];
+    final c = MockClient((rq) async {
+      seen.add('${rq.method} ${rq.url}');
+      if (rq.url.scheme == 'https') {
+        return http.Response('', 302, headers: {'location': 'http://evil.example.org/api/n8/hello'});
+      }
+      return http.Response('{"ok":true,"stations":[]}', 200);
+    });
+    final a = await sendN8Hello(['https://frn.example.org'], {'callsign': 'DL1AAA'}, client: c);
+    expect(a.result.ok, isFalse);
+    expect(seen, ['POST https://frn.example.org/api/n8/hello']);
+    expect(a.error, contains('unverschlüsselt'));
+  });
 }

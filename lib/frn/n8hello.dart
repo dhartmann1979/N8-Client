@@ -130,7 +130,10 @@ Future<(http.Response, Uri)> _post(http.Client c, Uri u, Map<String, String> hea
     final r = await http.Response.fromStream(await c.send(rq).timeout(const Duration(seconds: 6)));
     final loc = r.headers['location'];
     if (_redirects.contains(r.statusCode) && loc != null && loc.isNotEmpty && i < 4) {
-      u = u.resolve(loc);
+      final next = u.resolve(loc);
+      // nie von https auf http zurückfallen – die Meldung bleibt verschlüsselt, wenn sie verschlüsselt begonnen hat
+      if (u.scheme == 'https' && next.scheme != 'https') throw StateError('Umleitung auf unverschlüsseltes http abgelehnt');
+      u = next;
       continue;
     }
     return (r, u);
