@@ -243,6 +243,10 @@ Kommentierte Beschreibung im Kopf von [`lib/frn/frn_client.dart`](lib/frn/frn_cl
 - **Eigene Daten** (Einstellungen, Datenbank, Avatare, Protokoll) sind unter Linux und macOS nur für den eigenen Benutzer
   lesbar (`chmod go-rwx` beim Start). Das FRN-Passwort liegt im Schlüsselbund des Systems (Windows, macOS, Android, iOS);
   unter Linux ohne Schlüsselbund in den Einstellungen mit Rechten `600`.
+- **Verbindungen zu N8-Systemen nur verschlüsselt** (seit 1.26.0): N8-Kennung (`/api/n8/hello`) und Raumübersicht
+  (`/api/live`) gehen ausschließlich über **HTTPS mit geprüftem Zertifikat** – kein Rückfall auf HTTP, keine Umleitung auf
+  Klartext, `http://`-Adressen werden auf `https://` hochgestuft. Das N8-Portal (ab 2.72) nimmt die Kennung über HTTP nicht an.
+  Updates (GitHub) und Profilbilder (FreeRadioID.net) laufen ebenfalls über HTTPS.
 - **FRN selbst** ist ein unverschlüsseltes TCP-Protokoll (so vom Server vorgegeben) – Passwort und Chat gehen im Klartext
   über die Leitung. Das kann der Client nicht ändern.
 

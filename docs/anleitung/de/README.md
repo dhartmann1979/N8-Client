@@ -106,7 +106,8 @@ Ein Tipp auf eine Station öffnet ihr Fenster. Unter dem Bild stehen, wenn bekan
 - **N8-Client** mit Version, System und – bei Crosslink/Gateway – Betriebsart, z. B. *N8-Client 1.22.0 · Linux · Gateway*.
 
 **Wie der Client sich zu erkennen gibt:** Die FRN-Anmeldung bleibt unverändert, der Client funktioniert also weiter an jedem
-FRN-Server. Zusätzlich meldet er sich nach dem Verbinden beim Portal desselben Servers (`https://<server>/api/n8/hello`) mit
+FRN-Server. Zusätzlich meldet er sich nach dem Verbinden beim Portal desselben Servers (`https://<server>/api/n8/hello`,
+🔒 seit 1.26.0 **nur verschlüsselt** über HTTPS mit geprüftem Zertifikat) mit
 Rufzeichen, der Kennung aus der Anmeldung, Raum, App-Version, System und Betriebsart – und frischt das einmal pro Minute auf.
 Das Portal nimmt die Meldung nur an, wenn genau diese Station gerade in diesem Raum angemeldet ist; als Antwort kommen die
 Rollen und N8-Kennungen aller Stationen im Raum. Server ohne Portal antworten nicht – dann fehlen nur die Abzeichen.
@@ -118,12 +119,15 @@ dann sieht man auch die Rollen der anderen nicht mehr (die eigene schon).
 
 **Ist die Kennung angekommen?** (seit 1.23.1) Direkt unter dem Schalter steht, was das Portal geantwortet hat:
 
-- ✅ *Erkannt über https://… · 7 Stationen im Raum* – alles in Ordnung, die Abzeichen erscheinen in der Stationsliste,
+- ✅ *🔒 Erkannt über https://… (verschlüsselt) · 7 Stationen im Raum* – alles in Ordnung, die Abzeichen erscheinen in der Stationsliste,
   im Stations-Fenster und unter **🛡️ Verwalten**.
 - *Kein N8-Portal erreichbar* – unter der Adresse des FRN-Servers antwortet kein Portal. Läuft das Portal unter einer anderen
   Adresse (z. B. `https://www.example.org`), diese ins Feld **N8-Portal-Adresse** eintragen. Leer sucht der Client
-  `https://<server>`, dann `http://<server>` und `http://<server>:8080` und folgt dabei Umleitungen (z. B. von HTTP auf HTTPS).
-  Android und iOS erlauben nur HTTPS.
+  `https://<server>`. Seit 1.26.0 **nur HTTPS**: Eine eingetragene `http://`-Adresse wird auf `https://` umgestellt, eine
+  Umleitung auf `http://` wird nicht befolgt. Läuft das Portal ohne HTTPS (nur `http://IP:8080`), dort Let's Encrypt
+  einschalten – vorher kann der Client sich nicht melden.
+- *Das Portal nimmt die Meldung nur verschlüsselt an* – das Portal (ab 2.72) hat die Anfrage nicht als HTTPS erkannt, meist
+  ein Proxy davor, der `X-Forwarded-Proto` nicht setzt. Der Client versucht es alle 5 Minuten erneut.
 - *Das Portal findet diese Station nicht* – Rufzeichen, Kennung und Raum stehen dabei; das Portal muss mindestens 2.47.1 sein.
   Der Client versucht es jede Minute erneut.
 
