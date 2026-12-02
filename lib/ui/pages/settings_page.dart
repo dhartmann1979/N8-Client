@@ -1493,7 +1493,7 @@ class _ServerSettingsState extends State<_ServerSettings> {
           N8Field(
             label: 'N8-Portal-Adresse (leer = automatisch)',
             hint: 'https://www.example.org',
-            help: 'Nur nötig, wenn das Portal unter einer anderen Adresse als der FRN-Server läuft. Leer: https://<server>, danach http://<server> und Port 8080.',
+            help: 'Nur nötig, wenn das Portal unter einer anderen Adresse als der FRN-Server läuft. Leer: https://<server>. Nur HTTPS mit gültigem Zertifikat – http://-Adressen werden auf https:// umgestellt.',
             icon: Icons.language,
             value: s.n8Portal,
             keyboard: TextInputType.url,

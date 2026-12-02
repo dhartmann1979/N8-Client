@@ -121,8 +121,11 @@ dann sieht man auch die Rollen der anderen nicht mehr (die eigene schon).
   im Stations-Fenster und unter **🛡️ Verwalten**.
 - *Kein N8-Portal erreichbar* – unter der Adresse des FRN-Servers antwortet kein Portal. Läuft das Portal unter einer anderen
   Adresse (z. B. `https://www.example.org`), diese ins Feld **N8-Portal-Adresse** eintragen. Leer sucht der Client
-  `https://<server>`, dann `http://<server>` und `http://<server>:8080` und folgt dabei Umleitungen (z. B. von HTTP auf HTTPS).
-  Android und iOS erlauben nur HTTPS.
+  `https://<server>` und folgt dabei Umleitungen – aber nur auf andere HTTPS-Adressen.
+  🔒 **Seit 1.25.0 nur noch verschlüsselt:** Die Meldung beim Portal und die Raumübersicht (`/api/live`) laufen ausschließlich
+  über HTTPS mit gültigem Zertifikat (z. B. Let's Encrypt). Unverschlüsseltes HTTP und Port 8080 probiert der Client nicht mehr,
+  eine eingetragene `http://`-Adresse wird auf `https://` umgestellt. Ein Portal ohne HTTPS wird also nicht mehr gefunden.
+  Die FRN-Verbindung selbst bleibt unverändert (das FRN-Protokoll kennt keine Verschlüsselung).
 - *Das Portal findet diese Station nicht* – Rufzeichen, Kennung und Raum stehen dabei; das Portal muss mindestens 2.47.1 sein.
   Der Client versucht es jede Minute erneut.
 

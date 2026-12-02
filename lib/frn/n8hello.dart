@@ -3,7 +3,7 @@
 // Die FRN-Anmeldung (CT:<VX>2014003</VX>…) bleibt genau so, wie jeder FRN-Server sie erwartet. Nach der Anmeldung
 // meldet sich der Client zusätzlich beim Portal desselben Servers (adn-frn-server / N8-Portal ab 2.46):
 //
-//   POST https://<server>/api/n8/hello   Header X-N8: 1
+//   POST https://<server>/api/n8/hello   Header X-N8: 1   (seit 1.25.0 nur HTTPS mit Zertifikatsprüfung)
 //   {"callsign": "DO1ADN", "id": "<ID aus der Anmeldung>", "room": "Nachtschicht",
 //    "name": "N8-Client", "version": "1.22.0", "os": "android", "mode": "client"}
 //
@@ -83,9 +83,10 @@ N8HelloResult parseHello(int status, String body) {
   }
 }
 
-/// Adressen, unter denen das Portal gesucht wird – in dieser Reihenfolge (1.23.1).
-/// Eingetragene Portal-Adresse, dann HTTPS auf den Adressen des FRN-Servers, zuletzt HTTP (Port 80 und 8080, die Vorgabe
-/// des Portals ohne HTTPS). Android und iOS lassen unverschlüsseltes HTTP nicht zu – dort zählt nur HTTPS.
+/// Adressen, unter denen das Portal gesucht wird – in dieser Reihenfolge.
+/// Eingetragene Portal-Adresse, dann die Adressen des FRN-Servers. Seit 1.25.0 nur noch HTTPS (mit Zertifikatsprüfung):
+/// Rufzeichen und ID gehen nie mehr unverschlüsselt übers Netz. Eine eingetragene http://-Adresse wird auf https://
+/// umgestellt (Port 80 und 8080 fallen dabei weg, die gehören zu HTTP).
 List<String> n8PortalBases(String portal, Iterable<String> hosts) {
   final out = <String>[];
   void add(String u) {
@@ -94,19 +95,25 @@ List<String> n8PortalBases(String portal, Iterable<String> hosts) {
       u = u.substring(0, u.length - 1);
     }
     if (u.endsWith('/api/n8/hello')) u = u.substring(0, u.length - '/api/n8/hello'.length);
+    u = httpsOnly(u);
     if (u.isNotEmpty && !out.contains(u)) out.add(u);
   }
 
   if (portal.trim().isNotEmpty) add(portal.contains('://') ? portal : 'https://${portal.trim()}');
-  final hs = [for (final h in hosts) if (h.trim().isNotEmpty) h.trim()];
-  for (final h in hs) {
-    add('https://$h');
-  }
-  for (final h in hs) {
-    add('http://$h');
-    add('http://$h:8080');
+  for (final h in hosts) {
+    if (h.trim().isNotEmpty) add('https://${h.trim()}');
   }
   return out;
+}
+
+/// http://… → https://… (ohne Port 80/8080); andere Schemata bleiben leer, https bleibt, wie es ist.
+String httpsOnly(String u) {
+  final x = Uri.tryParse(u.trim());
+  if (x == null || x.host.isEmpty) return '';
+  if (x.scheme == 'https') return u.trim();
+  if (x.scheme != 'http') return '';
+  final keepPort = x.hasPort && x.port != 80 && x.port != 8080;
+  return Uri(scheme: 'https', host: x.host, port: keepPort ? x.port : null, path: x.path).toString();
 }
 
 /// Ergebnis einer Meldung: Antwort, Portal-Adresse, die geantwortet hat, und – wenn keins erreichbar war – warum.
@@ -119,8 +126,8 @@ class N8HelloAttempt {
 
 const _redirects = {301, 302, 303, 307, 308};
 
-/// POST, der Umleitungen folgt (bis zu 4) – http folgt bei POST keiner Umleitung von selbst. So klappt die Meldung auch,
-/// wenn Port 80 auf HTTPS umleitet oder eine Domain auf eine andere zeigt. Rückgabe: Antwort und die Adresse, die antwortete.
+/// POST, der Umleitungen folgt (bis zu 4, nur auf HTTPS) – http folgt bei POST keiner Umleitung von selbst. So klappt die
+/// Meldung auch, wenn eine Domain auf eine andere zeigt. Rückgabe: Antwort und die Adresse, die antwortete.
 Future<(http.Response, Uri)> _post(http.Client c, Uri u, Map<String, String> headers, String body) async {
   for (var i = 0; i < 5; i++) {
     final rq = http.Request('POST', u)
@@ -131,6 +138,8 @@ Future<(http.Response, Uri)> _post(http.Client c, Uri u, Map<String, String> hea
     final loc = r.headers['location'];
     if (_redirects.contains(r.statusCode) && loc != null && loc.isNotEmpty && i < 4) {
       u = u.resolve(loc);
+      // nie von HTTPS auf HTTP zurück – sonst ginge die Meldung doch im Klartext übers Netz
+      if (u.scheme != 'https') throw StateError('Umleitung auf unverschlüsseltes HTTP abgelehnt');
       continue;
     }
     return (r, u);
@@ -151,6 +160,7 @@ Future<N8HelloAttempt> sendN8Hello(List<String> bases, Map<String, String> paylo
   try {
     for (final b in order) {
       try {
+        if (!b.startsWith('https://')) throw StateError('nur HTTPS');
         final (r, at) = await _post(c, Uri.parse('$b/api/n8/hello'), {
           'Content-Type': 'application/json',
           'X-N8': '1',

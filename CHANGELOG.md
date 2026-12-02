@@ -2,6 +2,22 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.25.0] – 2026-12-02
+
+### 🔒 N8-eigene Verbindungen nur noch verschlüsselt (HTTPS mit Zertifikatsprüfung)
+
+- Die **Meldung beim N8-Portal** (`/api/n8/hello` – Rufzeichen, FRN-ID, Raum, App-Version) geht nur noch über **HTTPS**.
+  Der Rückfall auf `http://<server>` und `http://<server>:8080` ist weg; eine eingetragene `http://`-Portal-Adresse wird auf
+  `https://` umgestellt (Port 80/8080 fallen weg).
+- **Umleitungen** werden nur noch auf HTTPS-Adressen befolgt – eine Umleitung auf HTTP bricht ab, statt die Daten im Klartext zu senden.
+- Die **Raumübersicht** (`/api/live` des ADN-FRN-Dashboards) fragt nur noch über HTTPS, ebenfalls ohne Umleitung auf HTTP.
+- Zertifikate werden wie bisher vom Betriebssystem geprüft (keine Ausnahme für ungültige Zertifikate). Updates (GitHub),
+  Profilbilder (FreeRadioID.net) liefen schon immer über HTTPS.
+- **Unverändert:** die FRN-Verbindung selbst und *FRN-Passwort anfordern* (System Manager) – das FRN-Protokoll kennt keine
+  Verschlüsselung, und fremde FRN-Server sollen weiter funktionieren.
+- Tests: `test/n8hello_test.dart` prüft, dass kein `http://` angefragt und keine Umleitung auf HTTP befolgt wird.
+- Anleitung Abschnitt „N8-Kennung“ angepasst.
+
 ## [1.24.0] – 2026-11-30
 
 ### ⚖️ Impressum und Datenschutzerklärung in der App (N8 Legal – gleiche Angaben wie in allen N8schicht-Systemen)
