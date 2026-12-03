@@ -15,7 +15,9 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import 'binary_arch.dart';
 import 'install_source.dart';
+import 'updater.dart' show ReleaseInfo;
 
 const MethodChannel _sys = MethodChannel('de.dien8schicht.n8/system');
 
@@ -164,6 +166,7 @@ class SelfUpdater {
           ready = out.path;
           if (!File('$ready\\n8_client.exe').existsSync()) throw 'n8_client.exe fehlt im Paket';
         }
+        await checkPackage(ready);
       }
       readyPath = ready;
       readyVersion = version;
@@ -171,6 +174,20 @@ class SelfUpdater {
       return ready;
     } finally {
       busy = false;
+    }
+  }
+
+  /// Passt das entpackte Paket zu diesem Rechner? Programmdatei vorhanden und für die eigene Prozessor-Architektur
+  /// gebaut (ELF/PE-Kopf). Sonst wird das Update verworfen, bevor es irgendetwas ersetzt – ein ARM64-Programm auf
+  /// einem x64-Rechner (oder umgekehrt) startet nicht.
+  static Future<void> checkPackage(String dir) async {
+    if (!Platform.isLinux && !Platform.isWindows) return;
+    final exe = Platform.isWindows ? '$dir\\n8_client.exe' : '$dir/n8_client';
+    if (!File(exe).existsSync()) throw 'Programmdatei fehlt im Paket – Update verworfen';
+    final bin = await binaryArch(exe);
+    final host = ReleaseInfo.hostArch();
+    if (!archRunsOn(bin, host, windows: Platform.isWindows)) {
+      throw 'Paket ist für ${bin ?? 'eine unbekannte Architektur'}, dieser Rechner ist $host – Update verworfen';
     }
   }
 
@@ -294,29 +311,65 @@ killall Dock 2>/dev/null
 open "$dst"
 ''');
     } else {
-      // Linux: Arbeitsskript ersetzt die Dateien, prüft und korrigiert die Rechte und richtet Startmenü und Icons im
-      // Desktop (GNOME, KDE, XFCE …) neu ein. Ist der Installationsordner nicht beschreibbar (z. B. /opt), läuft es über
-      // pkexec mit Administratorrechten – die Arbeitsumgebung fragt dann einmal nach dem Passwort.
+      // Linux: Arbeitsskript ersetzt die Installation atomar – das neue Paket wird neben der alten Version vollständig
+      // aufgebaut und geprüft (Programmdatei vorhanden, ausführbar, richtige Prozessor-Architektur), erst dann werden die
+      // Ordner getauscht. Die bisherige Version bleibt als „<Ordner>.vorher“ liegen; der Starter (~/.local/bin/n8-client)
+      // holt sie zurück, falls die neue nicht startet. Rechte werden geprüft und korrigiert, Startmenü und Icons
+      // (GNOME, KDE, XFCE …) neu eingerichtet. Ist der Ordner nicht beschreibbar (z. B. /opt), läuft es über pkexec.
+      await checkPackage(src);
+      final want = ReleaseInfo.hostArch() == 'arm64' ? 'b7' : '3e'; // ELF e_machine: AArch64 bzw. x86-64
       final work = File('$tmp/n8-update-work.sh');
       await work.writeAsString('''#!/bin/sh
-# N8 Client – Update: Dateien ersetzen, Berechtigungen prüfen und korrigieren, Desktop-Integration erneuern
+# N8 Client – Update: neue Version prüfen, atomar austauschen, Berechtigungen prüfen und korrigieren
 set -u
-src="$src"; dst="$dst"
-rm -rf "\$dst/lib" "\$dst/data" "\$dst/icons"
-cp -r "\$src/lib" "\$src/data" "\$src/n8_client" "\$dst/" || exit 1
-[ -d "\$src/icons" ] && cp -r "\$src/icons" "\$dst/"
-for f in install.sh de.dien8schicht.n8_client.desktop de.dien8schicht.n8_client.metainfo.xml n8-client.png; do
-  [ -f "\$src/\$f" ] && cp "\$src/\$f" "\$dst/"
-done
-rm -f "\$dst/n8-client.desktop"
+src="$src"; dst="$dst"; want="$want"
+elf() { [ "\$(head -c4 "\$1" 2>/dev/null | od -An -tx1 | tr -d ' \\n')" = 7f454c46 ] && od -An -tx1 -j18 -N1 "\$1" | tr -d ' \\n'; }
+fix_rights() {
+  find "\$1" -type d -exec chmod 755 {} +
+  find "\$1" -type f -exec chmod 644 {} +
+  chmod 755 "\$1/n8_client"
+  [ -f "\$1/install.sh" ] && chmod 755 "\$1/install.sh"
+  [ -f "\$1/n8-client-start.sh" ] && chmod 755 "\$1/n8-client-start.sh"
+  find "\$1/lib" -name '*.so*' -exec chmod 755 {} +
+  [ "\$(id -u)" -eq 0 ] && chown -R root:root "\$1"
+  return 0
+}
+check() { [ -s "\$1/n8_client" ] && [ -x "\$1/n8_client" ] && [ -d "\$1/lib" ] && [ -d "\$1/data" ] && [ "\$(elf "\$1/n8_client")" = "\$want" ]; }
+got="\$(elf "\$src/n8_client")"
+if [ "\$got" != "\$want" ]; then
+  echo "Abbruch: Paket hat die falsche Prozessor-Architektur (ELF \$got, erwartet \$want) – nichts ersetzt."
+  exit 2
+fi
 echo "Berechtigungen prüfen und korrigieren …"
-find "\$dst" -type d -exec chmod 755 {} +
-find "\$dst" -type f -exec chmod 644 {} +
-chmod 755 "\$dst/n8_client"
-[ -f "\$dst/install.sh" ] && chmod 755 "\$dst/install.sh"
-find "\$dst/lib" -name '*.so*' -exec chmod 755 {} +
-[ "\$(id -u)" -eq 0 ] && chown -R root:root "\$dst"
-# Startmenü-Eintrag, Icon-Set (GNOME/KDE), AppStream und Caches – als root systemweit, sonst für den Benutzer
+parent="\$(dirname "\$dst")"
+if [ -w "\$parent" ]; then
+  new="\$dst.neu"; old="\$dst.vorher"
+  rm -rf "\$new"
+  mkdir -p "\$new" && cp -r "\$src/." "\$new/" || { rm -rf "\$new"; echo "Abbruch: Kopieren fehlgeschlagen"; exit 1; }
+  rm -f "\$new/n8-client.desktop"
+  fix_rights "\$new"
+  check "\$new" || { rm -rf "\$new"; echo "Abbruch: neue Version unvollständig – nichts ersetzt."; exit 1; }
+  rm -rf "\$old"
+  if mv "\$dst" "\$old" && mv "\$new" "\$dst"; then
+    echo "Ausgetauscht, vorherige Version unter \$old"
+  else
+    [ -e "\$dst" ] || mv "\$old" "\$dst"
+    rm -rf "\$new"
+    echo "Abbruch: Austausch fehlgeschlagen – alte Version bleibt."
+    exit 1
+  fi
+else
+  # Elternordner nicht beschreibbar: Dateien wie bisher an Ort und Stelle ersetzen (Prüfung oben ist bereits erfolgt)
+  rm -rf "\$dst/lib" "\$dst/data" "\$dst/icons"
+  cp -r "\$src/lib" "\$src/data" "\$src/n8_client" "\$dst/" || exit 1
+  [ -d "\$src/icons" ] && cp -r "\$src/icons" "\$dst/"
+  for f in install.sh n8-client-start.sh de.dien8schicht.n8_client.desktop de.dien8schicht.n8_client.metainfo.xml n8-client.png; do
+    [ -f "\$src/\$f" ] && cp "\$src/\$f" "\$dst/"
+  done
+  rm -f "\$dst/n8-client.desktop"
+  fix_rights "\$dst"
+fi
+# Starter, Startmenü-Eintrag, Icon-Set (GNOME/KDE), AppStream und Caches – als root systemweit, sonst für den Benutzer
 [ -x "\$dst/install.sh" ] && "\$dst/install.sh" --integrate
 exit 0
 ''');

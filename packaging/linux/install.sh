@@ -17,6 +17,8 @@ if [ "$(id -u)" -eq 0 ]; then
 else
   DEST="$HOME/.local/share/n8-client"; BIN="$HOME/.local/bin"; SHARE="${XDG_DATA_HOME:-$HOME/.local/share}"
 fi
+# Reparatur durch den Starter: in denselben Ordner installieren, aus dem er startet
+DEST="${N8_DEST:-$DEST}"; BIN="${N8_BIN:-$BIN}"
 APPS="$SHARE/applications"; ICONS="$SHARE/icons/hicolor"; META="$SHARE/metainfo"
 
 refresh() {
@@ -32,10 +34,27 @@ refresh() {
   return 0
 }
 
+# Starter $BIN/n8-client: prüft vor jedem Start Programmdatei und Prozessor-Architektur und repariert eine beschädigte
+# Installation selbst (vorherige Version zurückholen oder passendes Paket neu laden). Atomar ersetzt (neue Datei,
+# dann umbenennen) – ein laufender Starter liest so nie eine halb geschriebene Datei. Ersetzt auch den früheren
+# symbolischen Link auf das Programm.
+starter() {
+  local dir="$1" tpl="$1/n8-client-start.sh"
+  mkdir -p "$BIN"
+  if [ -f "$tpl" ]; then
+    sed "s#@DEST@#$dir#" "$tpl" > "$BIN/.n8-client.neu" && chmod 755 "$BIN/.n8-client.neu" && mv -f "$BIN/.n8-client.neu" "$BIN/n8-client"
+  else                                     # Paket ohne Starter (vor 1.31.0): wie früher verlinken
+    ln -sfn "$dir/n8_client" "$BIN/n8-client"
+  fi
+}
+
 remove_integration() {
   rm -f "$APPS/$ID.desktop" "$APPS/n8-client.desktop" "$META/$ID.metainfo.xml"
   find "$ICONS" \( -name "$ID.png" -o -name "$ID.svg" -o -name "$ID-symbolic.svg" -o -name "n8-client.png" \) -delete 2>/dev/null || true
 }
+
+# Startmenü startet über den Starter (selbstheilend), solange es ihn gibt
+launcher() { if [ -x "$BIN/n8-client" ] && [ ! -L "$BIN/n8-client" ]; then echo "$BIN/n8-client"; else echo "$1/n8_client"; fi; }
 
 integrate() {
   local exe="$1"
@@ -69,13 +88,13 @@ integrate() {
 case "$MODE" in
   --uninstall)
     echo "N8 Client entfernen aus $DEST"
-    remove_integration; rm -rf "$DEST"; rm -f "$BIN/n8-client"; refresh
+    remove_integration; rm -rf "$DEST" "$DEST.vorher" "$DEST.neu" "$DEST.defekt"; rm -f "$BIN/n8-client"; refresh
     echo "Fertig. Einstellungen liegen weiter unter ~/.local/share/$ID (bei Bedarf selbst löschen)."
     exit 0 ;;
   --integrate)
     # vom Selbst-Update aus dem Installationsordner heraus aufgerufen
-    mkdir -p "$BIN"; ln -sf "$SRC/n8_client" "$BIN/n8-client"
-    integrate "$SRC/n8_client"; echo "Fertig."; exit 0 ;;
+    starter "$SRC"
+    integrate "$(launcher "$SRC")"; echo "Fertig."; exit 0 ;;
   --refresh)
     refresh; exit 0 ;;
 esac
@@ -87,13 +106,15 @@ rm -rf "$DEST/lib" "$DEST/data" "$DEST/icons"
 cp -r "$SRC/lib" "$SRC/data" "$SRC/n8_client" "$DEST/"
 [ -d "$SRC/icons" ] && cp -r "$SRC/icons" "$DEST/"
 cp "$SRC/install.sh" "$SRC/$ID.desktop" "$DEST/"
+[ -f "$SRC/n8-client-start.sh" ] && cp "$SRC/n8-client-start.sh" "$DEST/"
 [ -f "$SRC/$ID.metainfo.xml" ] && cp "$SRC/$ID.metainfo.xml" "$DEST/"
-ln -sf "$DEST/n8_client" "$BIN/n8-client"
+starter "$DEST"
 
 echo "Berechtigungen prüfen und korrigieren …"
 find "$DEST" -type d -exec chmod 755 {} +
 find "$DEST" -type f -exec chmod 644 {} +
 chmod 755 "$DEST/n8_client" "$DEST/install.sh"
+[ -f "$DEST/n8-client-start.sh" ] && chmod 755 "$DEST/n8-client-start.sh"
 find "$DEST/lib" -name '*.so*' -exec chmod 755 {} +
 if [ "$(id -u)" -eq 0 ]; then chown -R root:root "$DEST"; fi
 fix=0
@@ -101,7 +122,7 @@ for f in "$DEST/n8_client" $(find "$DEST/lib" -name '*.so*'); do [ -x "$f" ] || 
 [ "$fix" -eq 0 ] && echo "  Berechtigungen in Ordnung."
 
 SRC="$DEST"
-integrate "$DEST/n8_client"
+integrate "$(launcher "$DEST")"
 
 # Audiogruppe: ohne Zugriff auf ALSA/PipeWire gibt es kein Mikrofon
 if ! id -nG "$ME" | grep -qw audio && [ ! -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/pipewire-0" ] && [ ! -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/pulse/native" ]; then

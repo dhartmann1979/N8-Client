@@ -41,7 +41,8 @@ Das passende Paket unter **[Releases](https://github.com/dhartmann1979/N8-Client
   System-Updates. Die Anleitung je Distribution steht im Portal unter [N8-Software → N8-Client](https://www.auf-der-nachtschicht.de/software/client).
   Bei Paket-Installationen aktualisiert sich der Client nicht selbst, sondern nennt den passenden Update-Befehl.
 - **ARM64** (Raspberry Pi 4/5 mit 64-Bit-System, Snapdragon-Notebooks): dieselben Pakete gibt es als `…_arm64.deb`,
-  `….aarch64.rpm`, `…-aarch64.pkg.tar.zst`, `…-linux-arm64.tar.gz` und `…-windows-arm64.zip`. `uname -m` zeigt, welche passt
+  `….aarch64.rpm`, `…-aarch64.pkg.tar.zst`, `…-arm64-linux.tgz` und `…-arm64-win.zip` (bis 1.30.0 hießen die beiden letzten
+  `…-linux-arm64.tar.gz` und `…-windows-arm64.zip`). `uname -m` zeigt, welche passt
   (`x86_64` oder `aarch64`). 32-Bit-Systeme werden nicht unterstützt.
 - **Linux (alle anderen):** `tar xzf N8-Client-…-linux-x64.tar.gz && cd n8-client && ./install.sh` – installiert für den eigenen Benutzer
   (mit `sudo ./install.sh` systemweit nach `/opt/n8-client`). Das Skript prüft und korrigiert dabei die Dateirechte und
@@ -52,6 +53,9 @@ Das passende Paket unter **[Releases](https://github.com/dhartmann1979/N8-Client
   und Wayland. GNOME Software und KDE Discover finden zusätzlich eine Beschreibung (AppStream).
   Ein Update ist dasselbe: neues Paket entpacken, `./install.sh` – die Einstellungen bleiben erhalten. Das Selbst-Update in
   der App erneuert Menü-Eintrag und Icons automatisch. Entfernen: `./install.sh --uninstall`.
+  `n8-client` ist ein **selbstheilender Starter**: Er prüft vor jedem Start, ob das Programm zu diesem Rechner passt. Ist die
+  Installation beschädigt, holt er die vorherige Version zurück oder lädt das passende Paket neu – `n8-client --reparieren`
+  erzwingt das.
 - **Android:** Die APK auf dem Handy öffnen und die Installation aus dieser Quelle erlauben. Beim ersten Start nach
   Mikrofon (und für Bluetooth-Tasten nach „Geräte in der Nähe“) fragen lassen.
 - **iOS:** Die IPA ist unsigniert und muss mit einem eigenen Apple-Konto signiert werden (z. B. Sideloadly, AltStore oder Xcode).
@@ -338,7 +342,8 @@ beendet hat. Mit dem N8-Portal ab 2.74 zeigt `/api/admin/moderation` dazu die Ze
   spricht, zwei Minuten Pause. Danach startet er neu und verbindet sich wieder; man muss nichts tun.
   **Echtheit:** Der Client lädt Updates nur von `https://github.com/dhartmann1979/N8-Client/releases/download/…` und prüft
   jede Datei gegen die **SHA-256-Prüfsumme**, die GitHub zum Release-Paket angibt. Stimmt sie nicht, wird der Download
-  verworfen und nichts installiert (im Protokoll: *Prüfsumme stimmt nicht – Download verworfen*).
+  verworfen und nichts installiert (im Protokoll: *Prüfsumme stimmt nicht – Download verworfen*). Ebenso verworfen wird ein
+  Paket für eine andere **Prozessor-Architektur** (z. B. ARM64 auf einem x64-PC): *Paket ist für arm64, dieser Rechner ist x64*.
   Laden, Entpacken, „bereit“ und Installieren zeigt eine **Update-Karte mit fester Größe** oben in der App und auf der Seite
   *Update & Version*: Ring und Balken mit Fortschritt, Prozent, geladene und gesamte Megabyte, Geschwindigkeit und
   Restzeit – in Ziffern fester Breite, damit nichts springt. „Jetzt installieren“ bzw. „Details“ rechts; die
@@ -347,7 +352,10 @@ beendet hat. Mit dem N8-Portal ab 2.74 zeigt `/api/admin/moderation` dazu die Ze
   ![Update wird geladen](bilder/10-update.webp)
 
   Windows, macOS und Linux tauschen die Dateien selbst aus und setzen dabei jedes Mal **Rechte und Icons** neu:
-  - **Linux:** Berechtigungen prüfen und korrigieren, dazu Startmenü-Eintrag und das Icon-Set für GNOME, KDE & Co. samt
+  - **Linux:** Die neue Version wird zuerst vollständig neben der alten aufgebaut und geprüft (Programmdatei, Bibliotheken,
+    **Prozessor-Architektur**), erst dann werden die Ordner getauscht – ein halbes oder falsches Update gibt es nicht mehr. Die
+    bisherige Version bleibt als `…/n8-client.vorher` liegen; der Starter `n8-client` greift darauf zurück, falls die neue
+    nicht startet. Berechtigungen prüfen und korrigieren, dazu Startmenü-Eintrag und das Icon-Set für GNOME, KDE & Co. samt
     Menü- und Icon-Caches. Liegt der Client systemweit (z. B. `/opt`), fragt die Arbeitsumgebung einmal nach dem
     Administrator-Passwort (pkexec).
   - **Windows:** Download-Sperre der Dateien aufheben, Schreibrechte für künftige Updates, Startmenü-Verknüpfung „N8 Client“
@@ -874,6 +882,7 @@ Bluetooth-PTT-Taste verwenden.
 | Mikrofon bleibt ab und zu stumm (z. B. Google Pixel) | Ab 1.19.5 öffnet der Client das Mikrofon selbst neu, wenn die Aufnahme nicht startet, keine Daten oder nur Stille liefert – PTT muss nicht mehrmals gedrückt werden. Passiert es öfter, schaltet er den **robusten Aufnahmemodus** ein (Audio → Mikrofon, auch von Hand). Im Protokoll stehen die Gründe („keine Mikrofondaten“, „nur Stille“). |
 | Mit OWNER-/ADMIN-Konto fliegt man vom Server | Ab 1.19.5 bringen Verwaltungslisten in abweichendem Format die Verbindung nicht mehr durcheinander: der Client verwirft das Unverständliche und fragt neu ab („Datenstrom neu synchronisiert“ im Protokoll). Kommt die Trennung weiter vor, steht im Protokoll der Grund – „Verbindung geschlossen“ heißt, der Server selbst hat getrennt (z. B. weil dasselbe Konto zweimal angemeldet ist). |
 | Stumm schalten/Sperren wirkt nicht, der Client verbindet kurz neu | Bis 1.28.0 ein Fehler im Befehlsformat (der Server meldete „clientId is null“) – ab 1.29.0 behoben. Kommt es weiter vor: im Protokoll nach „FRN-Befehl gesendet“ und „hat die Verbindung … nach … beendet“ sehen: dann hat der FRN-Server den Befehl abgelehnt. Den Grund zeigt das N8-Portal unter `/api/admin/moderation` (ab 2.74) bzw. das Log des FRN-Servers zur selben Uhrzeit. |
+| Nach einem Update startet der Client nicht: „Exec format error“ bzw. unter fish „the file could not be run by the operating system … interpreter directive (#! line) is broken?“ | Clients bis 1.29 haben beim Update auf 1.30.0 das ARM64-Paket installiert. Einmal von Hand reparieren: `cd /tmp && curl -LO https://github.com/dhartmann1979/N8-Client/releases/latest/download/N8-Client-1.31.0-linux-x64.tar.gz && tar xzf N8-Client-1.31.0-linux-x64.tar.gz && ./n8-client/install.sh` (Windows: `…-windows-x64.zip` über den Programmordner entpacken). Ab 1.31.0 kann das nicht mehr passieren, und der Starter `n8-client` repariert sich selbst. |
 | Bluetooth-Mikrofon sendet keinen Ton | Audio → Bluetooth-Audio → Bluetooth-Modus **„Headset: Ton + Mikrofon“** und das Gerät als Sprechgerät wählen (im Modus „Aus“ oder „Ton (Medien)“ nimmt Android immer das Gerätemikrofon). Im Protokoll nach „Bluetooth-Sprachverbindung“ sehen. Geräte, die nur BLE können, haben kein Telefon-Mikrofon. |
 | Medientaste reagiert auf dem Handy nicht | Funktioniert nur, solange der N8 Client im Vordergrund ist – im Hintergrund eine BLE-PTT-Taste nutzen. |
 | Android trennt im Hintergrund | System → Hintergrundbetrieb → *Akku-Optimierung abschalten*; bei manchen Herstellern zusätzlich „Autostart/Im Hintergrund erlauben“. |

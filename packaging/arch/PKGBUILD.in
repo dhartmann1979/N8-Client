@@ -15,7 +15,7 @@ conflicts=('n8-client')
 options=('!strip' '!debug')
 # x86_64: PC und Notebook · aarch64: Arch Linux ARM (z. B. Raspberry Pi 4/5), Snapdragon-Notebooks
 source_x86_64=("https://github.com/dhartmann1979/N8-Client/releases/download/v${pkgver}/N8-Client-${pkgver}-linux-x64.tar.gz")
-source_aarch64=("https://github.com/dhartmann1979/N8-Client/releases/download/v${pkgver}/N8-Client-${pkgver}-linux-arm64.tar.gz")
+source_aarch64=("https://github.com/dhartmann1979/N8-Client/releases/download/v${pkgver}/N8-Client-${pkgver}-arm64-linux.tgz")
 sha256sums_x86_64=('@SHA256_X64@')
 sha256sums_aarch64=('@SHA256_ARM64@')
 

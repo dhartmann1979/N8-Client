@@ -18,8 +18,13 @@ class ReleaseInfo {
 
   /// Passendes Paket für das laufende System und seine Prozessor-Architektur ([arch]: `x64` oder `arm64`,
   /// Standard: die des laufenden Programms). Linux und Windows gibt es seit 1.30.0 für x64 und ARM64 –
-  /// ein ARM64-Linux bekommt nie das x64-Paket (es liefe dort nicht). Windows auf ARM64 nimmt notfalls das
-  /// x64-Paket (läuft in der Emulation), bis ein Release ein eigenes ARM64-Paket hat.
+  /// ein ARM64-Linux bekommt nie das x64-Paket (es liefe dort nicht) und umgekehrt. Windows auf ARM64 nimmt notfalls
+  /// das x64-Paket (läuft in der Emulation), bis ein Release ein eigenes ARM64-Paket hat.
+  ///
+  /// Seit 1.31.0 heißen die ARM64-Pakete `…-arm64-linux.tgz` und `…-arm64-win.zip`: Clients bis 1.29 kennen keine
+  /// Architekturen und nahmen das erste Paket mit „linux“/„windows“ im Namen – das war in 1.30.0 das ARM64-Paket.
+  /// Die neuen Namen passen nicht mehr in deren Suchmuster, so finden alte x64-Clients wieder ihr x64-Paket.
+  /// Die alten Namen (`linux-arm64.tar.gz`, `windows-arm64.zip`) werden weiter erkannt.
   String? assetForPlatform({String? arch}) {
     final a = arch ?? hostArch();
     String? find(bool Function(String n) f) {
@@ -29,14 +34,16 @@ class ReleaseInfo {
       return null;
     }
 
-    bool forArch(String n) => a == 'arm64' ? n.contains('-arm64') || n.contains('aarch64') : !n.contains('-arm64') && !n.contains('aarch64');
+    bool isArm(String n) => n.contains('-arm64') || n.contains('aarch64');
+    bool forArch(String n) => a == 'arm64' ? isArm(n) : !isArm(n);
     if (Platform.isWindows || _os == 'windows') {
-      bool win(String n) => n.contains('windows') && (n.endsWith('.exe') || n.endsWith('.zip'));
-      return find((n) => win(n) && forArch(n)) ?? (a == 'arm64' ? find((n) => win(n) && !n.contains('-arm64')) : null);
+      bool win(String n) => (n.contains('windows') || n.contains('-win.')) && (n.endsWith('.exe') || n.endsWith('.zip'));
+      return find((n) => win(n) && forArch(n)) ?? (a == 'arm64' ? find((n) => win(n) && !isArm(n)) : null);
     }
     if (Platform.isMacOS) return find((n) => n.contains('macos') && (n.endsWith('.dmg') || n.endsWith('.zip')));
     if (Platform.isLinux || _os == 'linux') {
-      return find((n) => n.contains('linux') && (n.endsWith('.appimage') || n.endsWith('.tar.gz')) && forArch(n));
+      return find((n) =>
+          n.contains('linux') && (n.endsWith('.appimage') || n.endsWith('.tar.gz') || n.endsWith('.tgz')) && forArch(n));
     }
     if (Platform.isAndroid) return find((n) => n.endsWith('.apk'));
     return null; // iOS: über TestFlight/App Store bzw. eigenes Signieren

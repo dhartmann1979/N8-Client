@@ -2,6 +2,55 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.31.0] – 2026-12-03
+
+### 🛠️ Client startet nach dem Update wieder – richtige Architektur, atomares Update, selbstheilender Starter
+
+**Der Fehler**
+- Nach dem automatischen Update auf 1.30.0 startete der Client unter Linux nicht mehr. Im Terminal stand z. B. unter fish:
+  *„exec: Failed to execute process '…/.local/bin/n8-client' the file could not be run by the operating system. Maybe the
+  interpreter directive (#! line) is broken?“* – unter bash *„cannot execute binary file: Exec format error“*.
+- **Ursache:** Clients bis 1.29 kannten noch keine Prozessor-Architekturen und nahmen beim Selbst-Update einfach das *erste*
+  Linux- bzw. Windows-Paket im Release. Seit 1.30.0 gibt es ARM64-Pakete – und die stehen alphabetisch vor den x64-Paketen.
+  So installierte das Update auf normalen PCs das **ARM64-Programm**, das dort nicht läuft. Unter Windows (x64) gilt dasselbe
+  für `windows-arm64.zip`. Clients ab 1.30.0 wählen bereits richtig.
+
+**Was jetzt anders ist**
+- **Neue Namen für die ARM64-Pakete:** `N8-Client-1.31.0-arm64-linux.tgz` und `N8-Client-1.31.0-arm64-win.zip`. Diese Namen
+  passen nicht mehr in das Suchmuster alter Clients – ein x64-Client bis 1.29 findet wieder sein x64-Paket und aktualisiert sich
+  sauber auf 1.31.0. Die x64-Pakete und alle DEB/RPM/Arch-Pakete heißen wie bisher.
+- **Architekturprüfung vor dem Ersetzen:** Das Selbst-Update liest nach dem Entpacken den Kopf der Programmdatei (ELF unter
+  Linux, PE unter Windows) und verwirft ein Paket, das auf diesem Rechner nicht laufen kann – bevor irgendetwas ersetzt wird
+  (*„Paket ist für arm64, dieser Rechner ist x64 – Update verworfen“*). Windows auf ARM64 darf weiter x64 nehmen (Emulation).
+- **Atomares Update unter Linux:** Die neue Version wird komplett neben der alten aufgebaut (`<Ordner>.neu`), Rechte werden
+  gesetzt, Programmdatei, `lib`, `data` und Architektur geprüft – erst dann werden die Ordner per Umbenennen getauscht. Schlägt
+  etwas fehl, bleibt die alte Version unangetastet. Die bisherige Version bleibt als `<Ordner>.vorher` liegen (z. B.
+  `~/.local/share/n8-client.vorher`).
+- **Selbstheilender Starter:** `~/.local/bin/n8-client` (bzw. `/usr/local/bin/n8-client`) ist jetzt ein kleines Startskript
+  statt eines Links. Vor jedem Start prüft es Programmdatei und Architektur. Ist die Installation kaputt, holt es zuerst die
+  vorherige Version zurück; gibt es keine, lädt es das passende Paket aus dem neuesten Release (Prüfsumme SHA-256 von GitHub,
+  Architektur), installiert es neu und startet. Meldungen erscheinen im Terminal und als Desktop-Benachrichtigung.
+  `n8-client --reparieren` erzwingt die Neuinstallation. Der Startmenü-Eintrag startet ebenfalls über den Starter.
+- Der Build prüft jetzt, dass die Programmdatei im Linux-Paket zur Architektur im Paketnamen passt.
+
+**Schon betroffen? So reparierst du die Installation (Linux x64)**
+```
+cd /tmp && curl -LO https://github.com/dhartmann1979/N8-Client/releases/latest/download/N8-Client-1.31.0-linux-x64.tar.gz \
+  && tar xzf N8-Client-1.31.0-linux-x64.tar.gz && ./n8-client/install.sh
+```
+Die Einstellungen bleiben erhalten. Unter Windows (x64): `N8-Client-1.31.0-windows-x64.zip` laden und über den bisherigen
+Programmordner entpacken.
+
+**Technik**
+- `lib/core/binary_arch.dart` (neu): Architektur aus ELF-/PE-Kopf, `archRunsOn()`.
+- `SelfUpdater.checkPackage()` nach dem Entpacken und vor dem Installieren; Linux-Arbeitsskript mit Austausch per `mv` und
+  Rückfall auf die alte Version, Kopien unter `.neu`/`.vorher`.
+- `packaging/linux/n8-client-start.sh` (neu), `install.sh` legt ihn atomar an (`N8_DEST`/`N8_BIN` für die Reparatur),
+  `--uninstall` entfernt auch `.vorher`.
+- `ReleaseInfo.assetForPlatform()` erkennt die neuen und die alten ARM64-Namen (`.tgz`, `-win.zip`).
+- Workflow: neue Paketnamen, Architektur-Probe, PKGBUILD (`source_aarch64`) auf `…-arm64-linux.tgz`.
+- Tests: Paketwahl alter und neuer Clients, ELF/PE-Erkennung (jetzt 50 Tests).
+
 ## [1.30.0] – 2026-12-03
 
 ### 🍓 N8 Client für ARM64: Raspberry Pi 4/5, Snapdragon- und andere ARM-Notebooks

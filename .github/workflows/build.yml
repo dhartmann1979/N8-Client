@@ -89,12 +89,18 @@ jobs:
           B=build/linux/${{ matrix.arch }}/release/bundle
           mkdir -p dist/n8-client
           cp -r $B/* dist/n8-client/
-          cp packaging/linux/install.sh packaging/linux/de.dien8schicht.n8_client.desktop packaging/linux/de.dien8schicht.n8_client.metainfo.xml dist/n8-client/
+          cp packaging/linux/install.sh packaging/linux/n8-client-start.sh packaging/linux/de.dien8schicht.n8_client.desktop packaging/linux/de.dien8schicht.n8_client.metainfo.xml dist/n8-client/
           cp -r packaging/linux/icons dist/n8-client/
           cp assets/brand/icons/n8-client-256.png dist/n8-client/n8-client.png
-          chmod 755 dist/n8-client/install.sh dist/n8-client/n8_client
+          chmod 755 dist/n8-client/install.sh dist/n8-client/n8-client-start.sh dist/n8-client/n8_client
           file dist/n8-client/n8_client
-          tar -C dist -czf "N8-Client-$V-linux-${{ matrix.arch }}.tar.gz" n8-client
+          # Architektur der Programmdatei muss zum Paketnamen passen
+          case "${{ matrix.arch }}" in x64) M='x86-64';; arm64) M='aarch64';; esac
+          file dist/n8-client/n8_client | grep -q "$M" || { echo "::error::n8_client ist nicht $M"; exit 1; }
+          # ARM64 heißt „…-arm64-linux.tgz“: Clients bis 1.29 kennen keine Architekturen und nehmen beim Selbst-Update das
+          # erste Paket mit „linux“ und „.tar.gz“ – das darf nur das x64-Paket sein (sonst startet der Client nicht mehr).
+          if [ "${{ matrix.arch }}" = arm64 ]; then T="N8-Client-$V-arm64-linux.tgz"; else T="N8-Client-$V-linux-x64.tar.gz"; fi
+          tar -C dist -czf "$T" n8-client
       - name: DEB-, RPM- und Arch-Paket
         run: |
           V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
@@ -111,7 +117,8 @@ jobs:
         with:
           name: linux-${{ matrix.arch }}
           path: |
-            N8-Client-*-linux-*.tar.gz
+            N8-Client-*-linux-x64.tar.gz
+            N8-Client-*-arm64-linux.tgz
             n8-client_*.deb
             n8-client-*.rpm
             n8-client-*.pkg.tar.zst
@@ -234,12 +241,15 @@ jobs:
         shell: pwsh
         run: |
           $v = ((Select-String -Path pubspec.yaml -Pattern '^version:').Line -replace 'version:\s*','' -replace '\+.*','')
-          Compress-Archive -Path build/windows/${{ matrix.arch }}/runner/Release/* -DestinationPath "N8-Client-$v-windows-${{ matrix.arch }}.zip"
+          # ARM64 heißt „…-arm64-win.zip“: Clients bis 1.29 nehmen beim Selbst-Update das erste Paket mit „windows“ im Namen
+          $name = if ('${{ matrix.arch }}' -eq 'arm64') { "N8-Client-$v-arm64-win.zip" } else { "N8-Client-$v-windows-x64.zip" }
+          Compress-Archive -Path build/windows/${{ matrix.arch }}/runner/Release/* -DestinationPath $name
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.arch }}
           path: |
-            N8-Client-*-windows-*.zip
+            N8-Client-*-windows-x64.zip
+            N8-Client-*-arm64-win.zip
             windows-signatur*.txt
 
   macos:
@@ -377,7 +387,7 @@ jobs:
           | System | Datei |
           |---|---|
           | Windows 10/11 (x64) | \`N8-Client-$V-windows-x64.zip\` – entpacken, \`n8_client.exe\` starten |
-          | Windows 11 auf ARM64 (Snapdragon) | \`N8-Client-$V-windows-arm64.zip\` |
+          | Windows 11 auf ARM64 (Snapdragon) | \`N8-Client-$V-arm64-win.zip\` |
           | macOS 12+ | \`N8-Client-$V-macos.zip\` – nach *Programme* ziehen, beim ersten Start Rechtsklick → Öffnen |
           | Linux x64 – Debian, Ubuntu, Mint (DEB) | \`n8-client_$V-1_amd64.deb\` – \`sudo apt install ./n8-client_$V-1_amd64.deb\` |
           | Linux x64 – Fedora, openSUSE (RPM) | \`n8-client-$V-1.x86_64.rpm\` – \`sudo dnf install ./n8-client-$V-1.x86_64.rpm\` |
@@ -386,7 +396,7 @@ jobs:
           | Linux ARM64 – Debian, Ubuntu, Raspberry Pi OS 64 Bit (DEB) | \`n8-client_$V-1_arm64.deb\` |
           | Linux ARM64 – Fedora, openSUSE (RPM) | \`n8-client-$V-1.aarch64.rpm\` |
           | Linux ARM64 – Arch Linux ARM, Manjaro ARM | \`n8-client-$V-1-aarch64.pkg.tar.zst\` |
-          | Linux ARM64 – alle anderen | \`N8-Client-$V-linux-arm64.tar.gz\` |
+          | Linux ARM64 – alle anderen | \`N8-Client-$V-arm64-linux.tgz\` – entpacken, \`./install.sh\` |
           | Android 7+ | \`N8-Client-$V-android.apk\` |
           | iOS 15+ | \`N8-Client-$V-ios-unsigned.ipa\` – mit eigenem Apple-Konto signieren |
 
@@ -409,7 +419,7 @@ jobs:
           } >> release-notes.md
           rm -f dist/*-signatur*.txt
           # PKGBUILD (n8-client-bin) für x86_64 und aarch64
-          packaging/arch/pkgbuild.sh "$V" "dist/N8-Client-$V-linux-x64.tar.gz" "dist/N8-Client-$V-linux-arm64.tar.gz" "dist/N8-Client-$V-PKGBUILD"
+          packaging/arch/pkgbuild.sh "$V" "dist/N8-Client-$V-linux-x64.tar.gz" "dist/N8-Client-$V-arm64-linux.tgz" "dist/N8-Client-$V-PKGBUILD"
           sed -i 's/^          //' release-notes.md
       - uses: softprops/action-gh-release@v2
         if: steps.ver.outputs.skip == 'false'
