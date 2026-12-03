@@ -79,6 +79,13 @@ class PermissionChecker {
       } else if (Platform.isLinux) {
         out.addAll(await _linux());
       }
+      // Startmenü-Verknüpfung mit Icon (GNOME, KDE, XFCE …, Windows-Startmenü, macOS-Launchpad)
+      final sc = await app.checkShortcut();
+      if (sc != null) {
+        out.add(PermissionInfo('desktop', Platform.isMacOS ? 'Launchpad & Icon' : 'Startmenü & Icon',
+            sc.ok ? sc.text : (sc.problems.length > 1 ? sc.problems.join(' · ') : sc.text), sc.ok,
+            need: false, fixable: sc.fixable, action: Platform.isMacOS ? 'Neu registrieren' : 'Reparieren'));
+      }
     } catch (e) {
       out.add(PermissionInfo('err', 'Prüfung', 'Fehler bei der Prüfung: $e', false, fixable: false));
     }
@@ -296,7 +303,6 @@ class PermissionChecker {
   }
 
   // ------------------------------------------------------------ Linux
-  String get _home => Platform.environment['HOME'] ?? '';
 
   /// Datei für den eigenen Benutzer les- und schreibbar? Über access() („test“), ohne die Gerätedatei zu öffnen –
   /// das Öffnen eines seriellen Ports würde unter Linux RTS/DTR setzen und das Funkgerät kurz tasten.
@@ -386,12 +392,6 @@ class PermissionChecker {
             : (writable ? 'Rechte in Ordnung, beschreibbar – Updates ohne Passwort' : 'Rechte in Ordnung; Updates ${pkexec ? 'fragen einmal nach dem Passwort (pkexec)' : 'brauchen pkexec (fehlt)'}'),
         exeOk && libsOk && (writable || pkexec || pm != null),
         action: 'Rechte korrigieren'));
-    // Startmenü-Eintrag (GNOME, KDE, XFCE …)
-    final id = 'de.dien8schicht.n8_client.desktop';
-    final desk = ['$_home/.local/share/applications/$id', '/usr/share/applications/$id', '/usr/local/share/applications/$id'].any((p) => File(p).existsSync());
-    final hasScript = File('$dir/install.sh').existsSync();
-    out.add(PermissionInfo('desktop', 'Startmenü & Icons', desk ? 'eingerichtet' : 'kein Startmenü-Eintrag – der Client erscheint nicht im Menü und ohne Icon', desk,
-        need: false, fixable: hasScript, action: 'Einrichten'));
     return out;
   }
 
@@ -598,8 +598,8 @@ class PermissionChecker {
         final r = await _run('pkexec', ['usermod', '-aG', 'audio', u]);
         return r?.exitCode == 0 ? 'zur Gruppe „audio“ hinzugefügt – bitte ab- und wieder anmelden' : 'nicht geändert';
       case 'desktop':
-        final r = await _run('${SelfUpdater.installDir}/install.sh', ['--integrate']);
-        return r?.exitCode == 0 ? 'Startmenü und Icons eingerichtet' : 'Einrichtung fehlgeschlagen';
+        final st = await app.checkShortcut(repair: true);
+        return st == null ? '' : (st.ok ? 'Startmenü-Verknüpfung mit Icon eingerichtet' : 'Nicht vollständig: ${st.text}');
       // ---- überall
       case 'storage':
         return _fixStorage();

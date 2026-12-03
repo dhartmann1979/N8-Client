@@ -2,6 +2,39 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.33.0] – 2026-12-03
+
+### 🧭 Startmenü-Verknüpfung mit Icon repariert sich selbst
+
+**Das Problem:** Fehlte der Startmenü-Eintrag (z. B. nach einer Aufräumaktion der Arbeitsumgebung, einem verschobenen
+Programmordner, einem Benutzerwechsel oder einer Installation aus dem entpackten Ordner ohne `install.sh`), tauchte der N8 Client
+weder im Menü noch mit Icon in Dock und Taskleiste auf. Unter Linux reicht schon ein `Exec`/`TryExec`, das ins Leere zeigt –
+dann blendet GNOME bzw. KDE den Eintrag still aus. Bisher richtete nur der Installer bzw. das Selbst-Update das Menü ein.
+
+**Jetzt prüft der Client bei jedem Start** (ein paar Sekunden nach dem Start, im Hintergrund) und legt fehlende Teile neu an:
+- **Linux (GNOME, KDE Plasma, XFCE, Cinnamon, MATE …):** Menü-Eintrag `de.dien8schicht.n8_client.desktop` vorhanden
+  (Benutzer oder systemweit), Programm aus `Exec`/`TryExec` startbar, **Icon-Set vollständig** (PNG 16, 32, 48, 64, 128,
+  256, 512 px). Repariert wird über `install.sh --integrate` aus dem Programmordner (Starter, Menü, komplettes Icon-Set mit
+  HiDPI, SVG und symbolischem Icon, AppStream, Menü- und Icon-Caches inkl. `kbuildsycoca` für KDE). Fehlt das Skript, legt der
+  Client Eintrag und Icons selbst an – die PNG-Icons 16–512 px sind dafür jetzt ins Programm eingebaut.
+- **Der Starter `n8-client`** prüft das ebenfalls vor jedem Start und richtet Menü und Icon neu ein, falls sie fehlen.
+  Neu: `n8-client --menue` richtet nur Startmenü-Eintrag und Icon-Set neu ein.
+- **Windows:** Verknüpfung „N8 Client“ im Startmenü (für den Benutzer oder alle Benutzer) mit Icon aus `n8_client.exe`. Fehlt
+  sie oder zeigt sie ins Leere, wird sie neu angelegt; eine vorhandene **Desktop-Verknüpfung**, die ins Leere zeigt, wird mit
+  repariert. Neue Desktop-Verknüpfungen legt der Client nicht ungefragt an.
+- **macOS:** Hinweis, wenn die App nicht unter *Programme* liegt und deshalb im Launchpad fehlt (das Update registriert das
+  Icon wie bisher bei Finder, Dock und Launchpad neu).
+- **Paketinstallationen** (deb, rpm, Arch/AUR, Flatpak, Snap, winget, Store …) bleiben unangetastet – dort gehört das Menü der
+  Paketverwaltung.
+
+**Einstellungen → System → Update & Version:** neuer Schalter **„Startmenü-Verknüpfung mit Icon reparieren“** (Standard: an)
+mit dem Ergebnis der letzten Prüfung. Abschalten gilt unter Linux auch für den Starter. **Berechtigungen:** die Zeile
+*Startmenü & Icon* gibt es jetzt unter Linux, Windows und macOS, mit Knopf **Reparieren**. Jede Reparatur steht im Protokoll.
+
+**Tests:** Exec-Zeilen mit Leerzeichen/Anführungszeichen, `.desktop`-Vorlage, fehlender/kaputter Eintrag, unvollständiges
+Icon-Set, Windows-Verknüpfungen (60 Tests). Praxistest Linux: Eintrag und Icons gelöscht → Client bzw. Starter richten alle
+21 Icon-Dateien und den Menü-Eintrag neu ein; mit `menue-aus` bleibt der Starter still.
+
 ## [1.32.0] – 2026-12-03
 
 ### 🛡️ Admin vergeben und entziehen geht wieder für Raum-Owner und Admins

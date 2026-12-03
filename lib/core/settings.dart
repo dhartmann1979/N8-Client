@@ -181,6 +181,7 @@ class AppSettings {
   bool preventSleep = true; // Rechner: kein Ruhezustand, solange verbunden
   bool batteryAsked = false;
   bool autoUpdate = true; // Updates selbst laden und installieren
+  bool autoShortcut = true; // Startmenü-Verknüpfung mit Icon beim Start prüfen und reparieren
   bool radioStats = false; // Instrumente der Funkgerät-Anzeige aufgeklappt
   bool resumeAfterUpdate = false;
   bool chatNotify = true;
@@ -360,6 +361,7 @@ class AppSettings {
         'preventSleep': preventSleep,
         'batteryAsked': batteryAsked,
         'autoUpdate': autoUpdate,
+        'autoShortcut': autoShortcut,
         'radioStats': radioStats,
         'resumeAfterUpdate': resumeAfterUpdate,
         'chatNotify': chatNotify,
@@ -504,6 +506,7 @@ class AppSettings {
     preventSleep = v('preventSleep', true);
     batteryAsked = v('batteryAsked', false);
     autoUpdate = v('autoUpdate', true);
+    autoShortcut = v('autoShortcut', true);
     radioStats = v('radioStats', false);
     resumeAfterUpdate = v('resumeAfterUpdate', false);
     chatNotify = v('chatNotify', true);

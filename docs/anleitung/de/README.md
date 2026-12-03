@@ -341,6 +341,18 @@ beendet hat. Mit dem N8-Portal ab 2.74 zeigt `/api/admin/moderation` dazu die Ze
   Fehlermeldungen. Darunter: Der Client prüft stündlich zur vollen Stunde, ob es eine neue Version gibt. Mit **„Updates automatisch laden und
   installieren“** (Standard: an) lädt der Client die neue Version selbst und installiert sie in einem ruhigen Moment – niemand
   spricht, zwei Minuten Pause. Danach startet er neu und verbindet sich wieder; man muss nichts tun.
+  **② „Startmenü-Verknüpfung mit Icon reparieren“** (Standard: an, ab 1.33.0) prüft bei jedem Start, ob der Client im Menü
+  steht und sein Icon hat, und legt fehlende Teile selbst neu an:
+  - **Linux:** Menü-Eintrag für GNOME, KDE Plasma, XFCE & Co., Programm im Eintrag startbar (zeigt er ins Leere, blendet
+    das Menü ihn aus) und **komplettes Icon-Set** (PNG 16–512 px, HiDPI, SVG, symbolisch). Repariert wird über
+    `install.sh --integrate` aus dem Programmordner; ohne Skript richtet der Client Eintrag und Icons selbst ein. Auch der
+    Starter `n8-client` prüft das vor jedem Start; `n8-client --menue` richtet nur Menü und Icons neu ein.
+  - **Windows:** Verknüpfung „N8 Client“ im Startmenü mit Icon – fehlt sie oder zeigt sie ins Leere, entsteht sie neu. Eine
+    kaputte Desktop-Verknüpfung wird mit repariert, neue legt der Client nicht ungefragt an.
+  - **macOS:** Hinweis, wenn die App nicht unter *Programme* liegt (dann fehlt sie im Launchpad).
+  - Bei **Paket-Installationen** (deb, rpm, AUR, Flatpak, Snap, winget, Store …) fasst der Client das Menü nicht an.
+  Unter dem Schalter steht das Ergebnis der letzten Prüfung; jede Reparatur steht im Protokoll. Von Hand geht es unter
+  *Berechtigungen* → *Startmenü & Icon* → **Reparieren**.
   **Echtheit:** Der Client lädt Updates nur von `https://github.com/dhartmann1979/N8-Client/releases/download/…` und prüft
   jede Datei gegen die **SHA-256-Prüfsumme**, die GitHub zum Release-Paket angibt. Stimmt sie nicht, wird der Download
   verworfen und nichts installiert (im Protokoll: *Prüfsumme stimmt nicht – Download verworfen*). Ebenso verworfen wird ein
@@ -876,6 +888,7 @@ Bluetooth-PTT-Taste verwenden.
 | „Konto ist auf dem Server gesperrt“ | Den Betreiber des Servers ansprechen. |
 | Verbindet und trennt ständig | Läuft das Konto schon auf einem anderen Gerät? FRN erlaubt jedes Konto nur einmal. |
 | „Keine Sendefreigabe vom Server“ | Raum belegt, man ist stumm geschaltet oder der Raum ist nur lesend. |
+| Der Client fehlt im Startmenü oder hat kein Icon | Ab 1.33.0 repariert der Client das beim nächsten Start selbst (System → Update & Version: *Startmenü-Verknüpfung mit Icon reparieren*). Sofort: System → Berechtigungen → *Startmenü & Icon* → **Reparieren**, unter Linux auch `n8-client --menue`. KDE zeigt neue Einträge manchmal erst nach dem Ab- und Anmelden. |
 | Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |
 | Bluetooth-Taste wird nicht gefunden | Taste einschalten und ggf. aus der Kopplung einer anderen App lösen; unter Android „Geräte in der Nähe“ erlauben. Im System gekoppelte BLE-Tasten stehen mit „gekoppelt“ oben in der Liste. Klassische Mikrofone (SPP) unter *Lautsprechermikrofon mit PTT* wählen. |
 | Gateway: Funkgerät wird nicht getastet | Gateway → Status → **PTT testen**. Bleibt es stumm: andere Leitung (RTS/DTR) bzw. anderen GPIO wählen oder **PTT umkehren**; unter Linux System → Berechtigungen (Gruppe `dialout` bzw. udev-Regel). |

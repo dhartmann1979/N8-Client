@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -30,7 +31,9 @@ import 'power.dart';
 import '../theme/radio_skins.dart';
 import 'cache_db.dart';
 import 'cache_key.dart';
+import 'install_source.dart';
 import 'mac_permissions.dart';
+import 'menu_shortcut.dart';
 import 'permissions.dart';
 import 'self_update.dart';
 import '../gateway/gateway.dart';
@@ -114,6 +117,12 @@ class AppController extends ChangeNotifier {
   /// Android: Signatur der installierten App (für die Anzeige unter System → Update).
   ApkCheck? ownSigning;
   List<PermissionInfo> permissions = [];
+
+  /// Startmenü-Verknüpfung mit Icon (Linux, Windows, macOS) – letzte Prüfung, null = noch nicht geprüft.
+  ShortcutStatus? shortcut;
+
+  /// Was die automatische Reparatur zuletzt getan hat (leer = nichts nötig).
+  String shortcutRepaired = '';
 
   StreamSubscription<FrnEvent>? _frnSub;
   Timer? _roomInfoTimer;
@@ -233,6 +242,10 @@ class AppController extends ChangeNotifier {
     unawaited(SelfUpdater.detectSource().then((s) {
       if (s != null) log.info('Installiert über ${s.label} – Selbst-Update aus, Updates über ${s.hint.name}');
       notifyListeners();
+      // Startmenü-Verknüpfung mit Icon prüfen und – außer bei Paketinstallationen – selbst reparieren
+      if (s == null && !kDebugMode && Platform.environment['N8_DEMO'] != '1') {
+        Future<void>.delayed(const Duration(seconds: 4), () => checkShortcut(repair: settings.autoShortcut));
+      }
     }));
     _scheduleUpdateCheck();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -2039,9 +2052,59 @@ class AppController extends ChangeNotifier {
     super.dispose();
   }
 
+  // ------------------------------------------------------------ Startmenü-Verknüpfung
+  MenuShortcut get menuShortcut => MenuShortcut(installDir: SelfUpdater.installDir, exe: Platform.resolvedExecutable);
+
+  /// Automatische Reparatur ein/aus. Unter Linux merkt sich das auch der Starter (Datei „menue-aus“ im Datenordner).
+  Future<void> setAutoShortcut(bool on) async {
+    settings.autoShortcut = on;
+    await saveSettings();
+    if (Platform.isLinux) {
+      try {
+        final f = File('${(await getApplicationSupportDirectory()).path}/menue-aus');
+        if (!on) {
+          f.writeAsStringSync('Startmenü-Reparatur im Client abgeschaltet\n');
+        } else if (f.existsSync()) {
+          f.deleteSync();
+        }
+      } catch (_) {}
+    }
+    if (on) await checkShortcut(repair: true);
+  }
+
+  /// Startmenü-Verknüpfung und Icon prüfen; mit [repair] fehlende oder kaputte Einträge selbst neu anlegen.
+  /// Paketinstallationen (apt, Flatpak, winget, Store …) bleiben unangetastet – dort gehört das Menü dem Paket.
+  Future<ShortcutStatus?> checkShortcut({bool repair = false}) async {
+    if (!MenuShortcut.supported) return null;
+    if (demo && shortcut != null) return shortcut;
+    final pkg = await SelfUpdater.detectSource();
+    if (pkg != null) {
+      shortcut = ShortcutStatus(true, 'verwaltet von ${pkg.hint.name} (${InstallSource.labelFor(pkg.kind)})', fixable: false);
+      notifyListeners();
+      return shortcut;
+    }
+    var st = await menuShortcut.check();
+    if (!st.ok && repair && st.fixable) {
+      log.warn('Startmenü-Verknüpfung: ${st.problems.join('; ')} – wird repariert');
+      final before = st.problems.join('; ');
+      st = await menuShortcut.repair();
+      shortcutRepaired = st.ok ? before : '';
+      if (st.ok) {
+        log.info('Startmenü-Verknüpfung mit Icon repariert (${st.text})');
+      } else {
+        log.warn('Startmenü-Verknüpfung: Reparatur hat nicht gereicht – ${st.problems.join('; ')}');
+      }
+    }
+    shortcut = st;
+    notifyListeners();
+    return st;
+  }
+
   // ------------------------------------------------------------ Demo (Screenshots & Vorführung ohne Server)
   void loadDemo({bool transmitting = false, String? preset}) {
     demo = true;
+    shortcut = const ShortcutStatus(true, 'eingerichtet (für diesen Benutzer)');
+    shortcutRepaired = 'Startmenü-Eintrag fehlt';
     if (preset != null) settings.preset = preset;
     settings.account
       ..callsign = 'DO1ADN'

@@ -5,6 +5,8 @@
 # (x64 oder ARM64) aus dem neuesten Release laden, Prüfsumme und Architektur prüfen und neu installieren.
 #   n8-client               starten (repariert bei Bedarf)
 #   n8-client --reparieren  Installation in jedem Fall neu laden und installieren
+#   n8-client --menue       nur Startmenü-Eintrag und Icon-Set neu einrichten
+# Fehlt der Startmenü-Eintrag oder das Icon, richtet der Starter beides vor dem Start neu ein (install.sh --integrate).
 DEST="${N8_DEST:-@DEST@}"
 EXE="$DEST/n8_client"
 REPO=dhartmann1979/N8-Client
@@ -52,6 +54,36 @@ repair() {
   return 0
 }
 
+ID=de.dien8schicht.n8_client
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+# Startmenü-Eintrag (GNOME, KDE, XFCE …) und Icon vorhanden? Sonst aus dem Programmordner neu einrichten.
+menu_ok() {
+  for d in "$DATA" /usr/local/share /usr/share; do
+    if [ -f "$d/applications/$ID.desktop" ]; then
+      for i in "$DATA" /usr/local/share /usr/share; do
+        [ -f "$i/icons/hicolor/256x256/apps/$ID.png" ] && [ -f "$i/icons/hicolor/48x48/apps/$ID.png" ] && return 0
+      done
+      return 1
+    fi
+  done
+  return 1
+}
+menu() {
+  [ -f "$DEST/install.sh" ] || return 0
+  # Paketinstallationen (deb, rpm, AUR …) nicht anfassen – dort gehört das Menü dem Paket
+  [ -f "$DEST/.n8-paket" ] && return 0
+  # im Client abgeschaltet (System → Updates: „Startmenü-Verknüpfung mit Icon reparieren“)
+  [ "${1:-}" != "immer" ] && [ -f "$DATA/$ID/menue-aus" ] && return 0
+  if command -v bash >/dev/null 2>&1; then set -- bash "$DEST/install.sh"; else set -- "$DEST/install.sh"; fi
+  "$@" --integrate >/dev/null 2>&1 && note "Startmenü-Eintrag und Icon neu eingerichtet."
+  return 0
+}
+
+if [ "${1:-}" = "--menue" ]; then
+  shift
+  menu immer
+  [ $# -eq 0 ] && exit 0
+fi
 if [ "${1:-}" = "--reparieren" ]; then
   shift
   repair || exit 1
@@ -68,4 +100,5 @@ if ! ok "$DEST"; then
   note "Programm kann auf diesem Rechner nicht starten – lade das passende Paket neu …"
   repair || { note "Reparatur fehlgeschlagen. Bitte neu installieren: https://github.com/$REPO/releases/latest"; exit 1; }
 fi
+menu_ok || menu
 exec "$EXE" "$@"

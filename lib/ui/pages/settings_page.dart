@@ -16,6 +16,7 @@ import '../../core/cache_key.dart';
 import '../../core/settings.dart';
 import '../../core/settings_reset.dart';
 import '../../core/install_source.dart';
+import '../../core/menu_shortcut.dart';
 import '../../core/self_update.dart';
 import '../../core/updater.dart';
 import '../../core/legal.dart';
@@ -2036,6 +2037,19 @@ class _ThemeSettings extends StatelessWidget {
 }
 
 // ------------------------------------------------------------------ System
+String _shortcutHelp(AppController app, InstallSource? pkg) {
+  if (pkg != null) return 'Aus – Menü-Eintrag und Icon gehören zum ${InstallSource.labelFor(pkg.kind)}, ${pkg.hint.name} pflegt sie.';
+  final what = Platform.isWindows
+      ? 'Legt beim Start die Verknüpfung „N8 Client“ im Startmenü (mit Icon) neu an, wenn sie fehlt oder ins Leere zeigt; '
+          'eine kaputte Desktop-Verknüpfung wird mit repariert.'
+      : Platform.isMacOS
+          ? 'Meldet, wenn die App nicht unter „Programme“ liegt und deshalb im Launchpad fehlt.'
+          : 'Prüft beim Start Menü-Eintrag (GNOME, KDE, XFCE …) und das komplette Icon-Set und legt fehlende Teile neu an.';
+  final st = app.shortcut;
+  final now = st == null ? '' : ' Zuletzt: ${st.ok ? st.text : st.toString()}${app.shortcutRepaired.isNotEmpty && st.ok ? ' – repariert' : ''}.';
+  return '$what$now';
+}
+
 class _UpdateSettings extends StatelessWidget {
   final AppController app;
   const _UpdateSettings(this.app);
@@ -2085,6 +2099,15 @@ class _UpdateSettings extends StatelessWidget {
                   unawaited(app.saveSettings());
                 },
         ),
+        if (MenuShortcut.supported)
+          N8Switch(
+            label: Platform.isMacOS ? 'Launchpad-Eintrag prüfen' : 'Startmenü-Verknüpfung mit Icon reparieren',
+            help: _shortcutHelp(app, pkg),
+            value: pkg == null && app.settings.autoShortcut,
+            onChanged: pkg != null
+                ? null
+                : (v) => unawaited(app.setAutoShortcut(v)),
+          ),
         if (app.updateProgress != null) ...[
           const SizedBox(height: 10),
           UpdateCard(
