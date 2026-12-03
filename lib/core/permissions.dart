@@ -21,6 +21,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:universal_ble/universal_ble.dart';
 
 import 'app_controller.dart';
+import 'install_source.dart';
 import 'self_update.dart';
 
 const _sys = MethodChannel('de.dien8schicht.n8/system');
@@ -258,9 +259,12 @@ class PermissionChecker {
         fixable: fixable, action: device?.toLowerCase() == 'deny' ? 'Freigeben (Admin)' : 'Freigeben'));
     out.add(await _bleAvailability());
     final w = await SelfUpdater.installWritable();
-    out.add(PermissionInfo('installDir', 'Programmordner',
-        w ? 'beschreibbar – Updates laufen ohne Rückfrage' : 'nicht beschreibbar (z. B. unter „Programme“) – Updates brauchen Administratorrechte',
-        w, need: false, action: 'Rechte korrigieren (Admin)'));
+    final pkg = await SelfUpdater.detectSource();
+    out.add(pkg != null
+        ? PermissionInfo('installDir', 'Programmordner', 'verwaltet von ${pkg.label} – Updates über ${pkg.hint.name}', true, need: false)
+        : PermissionInfo('installDir', 'Programmordner',
+            w ? 'beschreibbar – Updates laufen ohne Rückfrage' : 'nicht beschreibbar (z. B. unter „Programme“) – Updates brauchen Administratorrechte',
+            w, need: false, action: 'Rechte korrigieren (Admin)'));
     final zone = File('${Platform.resolvedExecutable}:Zone.Identifier');
     var blocked = false;
     try {
@@ -371,12 +375,12 @@ class PermissionChecker {
     final libsOk = (await _run('sh', ['-c', r'find "$1/lib" -name "*.so*" ! -perm -u=r | head -1 | grep -q . && exit 1 || exit 0', 'sh', dir]))?.exitCode == 0;
     final writable = await SelfUpdater.installWritable();
     final pkexec = (await _run('sh', ['-c', 'command -v pkexec']))?.exitCode == 0;
-    final pm = SelfUpdater.packageManager;
+    final pm = (await SelfUpdater.detectSource())?.kind;
     out.add(PermissionInfo(
         'installDir',
         'Programmordner',
         pm != null && exeOk && libsOk
-            ? 'Rechte in Ordnung – Linux-Paket, Updates über ${SelfUpdater.packageUpdateHint(pm).name}'
+            ? 'Rechte in Ordnung – ${InstallSource.labelFor(pm)}, Updates über ${SelfUpdater.packageUpdateHint(pm).name}'
             : !exeOk || !libsOk
             ? 'Rechte fehlerhaft (Programm oder Bibliotheken nicht lesbar/ausführbar)'
             : (writable ? 'Rechte in Ordnung, beschreibbar – Updates ohne Passwort' : 'Rechte in Ordnung; Updates ${pkexec ? 'fragen einmal nach dem Passwort (pkexec)' : 'brauchen pkexec (fehlt)'}'),

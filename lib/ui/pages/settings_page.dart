@@ -15,6 +15,7 @@ import '../../core/app_controller.dart';
 import '../../core/cache_key.dart';
 import '../../core/settings.dart';
 import '../../core/settings_reset.dart';
+import '../../core/install_source.dart';
 import '../../core/self_update.dart';
 import '../../core/updater.dart';
 import '../../core/legal.dart';
@@ -2043,6 +2044,7 @@ class _UpdateSettings extends StatelessWidget {
     final l = N8Scope.of(context);
     final r = app.latest;
     final asset = r?.assetForPlatform();
+    final pkg = SelfUpdater.source; // über eine Paketquelle installiert → kein Selbst-Update
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2071,14 +2073,17 @@ class _UpdateSettings extends StatelessWidget {
         ),
         N8Switch(
           label: 'Updates automatisch laden und installieren',
-          help:
-              'Lädt neue Versionen selbst und installiert sie in einem ruhigen Moment (niemand spricht, 2 Minuten Pause). '
-              'Danach startet der Client neu und verbindet sich wieder. Android fragt einmal zur Bestätigung; iOS nur über den Link.',
-          value: app.settings.autoUpdate,
-          onChanged: (v) {
-            app.settings.autoUpdate = v;
-            unawaited(app.saveSettings());
-          },
+          help: pkg != null
+              ? 'Aus – über ${InstallSource.labelFor(pkg.kind)} installiert, die Updates bringt ${pkg.hint.name}.'
+              : 'Lädt neue Versionen selbst und installiert sie in einem ruhigen Moment (niemand spricht, 2 Minuten Pause). '
+                  'Danach startet der Client neu und verbindet sich wieder. Android fragt einmal zur Bestätigung; iOS nur über den Link.',
+          value: pkg == null && app.settings.autoUpdate,
+          onChanged: pkg != null
+              ? null
+              : (v) {
+                  app.settings.autoUpdate = v;
+                  unawaited(app.saveSettings());
+                },
         ),
         if (app.updateProgress != null) ...[
           const SizedBox(height: 10),
@@ -2090,18 +2095,17 @@ class _UpdateSettings extends StatelessWidget {
             onAction: app.installUpdate,
           ),
         ],
-        if (SelfUpdater.packageManager != null) ...[
+        if (pkg != null) ...[
           const SizedBox(height: 10),
-          Builder(builder: (_) {
-            final h = SelfUpdater.packageUpdateHint(SelfUpdater.packageManager!);
-            return _Hint(
-              l,
-              N8Colors.blue,
-              Icons.inventory_2_outlined,
-              'Installiert als Linux-Paket – Updates bringt ${h.name} zusammen mit den übrigen Programmen '
-              '(N8-Paketquelle). Von Hand: ${h.command}',
-            );
-          }),
+          _Hint(
+            l,
+            N8Colors.blue,
+            Icons.inventory_2_outlined,
+            'Installiert über eine Paketquelle: ${pkg.label}.\n'
+            'Das eingebaute Selbst-Update ist deshalb aus – neue Versionen bringt ${pkg.hint.name} zusammen mit den übrigen '
+            'Programmen${pkg.n8Repo ? ' (N8-Paketquelle)' : ''}. Der Client sucht weiter nach neuen Versionen und sagt Bescheid.\n'
+            '${pkg.hint.command.startsWith('Update über') ? pkg.hint.command : 'Von Hand: ${pkg.hint.command}'}',
+          ),
         ],
         if (app.ownSigning != null && app.ownSigning!.ownDebug && app.keyMismatch == null) ...[
           const SizedBox(height: 10),
@@ -2161,7 +2165,7 @@ class _UpdateSettings extends StatelessWidget {
                         await app.installUpdate();
                       },
               )
-            else if (app.updateAvailable)
+            else if (app.updateAvailable && pkg == null)
               N8Button(
                 'Herunterladen',
                 icon: Icons.download,

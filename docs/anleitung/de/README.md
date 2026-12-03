@@ -360,6 +360,35 @@ Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System �
   festen N8-Schlüssel), erklärt der Client das, legt die neue APK unter *Downloads* ab und bietet **App deinstallieren** an –
   danach die APK aus *Downloads* installieren. Das ist nur einmal nötig.
   iOS erlaubt keine Selbst-Updates – dort bleibt der Link. **Jetzt installieren** erzwingt das Update sofort.
+
+  **Über eine Paketquelle installiert?** Dann aktualisiert sich der Client **nicht selbst** – das übernimmt der
+  System-Paketmanager zusammen mit den übrigen Programmen. Sonst würde das Selbst-Update Dateien austauschen, die dem
+  Paketmanager gehören, und beim nächsten System-Update wieder überschrieben werden. Seit 1.28.0 erkennt der Client das auf
+  allen Plattformen:
+
+  | Plattform | erkannt werden | Update über |
+  |---|---|---|
+  | **Linux** | DEB (apt/dpkg), RPM (dnf, zypper), Arch-Paket (pacman), **AUR** (`n8-client-bin`, yay/paru), Flatpak, Snap, Nix, Homebrew | `sudo apt update && sudo apt upgrade`, `sudo dnf upgrade --refresh n8-client`, `sudo pacman -Syu`, `yay -Syu`, `flatpak update`, `sudo snap refresh` … |
+  | **macOS** | Homebrew (Cask), MacPorts, Mac App Store | `brew update && brew upgrade`, `sudo port upgrade outdated`, App Store |
+  | **Windows** | Microsoft Store, winget, Chocolatey, Scoop | Store, `winget upgrade --all`, `choco upgrade all`, `scoop update *` |
+  | **Android** | Google Play, F-Droid (auch Droid-ify, Neo Store), Galaxy Store, Amazon, AppGallery, Aurora Store, Obtainium | die jeweilige App |
+  | **iOS** | immer App Store bzw. TestFlight | App Store |
+
+  Woran der Client das erkennt (das Erste, was zutrifft): die **Kennzeichen-Datei** `.n8-paket`, die alle Pakete der
+  N8schicht mitbringen, die Laufzeitumgebung (Flatpak, Snap), der Installationsort (z. B. `/nix/store`, Homebrew-Caskroom,
+  `WindowsApps`, `WinGet\Packages`) und unter Linux die **Paketdatenbank** – gehört die Programmdatei einem Paket
+  (`dpkg-query -S`, `rpm -qf`, `pacman -Qqo`), gilt das auch ohne Kennzeichen, etwa für selbst gebaute AUR-Pakete. Unter
+  Android fragt der Client das System, welche App ihn installiert hat; eine von Hand installierte APK aktualisiert sich weiter
+  selbst.
+
+  ![Paket-Installation: Update über apt](bilder/10-update-paket.webp)
+
+  Auf *Update & Version* steht dann oben, dass eine neue Version da ist, samt Befehl ①. Der Schalter **„Updates automatisch
+  laden und installieren“** ist gesperrt ② und der blaue Hinweis ③ nennt die Paketquelle, woran sie erkannt wurde und wie man
+  von Hand aktualisiert. *Jetzt prüfen* und die stündliche Suche bleiben – der Client sagt also weiter Bescheid, installiert
+  aber nichts. Unter *Berechtigungen* gilt der Programmordner als in Ordnung (er gehört der Paketverwaltung).
+
+  <img src="bilder/handy-update-paket.webp" alt="Handy: über Flatpak installiert" width="260">
 - **Protokoll:** Verbindungen, Abbrüche, Moderation, Fehler – mit „Kopieren“ für Fehlermeldungen.
 - **Über:** Version, Lizenzen.
 
