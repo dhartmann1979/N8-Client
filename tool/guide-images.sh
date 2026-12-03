@@ -41,7 +41,8 @@ ann $S/desktop-gateway.png $B/18-gateway.webp "28,300,262,340,1" "305,185,1410,4
 montage $S/handy-bearbeiten.png $S/handy-cockpit.png $S/handy-chatfunk.png -tile 3x1 -geometry 300x+8+0 -background none $B/17-handy.webp
 convert $S/handy-bt-audio.png -crop 412x470+0+596 +repage -quality 82 $B/12-bt-audio.webp
 convert $S/desktop-update.png -crop 860x100+290+112 +repage -quality 85 $B/10-update.webp
+ann $S/desktop-update-paket.png $B/10-update-paket.webp "500,186,1062,216,1" "305,462,700,500,2" "305,516,1402,612,3"
 montage $S/poc-240x320.png $S/poc-320x480.png $S/poc-senden-320x480.png $S/poc-quer-480x320.png -tile 4x1 -geometry +8+0 -background none $B/12-poc.webp
 convert $S/tablet.png -resize 70% -quality 82 $B/13-tablet.webp
-for f in handy-funk handy-chat handy-stationen handy-statistik handy-quer handy-bt handy-quer-bt handy-vu handy-oszi-senden handy-bt-spektrum handy-menue handy-einstellung-seite handy-update-bereit handy-audio handy-darstellung handy-ptt handy-gateway; do convert $S/$f.png -quality 82 $B/$f.webp; done
+for f in handy-funk handy-chat handy-stationen handy-statistik handy-quer handy-bt handy-quer-bt handy-vu handy-oszi-senden handy-bt-spektrum handy-menue handy-einstellung-seite handy-update-bereit handy-update-paket handy-audio handy-darstellung handy-ptt handy-gateway; do convert $S/$f.png -quality 82 $B/$f.webp; done
 echo "Anleitungsbilder erzeugt."

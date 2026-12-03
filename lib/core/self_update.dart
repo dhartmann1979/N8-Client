@@ -15,6 +15,8 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import 'install_source.dart';
+
 const MethodChannel _sys = MethodChannel('de.dien8schicht.n8/system');
 
 class UpdateProgress {
@@ -40,38 +42,27 @@ class SelfUpdater {
   String readyVersion = '';
   bool busy = false;
 
-  /// Selbst-Update möglich? Nicht, wenn der Client über die Paketverwaltung (DEB/RPM/Arch) installiert wurde –
-  /// dann bringt apt/dnf/pacman die neue Version (N8-Paketquelle).
+  /// Selbst-Update möglich? Nicht, wenn der Client über eine Paketquelle installiert wurde (apt, dnf, pacman, AUR,
+  /// Flatpak, Snap, Homebrew, winget, Microsoft Store, Google Play, F-Droid …) – dann bringt der System-Paketmanager
+  /// die neue Version. Siehe [InstallSource].
   static bool get supported =>
-      (Platform.isWindows || Platform.isLinux || Platform.isMacOS || Platform.isAndroid) && packageManager == null;
+      (Platform.isWindows || Platform.isLinux || Platform.isMacOS || Platform.isAndroid) && source == null;
 
-  /// Linux-Paket: Inhalt der Kennzeichen-Datei `<Programmordner>/.n8-paket` (`deb`, `rpm` oder `arch`), sonst null.
-  /// Die Pakete aus der N8-Paketquelle legen die Datei an; das tar.gz und die Selbst-Installation nicht.
-  static final String? packageManager = Platform.isLinux ? _readPackageMarker('${File(Platform.resolvedExecutable).parent.path}/.n8-paket') : null;
+  /// Erkannte Installationsquelle (null = selbst installiert). Wird beim Start mit [detectSource] ermittelt.
+  static InstallSource? source;
+  static Future<InstallSource?>? _detecting;
 
-  static String? _readPackageMarker(String path) {
-    try {
-      final f = File(path);
-      return f.existsSync() ? parsePackageMarker(f.readAsStringSync()) : null;
-    } catch (_) {
-      return null;
-    }
-  }
+  /// Installationsquelle einmal ermitteln (weitere Aufrufe warten auf dasselbe Ergebnis).
+  static Future<InstallSource?> detectSource() => _detecting ??= InstallSource.detect().then((s) => source = s);
 
-  /// Kennzeichen-Datei auswerten: bekannte Paketarten, alles andere (nicht leer) gilt als „Paket“.
-  static String? parsePackageMarker(String content) {
-    final v = content.trim().toLowerCase().split(RegExp(r'\s+')).first;
-    if (v.isEmpty) return null;
-    return const {'deb', 'rpm', 'arch'}.contains(v) ? v : 'paket';
-  }
+  /// Paketart der Installation (z. B. `deb`, `flatpak`, `playstore`), sonst null.
+  static String? get packageManager => source?.kind;
+
+  /// Kennzeichen-Datei auswerten (siehe [InstallSource.parseMarker]).
+  static String? parsePackageMarker(String content) => InstallSource.parseMarker(content);
 
   /// Name der Paketverwaltung und Befehl für das Update – für Hinweise in den Einstellungen.
-  static ({String name, String command}) packageUpdateHint(String pm) => switch (pm) {
-        'deb' => (name: 'apt', command: 'sudo apt update && sudo apt upgrade'),
-        'rpm' => (name: 'dnf', command: 'sudo dnf upgrade --refresh n8-client'),
-        'arch' => (name: 'pacman', command: 'sudo pacman -Syu'),
-        _ => (name: 'Paketverwaltung', command: 'Update über die Paketverwaltung der Distribution'),
-      };
+  static ({String name, String command}) packageUpdateHint(String pm) => InstallSource.hintFor(pm);
 
   /// Ordner bzw. App-Bundle der laufenden Installation.
   static String get installDir {
@@ -109,6 +100,8 @@ class SelfUpdater {
   /// Lädt das Paket und bereitet es vor (entpackt). Gibt den Pfad des fertigen Updates zurück.
   /// Lädt ein Update. [sha256] (von GitHub zum Paket gemeldet): Prüfsumme muss stimmen, sonst wird verworfen.
   Future<String> download(String url, String version, void Function(UpdateProgress) progress, {String? sha256Hex}) async {
+    final pm = await detectSource();
+    if (pm != null) throw 'Installiert über ${pm.hint.name} – Updates bringt die Paketverwaltung';
     busy = true;
     try {
       // eigener Cache-Ordner des Benutzers (Linux: ~/.cache/de.dien8schicht.n8_client) – nicht das gemeinsame /tmp,
@@ -212,6 +205,9 @@ class SelfUpdater {
   Future<bool> install() async {
     final src = readyPath;
     if (src == null) throw 'Kein Update vorbereitet';
+    // Paket-Installation: nie Dateien austauschen, die der System-Paketmanager verwaltet
+    final pm = await detectSource();
+    if (pm != null) throw 'Installiert über ${pm.hint.name} – Updates bringt die Paketverwaltung, nicht das Selbst-Update';
     if (Platform.isAndroid) {
       final chk = await apkCheck(src);
       if (chk != null && chk.ok && !chk.sameKey) throw KeyMismatch(chk);

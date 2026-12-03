@@ -1,13 +1,13 @@
-// Seit 1.28.0: Selbst-Update wählt das Paket passend zur Prozessor-Architektur (x64 / ARM64).
+// Seit 1.29.0: Selbst-Update wählt das Paket passend zur Prozessor-Architektur (x64 / ARM64).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:n8_client/core/updater.dart';
 
 const _assets = {
-  'N8-Client-1.28.0-linux-x64.tar.gz': 'u-linux-x64',
-  'N8-Client-1.28.0-linux-arm64.tar.gz': 'u-linux-arm64',
-  'n8-client_1.28.0-1_arm64.deb': 'u-deb-arm64',
-  'N8-Client-1.28.0-windows-x64.zip': 'u-win-x64',
-  'N8-Client-1.28.0-windows-arm64.zip': 'u-win-arm64',
+  'N8-Client-1.29.0-linux-x64.tar.gz': 'u-linux-x64',
+  'N8-Client-1.29.0-linux-arm64.tar.gz': 'u-linux-arm64',
+  'n8-client_1.29.0-1_arm64.deb': 'u-deb-arm64',
+  'N8-Client-1.29.0-windows-x64.zip': 'u-win-x64',
+  'N8-Client-1.29.0-windows-arm64.zip': 'u-win-arm64',
 };
 
 void main() {
@@ -15,7 +15,7 @@ void main() {
 
   test('Linux: jede Architektur bekommt ihr eigenes tar.gz', () {
     ReleaseInfo.debugOs = 'linux';
-    const r = ReleaseInfo('1.28.0', '', '', '', _assets);
+    const r = ReleaseInfo('1.29.0', '', '', '', _assets);
     expect(r.assetForPlatform(arch: 'x64'), 'u-linux-x64');
     expect(r.assetForPlatform(arch: 'arm64'), 'u-linux-arm64');
   });
@@ -29,7 +29,7 @@ void main() {
 
   test('Windows: ARM64-Paket, sonst x64 in der Emulation', () {
     ReleaseInfo.debugOs = 'windows';
-    const r = ReleaseInfo('1.28.0', '', '', '', _assets);
+    const r = ReleaseInfo('1.29.0', '', '', '', _assets);
     expect(r.assetForPlatform(arch: 'arm64'), 'u-win-arm64');
     expect(r.assetForPlatform(arch: 'x64'), 'u-win-x64');
     const old = ReleaseInfo('1.27.0', '', '', '', {'N8-Client-1.27.0-windows-x64.zip': 'w'});
