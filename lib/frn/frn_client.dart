@@ -7,11 +7,12 @@
 // Danach fragt der Client mit „P“ ab; der Server antwortet mit einem Typ-Byte:
 //   0 nichts · 1 Sendefreigabe (+2 Byte) · 2 Sprache (+2 Byte Sprecher-Index +325 Byte GSM)
 //   3 Client-Liste (+2 Byte, Zähler, Zeilen) · 4 Textnachricht (3 Zeilen: Absender-ID, Text, A|P)
-//   5 Räume · 6 Admins · 7 Zugangsliste · 8 Sperrliste · 9 Stummliste · 10 Zugangsmodus
+//   5 Räume · 6 Admins · 7 Zugangsliste · 8 Sperrliste · 9 Stummliste · 10 Zugangsmodus · 11 Senderechte-Modus (Server 2022)
 // Senden:     TX0 → Freigabe (Typ 1) → je 200 ms „TX1\r\n“ + 325 Byte GSM → RX0
 // Text:       TM:<ID>Client-ID oder leer</ID><MS>Text</MS>
 // Moderation (freeradionetwork.eu/frnprotocol.htm, 2.2.1): MC/UM (stumm/aufheben), BC/UC (sperren/entsperren),
-//             AA/DA (Admin +/-, nur Server-Owner) jeweils mit <ID>Client-ID aus der Client-Liste</ID>;
+//             AA/DA (Admin +/-, nur Server-Owner) mit der Client-ID aus der Client-Liste in <IP>…</IP> (so liest der
+//             Java-Server sie) und zusätzlich <ID>…</ID>, MC/BC mit <CMNT></CMNT>;
 //             AT/DT (Zugangsliste) mit <EA>E-Mail</EA><NI>Raum-Index, -1 = aktueller Raum</NI>,
 //             ETX/RTX (Senderecht +/-) mit <EA>…</EA><NI>…</NI>, ENA:0|1 (Zugangskontrolle), TXR:0|1 (Senderechte-Kontrolle),
 //             ST:n (eigener Status)
@@ -220,6 +221,7 @@ class FrnClient {
         delay = 25;
       } catch (e) {
         if (session != _session) return;
+        _modLost(e);
         _info('warn', 'Verbindung zu $host:$port: ${_errText(e)}');
       }
       await _close();
@@ -308,6 +310,7 @@ class FrnClient {
         rttHistory.add(ms);
         if (rttHistory.length > 300) rttHistory.removeAt(0);
       }
+      if (dt < 6 || dt > 10) _modPacket(dt);
       switch (dt) {
         case 0:
           // nichts – kurz darauf wieder abfragen
@@ -344,19 +347,24 @@ class FrnClient {
         case 13:
           // übrig gebliebenes Zeilenende („\n\r“) einer Liste – kein eigenes Paket
           continue;
-        case 6 || 7 || 8 || 9 || 10:
+        case 6 || 7 || 8 || 9 || 10 || 11:
           // Verwaltungslisten bekommen nur ADMIN/OWNER – ein abweichendes Format darf nicht zum Trennen führen
           final List<String>? lines;
           try {
-            lines = await _readList(r, lenient: dt == 10, timeout: const Duration(seconds: 3));
+            lines = await _readList(r, lenient: dt >= 10, timeout: const Duration(seconds: 3));
           } on Exception catch (e) {
             await _resync(r, session, 'Liste $dt nicht lesbar ($e)');
             continue;
           }
           if (lines == null) continue; // nur ein verirrtes Zeilenende (\n) – kein Paket
-          const kinds = {6: 'admins', 7: 'access', 8: 'blocks', 9: 'mutes', 10: 'access_mode'};
+          const kinds = {6: 'admins', 7: 'access', 8: 'blocks', 9: 'mutes', 10: 'access_mode', 11: 'tx_mode'};
           final kind = kinds[dt]!;
           lists[kind] = lines.map((l) => FrnListEntry(parseTags(l), l)).toList();
+          if (_modRecent) {
+            final raw = lines.join(' | ');
+            _modPacket(dt, '$kind: ${lines.length} Einträge');
+            _info('info', 'FRN-Liste $kind nach „$lastModCommand“: ${raw.length > 300 ? '${raw.substring(0, 300)}…' : raw}');
+          }
           _emit(FrnListEvent(kind, lists[kind]!));
           _cmd('P');
         default:
@@ -371,6 +379,7 @@ class FrnClient {
   /// trennen, sondern alles Gepufferte verwerfen und neu abfragen – der Server antwortet auf jedes „P“ mit genau
   /// einem Paket, danach ist der Datenstrom wieder im Takt. Erst bei vielen Fehlern in kurzer Zeit neu verbinden.
   Future<void> _resync(ByteReader r, int session, String why) async {
+    _modPacket(-1, why);
     final now = DateTime.now();
     _resyncs
       ..add(now)
@@ -567,32 +576,90 @@ class FrnClient {
   void setStatus(int s) => _cmd('ST:$s');
 
   // ------------------------------------------------------------ Moderation (nur ADMIN/OWNER/NETOWNER)
-  // Bis 1.22.0 gingen diese Befehle mit <IP>…</IP> (und <CMNT>) hinaus – der Server sucht die Station aber über
-  // <ID>, deshalb kam weder Stummschalten, Sperren noch Admin-Vergabe an.
-  void mute(String id) => _cmd('MC:<ID>${_c(id)}</ID>');
-  void unmute(String id) => _cmd('UM:<ID>${_c(id)}</ID>');
-  void block(String id) => _cmd('BC:<ID>${_c(id)}</ID>');
-  void unblock(String id) => _cmd('UC:<ID>${_c(id)}</ID>');
+  // 1.29.0: Der Java-FRN-Server (2022001) liest die Ziel-Station NICHT aus <ID>: auf „MC:<ID>…</ID>“ antwortet er mit
+  // „main loop, Exception msg='Cannot invoke "String.equalsIgnoreCase(String)" because "clientId" is null'“ und trennt
+  // den Absender (Server-Log vom 03.12.2026). Das Feld heißt im Server-Protokoll noch <IP> (aus der Zeit, als Stationen
+  // über ihre IP angesprochen wurden), der Wert ist aber die Client-ID aus der Stationsliste. Deshalb geht die Kennung in
+  // <IP> und zusätzlich in <ID> hinaus – der Server sucht seine Felder über den Namen, ein Feld mehr stört nicht.
+  // MC/BC tragen wie beim Original-Client einen (leeren) Kommentar <CMNT>.
+  String _target(String cmd, String id, {bool comment = false}) {
+    final v = _c(id);
+    if (v.isEmpty) return '$cmd:<ID></ID>';
+    return '$cmd:<IP>$v</IP><ID>$v</ID>${comment ? '<CMNT></CMNT>' : ''}';
+  }
+
+  void mute(String id) => _mod(_target('MC', id, comment: true));
+  void unmute(String id) => _mod(_target('UM', id));
+  void block(String id) => _mod(_target('BC', id, comment: true));
+  void unblock(String id) => _mod(_target('UC', id));
 
   /// Admin-Rechte vergeben/entziehen – laut Protokoll nur als Server-Owner ([canGrantAdmin]).
-  void addAdmin(String id) => _cmd('AA:<ID>${_c(id)}</ID>');
-  void removeAdmin(String id) => _cmd('DA:<ID>${_c(id)}</ID>');
+  void addAdmin(String id) => _mod(_target('AA', id));
+  void removeAdmin(String id) => _mod(_target('DA', id));
 
   /// Zugangsliste: [netIndex] -1 = aktueller Raum.
-  void addAccess(String email, {int netIndex = -1}) => _cmd('AT:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
-  void removeAccess(String email) => _cmd('DT:<EA>${_c(email)}</EA>');
+  void addAccess(String email, {int netIndex = -1}) => _mod('AT:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
+  void removeAccess(String email) => _mod('DT:<EA>${_c(email)}</EA>');
 
   /// Senderecht für eine E-Mail-Adresse geben/entziehen ([netIndex] -1 = aktueller Raum).
-  void grantTx(String email, {int netIndex = -1}) => _cmd('ETX:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
-  void revokeTx(String email, {int netIndex = -1}) => _cmd('RTX:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
+  void grantTx(String email, {int netIndex = -1}) => _mod('ETX:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
+  void revokeTx(String email, {int netIndex = -1}) => _mod('RTX:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
 
   /// Zugangskontrolle: nur Einträge der Zugangsliste dürfen sich verbinden.
-  void setAccessControl(bool on) => _cmd('ENA:${on ? 1 : 0}');
+  void setAccessControl(bool on) => _mod('ENA:${on ? 1 : 0}');
 
   /// Senderechte-Kontrolle: nur Stationen mit Senderecht dürfen senden.
-  void setTxControl(bool on) => _cmd('TXR:${on ? 1 : 0}');
+  void setTxControl(bool on) => _mod('TXR:${on ? 1 : 0}');
 
-  String _c(String s) => s.replaceAll(RegExp(r'[<>\r\n]'), ' ');
+  String _c(String s) => s.replaceAll(RegExp(r'[<>\r\n]'), ' ').trim();
+
+  // ------------------------------------------------------------ Moderations-Diagnose (1.29.0)
+  // Wirkt ein Befehl nicht und trennt der Server danach, soll das Ereignisprotokoll sagen, was genau hinausging, wer die
+  // Verbindung beendet hat und welche Pakete danach kamen – statt nur „Verbindung neu aufgebaut“.
+  static const modWindow = Duration(seconds: 10);
+  String lastModCommand = '';
+  DateTime? lastModAt;
+  final List<String> _modSeen = [];
+
+  bool get _modRecent => lastModAt != null && DateTime.now().difference(lastModAt!) < modWindow;
+
+  void _mod(String line) {
+    if (!online) {
+      _info('warn', 'Moderation nicht gesendet – keine Verbindung zum FRN-Server ($line)');
+      return;
+    }
+    if (RegExp(r'<(ID|EA)></\1>').hasMatch(line)) {
+      _info('warn', 'Moderation nicht gesendet – die Station hat keine Kennung ($line)');
+      return;
+    }
+    lastModCommand = line;
+    lastModAt = DateTime.now();
+    _modSeen.clear();
+    _info('info', 'FRN-Befehl gesendet: $line (Zugang $access)');
+    _cmd(line);
+  }
+
+  void _modPacket(int type, [String detail = '']) {
+    if (!_modRecent || type == 0 || type == 2 || _modSeen.length >= 20) return;
+    _modSeen.add(detail.isEmpty ? '$type' : '$type ($detail)');
+  }
+
+  /// Verbindung endete kurz nach einem Moderationsbefehl → genaue Meldung (wer hat getrennt, was kam danach).
+  void _modLost(Object e) {
+    if (!_modRecent) return;
+    final ms = DateTime.now().difference(lastModAt!).inMilliseconds;
+    final seen = _modSeen.isEmpty ? 'keine' : _modSeen.join(', ');
+    final byServer = e is SocketClosed || e is SocketException;
+    _info(
+        'error',
+        byServer
+            ? 'Der FRN-Server hat die Verbindung $ms ms nach „$lastModCommand“ beendet – er hat den Befehl nicht '
+                'angenommen (Zugang $access, Pakete danach: $seen). Ursache steht im Log des FRN-Servers '
+                '(N8-Portal: /api/admin/moderation).'
+            : 'Nach „$lastModCommand“ kam ein unverständliches Paket (${_errText(e)}, Pakete danach: $seen) – '
+                'Verbindung wurde neu aufgebaut.');
+    lastModAt = null;
+  }
 
   Future<void> dispose() async {
     await disconnect(silent: true);

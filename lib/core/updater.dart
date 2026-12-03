@@ -17,7 +17,7 @@ class ReleaseInfo {
   const ReleaseInfo(this.version, this.name, this.body, this.htmlUrl, this.assets, [this.digests = const {}]);
 
   /// Passendes Paket für das laufende System und seine Prozessor-Architektur ([arch]: `x64` oder `arm64`,
-  /// Standard: die des laufenden Programms). Linux und Windows gibt es seit 1.29.0 für x64 und ARM64 –
+  /// Standard: die des laufenden Programms). Linux und Windows gibt es seit 1.30.0 für x64 und ARM64 –
   /// ein ARM64-Linux bekommt nie das x64-Paket (es liefe dort nicht). Windows auf ARM64 nimmt notfalls das
   /// x64-Paket (läuft in der Emulation), bis ein Release ein eigenes ARM64-Paket hat.
   String? assetForPlatform({String? arch}) {

@@ -2,7 +2,7 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
-## [1.29.0] – 2026-12-03
+## [1.30.0] – 2026-12-03
 
 ### 🍓 N8 Client für ARM64: Raspberry Pi 4/5, Snapdragon- und andere ARM-Notebooks
 
@@ -11,11 +11,11 @@ Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/la
 
   | Paket | Für |
   |---|---|
-  | `n8-client_1.29.0-1_arm64.deb` | Raspberry Pi OS (64 Bit), Debian 12+, Ubuntu 22.04+ auf ARM64 |
-  | `n8-client-1.29.0-1.aarch64.rpm` | Fedora, openSUSE auf ARM64 |
-  | `n8-client-1.29.0-1-aarch64.pkg.tar.zst` | Arch Linux ARM, Manjaro ARM |
-  | `N8-Client-1.29.0-linux-arm64.tar.gz` | alle anderen ARM64-Distributionen (`./install.sh`) |
-  | `N8-Client-1.29.0-windows-arm64.zip` | Windows 11 auf ARM (Snapdragon, Surface Pro X …) |
+  | `n8-client_1.30.0-1_arm64.deb` | Raspberry Pi OS (64 Bit), Debian 12+, Ubuntu 22.04+ auf ARM64 |
+  | `n8-client-1.30.0-1.aarch64.rpm` | Fedora, openSUSE auf ARM64 |
+  | `n8-client-1.30.0-1-aarch64.pkg.tar.zst` | Arch Linux ARM, Manjaro ARM |
+  | `N8-Client-1.30.0-linux-arm64.tar.gz` | alle anderen ARM64-Distributionen (`./install.sh`) |
+  | `N8-Client-1.30.0-windows-arm64.zip` | Windows 11 auf ARM (Snapdragon, Surface Pro X …) |
 
 - Die **N8-Paketquelle** führt die ARM64-Pakete mit: apt, dnf und pacman wählen die passende Architektur selbst – die Befehle zum
   Einbinden bleiben gleich. Anleitung: **[N8-Software → N8-Client](https://www.auf-der-nachtschicht.de/software/client)**.
@@ -38,6 +38,34 @@ Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/la
 - `packaging/linux/build-packages.sh` nimmt die Architektur als 4. Wert (`amd64`/`arm64`, sonst `uname -m`), `packaging/nfpm.yaml`
   hat `arch: ${N8_ARCH}`; das PKGBUILD schreibt `packaging/arch/pkgbuild.sh` im Release-Job aus beiden Archiven.
 - Neuer Test `test/updater_arch_test.dart` (Paketwahl je Architektur, kein x64-Paket für ARM64-Linux).
+
+## [1.29.0] – 2026-12-03
+
+### 🛡️ Stummschalten, Sperren, Aufheben, Entsperren und Admin-Vergabe funktionieren wieder
+
+**Der Fehler:** Beim Stummschalten oder Sperren wurde der eigene Client kurz getrennt und verband sich neu, an der Ziel-Station
+änderte sich nichts. Das Log des FRN-Servers (Java, Version 2022001) zeigte den Grund:
+`main loop, Exception msg='Cannot invoke "String.equalsIgnoreCase(String)" because "clientId" is null'`.
+Der Client schickte seit 1.23.0 `MC:<ID>…</ID>` – so steht es im veröffentlichten Protokoll (freeradionetwork.eu, 2.2.1).
+Der Server liest die Ziel-Station aber aus dem Feld **`<IP>`**; fehlt es, stürzt seine Verarbeitung ab und er wirft den
+Absender hinaus.
+
+**Die Lösung:**
+- `MC`/`UM` (stumm/aufheben), `BC`/`UC` (sperren/entsperren) und `AA`/`DA` (Admin vergeben/entziehen) tragen die Client-ID aus
+  der Stationsliste jetzt in **`<IP>…</IP>`** und zusätzlich in `<ID>…</ID>`; `MC` und `BC` haben wie beim Original-Client einen
+  Kommentar `<CMNT></CMNT>`. Beispiel: `MC:<IP>~bf8d~</IP><ID>~bf8d~</ID><CMNT></CMNT>`.
+- Ohne Kennung (leeres Feld) oder ohne Verbindung geht kein Befehl hinaus, sondern eine Warnung ins Protokoll; Leerzeichen um
+  die Kennung werden entfernt.
+- **Pakettyp 11:** Der Server 2022001 schickt nach jedem Anmelden ein Paket vom Typ 11 (`1\r\n\r\n`, Senderechte-Modus). Bisher
+  meldete der Client dafür „unbekannter Pakettyp 11 – Datenstrom neu synchronisiert“; jetzt liest er es als Liste wie Typ 10.
+
+**Diagnose im Ereignisprotokoll:** Jeder Moderationsbefehl steht wörtlich darin („FRN-Befehl gesendet: MC:<IP>…“ mit Zugang).
+Endet die Verbindung bis 10 s danach, steht dort, **dass der Server nach genau diesem Befehl getrennt hat**, und welche Pakete
+bis dahin kamen; Verwaltungslisten nach einem Befehl werden mit Inhalt protokolliert. Das N8-Portal 2.74 zeigt unter
+`/api/admin/moderation` die Zeilen des Server-Logs zu jedem Befehl.
+
+**Tests:** Ein Test-Server, der sich wie der Java-Server verhält (ohne `<IP>` → Trennung), bleibt mit allen vier Befehlen
+verbunden; Befehle im genauen Format; Trennung nach einem Befehl wird gemeldet; Typ 11 ist kein Protokollfehler (43 Tests).
 
 ## [1.28.0] – 2026-12-03
 
