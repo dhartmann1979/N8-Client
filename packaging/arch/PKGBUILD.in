@@ -5,7 +5,7 @@ pkgname=n8-client-bin
 pkgver=@VERSION@
 pkgrel=1
 pkgdesc="FRN-Client (FreeRadioNetwork) im Die-N8schicht-Design"
-arch=('x86_64')
+arch=('x86_64' 'aarch64')
 url="https://github.com/dhartmann1979/N8-Client"
 license=('GPL-3.0-or-later')
 depends=('gtk3' 'alsa-lib' 'libsecret')
@@ -13,8 +13,11 @@ optdepends=('pipewire-alsa: Ton über PipeWire' 'bluez: Bluetooth-PTT-Tasten')
 provides=('n8-client')
 conflicts=('n8-client')
 options=('!strip' '!debug')
-source=("https://github.com/dhartmann1979/N8-Client/releases/download/v${pkgver}/N8-Client-${pkgver}-linux-x64.tar.gz")
-sha256sums=('@SHA256@')
+# x86_64: PC und Notebook · aarch64: Arch Linux ARM (z. B. Raspberry Pi 4/5), Snapdragon-Notebooks
+source_x86_64=("https://github.com/dhartmann1979/N8-Client/releases/download/v${pkgver}/N8-Client-${pkgver}-linux-x64.tar.gz")
+source_aarch64=("https://github.com/dhartmann1979/N8-Client/releases/download/v${pkgver}/N8-Client-${pkgver}-linux-arm64.tar.gz")
+sha256sums_x86_64=('@SHA256_X64@')
+sha256sums_aarch64=('@SHA256_ARM64@')
 
 package() {
   cd "$srcdir/n8-client"

@@ -40,6 +40,9 @@ Das passende Paket unter **[Releases](https://github.com/dhartmann1979/N8-Client
   oder das `PKGBUILD` (`makepkg -si`). Noch bequemer ist die **Paketquelle der N8schicht** – dann kommen Updates mit den
   System-Updates. Die Anleitung je Distribution steht im Portal unter [N8-Software → N8-Client](https://www.auf-der-nachtschicht.de/software/client).
   Bei Paket-Installationen aktualisiert sich der Client nicht selbst, sondern nennt den passenden Update-Befehl.
+- **ARM64** (Raspberry Pi 4/5 mit 64-Bit-System, Snapdragon-Notebooks): dieselben Pakete gibt es als `…_arm64.deb`,
+  `….aarch64.rpm`, `…-aarch64.pkg.tar.zst`, `…-linux-arm64.tar.gz` und `…-windows-arm64.zip`. `uname -m` zeigt, welche passt
+  (`x86_64` oder `aarch64`). 32-Bit-Systeme werden nicht unterstützt.
 - **Linux (alle anderen):** `tar xzf N8-Client-…-linux-x64.tar.gz && cd n8-client && ./install.sh` – installiert für den eigenen Benutzer
   (mit `sudo ./install.sh` systemweit nach `/opt/n8-client`). Das Skript prüft und korrigiert dabei die Dateirechte und
   meldet, falls der Zugriff aufs Audio fehlt. Danach im Startmenü „N8 Client“ oder `n8-client` im Terminal.

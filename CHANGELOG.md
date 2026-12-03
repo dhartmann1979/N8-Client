@@ -2,6 +2,37 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.28.0] – 2026-12-03
+
+### 🍓 N8 Client für ARM64: Raspberry Pi 4/5, Snapdragon- und andere ARM-Notebooks
+
+**Was neu ist**
+- Linux und Windows gibt es jetzt auch für **ARM64** – gebaut nativ auf den ARM-Runnern von GitHub:
+
+  | Paket | Für |
+  |---|---|
+  | `n8-client_1.28.0-1_arm64.deb` | Raspberry Pi OS (64 Bit), Debian 12+, Ubuntu 22.04+ auf ARM64 |
+  | `n8-client-1.28.0-1.aarch64.rpm` | Fedora, openSUSE auf ARM64 |
+  | `n8-client-1.28.0-1-aarch64.pkg.tar.zst` | Arch Linux ARM, Manjaro ARM |
+  | `N8-Client-1.28.0-linux-arm64.tar.gz` | alle anderen ARM64-Distributionen (`./install.sh`) |
+  | `N8-Client-1.28.0-windows-arm64.zip` | Windows 11 auf ARM (Snapdragon, Surface Pro X …) |
+
+- Die **N8-Paketquelle** führt die ARM64-Pakete mit: apt, dnf und pacman wählen die passende Architektur selbst – die Befehle zum
+  Einbinden bleiben gleich. Anleitung: **[N8-Software → N8-Client](https://www.auf-der-nachtschicht.de/software/client)**.
+- Das **PKGBUILD** (`n8-client-bin`) baut jetzt für `x86_64` und `aarch64` (je eigenes Archiv und eigene Prüfsumme).
+- **Selbst-Update je Architektur:** Der Client lädt beim Update das Paket seiner eigenen Architektur (`linux-arm64.tar.gz` bzw.
+  `windows-arm64.zip`). Ein ARM64-Linux nimmt nie das x64-Paket; Windows auf ARM nimmt bei älteren Releases ohne ARM64-Paket das
+  x64-Paket (läuft in der Emulation).
+- macOS war schon universell (Intel und Apple Silicon), die Android-APK enthält ARM64 und ARMv7.
+- 32-Bit-Systeme (armhf, i386) gibt es nicht – Flutter baut Desktop-Programme nur für 64 Bit.
+
+**Technik**
+- Workflow: Linux-Job als Matrix `ubuntu-22.04` (x64) und `ubuntu-22.04-arm` (arm64), Windows-Job `windows-latest` und
+  `windows-11-arm`. Flutter kommt auf den ARM-Runnern aus dem Git-Repository (lädt das ARM64-Dart-SDK selbst).
+- `packaging/linux/build-packages.sh` nimmt die Architektur als 4. Wert (`amd64`/`arm64`, sonst `uname -m`), `packaging/nfpm.yaml`
+  hat `arch: ${N8_ARCH}`; das PKGBUILD schreibt `packaging/arch/pkgbuild.sh` im Release-Job aus beiden Archiven.
+- Neuer Test `test/updater_arch_test.dart` (Paketwahl je Architektur, kein x64-Paket für ARM64-Linux).
+
 ## [1.27.0] – 2026-12-03
 
 ### 📦 Linux-Pakete DEB, RPM und Arch · Paketquelle der N8schicht
