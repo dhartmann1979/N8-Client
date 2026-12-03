@@ -65,7 +65,24 @@ jobs:
           git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/flutter/bin/flutter" --version
+      - name: ARM64 – Ogg/Opus/Speex des Systems statt der x86_64-Fertigbibliotheken von flutter_recorder
+        if: matrix.arch == 'arm64'
+        run: |
+          sudo apt-get install -y libogg-dev libopus-dev libspeexdsp-dev
+          python3 - <<'PY'
+          p = "pubspec.yaml"
+          s = open(p).read()
+          s = s.replace("  user_defines:\n", "  user_defines:\n    flutter_recorder:\n      linux_use_system_xiph: true\n", 1)
+          open(p, "w").write(s)
+          PY
+          grep -A6 '^hooks:' pubspec.yaml
       - run: flutter build linux --release
+      - name: ARM64 – Xiph-Bibliotheken ins Paket legen (läuft so auch ohne nachinstallierte Pakete)
+        if: matrix.arch == 'arm64'
+        run: |
+          L=build/linux/arm64/release/bundle/lib
+          for f in libogg.so.0 libopus.so.0 libspeexdsp.so.1; do cp -L "/usr/lib/aarch64-linux-gnu/$f" "$L/"; done
+          ls -l "$L"
       - name: Paket schnüren
         run: |
           V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')

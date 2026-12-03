@@ -29,6 +29,9 @@ Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/la
 **Technik**
 - Workflow: Linux-Job als Matrix `ubuntu-22.04` (x64) und `ubuntu-22.04-arm` (arm64), Windows-Job `windows-latest` und
   `windows-11-arm`. Flutter kommt auf den ARM-Runnern aus dem Git-Repository (lädt das ARM64-Dart-SDK selbst).
+- Sprachaufnahme auf Linux ARM64: `flutter_recorder` liefert Ogg/Opus/SpeexDSP nur fertig für x86_64. Der ARM64-Build bindet
+  deshalb die Bibliotheken der Distribution ein (`linux_use_system_xiph`) und legt `libogg`, `libopus` und `libspeexdsp` mit ins
+  Paket – der Client läuft so auch ohne nachinstallierte Audio-Bibliotheken.
 - `packaging/linux/build-packages.sh` nimmt die Architektur als 4. Wert (`amd64`/`arm64`, sonst `uname -m`), `packaging/nfpm.yaml`
   hat `arch: ${N8_ARCH}`; das PKGBUILD schreibt `packaging/arch/pkgbuild.sh` im Release-Job aus beiden Archiven.
 - Neuer Test `test/updater_arch_test.dart` (Paketwahl je Architektur, kein x64-Paket für ARM64-Linux).
