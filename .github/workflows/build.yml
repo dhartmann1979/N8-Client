@@ -39,56 +39,94 @@ jobs:
       - run: flutter test
 
   linux:
-    name: Linux
+    name: Linux (${{ matrix.arch }})
     needs: test
-    # Ubuntu 22.04 (glibc 2.35): die Pakete laufen so auch auf Debian 12, Ubuntu 22.04 und Linux Mint 21
-    runs-on: ubuntu-22.04
+    # Ubuntu 22.04 (glibc 2.35): die Pakete laufen so auch auf Debian 12, Ubuntu 22.04 und Linux Mint 21.
+    # ARM64 (Raspberry Pi 4/5 mit 64-Bit-System, Snapdragon-Notebooks) baut nativ auf dem ARM-Runner von GitHub.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, deb: amd64, os: ubuntu-22.04 }
+          - { arch: arm64, deb: arm64, os: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
       - run: sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/microsoft*.sources; sudo apt-get update || true; sudo apt-get install -y libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config libsecret-1-dev
       - uses: subosito/flutter-action@v2
+        if: matrix.arch == 'x64'
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Flutter für ARM64 (aus dem Git-Repository, lädt das ARM64-Dart-SDK selbst)
+        if: matrix.arch == 'arm64'
+        run: |
+          git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+      - name: ARM64 – Ogg/Opus/Speex des Systems statt der x86_64-Fertigbibliotheken von flutter_recorder
+        if: matrix.arch == 'arm64'
+        run: |
+          sudo apt-get install -y libogg-dev libopus-dev libspeexdsp-dev
+          python3 - <<'PY'
+          p = "pubspec.yaml"
+          s = open(p).read()
+          s = s.replace("  user_defines:\n", "  user_defines:\n    flutter_recorder:\n      linux_use_system_xiph: true\n", 1)
+          open(p, "w").write(s)
+          PY
+          grep -A6 '^hooks:' pubspec.yaml
       - run: flutter build linux --release
+      - name: ARM64 – Xiph-Bibliotheken ins Paket legen (läuft so auch ohne nachinstallierte Pakete)
+        if: matrix.arch == 'arm64'
+        run: |
+          L=build/linux/arm64/release/bundle/lib
+          for f in libogg.so.0 libopus.so.0 libspeexdsp.so.1; do cp -L "/usr/lib/aarch64-linux-gnu/$f" "$L/"; done
+          ls -l "$L"
       - name: Paket schnüren
         run: |
           V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          B=build/linux/${{ matrix.arch }}/release/bundle
           mkdir -p dist/n8-client
-          cp -r build/linux/x64/release/bundle/* dist/n8-client/
+          cp -r $B/* dist/n8-client/
           cp packaging/linux/install.sh packaging/linux/de.dien8schicht.n8_client.desktop packaging/linux/de.dien8schicht.n8_client.metainfo.xml dist/n8-client/
           cp -r packaging/linux/icons dist/n8-client/
           cp assets/brand/icons/n8-client-256.png dist/n8-client/n8-client.png
           chmod 755 dist/n8-client/install.sh dist/n8-client/n8_client
-          tar -C dist -czf "N8-Client-$V-linux-x64.tar.gz" n8-client
-      - name: DEB-, RPM- und Arch-Paket, PKGBUILD
+          file dist/n8-client/n8_client
+          tar -C dist -czf "N8-Client-$V-linux-${{ matrix.arch }}.tar.gz" n8-client
+      - name: DEB-, RPM- und Arch-Paket
         run: |
           V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
-          curl -sSfL -o /tmp/nfpm.deb "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_amd64.deb"
+          curl -sSfL -o /tmp/nfpm.deb "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_${{ matrix.deb }}.deb"
           sudo dpkg -i /tmp/nfpm.deb
-          mkdir -p pakete && cp "N8-Client-$V-linux-x64.tar.gz" pakete/
-          packaging/linux/build-packages.sh build/linux/x64/release/bundle "$V" pakete
-          # Probe: Paket-Inhalt (Programm, Startmenü, Icons in allen Größen)
+          packaging/linux/build-packages.sh build/linux/${{ matrix.arch }}/release/bundle "$V" pakete ${{ matrix.deb }}
+          # Probe: Paket-Inhalt (Programm, Startmenü, Icons in allen Größen) und Architektur
           grep -q './opt/n8-client/n8_client' <(dpkg-deb -c pakete/*.deb)
           grep -q 'hicolor/512x512/apps/de.dien8schicht.n8_client.png' <(dpkg-deb -c pakete/*.deb)
           grep -q 'applications/de.dien8schicht.n8_client.desktop' <(dpkg-deb -c pakete/*.deb)
+          test "$(dpkg-deb -f pakete/*.deb Architecture)" = "${{ matrix.deb }}"
           mv pakete/*.deb pakete/*.rpm pakete/*.pkg.tar.zst .
-          mv pakete/PKGBUILD "N8-Client-$V-PKGBUILD"
       - uses: actions/upload-artifact@v4
         with:
-          name: linux
+          name: linux-${{ matrix.arch }}
           path: |
-            N8-Client-*-linux-x64.tar.gz
+            N8-Client-*-linux-*.tar.gz
             n8-client_*.deb
             n8-client-*.rpm
             n8-client-*.pkg.tar.zst
-            N8-Client-*-PKGBUILD
 
   windows:
-    name: Windows
+    name: Windows (${{ matrix.arch }})
     needs: test
-    runs-on: windows-latest
+    # ARM64: Snapdragon-Notebooks (Copilot+ PC, Surface Pro X …) – nativ auf dem ARM-Runner von GitHub gebaut
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, os: windows-latest }
+          - { arch: arm64, os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
     env:
       # Signierung greift automatisch, sobald eines der Zertifikate als Secret hinterlegt ist (siehe docs/signieren.md)
       HAS_CERTUM: ${{ secrets.CERTUM_EMAIL != '' && secrets.CERTUM_OTP != '' }}
@@ -96,11 +134,50 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
+        if: matrix.arch == 'x64'
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Flutter für ARM64 (aus dem Git-Repository)
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          git clone --depth 1 -b "$env:FLUTTER_VERSION" https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
+          "$env:RUNNER_TEMP\flutter\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" --version
+      # flutter_recorder liefert Ogg/Opus/SpeexDSP für Windows nur als x64-DLLs, und pffft.c kennt _alloca auf ARM64
+      # nicht ohne <malloc.h>: deshalb die Xiph-Bibliotheken aus vcpkg (arm64-windows) und ein kleiner Quell-Fix.
+      - name: ARM64 – Xiph-Bibliotheken aus vcpkg und pffft-Fix für flutter_recorder
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          $root = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $root -or -not (Test-Path "$root\vcpkg.exe")) {
+            $root = "$env:RUNNER_TEMP\vcpkg"
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git $root
+            & "$root\bootstrap-vcpkg.bat" -disableMetrics
+          }
+          & "$root\vcpkg.exe" install libogg opus speexdsp --triplet arm64-windows
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg fehlgeschlagen" }
+          "VCPKG_ROOT=$root" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          (Get-Content pubspec.yaml -Raw) -replace "(?m)^  user_defines:\r?\n", "  user_defines:`n    flutter_recorder:`n      windows_use_system_xiph: true`n" | Set-Content -NoNewline pubspec.yaml
+          Select-String -Path pubspec.yaml -Pattern 'flutter_recorder:' -Context 0,1
+          flutter pub get
+          Get-ChildItem "$env:LOCALAPPDATA\Pub\Cache\hosted\pub.dev\flutter_recorder-*\src\pffft\pffft.c" | ForEach-Object {
+            $c = Get-Content $_.FullName -Raw
+            if ($c -notmatch '#include <malloc.h>') {
+              $c.Replace('#include <stdlib.h>', "#include <stdlib.h>`n#include <malloc.h>") | Set-Content -NoNewline $_.FullName
+              Write-Output "gepatcht: $($_.FullName)"
+            }
+          }
       - run: flutter build windows --release
+      - name: ARM64 – Xiph-DLLs neben das Programm legen
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          Copy-Item "$env:VCPKG_ROOT\installed\arm64-windows\bin\*.dll" build/windows/arm64/runner/Release/
+          Get-ChildItem build/windows/arm64/runner/Release -Filter *.dll | Select-Object Name, Length
 
       # Weg A: Certum „Open Source Code Signing“ (Cloud/SimplySign) – Herausgeber: „Open Source Developer, <Name>“
       - name: Signieren mit Certum (SimplySign)
@@ -111,7 +188,7 @@ jobs:
           CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
         run: |
           cargo install ssign --locked
-          $files = Get-ChildItem build/windows/x64/runner/Release -Recurse -Include *.exe,*.dll | ForEach-Object FullName
+          $files = Get-ChildItem build/windows/${{ matrix.arch }}/runner/Release -Recurse -Include *.exe,*.dll | ForEach-Object FullName
           ssign @files
           if ($LASTEXITCODE -ne 0) { throw "Signieren fehlgeschlagen" }
 
@@ -121,8 +198,8 @@ jobs:
         if: env.HAS_SIGNPATH == 'true' && env.HAS_CERTUM != 'true' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: windows-unsigned
-          path: build/windows/x64/runner/Release/
+          name: windows-unsigned-${{ matrix.arch }}
+          path: build/windows/${{ matrix.arch }}/runner/Release/
       - name: Signieren mit SignPath
         if: steps.unsigned.outcome == 'success'
         uses: SignPath/github-action-submit-signing-request@v3.2
@@ -134,21 +211,21 @@ jobs:
           artifact-configuration-slug: windows
           github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
           wait-for-completion: true
-          output-artifact-directory: build/windows/x64/runner/Release-signed
+          output-artifact-directory: build/windows/${{ matrix.arch }}/runner/Release-signed
       - name: Signierte Dateien übernehmen
         if: steps.unsigned.outcome == 'success'
         shell: pwsh
         run: |
-          Remove-Item -Recurse -Force build/windows/x64/runner/Release
-          Move-Item build/windows/x64/runner/Release-signed build/windows/x64/runner/Release
+          Remove-Item -Recurse -Force build/windows/${{ matrix.arch }}/runner/Release
+          Move-Item build/windows/${{ matrix.arch }}/runner/Release-signed build/windows/${{ matrix.arch }}/runner/Release
 
       - name: Signatur prüfen
         shell: pwsh
         run: |
-          $sig = Get-AuthenticodeSignature build/windows/x64/runner/Release/n8_client.exe
+          $sig = Get-AuthenticodeSignature build/windows/${{ matrix.arch }}/runner/Release/n8_client.exe
           $who = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { '–' }
-          "### Windows-Signatur`n`nStatus: **$($sig.Status)** · Zertifikat: $who · Zeitstempel: $([bool]$sig.TimeStamperCertificate)" >> $env:GITHUB_STEP_SUMMARY
-          "$($sig.Status)|$who" | Out-File -Encoding utf8 windows-signatur.txt
+          "### Windows-Signatur (${{ matrix.arch }})`n`nStatus: **$($sig.Status)** · Zertifikat: $who · Zeitstempel: $([bool]$sig.TimeStamperCertificate)" >> $env:GITHUB_STEP_SUMMARY
+          "$($sig.Status)|$who" | Out-File -Encoding utf8 "windows-signatur-${{ matrix.arch }}.txt"
           if (($env:HAS_CERTUM -eq 'true' -or $env:HAS_SIGNPATH -eq 'true') -and '${{ github.event_name }}' -ne 'pull_request' -and $sig.Status -ne 'Valid') {
             throw "Signatur ungültig: $($sig.Status) – $($sig.StatusMessage)"
           }
@@ -157,13 +234,13 @@ jobs:
         shell: pwsh
         run: |
           $v = ((Select-String -Path pubspec.yaml -Pattern '^version:').Line -replace 'version:\s*','' -replace '\+.*','')
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "N8-Client-$v-windows-x64.zip"
+          Compress-Archive -Path build/windows/${{ matrix.arch }}/runner/Release/* -DestinationPath "N8-Client-$v-windows-${{ matrix.arch }}.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: windows
+          name: windows-${{ matrix.arch }}
           path: |
-            N8-Client-*-windows-x64.zip
-            windows-signatur.txt
+            N8-Client-*-windows-*.zip
+            windows-signatur*.txt
 
   macos:
     name: macOS
@@ -300,11 +377,16 @@ jobs:
           | System | Datei |
           |---|---|
           | Windows 10/11 (x64) | \`N8-Client-$V-windows-x64.zip\` – entpacken, \`n8_client.exe\` starten |
+          | Windows 11 auf ARM64 (Snapdragon) | \`N8-Client-$V-windows-arm64.zip\` |
           | macOS 12+ | \`N8-Client-$V-macos.zip\` – nach *Programme* ziehen, beim ersten Start Rechtsklick → Öffnen |
           | Linux x64 – Debian, Ubuntu, Mint (DEB) | \`n8-client_$V-1_amd64.deb\` – \`sudo apt install ./n8-client_$V-1_amd64.deb\` |
           | Linux x64 – Fedora, openSUSE (RPM) | \`n8-client-$V-1.x86_64.rpm\` – \`sudo dnf install ./n8-client-$V-1.x86_64.rpm\` |
           | Linux x64 – Arch, CachyOS, Manjaro | \`n8-client-$V-1-x86_64.pkg.tar.zst\` – \`sudo pacman -U …\` (oder \`N8-Client-$V-PKGBUILD\` mit \`makepkg -si\`) |
           | Linux x64 – alle anderen (Slackware …) | \`N8-Client-$V-linux-x64.tar.gz\` – entpacken, \`./install.sh\` |
+          | Linux ARM64 – Debian, Ubuntu, Raspberry Pi OS 64 Bit (DEB) | \`n8-client_$V-1_arm64.deb\` |
+          | Linux ARM64 – Fedora, openSUSE (RPM) | \`n8-client-$V-1.aarch64.rpm\` |
+          | Linux ARM64 – Arch Linux ARM, Manjaro ARM | \`n8-client-$V-1-aarch64.pkg.tar.zst\` |
+          | Linux ARM64 – alle anderen | \`N8-Client-$V-linux-arm64.tar.gz\` |
           | Android 7+ | \`N8-Client-$V-android.apk\` |
           | iOS 15+ | \`N8-Client-$V-ios-unsigned.ipa\` – mit eigenem Apple-Konto signieren |
 
@@ -319,13 +401,15 @@ jobs:
             A=$(cat dist/android-signatur.txt 2>/dev/null || echo "?|?")
             case "$A" in *"Android Debug"*) echo "- **Android:** Debug-Schlüssel (noch kein fester Signierschlüssel hinterlegt)";;
               *) echo "- **Android:** ${A%%|*} · SHA-256 \`${A#*|}\`";; esac
-            W=$(tr -d '\r' < dist/windows-signatur.txt 2>/dev/null || echo "?|?")
+            W=$(tr -d '\r' < dist/windows-signatur-x64.txt 2>/dev/null || echo "?|?")
             case "$W" in Valid*) echo "- **Windows:** signiert – ${W#*|}";;
               *) echo "- **Windows:** unsigniert (SmartScreen warnt beim ersten Start: *Weitere Informationen → Trotzdem ausführen*)";; esac
             echo ""
             echo "Mehr dazu: https://github.com/${{ github.repository }}/blob/main/docs/signieren.md"
           } >> release-notes.md
-          rm -f dist/*-signatur.txt
+          rm -f dist/*-signatur*.txt
+          # PKGBUILD (n8-client-bin) für x86_64 und aarch64
+          packaging/arch/pkgbuild.sh "$V" "dist/N8-Client-$V-linux-x64.tar.gz" "dist/N8-Client-$V-linux-arm64.tar.gz" "dist/N8-Client-$V-PKGBUILD"
           sed -i 's/^          //' release-notes.md
       - uses: softprops/action-gh-release@v2
         if: steps.ver.outputs.skip == 'false'

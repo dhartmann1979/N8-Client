@@ -2,6 +2,7 @@
 // wie in den übrigen N8-Systemen) – „Jetzt aktualisieren“ öffnet das passende Paket für die Plattform.
 
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -15,8 +16,12 @@ class ReleaseInfo {
   final Map<String, String> digests; // Download-URL -> SHA-256 (hex), soweit GitHub sie liefert
   const ReleaseInfo(this.version, this.name, this.body, this.htmlUrl, this.assets, [this.digests = const {}]);
 
-  /// Passendes Paket für das laufende System.
-  String? assetForPlatform() {
+  /// Passendes Paket für das laufende System und seine Prozessor-Architektur ([arch]: `x64` oder `arm64`,
+  /// Standard: die des laufenden Programms). Linux und Windows gibt es seit 1.30.0 für x64 und ARM64 –
+  /// ein ARM64-Linux bekommt nie das x64-Paket (es liefe dort nicht). Windows auf ARM64 nimmt notfalls das
+  /// x64-Paket (läuft in der Emulation), bis ein Release ein eigenes ARM64-Paket hat.
+  String? assetForPlatform({String? arch}) {
+    final a = arch ?? hostArch();
     String? find(bool Function(String n) f) {
       for (final e in assets.entries) {
         if (f(e.key.toLowerCase())) return e.value;
@@ -24,12 +29,28 @@ class ReleaseInfo {
       return null;
     }
 
-    if (Platform.isWindows) return find((n) => n.contains('windows') && (n.endsWith('.exe') || n.endsWith('.zip')));
+    bool forArch(String n) => a == 'arm64' ? n.contains('-arm64') || n.contains('aarch64') : !n.contains('-arm64') && !n.contains('aarch64');
+    if (Platform.isWindows || _os == 'windows') {
+      bool win(String n) => n.contains('windows') && (n.endsWith('.exe') || n.endsWith('.zip'));
+      return find((n) => win(n) && forArch(n)) ?? (a == 'arm64' ? find((n) => win(n) && !n.contains('-arm64')) : null);
+    }
     if (Platform.isMacOS) return find((n) => n.contains('macos') && (n.endsWith('.dmg') || n.endsWith('.zip')));
-    if (Platform.isLinux) return find((n) => n.contains('linux') && (n.endsWith('.appimage') || n.endsWith('.tar.gz')));
+    if (Platform.isLinux || _os == 'linux') {
+      return find((n) => n.contains('linux') && (n.endsWith('.appimage') || n.endsWith('.tar.gz')) && forArch(n));
+    }
     if (Platform.isAndroid) return find((n) => n.endsWith('.apk'));
     return null; // iOS: über TestFlight/App Store bzw. eigenes Signieren
   }
+
+  /// Nur für Tests: tut so, als liefe das Programm unter diesem System (`linux`, `windows`).
+  static String? debugOs;
+  static String? get _os => debugOs;
+
+  /// Prozessor-Architektur des laufenden Programms: `arm64` (Raspberry Pi 4/5, Apple Silicon, Snapdragon-Notebooks …) oder `x64`.
+  static String hostArch() => switch (Abi.current()) {
+        Abi.linuxArm64 || Abi.windowsArm64 || Abi.macosArm64 || Abi.androidArm64 => 'arm64',
+        _ => 'x64',
+      };
 }
 
 /// Vergleicht „1.2.3“-Versionen; >0 wenn a neuer als b.

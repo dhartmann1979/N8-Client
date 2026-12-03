@@ -1,9 +1,10 @@
 # N8 Client – Linux-Pakete (DEB, RPM, Arch) aus dem fertigen Flutter-Bundle, gebaut mit nfpm (goreleaser/nfpm).
 # Aufruf über packaging/linux/build-packages.sh (lokal und in GitHub Actions), nicht direkt.
 #   N8_VERSION  Version ohne Build-Nummer (z. B. 1.27.0)
-#   N8_BUNDLE   Ordner mit n8_client, lib/ und data/ (build/linux/x64/release/bundle)
+#   N8_BUNDLE   Ordner mit n8_client, lib/ und data/ (build/linux/x64|arm64/release/bundle)
+#   N8_ARCH     amd64 oder arm64 (nfpm schreibt daraus x86_64/aarch64 für RPM und Arch)
 name: n8-client
-arch: amd64
+arch: ${N8_ARCH}
 platform: linux
 version: ${N8_VERSION}
 release: 1
