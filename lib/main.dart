@@ -110,8 +110,25 @@ void main() {
         await app.installUpdate();
       });
     }
+    app.onNotice = showN8Notice;
     runApp(N8ClientApp(app, initialTab: env['N8_TAB'] ?? 'funk', initialSettings: env['N8_SETTINGS'] ?? 'account'));
   }, (e, s) => AppLog.instance.crash(e, s));
+}
+
+/// 1.34.0: Snackbars aus dem AppController (z. B. Bestätigung der Admin-Vergabe).
+final n8Messenger = GlobalKey<ScaffoldMessengerState>();
+
+void showN8Notice(String text, bool warn) {
+  final m = n8Messenger.currentState;
+  if (m == null) return;
+  m.hideCurrentSnackBar();
+  m.showSnackBar(SnackBar(
+    content: Text(text),
+    behavior: SnackBarBehavior.floating,
+    backgroundColor: warn ? const Color(0xFF8A2A2A) : null,
+    duration: Duration(seconds: warn ? 10 : 4),
+    showCloseIcon: warn,
+  ));
 }
 
 class N8ClientApp extends StatelessWidget {
@@ -129,6 +146,7 @@ class N8ClientApp extends StatelessWidget {
         return N8Scope(
           look: look,
           child: MaterialApp(
+            scaffoldMessengerKey: n8Messenger,
             title: 'N8 Client',
             debugShowCheckedModeBanner: false,
             theme: look.materialTheme(),

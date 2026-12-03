@@ -2,6 +2,36 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.34.0] – 2026-12-03
+
+### 🛡️ Admin vergeben: sofortige Rückmeldung statt „nichts passiert“
+
+**Das Problem (Video von Daniel, 03.12.2026):** Als Admin unter 🛡️ *Verwalten* bei POCSYS auf **Admin** getippt, mit
+„Ja, ausführen“ bestätigt – und nichts tat sich. Kein Abzeichen, der Knopf blieb „Admin“ statt „Admin entziehen“. Dasselbe im
+Stations-Fenster mit **„Zum Admin machen“**.
+
+**Die Ursache:** Der FRN-Server ändert nach einer Admin-Vergabe (`AA`) die Stationsliste nicht – die neue Rolle teilt er der
+Station erst bei ihrer nächsten Anmeldung mit. Sichtbar wird sie vorher nur über das N8-Portal, das den Befehl im Server-Log
+liest. Der Client fragte das Portal aber nur **einmal pro Minute** ab und zeigte bis dahin **gar nichts** an. Ob der Server
+den Befehl angenommen hatte, war nicht zu erkennen.
+
+**Jetzt:**
+- Nach „Ja, ausführen“ erscheint sofort unten der Hinweis *„Admin-Rechte für POCSYS gesendet – warte auf Bestätigung …“*.
+- Der Knopf an der Station zeigt **„Admin wartet …“** (bzw. **„Entzug wartet …“**), im Stations-Fenster *„Wartet auf
+  Bestätigung …“* – kein zweites Antippen ins Leere.
+- Der Client fragt die Rollen beim N8-Portal nach 2 s und danach **alle 3 s** neu ab, solange eine Vergabe offen ist (statt
+  einmal pro Minute). Kommt beim Server-Owner die Admin-Liste des Servers, zählt auch die als Bestätigung.
+- Bestätigt: *„POCSYS ist jetzt Admin.“* – das 🛡️ erscheint, der Knopf wird zu **„Admin entziehen“**.
+- **Nach 15 s ohne Bestätigung** eine rote Meldung mit dem Grund: der FRN-Server hat den Befehl nicht angenommen (manche
+  Server lassen nur den Server-Owner Admins ernennen) oder das N8-Portal ist nicht erreichbar. Steht auch im
+  Ereignisprotokoll; Einzelheiten im N8-Portal unter `/api/admin/moderation`.
+- Ohne Verbindung, ohne Kennung der Station oder ohne passenden Zugang gibt es ebenfalls sofort eine klare Meldung statt eines
+  still verworfenen Befehls.
+- Gleiches für **„Admin entziehen“** (`DA`).
+
+Technik: `AppController.requestAdmin()` mit `adminPending` (Zeitfenster 15 s), Snackbars über `scaffoldMessengerKey`,
+Portal-Abfragen gegen Überschneidung abgesichert. Neue Tests: `test/admin_confirm_test.dart` (63 Tests).
+
 ## [1.33.0] – 2026-12-03
 
 ### 🧭 Startmenü-Verknüpfung mit Icon repariert sich selbst

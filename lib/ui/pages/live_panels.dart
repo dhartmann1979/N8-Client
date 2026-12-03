@@ -549,12 +549,13 @@ Future<void> showStationMenu(BuildContext context, AppController app, FrnStation
               if (ctx.mounted) Navigator.pop(ctx);
             }
           }),
-          if (app.frn.canGrantAdmin && app.roleOf(s) == 'admin')
+          if (app.frn.canGrantAdmin && app.adminPendingOf(s) != null)
+            N8Button('Wartet auf Bestätigung …', icon: Icons.hourglass_top, onPressed: null)
+          else if (app.frn.canGrantAdmin && app.roleOf(s) == 'admin')
             N8Button('Admin entziehen', icon: Icons.remove_moderator_outlined, kind: N8BtnKind.danger, onPressed: () async {
               final ok = await confirmN8(ctx, 'Admin-Rechte entziehen?', '${s.callsign} kann danach nicht mehr moderieren.');
               if (ok) {
-                app.frn.removeAdmin(s.modId);
-                app.log.info('Admin entzogen: ${s.callsign}');
+                app.requestAdmin(s, add: false);
                 if (ctx.mounted) Navigator.pop(ctx);
               }
             })
@@ -562,8 +563,7 @@ Future<void> showStationMenu(BuildContext context, AppController app, FrnStation
             N8Button('Zum Admin machen', icon: Icons.admin_panel_settings_outlined, onPressed: () async {
               final ok = await confirmN8(ctx, 'Admin-Rechte vergeben?', '${s.callsign} darf danach selbst Stationen stumm schalten und sperren.');
               if (ok) {
-                app.frn.addAdmin(s.modId);
-                app.log.info('Admin hinzugefügt: ${s.callsign}');
+                app.requestAdmin(s, add: true);
                 if (ctx.mounted) Navigator.pop(ctx);
               }
             }),

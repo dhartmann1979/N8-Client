@@ -287,6 +287,15 @@ Wer auf dem FRN-Server als **ADMIN, OWNER oder NETOWNER** eingetragen ist, sieht
 Die neue Rolle sieht die Station sofort mit 🛡️ in der Stationsliste, wenn der Server das N8-Portal ab 2.47 nutzt; der FRN-Server
 selbst meldet sie ihr sonst erst bei der nächsten Anmeldung.
 
+**Ab 1.34.0 mit Rückmeldung:** Nach „Ja, ausführen“ erscheint unten sofort *„Admin-Rechte für … gesendet – warte auf
+Bestätigung …“*, der Knopf an der Station zeigt **„Admin wartet …“** (im Stations-Fenster *„Wartet auf Bestätigung …“*). Der
+Client fragt die Rollen beim N8-Portal dann alle 3 s neu ab. Kommt die Bestätigung, meldet er *„… ist jetzt Admin.“* und das
+🛡️ erscheint. Bleibt sie 15 s aus, sagt eine rote Meldung, dass der FRN-Server den Befehl nicht angenommen hat (manche Server
+lassen nur den Server-Owner Admins ernennen) bzw. dass das Portal nicht erreichbar ist. Einzelheiten stehen im Ereignisprotokoll
+und im N8-Portal unter `/api/admin/moderation`.
+
+![Admin wartet auf Bestätigung](../../screenshots/desktop-admin-wartet.png)
+
 ![Zugangsliste](bilder/09b-zugangsliste.webp)
 
 **Zugangsliste ①** – gilt für den Raum, in dem du gerade bist:
@@ -888,6 +897,7 @@ Bluetooth-PTT-Taste verwenden.
 | „Konto ist auf dem Server gesperrt“ | Den Betreiber des Servers ansprechen. |
 | Verbindet und trennt ständig | Läuft das Konto schon auf einem anderen Gerät? FRN erlaubt jedes Konto nur einmal. |
 | „Keine Sendefreigabe vom Server“ | Raum belegt, man ist stumm geschaltet oder der Raum ist nur lesend. |
+| „Admin“ angetippt, aber die Station wird kein Admin | Ab 1.34.0 meldet der Client nach 15 s, wenn keine Bestätigung kam. Dann hat der FRN-Server den Befehl nicht angenommen (Zugang prüfen – manche Server erlauben das nur dem Server-Owner) oder das N8-Portal ist nicht erreichbar (*Konto & Server* → N8-Kennung). Details: Ereignisprotokoll, N8-Portal `/api/admin/moderation`. |
 | Der Client fehlt im Startmenü oder hat kein Icon | Ab 1.33.0 repariert der Client das beim nächsten Start selbst (System → Update & Version: *Startmenü-Verknüpfung mit Icon reparieren*). Sofort: System → Berechtigungen → *Startmenü & Icon* → **Reparieren**, unter Linux auch `n8-client --menue`. KDE zeigt neue Einträge manchmal erst nach dem Ab- und Anmelden. |
 | Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |
 | Bluetooth-Taste wird nicht gefunden | Taste einschalten und ggf. aus der Kopplung einer anderen App lösen; unter Android „Geräte in der Nähe“ erlauben. Im System gekoppelte BLE-Tasten stehen mit „gekoppelt“ oben in der Liste. Klassische Mikrofone (SPP) unter *Lautsprechermikrofon mit PTT* wählen. |

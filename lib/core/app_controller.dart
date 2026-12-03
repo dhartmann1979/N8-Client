@@ -130,6 +130,15 @@ class AppController extends ChangeNotifier {
   Timer? _helloTimer;
   String? _helloBase; // Portal-Adresse, die zuletzt antwortete
   int _helloTries = 0;
+  bool _helloRunning = false;
+
+  /// 1.34.0: kurze Rückmeldung an die Oberfläche (Snackbar), z. B. „Admin-Rechte angefragt …“. [warn] = Warnung.
+  void Function(String text, bool warn)? onNotice;
+  void notice(String text, {bool warn = false}) => onNotice?.call(text, warn);
+
+  /// 1.34.0: Admin-Vergabe/-Entzug, auf deren Bestätigung gewartet wird – Schlüssel = Stationskennung.
+  final Map<String, AdminPending> adminPending = {};
+  static const adminConfirmWindow = Duration(seconds: 15);
 
   /// Stand der N8-Kennung für die Einstellungen (1.23.1): erkannt ja/nein, Text, Zeitpunkt.
   bool helloOk = false;
@@ -547,6 +556,16 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _hello() async {
+    if (_helloRunning) return;
+    _helloRunning = true;
+    try {
+      await _helloOnce();
+    } finally {
+      _helloRunning = false;
+    }
+  }
+
+  Future<void> _helloOnce() async {
     if (!frn.online || frn.ownId.isEmpty || !settings.n8Hello) return;
     final bases = n8PortalBases(settings.n8Portal, {frn.connectedHost, settings.server.host});
     final a = await sendN8Hello(bases, {
@@ -569,7 +588,8 @@ class AppController extends ChangeNotifier {
         extrasById = r.byId;
         extrasByCall = r.byCallsign;
         _helloState(true, '🔒 Erkannt über ${a.base} (verschlüsselt) · ${r.byId.length} Stationen im Raum');
-        next = const Duration(seconds: 60);
+        _checkAdminPending();
+        next = adminPending.isNotEmpty ? const Duration(seconds: 3) : const Duration(seconds: 60);
       case 404: // der Server hat die Anmeldung noch nicht im Protokoll – kurz warten, dann jede Minute
         if (_helloTries < 0) {
           next = const Duration(seconds: 30);
@@ -598,6 +618,95 @@ class AppController extends ChangeNotifier {
         next = const Duration(minutes: 5);
     }
     _helloTimer = Timer(next, _hello);
+  }
+
+  // ------------------------------------------------------------ Admin vergeben/entziehen mit Bestätigung (1.34.0)
+  // Der FRN-Server teilt einer Station ihre neue Rolle erst bei der nächsten Anmeldung mit; die Stationsliste ändert sich
+  // nach AA/DA nicht. Sichtbar wird die Vergabe nur über das N8-Portal (liest den Befehl aus dem Server-Log) oder – für
+  // den Server-Owner – über die Admin-Liste des Servers. Bis 1.33.0 kam die Rolle erst mit der nächsten minütlichen
+  // Abfrage, ohne jede Rückmeldung dazwischen: Es sah aus, als wäre nichts passiert (Video von Daniel, 03.12.2026).
+  // Jetzt: sofortiger Hinweis, „wartet …“ an der Station, Rollen alle 3 s neu abfragen, nach 15 s klare Meldung.
+
+  String _pendingKey(FrnStation s) => s.modId.isNotEmpty ? s.modId : s.callsign.toUpperCase();
+
+  AdminPending? adminPendingOf(FrnStation s) => adminPending[_pendingKey(s)];
+
+  /// Admin-Rechte vergeben ([add]) oder entziehen und auf die Bestätigung warten.
+  void requestAdmin(FrnStation s, {required bool add}) {
+    final what = add ? 'Admin-Rechte für ${s.callsign}' : 'Entzug der Admin-Rechte von ${s.callsign}';
+    if (!frn.canGrantAdmin) {
+      notice('$what: dein Zugang (${frn.access.isEmpty ? 'OK' : frn.access}) darf das nicht.', warn: true);
+      return;
+    }
+    if (!frn.online) {
+      notice('$what nicht gesendet – keine Verbindung zum FRN-Server.', warn: true);
+      return;
+    }
+    if (s.modId.isEmpty) {
+      notice('$what nicht gesendet – die Station hat keine Kennung.', warn: true);
+      return;
+    }
+    add ? frn.addAdmin(s.modId) : frn.removeAdmin(s.modId);
+    log.info('$what gesendet (${add ? 'AA' : 'DA'}, ID ${s.modId}) – warte auf Bestätigung');
+    if (demo) {
+      // Demo/Screenshots: Portal-Antwort nachstellen
+      final key = s.id.isNotEmpty ? s.id : s.callsign.toUpperCase();
+      final old = extraOf(s) ?? const StationExtra();
+      extrasById = {...extrasById, key: StationExtra(role: add ? 'admin' : '', n8Version: old.n8Version, n8Os: old.n8Os, n8Mode: old.n8Mode)};
+      notice(add ? '${s.callsign} ist jetzt Admin.' : '${s.callsign} ist kein Admin mehr.');
+      notifyListeners();
+      return;
+    }
+    final key = _pendingKey(s);
+    adminPending[key]?.timer.cancel();
+    adminPending[key] = AdminPending(add, s.callsign, s.modId, DateTime.now(), Timer(adminConfirmWindow, () => _adminTimeout(key)));
+    if (settings.n8Hello) {
+      notice('$what gesendet – warte auf Bestätigung …');
+      _helloTimer?.cancel();
+      _helloTimer = Timer(const Duration(seconds: 2), _hello);
+    } else {
+      notice('$what gesendet. Ohne „Am Server als N8-Client erkennbar sein“ kann der Client die Vergabe nicht bestätigen – '
+          'sichtbar wird sie bei der nächsten Anmeldung von ${s.callsign}.');
+    }
+    notifyListeners();
+  }
+
+  bool _adminConfirmed(AdminPending p) {
+    final st = stationById(p.id);
+    final role = st != null ? roleOf(st) : (extrasById[p.id]?.role ?? extrasByCall[p.callsign.toUpperCase()]?.role ?? '');
+    final inList = (frn.lists['admins'] ?? const <FrnListEntry>[]).any((e) => e.id.isNotEmpty && e.id == p.id);
+    return p.add ? (role.isNotEmpty || inList) : (role == '' && !inList);
+  }
+
+  void _checkAdminPending() {
+    for (final k in adminPending.keys.toList()) {
+      final p = adminPending[k]!;
+      if (!_adminConfirmed(p)) continue;
+      p.timer.cancel();
+      adminPending.remove(k);
+      final t = p.add ? '${p.callsign} ist jetzt Admin.' : '${p.callsign} ist kein Admin mehr.';
+      log.info('$t (bestätigt nach ${DateTime.now().difference(p.at).inSeconds} s)');
+      notice(t);
+    }
+    notifyListeners();
+  }
+
+  void _adminTimeout(String key) {
+    final p = adminPending.remove(key);
+    if (p == null) return;
+    if (_adminConfirmed(p)) {
+      notice(p.add ? '${p.callsign} ist jetzt Admin.' : '${p.callsign} ist kein Admin mehr.');
+      notifyListeners();
+      return;
+    }
+    final what = p.add ? 'Vergabe der Admin-Rechte an ${p.callsign}' : 'Entzug der Admin-Rechte von ${p.callsign}';
+    final why = !helloOk
+        ? 'Das N8-Portal ist nicht erreichbar, deshalb kann der Client sie nicht prüfen – sichtbar wird sie bei der nächsten Anmeldung von ${p.callsign}.'
+        : 'Der FRN-Server hat den Befehl offenbar nicht angenommen (Zugang ${frn.access}). Je nach Server darf nur der '
+            'Server-Owner Admins ernennen. Details: Ereignisprotokoll und im N8-Portal /api/admin/moderation.';
+    log.warn('$what nach ${adminConfirmWindow.inSeconds} s nicht bestätigt. $why');
+    notice('$what nicht bestätigt. $why', warn: true);
+    notifyListeners();
   }
 
   FrnStation? stationByIndex(int i) => (i > 0 && i <= stations.length) ? stations[i - 1] : null;
@@ -644,7 +753,7 @@ class AppController extends ChangeNotifier {
       case FrnTextEvent():
         _onText(e);
       case FrnListEvent():
-        break;
+        if (e.kind == 'admins' && adminPending.isNotEmpty) _checkAdminPending();
       case FrnRxStartEvent():
         if (loopPhase.isNotEmpty) stopLoopTest();
         final st = stationByIndex(e.index);
@@ -2238,6 +2347,12 @@ class AppController extends ChangeNotifier {
       FrnListEntry(parseTags('<ON>DL2XYZ, Anke</ON><EA>anke@example.org</EA>'), ''),
       FrnListEntry(parseTags('<ON>DG9ABC, Jürgen</ON><EA>juergen@example.org</EA>'), ''),
     ];
+    // Screenshots 1.34.0: Admin-Vergabe wartet auf Bestätigung (N8_ADMIN_WAIT=<Rufzeichen>)
+    final aw = Platform.environment['N8_ADMIN_WAIT'] ?? '';
+    for (final st in stations.where((x) => aw.isNotEmpty && x.callsign == aw)) {
+      adminPending[_pendingKey(st)] = AdminPending(true, st.callsign, st.modId, DateTime.now(), Timer(const Duration(days: 1), () {}));
+      Timer(const Duration(seconds: 5), () => notice('Admin-Rechte für ${st.callsign} gesendet – warte auf Bestätigung …'));
+    }
     latest = null;
     updateStatus = 'Aktuell (Version $version)';
     // Vorführung: typisches Bild eines Android-Handys mit zwei offenen Punkten
@@ -2260,4 +2375,13 @@ class AppController extends ChangeNotifier {
     ready = true;
     notifyListeners();
   }
+}
+
+/// 1.34.0: Admin-Vergabe (AA) bzw. -Entzug (DA), auf deren Bestätigung gewartet wird.
+class AdminPending {
+  final bool add;
+  final String callsign, id;
+  final DateTime at;
+  final Timer timer;
+  AdminPending(this.add, this.callsign, this.id, this.at, this.timer);
 }

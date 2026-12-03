@@ -123,14 +123,16 @@ class _AdminPageState extends State<AdminPage> {
                   }),
                   // 1.32.0: Admin vergeben/entziehen für OWNER, NETOWNER und ADMIN – der Server entscheidet. Ist die Station
                   // schon Admin (Rolle aus dem N8-Portal), wird der Knopf zu „Admin entziehen“ (DA).
-                  if (app.roleOf(s) == 'admin')
+                  // 1.34.0: bis zur Bestätigung „Wartet …“ statt eines Knopfs, der scheinbar nichts tut.
+                  if (app.adminPendingOf(s) case final p?)
+                    N8Button(p.add ? 'Admin wartet …' : 'Entzug wartet …', small: true, icon: Icons.hourglass_top, onPressed: null)
+                  else if (app.roleOf(s) == 'admin')
                     N8Button('Admin entziehen', small: true, icon: Icons.remove_moderator_outlined, kind: N8BtnKind.danger,
                         onPressed: !app.frn.canGrantAdmin
                             ? null
                             : () async {
                                 if (await confirmN8(context, 'Admin-Rechte entziehen?', '${s.callsign} kann danach nicht mehr moderieren.')) {
-                                  app.frn.removeAdmin(s.modId);
-                                  app.log.info('Admin-Rechte von ${s.callsign} entzogen (DA, ID ${s.modId})');
+                                  app.requestAdmin(s, add: false);
                                 }
                               })
                   else
@@ -139,8 +141,7 @@ class _AdminPageState extends State<AdminPage> {
                             ? null
                             : () async {
                                 if (await confirmN8(context, 'Admin-Rechte vergeben?', '${s.callsign} darf danach selbst moderieren.')) {
-                                  app.frn.addAdmin(s.modId);
-                                  app.log.info('Admin-Rechte an ${s.callsign} gesendet (AA, ID ${s.modId})');
+                                  app.requestAdmin(s, add: true);
                                 }
                               }),
                 ];
