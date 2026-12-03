@@ -234,9 +234,10 @@ test/          gsm610_test.dart, frn_client_test.dart (+ Referenzdaten aus tool/
 
 Anmeldung mit `CT:<VX>2014003</VX><EA>…</EA><PW>…</PW><ON>Rufzeichen, Name</ON><CL>2</CL><BC>PC Only</BC>…<NT>Raum</NT>`.
 Danach fragt der Client mit `P` ab; der Server antwortet mit einem Typ-Byte (0 nichts, 1 Sendefreigabe, 2 Sprache mit 325 Byte
-GSM, 3 Stationsliste, 4 Text, 5 Räume, 6–10 Moderationslisten). Senden: `TX0` → Freigabe → je 200 ms `TX1` + 325 Byte → `RX0`.
-Text: `TM:<ID>…</ID><MS>…</MS>`. Moderation (ab 1.23.0 laut [Protokoll](https://freeradionetwork.eu/frnprotocol.htm)): `MC`/`UM`, `BC`/`UC`,
-`AA`/`DA` (nur Server-Owner) mit `<ID>…</ID>` aus der Stationsliste, Zugangsliste `AT:<EA>…</EA><NI>-1</NI>`/`DT`, Senderecht
+GSM, 3 Stationsliste, 4 Text, 5 Räume, 6–10 Moderationslisten, 11 Senderechte-Modus). Senden: `TX0` → Freigabe → je 200 ms `TX1` + 325 Byte → `RX0`.
+Text: `TM:<ID>…</ID><MS>…</MS>`. Moderation: `MC`/`UM`, `BC`/`UC`, `AA`/`DA` (nur Server-Owner) mit der Client-ID aus der
+Stationsliste in `<IP>…</IP>` – so liest sie der Java-FRN-Server, mit nur `<ID>` wie im [Protokoll](https://freeradionetwork.eu/frnprotocol.htm)
+trennt er den Absender („clientId is null“) –, zusätzlich `<ID>…</ID>`, `MC`/`BC` mit `<CMNT></CMNT>`; Zugangsliste `AT:<EA>…</EA><NI>-1</NI>`/`DT`, Senderecht
 `ETX`/`RTX` (`<EA>`, `<NI>`), Zugangskontrolle `ENA:0|1`, Senderechte-Kontrolle `TXR:0|1`. Ab 1.29.0 steht jeder dieser
 Befehle wörtlich im Protokoll; trennt der Server binnen 10 s, meldet der Client das mit Befehl, Zugang und den Paketen danach
 (Server-Seite: N8-Portal `/api/admin/moderation` ab 2.74).

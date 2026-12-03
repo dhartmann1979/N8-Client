@@ -225,13 +225,13 @@ void main() {
       'TM:<ID></ID><MS>Moin  alle</MS>',
       'TM:<ID>c2</ID><MS>Nur für dich</MS>',
       'ST:2',
-      // Protokoll freeradionetwork.eu 2.2.1: Kennung im Feld <ID>, Raum-Index -1 = aktueller Raum
-      'MC:<ID>c2</ID>',
-      'UM:<ID>c2</ID>',
-      'BC:<ID>c2</ID>',
-      'UC:<ID>c2</ID>',
-      'AA:<ID>c2</ID>',
-      'DA:<ID>c2</ID>',
+      // Java-FRN-Server: Client-ID im Feld <IP> (sonst „clientId is null“ und Trennung), zusätzlich <ID>; -1 = aktueller Raum
+      'MC:<IP>c2</IP><ID>c2</ID><CMNT></CMNT>',
+      'UM:<IP>c2</IP><ID>c2</ID>',
+      'BC:<IP>c2</IP><ID>c2</ID><CMNT></CMNT>',
+      'UC:<IP>c2</IP><ID>c2</ID>',
+      'AA:<IP>c2</IP><ID>c2</ID>',
+      'DA:<IP>c2</IP><ID>c2</ID>',
       'AT:<EA>a@b.de</EA><NI>-1</NI>',
       'DT:<EA>a@b.de</EA>',
       'ETX:<EA>a@b.de</EA><NI>-1</NI>',
@@ -266,6 +266,7 @@ void main() {
     // Zugangsliste mit Zeilenenden „\n\r“, Zugangsmodus, verirrtes \r, ein unbekannter Pakettyp, danach Text
     srv.queue.add([7, ...latin1.encode('1\n\r<EA>a@example.org</EA><ON>DL1AAA, Anna</ON>\n\r')]);
     srv.queueList(10, ['1']);
+    srv.queue.add([11, ...latin1.encode('1\r\n\r\n')]); // Server 2022001 schickt nach dem Anmelden Typ 11 (wörtlich)
     srv.queue.add([13]); // verirrtes \r
     srv.queue.add([42, 1, 2, 3]);
     srv.queueList(4, ['c2', 'Hallo Owner', 'A']);
@@ -274,6 +275,8 @@ void main() {
     expect(c.lists['access']!.single.title, 'DL1AAA, Anna');
     expect(c.state, FrnState.online);
     expect(infos.any((i) => i.contains('neu synchronisiert')), isTrue);
+    expect(c.lists['tx_mode'], isNotNull, reason: 'Typ 11 ist ein bekanntes Paket, kein Protokollfehler');
+    expect(infos.where((i) => i.contains('Pakettyp 11')), isEmpty);
   });
 
   test('Jede Verbindung meldet sich sofort an – auch nach einem Neuaufbau (kein „no input“ am Java-Server)', () async {
@@ -315,8 +318,8 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 200));
     final mod = srv.commands.where((l) => RegExp(r'^(MC|UM|BC|UC|AA|DA):').hasMatch(l)).toList();
     // ohne Leerzeichen um die Kennung, und ein leeres <ID> geht gar nicht erst hinaus
-    expect(mod, ['MC:<ID>c2</ID>', 'UM:<ID>c2</ID>']);
-    expect(c.lastModCommand, 'UM:<ID>c2</ID>');
+    expect(mod, ['MC:<IP>c2</IP><ID>c2</ID><CMNT></CMNT>', 'UM:<IP>c2</IP><ID>c2</ID>']);
+    expect(c.lastModCommand, 'UM:<IP>c2</IP><ID>c2</ID>');
   });
 
   test('Trennt der Server nach einem Moderationsbefehl, steht im Protokoll, wer getrennt hat und was gesendet wurde', () async {
@@ -334,9 +337,24 @@ void main() {
     while (!infos.any((i) => i.startsWith('error:')) && DateTime.now().isBefore(until)) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
-    expect(infos, contains(startsWith('info: FRN-Befehl gesendet: MC:<ID>c2</ID> (Zugang ADMIN)')));
+    expect(infos, contains(startsWith('info: FRN-Befehl gesendet: MC:<IP>c2</IP><ID>c2</ID><CMNT></CMNT> (Zugang ADMIN)')));
     final err = infos.firstWhere((i) => i.startsWith('error:'));
     expect(err, contains('Der FRN-Server hat die Verbindung'));
-    expect(err, contains('„MC:<ID>c2</ID>“'));
+    expect(err, contains('„MC:<IP>c2</IP><ID>c2</ID><CMNT></CMNT>“'));
+  });
+
+  test('Java-Server 2022001: Moderation ohne <IP> führt zu „clientId is null“ und Trennung – mit <IP> bleibt die Verbindung', () async {
+    srv.access = 'OWNER';
+    // wie der echte Server: liest die Ziel-Station aus <IP>, fehlt das Feld → Exception → Absender wird getrennt
+    srv.dropOn = (l) => RegExp(r'^(MC|UM|BC|UC|AA|DA):').hasMatch(l) && !RegExp(r'<IP>[^<]+</IP>').hasMatch(l);
+    final events = c.events.asBroadcastStream();
+    unawaited(c.connect(login(srv.port)));
+    await waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
+    for (final f in [c.mute, c.unmute, c.block, c.unblock]) {
+      f('c2');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(c.state, FrnState.online);
+    expect(srv.commands.where((l) => l.contains('<IP>c2</IP>')).length, 4);
   });
 }
