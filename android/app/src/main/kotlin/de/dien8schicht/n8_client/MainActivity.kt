@@ -75,6 +75,7 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
                     "apkInfo" -> result.success(apkInfo(call.argument<String>("path") ?: ""))
+                    "installSource" -> result.success(installSource())
                     "saveApkToDownloads" -> result.success(saveApkToDownloads(call.argument<String>("path") ?: ""))
                     "uninstallSelf" -> {
                         startActivity(Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -541,6 +542,14 @@ class MainActivity : FlutterActivity() {
 
     /** Prüft vor dem Update: Versionscode und ob die APK mit demselben Schlüssel signiert ist wie die installierte App. */
     @Suppress("DEPRECATION")
+    /** App, die den Client installiert hat (Google Play, F-Droid, Galaxy Store …) – null bei APK von Hand oder adb. */
+    private fun installSource(): String? = try {
+        if (Build.VERSION.SDK_INT >= 30) packageManager.getInstallSourceInfo(packageName).installingPackageName
+        else @Suppress("DEPRECATION") packageManager.getInstallerPackageName(packageName)
+    } catch (_: Exception) {
+        null
+    }
+
     private fun apkInfo(path: String): Map<String, Any?> {
         val flags = if (Build.VERSION.SDK_INT >= 28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES else android.content.pm.PackageManager.GET_SIGNATURES
         val own = packageManager.getPackageInfo(packageName, flags)

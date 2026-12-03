@@ -20,7 +20,8 @@ package() {
   cd "$srcdir/n8-client"
   install -d "$pkgdir/opt/n8-client" "$pkgdir/usr/bin"
   cp -r lib data n8_client "$pkgdir/opt/n8-client/"
-  echo arch > "$pkgdir/opt/n8-client/.n8-paket"
+  # Kennzeichen: über das AUR bzw. makepkg installiert – Updates über yay/paru, nicht über das Selbst-Update
+  echo aur > "$pkgdir/opt/n8-client/.n8-paket"
   ln -s /opt/n8-client/n8_client "$pkgdir/usr/bin/n8-client"
   install -Dm644 de.dien8schicht.n8_client.desktop "$pkgdir/usr/share/applications/de.dien8schicht.n8_client.desktop"
   install -Dm644 de.dien8schicht.n8_client.metainfo.xml "$pkgdir/usr/share/metainfo/de.dien8schicht.n8_client.metainfo.xml"

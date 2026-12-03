@@ -229,6 +229,11 @@ class AppController extends ChangeNotifier {
       log.info('Update auf Version $version installiert');
     }
     if ((settings.autoConnect || resume) && settings.account.complete) unawaited(connect());
+    // Paketquelle erkennen (apt, dnf, pacman, Flatpak, Snap, Homebrew, winget, Store …) – dann kein Selbst-Update
+    unawaited(SelfUpdater.detectSource().then((s) {
+      if (s != null) log.info('Installiert über ${s.label} – Selbst-Update aus, Updates über ${s.hint.name}');
+      notifyListeners();
+    }));
     _scheduleUpdateCheck();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       _rxWatchdog();
@@ -1643,6 +1648,7 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     try {
       final r = await fetchLatestRelease();
+      if (demo) return; // inzwischen Vorführmodus (Screenshots): dessen Anzeige nicht überschreiben
       latest = r;
       settings.lastUpdateCheck = DateTime.now().toIso8601String();
       if (r == null) {
@@ -1664,10 +1670,11 @@ class AppController extends ChangeNotifier {
   Future<void> downloadUpdate({bool auto = false}) async {
     final r = latest;
     if (r == null || updater.busy) return;
-    final pm = SelfUpdater.packageManager;
+    final pm = await SelfUpdater.detectSource();
     if (pm != null) {
-      // Linux-Paket (DEB/RPM/Arch): die Paketverwaltung bringt die neue Version, kein Selbst-Update
-      final h = SelfUpdater.packageUpdateHint(pm);
+      // über eine Paketquelle installiert (apt, dnf, pacman, Flatpak, Snap, Homebrew, winget, Store …):
+      // der System-Paketmanager bringt die neue Version, das Selbst-Update tauscht nichts aus
+      final h = pm.hint;
       updateStatus = 'Version ${r.version} verfügbar – Update über ${h.name}: ${h.command}';
       notifyListeners();
       return;

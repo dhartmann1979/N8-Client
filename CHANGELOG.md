@@ -2,6 +2,61 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.28.0] – 2026-12-03
+
+### 📦 Paket-Installationen auf allen Plattformen erkennen – dann updatet der System-Paketmanager
+
+**Anlass:** Wird der N8-Client über eine Paketquelle installiert, darf die eingebaute Update-Funktion nichts mehr austauschen –
+sonst gehören die Dateien nicht mehr zum Paket, und das nächste System-Update überschreibt sie wieder. 1.27.0 erkannte das nur
+für die eigenen DEB-, RPM- und Arch-Pakete über die Kennzeichen-Datei. Jetzt erkennt der Client **jede gängige Paketquelle auf
+allen fünf Plattformen** und überlässt die Updates dem System-Paketmanager.
+
+**Was erkannt wird**
+
+| Plattform | Paketquellen | Update über |
+|---|---|---|
+| Linux | DEB (apt/dpkg), RPM (dnf, zypper), Arch (pacman), **AUR** (`n8-client-bin` und selbst gebaute Pakete), Flatpak, Snap, Nix, Homebrew | `sudo apt update && sudo apt upgrade`, `sudo dnf upgrade --refresh n8-client`, `sudo pacman -Syu`, `yay -Syu`/`paru -Syu`, `flatpak update`, `sudo snap refresh` … |
+| macOS | Homebrew (Cask), MacPorts, Mac App Store | `brew update && brew upgrade`, `sudo port upgrade outdated`, App Store |
+| Windows | Microsoft Store, winget, Chocolatey, Scoop | Store, `winget upgrade --all`, `choco upgrade all`, `scoop update *` |
+| Android | Google Play, F-Droid (auch Droid-ify, Neo Store), Galaxy Store, Amazon Appstore, Huawei AppGallery, Aurora Store, Obtainium | die jeweilige App |
+| iOS | App Store / TestFlight | App Store |
+
+**Wie erkannt wird** – mehrstufig, das Erste, was zutrifft, gilt:
+1. **Laufzeitumgebung:** Flatpak (`/.flatpak-info`, `FLATPAK_ID`), Snap (`SNAP_NAME`).
+2. **Kennzeichen-Datei** `.n8-paket` neben dem Programm (macOS: `Contents/Resources/.n8-paket`), Inhalt = Paketart. Die
+   N8-Pakete bringen sie mit; das AUR-PKGBUILD schreibt jetzt `aur` statt `arch`, damit der richtige Update-Befehl (yay/paru)
+   erscheint – `pacman -Syu` aktualisiert AUR-Pakete nicht.
+3. **Installationspfad:** `/nix/store`, `/snap`, Linuxbrew, Homebrew-Caskroom, MacPorts, `WindowsApps` (Store/MSIX),
+   `WinGet\Packages`, `chocolatey\lib`, `scoop\apps`; dazu der Kaufbeleg des Mac App Store.
+4. **Paketdatenbank (Linux):** Gehört die Programmdatei einem Paket (`dpkg-query -S`, `rpm -qf`, `pacman -Qqo`)? Damit
+   werden auch Pakete ohne Kennzeichen erkannt – etwa ältere oder von anderen gebaute Pakete. Ob ein pacman-Paket aus dem
+   AUR stammt, verrät `pacman -Qqm`. Jede Abfrage hat höchstens 4 Sekunden; Installationen im eigenen Benutzerordner werden
+   gar nicht erst nachgeschlagen.
+5. **Android:** Die installierende App (`getInstallSourceInfo`). Eine von Hand installierte APK und das eigene Selbst-Update
+   zählen nicht als Paketquelle – solche Installationen aktualisieren sich weiter selbst.
+
+**Was sich in der App ändert**
+- **Update & Version:** Der Schalter *„Updates automatisch laden und installieren“* ist bei Paket-Installationen gesperrt und
+  sagt, warum. Ein blauer Hinweis nennt die Paketquelle, woran sie erkannt wurde (z. B. *„DEB-Paket (Paketdatenbank: n8-client)“*)
+  und den Befehl für das Update von Hand. Der Knopf *Herunterladen* entfällt.
+- Die stündliche Suche bleibt: Gibt es eine neue Version, steht oben z. B. *„Version 1.29.0 verfügbar – Update über apt: sudo
+  apt update && sudo apt upgrade“*, und in der Statusleiste erscheint *Update*.
+- **Doppelt abgesichert:** Auch Laden und Installieren selbst verweigern bei Paket-Installationen den Dienst – kein Weg in der
+  App kann Dateien des Paketmanagers überschreiben.
+- **Berechtigungen:** Unter Linux und Windows gilt der Programmordner bei Paket-Installationen als in Ordnung (er gehört der
+  Paketverwaltung bzw. dem Store) und nennt die Quelle.
+- Im Protokoll steht beim Start z. B. *„Installiert über Flatpak (Laufzeitumgebung: …) – Selbst-Update aus, Updates über Flatpak“*.
+
+**Für Paketbetreuer:** Wer den Client für Flatpak, Snap, Homebrew, winget, Chocolatey, Scoop oder eine Distribution paketiert,
+legt am besten `.n8-paket` mit der Paketart neben die Programmdatei – Details im README unter *Für Paketbetreuer*.
+
+**Technik**
+- Neu: `lib/core/install_source.dart` (Erkennung, Anzeige, Update-Befehle). `SelfUpdater.source` / `detectSource()` ersetzen
+  das bisherige reine Kennzeichen unter Linux; Android-Kanal `installSource` in `MainActivity.kt`.
+- Zum Ausprobieren: `N8_PAKET=<Paketart>[:<erkannt über>[:<Zusatz>]]`, z. B. `N8_PAKET=deb ./n8_client`.
+- Tests: `test/package_marker_test.dart` deckt Kennzeichen, Pfade, Flatpak/Snap, Android-Installer und Anzeige ab (40 Tests).
+- Neue Screenshots `desktop-update-paket.png` und `handy-update-paket.png`; Anleitung Kapitel 10 ergänzt.
+
 ## [1.27.0] – 2026-12-03
 
 ### 📦 Linux-Pakete DEB, RPM und Arch · Paketquelle der N8schicht

@@ -52,6 +52,7 @@ Jeder Einstellungs-Abschnitt und jede Seite lässt sich mit **⟲ Standard** auf
 | 🖥️ **Hardware-Infos** | Unter *Update & Version*: Gerät, System, Prozessor, Arbeitsspeicher, Bildschirm – auf allen Plattformen, zum Kopieren für Fehlermeldungen |
 | 🌙 **Hintergrund** | Bleibt verbunden, gibt Durchgänge wieder und reagiert auf die Bluetooth-Taste, auch wenn die App nicht im Vordergrund ist – Android über einen Vordergrunddienst mit Benachrichtigung, iOS über Hintergrund-Audio, am Desktop minimiert |
 | 🔄 **Selbst-Update** | Lädt neue Versionen selbst und installiert sie in einer ruhigen Minute, startet neu und verbindet sich wieder – Windows, macOS, Linux ohne Zutun, Android mit einer Bestätigung. Setzt dabei immer **Rechte und Icons** neu (Linux: Startmenü und Icon-Set für GNOME/KDE, systemweite Installationen per pkexec; Windows: Startmenü-Verknüpfung; macOS: Dock-Icon) |
+| 📦 **Paket-Installationen** | Erkennt, ob der Client über eine Paketquelle installiert wurde – apt/dpkg, dnf/rpm, pacman, AUR, Flatpak, Snap, Nix, Homebrew, MacPorts, Mac App Store, Microsoft Store, winget, Chocolatey, Scoop, Google Play, F-Droid u. a. Dann ist das Selbst-Update gesperrt, der System-Paketmanager bringt die Updates, und *Update & Version* nennt den passenden Befehl |
 | 🌙 **Display aus** | Läuft weiter, wenn Bildschirm/Monitor ausgehen: Android-Vordergrunddienst, iOS-Hintergrund-Audio, am Rechner wird der Ruhezustand verhindert (Monitor darf aus) |
 | ⚙️ **System** | Update-Prüfung stündlich zur vollen Stunde, Protokoll, Absturzerkennung mit Hinweis beim nächsten Start |
 | 🛡️ **Berechtigungen** | Genaue Prüfung auf **allen fünf Plattformen** – Mikrofon, Bluetooth, Hintergrund, Datenschutz-Schalter, Programm- und Datenordner, Download-Sperre, Netzwerk zum Server – getrennt nach *nötig* und *Zusatzfunktion*, mit Knopf zum Beheben je Punkt, automatischer Neuprüfung nach den Systemeinstellungen und Hinweis in der Kopfzeile, wenn etwas Nötiges fehlt; Updates holen sich fehlende Schreibrechte selbst (pkexec, UAC, Administrator-Passwort) |
@@ -197,6 +198,14 @@ Das Linux-Icon-Set (`packaging/linux/icons/hicolor`) entsteht mit `tool/linux-ic
 - Jeder Release-Text nennt unter *Signaturen*, womit die Pakete signiert sind.
 
 **Selbst-Update prüfen**: `N8_UPDATE_TEST=<URL eines Pakets> ./n8_client` lädt das Paket sofort und installiert es.
+
+**Für Paketbetreuer** (Flatpak, Snap, Homebrew, winget, Chocolatey, Scoop, eigene Distributionspakete …): Der Client schaltet sein
+Selbst-Update ab, sobald er erkennt, dass eine Paketverwaltung ihn installiert hat (`lib/core/install_source.dart`). Am sichersten
+ist die Kennzeichen-Datei `.n8-paket` neben der Programmdatei (macOS: `N8 Client.app/Contents/Resources/.n8-paket`), Inhalt
+= Paketart, z. B. `deb`, `rpm`, `arch`, `aur`, `flatpak`, `snap`, `nix`, `homebrew`, `macports`, `winget`, `chocolatey`, `scoop`,
+`msstore` (unbekannte Werte gelten als „Paket“). Ohne Kennzeichen greifen Laufzeitumgebung (Flatpak, Snap), Installationspfad
+(`/nix/store`, Caskroom, `WindowsApps`, `WinGet\Packages`, `chocolatey\lib`, `scoop\apps`), Paketdatenbank (`dpkg-query -S`,
+`rpm -qf`, `pacman -Qqo`) und unter Android die installierende App. Ausprobieren: `N8_PAKET=deb ./n8_client`.
 
 **Release veröffentlichen**: Version in `pubspec.yaml` erhöhen und im `CHANGELOG.md` beschreiben, auf `main` pushen.
 GitHub Actions baut alle fünf Plattformen und legt – wenn es für diese Version noch kein Release gibt – automatisch das Release

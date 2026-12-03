@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/app_controller.dart';
 import 'core/layout.dart';
 import 'core/self_update.dart';
+import 'core/updater.dart';
 import 'theme/radio_skins.dart';
 import 'core/log.dart';
 import 'theme/n8_theme.dart';
@@ -67,6 +68,12 @@ void main() {
             ? const UpdateProgress('bereit', 1, 'Version 1.18.0 ist bereit zur Installation', version: '1.18.0')
             : UpdateProgress('laden', .43, 'Lade Version 1.18.0 …', version: '1.18.0', got: 18245000, total: 42430000,
                 started: DateTime.now().subtract(const Duration(seconds: 8)));
+      }
+      // Vorführung Paket-Installation (N8_PAKET=deb, flatpak, winget …): neue Version gefunden, Update über die Paketverwaltung
+      final pkg = await SelfUpdater.detectSource();
+      if (pkg != null) {
+        app.latest = const ReleaseInfo('1.29.0', 'N8 Client 1.29.0', '', '$repoUrl/releases', {});
+        app.updateStatus = 'Version 1.29.0 verfügbar – Update über ${pkg.hint.name}: ${pkg.hint.command}';
       }
       if (env['N8_VOX'] == '1') app.settings.vox = true; // Vorführung Client-VOX
       // Vorführung Gateway: N8_MODE=gateway|crosslink, N8_GW=serial|cm108|vox, N8_GW_STATE=cos|ptt
