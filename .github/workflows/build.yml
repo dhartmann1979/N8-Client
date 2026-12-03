@@ -70,9 +70,9 @@ jobs:
           mkdir -p pakete && cp "N8-Client-$V-linux-x64.tar.gz" pakete/
           packaging/linux/build-packages.sh build/linux/x64/release/bundle "$V" pakete
           # Probe: Paket-Inhalt (Programm, Startmenü, Icons in allen Größen)
-          dpkg-deb -c pakete/*.deb | grep -q './opt/n8-client/n8_client'
-          dpkg-deb -c pakete/*.deb | grep -q 'hicolor/512x512/apps/de.dien8schicht.n8_client.png'
-          dpkg-deb -c pakete/*.deb | grep -q 'applications/de.dien8schicht.n8_client.desktop'
+          grep -q './opt/n8-client/n8_client' <(dpkg-deb -c pakete/*.deb)
+          grep -q 'hicolor/512x512/apps/de.dien8schicht.n8_client.png' <(dpkg-deb -c pakete/*.deb)
+          grep -q 'applications/de.dien8schicht.n8_client.desktop' <(dpkg-deb -c pakete/*.deb)
           mv pakete/*.deb pakete/*.rpm pakete/*.pkg.tar.zst .
           mv pakete/PKGBUILD "N8-Client-$V-PKGBUILD"
       - uses: actions/upload-artifact@v4
