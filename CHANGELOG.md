@@ -2,6 +2,34 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.29.0] – 2026-12-03
+
+### 🛡️ Stummschalten, Sperren, Aufheben, Entsperren und Admin-Vergabe funktionieren wieder
+
+**Der Fehler:** Beim Stummschalten oder Sperren wurde der eigene Client kurz getrennt und verband sich neu, an der Ziel-Station
+änderte sich nichts. Das Log des FRN-Servers (Java, Version 2022001) zeigte den Grund:
+`main loop, Exception msg='Cannot invoke "String.equalsIgnoreCase(String)" because "clientId" is null'`.
+Der Client schickte seit 1.23.0 `MC:<ID>…</ID>` – so steht es im veröffentlichten Protokoll (freeradionetwork.eu, 2.2.1).
+Der Server liest die Ziel-Station aber aus dem Feld **`<IP>`**; fehlt es, stürzt seine Verarbeitung ab und er wirft den
+Absender hinaus.
+
+**Die Lösung:**
+- `MC`/`UM` (stumm/aufheben), `BC`/`UC` (sperren/entsperren) und `AA`/`DA` (Admin vergeben/entziehen) tragen die Client-ID aus
+  der Stationsliste jetzt in **`<IP>…</IP>`** und zusätzlich in `<ID>…</ID>`; `MC` und `BC` haben wie beim Original-Client einen
+  Kommentar `<CMNT></CMNT>`. Beispiel: `MC:<IP>~bf8d~</IP><ID>~bf8d~</ID><CMNT></CMNT>`.
+- Ohne Kennung (leeres Feld) oder ohne Verbindung geht kein Befehl hinaus, sondern eine Warnung ins Protokoll; Leerzeichen um
+  die Kennung werden entfernt.
+- **Pakettyp 11:** Der Server 2022001 schickt nach jedem Anmelden ein Paket vom Typ 11 (`1\r\n\r\n`, Senderechte-Modus). Bisher
+  meldete der Client dafür „unbekannter Pakettyp 11 – Datenstrom neu synchronisiert“; jetzt liest er es als Liste wie Typ 10.
+
+**Diagnose im Ereignisprotokoll:** Jeder Moderationsbefehl steht wörtlich darin („FRN-Befehl gesendet: MC:<IP>…“ mit Zugang).
+Endet die Verbindung bis 10 s danach, steht dort, **dass der Server nach genau diesem Befehl getrennt hat**, und welche Pakete
+bis dahin kamen; Verwaltungslisten nach einem Befehl werden mit Inhalt protokolliert. Das N8-Portal 2.74 zeigt unter
+`/api/admin/moderation` die Zeilen des Server-Logs zu jedem Befehl.
+
+**Tests:** Ein Test-Server, der sich wie der Java-Server verhält (ohne `<IP>` → Trennung), bleibt mit allen vier Befehlen
+verbunden; Befehle im genauen Format; Trennung nach einem Befehl wird gemeldet; Typ 11 ist kein Protokollfehler (43 Tests).
+
 ## [1.28.0] – 2026-12-03
 
 ### 📦 Paket-Installationen auf allen Plattformen erkennen – dann updatet der System-Paketmanager

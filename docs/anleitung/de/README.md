@@ -295,7 +295,9 @@ Ort und Band werden dort nicht mehr abgeschnitten.
 
 ![Verwalten am Handy](../../screenshots/handy-verwalten.png) ![Zugangsliste am Handy](../../screenshots/handy-zugangsliste.png)
 
-Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System → Protokoll).
+Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System → Protokoll): ab 1.29.0 jeder Befehl wörtlich
+(z. B. `MC:<IP>…</IP><ID>…</ID><CMNT></CMNT>`), und trennt der Server kurz danach, steht dort, dass **der Server** die Verbindung nach genau diesem Befehl
+beendet hat. Mit dem N8-Portal ab 2.74 zeigt `/api/admin/moderation` dazu die Zeilen des Server-Logs.
 
 ## 10. System, Berechtigungen und Updates
 
@@ -868,6 +870,7 @@ Bluetooth-PTT-Taste verwenden.
 | Gateway: sendet dauernd nach FRN | Squelch des Funkgeräts schließen; bei Squelch-Leitung **Squelch umkehren** probieren; bei VOX die **Schwelle** anheben. |
 | Mikrofon bleibt ab und zu stumm (z. B. Google Pixel) | Ab 1.19.5 öffnet der Client das Mikrofon selbst neu, wenn die Aufnahme nicht startet, keine Daten oder nur Stille liefert – PTT muss nicht mehrmals gedrückt werden. Passiert es öfter, schaltet er den **robusten Aufnahmemodus** ein (Audio → Mikrofon, auch von Hand). Im Protokoll stehen die Gründe („keine Mikrofondaten“, „nur Stille“). |
 | Mit OWNER-/ADMIN-Konto fliegt man vom Server | Ab 1.19.5 bringen Verwaltungslisten in abweichendem Format die Verbindung nicht mehr durcheinander: der Client verwirft das Unverständliche und fragt neu ab („Datenstrom neu synchronisiert“ im Protokoll). Kommt die Trennung weiter vor, steht im Protokoll der Grund – „Verbindung geschlossen“ heißt, der Server selbst hat getrennt (z. B. weil dasselbe Konto zweimal angemeldet ist). |
+| Stumm schalten/Sperren wirkt nicht, der Client verbindet kurz neu | Bis 1.28.0 ein Fehler im Befehlsformat (der Server meldete „clientId is null“) – ab 1.29.0 behoben. Kommt es weiter vor: im Protokoll nach „FRN-Befehl gesendet“ und „hat die Verbindung … nach … beendet“ sehen: dann hat der FRN-Server den Befehl abgelehnt. Den Grund zeigt das N8-Portal unter `/api/admin/moderation` (ab 2.74) bzw. das Log des FRN-Servers zur selben Uhrzeit. |
 | Bluetooth-Mikrofon sendet keinen Ton | Audio → Bluetooth-Audio → Bluetooth-Modus **„Headset: Ton + Mikrofon“** und das Gerät als Sprechgerät wählen (im Modus „Aus“ oder „Ton (Medien)“ nimmt Android immer das Gerätemikrofon). Im Protokoll nach „Bluetooth-Sprachverbindung“ sehen. Geräte, die nur BLE können, haben kein Telefon-Mikrofon. |
 | Medientaste reagiert auf dem Handy nicht | Funktioniert nur, solange der N8 Client im Vordergrund ist – im Hintergrund eine BLE-PTT-Taste nutzen. |
 | Android trennt im Hintergrund | System → Hintergrundbetrieb → *Akku-Optimierung abschalten*; bei manchen Herstellern zusätzlich „Autostart/Im Hintergrund erlauben“. |
