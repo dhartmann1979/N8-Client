@@ -2,6 +2,26 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.32.0] – 2026-12-03
+
+### 🛡️ Admin vergeben und entziehen geht wieder für Raum-Owner und Admins
+
+**Der Fehler:** Seit dem Moderations-Fix funktionieren Stumm und Sperren, aber *Admin vergeben* und *Admin entziehen* ging für
+Admins nicht. Der Client gab die Knöpfe seit 1.23.0 nur mit Zugang `OWNER` frei, weil das veröffentlichte FRN-Protokoll
+`AA`/`DA` als „Server Owner only“ beschreibt. Wer als Raum-Owner (`NETOWNER`) oder Admin angemeldet ist, sah die Knöpfe
+ausgegraut bzw. in der Admin-Liste kein *Entfernen*.
+
+**Die Lösung:**
+- *Admin* vergeben (`AA`) und entziehen (`DA`) ist für **OWNER, NETOWNER und ADMIN** frei – der FRN-Server entscheidet. Lehnt er
+  ab oder trennt er, steht das wie bei allen Moderationsbefehlen genau im Ereignisprotokoll.
+- **Neu: „Admin entziehen“ direkt an der Station.** Ist eine Station schon Admin (🛡️-Rolle aus dem N8-Portal), wird ihr Knopf
+  *Admin* unter 🛡️ Verwalten und im Stations-Fenster zu *Admin entziehen* – vorher ging das nur über die Liste *Admins*, die
+  der Server nicht immer mit Kennung schickt.
+- Befehle wie seit 1.30.0 mit Kennung in `<IP>` und `<ID>`: `AA:<IP>…</IP><ID>…</ID>`, `DA:<IP>…</IP><ID>…</ID>`.
+- **N8-Portal 2.75:** zeigt die neue Rolle sofort, auch wenn ein Raum-Owner oder Admin sie vergibt (bisher nur beim Owner).
+
+**Tests:** Admin vergeben/entziehen mit Zugang NETOWNER, ADMIN und OWNER; mit Zugang OK nicht (54 Tests).
+
 ## [1.31.0] – 2026-12-03
 
 ### 🛠️ Client startet nach dem Update wieder – richtige Architektur, atomares Update, selbstheilender Starter

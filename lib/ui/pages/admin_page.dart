@@ -121,10 +121,20 @@ class _AdminPageState extends State<AdminPage> {
                       app.log.info('Sperre für ${s.callsign} (ID ${s.modId}) gesendet');
                     }
                   }),
-                  // AA nimmt der Server nur vom Server-Owner an – sonst Knopf aus, mit Hinweis
-                  Tooltip(
-                    message: app.frn.canGrantAdmin ? 'Admin-Rechte vergeben' : 'Admin-Rechte vergeben kann nur der Server-Owner (Zugang OWNER)',
-                    child: N8Button('Admin', small: true, icon: Icons.add_moderator_outlined,
+                  // 1.32.0: Admin vergeben/entziehen für OWNER, NETOWNER und ADMIN – der Server entscheidet. Ist die Station
+                  // schon Admin (Rolle aus dem N8-Portal), wird der Knopf zu „Admin entziehen“ (DA).
+                  if (app.roleOf(s) == 'admin')
+                    N8Button('Admin entziehen', small: true, icon: Icons.remove_moderator_outlined, kind: N8BtnKind.danger,
+                        onPressed: !app.frn.canGrantAdmin
+                            ? null
+                            : () async {
+                                if (await confirmN8(context, 'Admin-Rechte entziehen?', '${s.callsign} kann danach nicht mehr moderieren.')) {
+                                  app.frn.removeAdmin(s.modId);
+                                  app.log.info('Admin-Rechte von ${s.callsign} entzogen (DA, ID ${s.modId})');
+                                }
+                              })
+                  else
+                    N8Button('Admin', small: true, icon: Icons.add_moderator_outlined,
                         onPressed: !app.frn.canGrantAdmin
                             ? null
                             : () async {
@@ -133,7 +143,6 @@ class _AdminPageState extends State<AdminPage> {
                                   app.log.info('Admin-Rechte an ${s.callsign} gesendet (AA, ID ${s.modId})');
                                 }
                               }),
-                  ),
                 ];
           // schmal (Handy): Knöpfe in eine eigene Zeile unter Name und Ort – nichts wird abgeschnitten
           return Padding(
@@ -168,8 +177,8 @@ class _AdminPageState extends State<AdminPage> {
       if (kind == 'admins' && !app.frn.canGrantAdmin)
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-          child: Text('Admins ernennen und entfernen kann laut FRN-Protokoll nur der Server-Owner (Zugang OWNER). '
-              'Dein Zugang: ${app.frn.access}.', style: TextStyle(fontSize: 12.5, color: l.textDim, height: 1.4)),
+          child: Text('Admins ernennen und entfernen können Owner, Raum-Owner und Admins. Dein Zugang: ${app.frn.access}.',
+              style: TextStyle(fontSize: 12.5, color: l.textDim, height: 1.4)),
         ),
       if (entries.isEmpty)
         Padding(

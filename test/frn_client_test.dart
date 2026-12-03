@@ -56,7 +56,7 @@ class MockFrnServer {
       commands.add(line);
       c.add(latin1.encode('2014003\r\n'));
       c.add(latin1.encode('<MT>Willkommen</MT><SV>4.15.0</SV><AL>$access</AL><BN>backup.example</BN><BP>10025</BP><ID>me1</ID><NT>Test</NT>\r\n'));
-      if (access == 'OK' || access == 'ADMIN' || access == 'OWNER') {
+      if (access == 'OK' || access == 'ADMIN' || access == 'OWNER' || access == 'NETOWNER') {
         queueList(5, ['Test', 'Nachtschicht']);
         queueClients(0, [
           '<S>0</S><M>0</M><NN>Germany</NN><CT>Minden - JO42</CT><BC>PC Only</BC><CL>2</CL><ON>DO1ADN, Daniel</ON><ID>me1</ID><DS>N8</DS><IP>ip1</IP>',
@@ -356,5 +356,26 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     expect(c.state, FrnState.online);
     expect(srv.commands.where((l) => l.contains('<IP>c2</IP>')).length, 4);
+  });
+
+  for (final al in ['NETOWNER', 'ADMIN', 'OWNER']) {
+    test('Admin vergeben/entziehen auch mit Zugang $al (AA/DA mit <IP>)', () async {
+      srv.access = al;
+      final events = c.events.asBroadcastStream();
+      unawaited(c.connect(login(srv.port)));
+      await waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
+      expect(c.canGrantAdmin, isTrue);
+      c.addAdmin('c2');
+      c.removeAdmin('c2');
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(srv.commands, containsAll(['AA:<IP>c2</IP><ID>c2</ID>', 'DA:<IP>c2</IP><ID>c2</ID>']));
+    });
+  }
+
+  test('Mit Zugang OK keine Admin-Vergabe', () async {
+    final events = c.events.asBroadcastStream();
+    unawaited(c.connect(login(srv.port)));
+    await waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
+    expect(c.canGrantAdmin, isFalse);
   });
 }

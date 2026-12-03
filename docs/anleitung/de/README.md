@@ -279,8 +279,9 @@ SPP oder Medientaste – im Zweifel alle drei probieren und im Protokoll nachseh
 
 Wer auf dem FRN-Server als **ADMIN, OWNER oder NETOWNER** eingetragen ist, sieht im Menü **Verwalten ①**. In **②**:
 
-- **Stationen:** stumm schalten / aufheben, sperren, Admin-Rechte vergeben. **Admin-Rechte vergeben und entziehen darf laut
-  FRN-Protokoll nur der Server-Owner** (Zugang `OWNER`) – für Raum-Owner und Admins ist der Knopf ausgegraut und zeigt das als Hinweis.
+- **Stationen:** stumm schalten / aufheben, sperren, **Admin** vergeben bzw. bei einer Station, die schon Admin ist, **Admin entziehen**.
+  Ab 1.32.0 dürfen das Owner, Raum-Owner (`NETOWNER`) und Admins – bis 1.31.0 war der Knopf nur mit Zugang `OWNER` aktiv. Lehnt der
+  Server ab, steht das im Protokoll.
 - **Stumm, Gesperrt, Admins:** Listen des Servers mit Aufheben, Entsperren bzw. Entfernen.
 
 Die neue Rolle sieht die Station sofort mit 🛡️ in der Stationsliste, wenn der Server das N8-Portal ab 2.47 nutzt; der FRN-Server

@@ -164,8 +164,10 @@ class FrnClient {
 
   bool get isAdmin => access == 'ADMIN' || access == 'OWNER' || access == 'NETOWNER';
 
-  /// AA/DA nimmt der Server laut Protokoll nur vom Server-Owner an.
-  bool get canGrantAdmin => access == 'OWNER';
+  /// Admin-Rechte vergeben/entziehen (AA/DA). Bis 1.31.0 nur mit Zugang OWNER – laut Protokoll „Server Owner only“.
+  /// Praxis (Daniel, 03.12.2026): Raum-Owner (NETOWNER) und Admins vergeben am Java-Server ebenfalls Admin-Rechte; die
+  /// Sperre im Client nahm ihnen das. Jetzt entscheidet der Server – lehnt er ab, steht das im Ereignisprotokoll.
+  bool get canGrantAdmin => isAdmin;
   bool get online => state == FrnState.online;
 
   void _emit(FrnEvent e) {
@@ -593,7 +595,7 @@ class FrnClient {
   void block(String id) => _mod(_target('BC', id, comment: true));
   void unblock(String id) => _mod(_target('UC', id));
 
-  /// Admin-Rechte vergeben/entziehen – laut Protokoll nur als Server-Owner ([canGrantAdmin]).
+  /// Admin-Rechte vergeben/entziehen – für OWNER, NETOWNER und ADMIN ([canGrantAdmin]); der Server entscheidet.
   void addAdmin(String id) => _mod(_target('AA', id));
   void removeAdmin(String id) => _mod(_target('DA', id));
 
