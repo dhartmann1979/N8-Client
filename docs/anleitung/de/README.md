@@ -35,7 +35,12 @@ Das passende Paket unter **[Releases](https://github.com/dhartmann1979/N8-Client
   [Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) installieren.
 - **macOS:** ZIP entpacken, *N8 Client* in den Ordner *Programme* ziehen. Beim ersten Start **Rechtsklick → Öffnen**
   (die App ist nicht notarisiert) und den Zugriff aufs Mikrofon erlauben.
-- **Linux:** `tar xzf N8-Client-…-linux-x64.tar.gz && cd n8-client && ./install.sh` – installiert für den eigenen Benutzer
+- **Linux mit Paket (empfohlen):** `.deb` für Debian, Ubuntu und Mint (`sudo apt install ./n8-client_…_amd64.deb`), `.rpm` für
+  Fedora und openSUSE (`sudo dnf install ./n8-client-….x86_64.rpm`), `.pkg.tar.zst` für Arch und CachyOS (`sudo pacman -U …`)
+  oder das `PKGBUILD` (`makepkg -si`). Noch bequemer ist die **Paketquelle der N8schicht** – dann kommen Updates mit den
+  System-Updates. Die Anleitung je Distribution steht im Portal unter [N8-Software → N8-Client](https://www.auf-der-nachtschicht.de/software/client).
+  Bei Paket-Installationen aktualisiert sich der Client nicht selbst, sondern nennt den passenden Update-Befehl.
+- **Linux (alle anderen):** `tar xzf N8-Client-…-linux-x64.tar.gz && cd n8-client && ./install.sh` – installiert für den eigenen Benutzer
   (mit `sudo ./install.sh` systemweit nach `/opt/n8-client`). Das Skript prüft und korrigiert dabei die Dateirechte und
   meldet, falls der Zugriff aufs Audio fehlt. Danach im Startmenü „N8 Client“ oder `n8-client` im Terminal.
   Für **GNOME, KDE Plasma**, XFCE, Cinnamon und MATE legt das Skript den Startmenü-Eintrag und das komplette **Icon-Set** an

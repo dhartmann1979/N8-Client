@@ -140,7 +140,8 @@ Fertige Pakete stehen bei jedem Release unter **[Releases](https://github.com/dh
 |---|---|---|
 | Windows 10/11 (x64) | `N8-Client-…-windows-x64.zip` | Entpacken (ganzen Ordner behalten), `n8_client.exe` starten. Solange das Paket nicht signiert ist, warnt SmartScreen: *Weitere Informationen → Trotzdem ausführen* (siehe [Signieren](docs/signieren.md)). Falls eine DLL fehlt: [Microsoft Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) installieren. |
 | macOS 12+ | `N8-Client-…-macos.zip` | Entpacken, „N8 Client“ in *Programme* ziehen. Da nicht notarisiert: beim ersten Start **Rechtsklick → Öffnen**. Mikrofon-Freigabe bestätigen. |
-| Linux x64 | `N8-Client-…-linux-x64.tar.gz` | Entpacken, `./install.sh` (für den eigenen Benutzer) oder `sudo ./install.sh` (systemweit). Der Installer prüft und korrigiert die Berechtigungen und richtet Startmenü-Eintrag, **Icon-Set für GNOME und KDE** (PNG 16–512 px, HiDPI, SVG, symbolisch) und AppStream-Beschreibung ein. `./install.sh --uninstall` entfernt alles wieder. |
+| Linux DEB / RPM / Arch | `n8-client_…_amd64.deb`, `n8-client-….x86_64.rpm`, `n8-client-…-x86_64.pkg.tar.zst`, `N8-Client-…-PKGBUILD` | Mit dem Paketmanager installieren oder die **signierte Paketquelle der N8schicht** einbinden (apt, dnf/zypper, pacman) – Anleitung je Distribution unter [N8-Software → N8-Client](https://www.auf-der-nachtschicht.de/software/client). Updates kommen dann mit den System-Updates. |
+| Linux x64 (alle anderen) | `N8-Client-…-linux-x64.tar.gz` | Entpacken, `./install.sh` (für den eigenen Benutzer) oder `sudo ./install.sh` (systemweit). Der Installer prüft und korrigiert die Berechtigungen und richtet Startmenü-Eintrag, **Icon-Set für GNOME und KDE** (PNG 16–512 px, HiDPI, SVG, symbolisch) und AppStream-Beschreibung ein. `./install.sh --uninstall` entfernt alles wieder. |
 | Android 7+ | `N8-Client-…-android.apk` | APK öffnen, „Installation aus unbekannten Quellen“ für den Browser/Dateimanager erlauben. |
 | iOS 15+ | `N8-Client-…-ios-unsigned.ipa` | Unsigniert: mit eigenem Apple-Konto signieren (z. B. Sideloadly, AltStore oder Xcode). Für TestFlight/App Store braucht es ein Apple-Entwicklerkonto. |
 
@@ -180,6 +181,7 @@ flutter build windows --release   # bzw. macos | linux | apk | ios --no-codesign
 
 Linux braucht zusätzlich: `sudo apt install libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config libsecret-1-dev`
 
+Die Linux-Pakete baut `packaging/linux/build-packages.sh <bundle> <version> <ziel>` mit nFPM (`packaging/nfpm.yaml`).
 Das Linux-Icon-Set (`packaging/linux/icons/hicolor`) entsteht mit `tool/linux-icons.sh` aus `assets/brand/n8-client-icon.svg` (braucht `rsvg-convert`).
 
 **Vorführmodus** ohne Server (für Schulungen und Screenshots): `N8_DEMO=1 ./n8_client` – optional `N8_TAB=admin|settings|chat`,

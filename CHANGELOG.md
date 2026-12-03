@@ -2,6 +2,45 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.27.0] – 2026-12-03
+
+### 📦 Linux-Pakete DEB, RPM und Arch · Paketquelle der N8schicht
+
+**Was neu ist**
+- Für Linux gibt es den N8-Client jetzt zusätzlich als **fertiges Paket**:
+
+  | Paket | Für | Installieren |
+  |---|---|---|
+  | `n8-client_1.27.0-1_amd64.deb` | Debian 12+, Ubuntu 22.04+, Linux Mint 21+ | `sudo apt install ./n8-client_1.27.0-1_amd64.deb` |
+  | `n8-client-1.27.0-1.x86_64.rpm` | Fedora, openSUSE, RHEL-Abkömmlinge | `sudo dnf install ./n8-client-1.27.0-1.x86_64.rpm` |
+  | `n8-client-1.27.0-1-x86_64.pkg.tar.zst` | Arch, CachyOS, Manjaro, EndeavourOS | `sudo pacman -U n8-client-1.27.0-1-x86_64.pkg.tar.zst` |
+  | `N8-Client-1.27.0-PKGBUILD` | Arch mit `makepkg` (Paket `n8-client-bin`) | `makepkg -si` |
+  | `N8-Client-…-linux-x64.tar.gz` | alle anderen (Slackware, Void, Gentoo …) | wie bisher `./install.sh` |
+
+- **Paketquelle der N8schicht:** Die Pakete liegen zusätzlich in einer signierten Paketquelle auf GitHub
+  (`https://dhartmann1979.github.io/adn-frn-server`) für **apt, dnf/zypper und pacman**. Einmal eingebunden, kommen neue Versionen mit den normalen
+  System-Updates (`sudo apt upgrade`, `sudo dnf upgrade`, `sudo pacman -Syu`). Die Anleitung je Distribution steht im Portal unter
+  **[N8-Software → N8-Client](https://www.auf-der-nachtschicht.de/software/client)**.
+- Die Pakete installieren nach `/opt/n8-client`, legen `/usr/bin/n8-client` an, dazu Startmenü-Eintrag, das **komplette Icon-Set
+  für GNOME und KDE** (hicolor, 16–512 px, HiDPI, SVG, symbolisch), die AppStream-Beschreibung und die **udev-Regel für
+  CM108/CM119-Soundkarten** (PTT über GPIO ohne Root). Menü- und Icon-Caches werden nach Installation und Entfernen aufgefrischt.
+- Abhängigkeiten zieht der Paketmanager selbst: GTK 3, ALSA und libsecret (unter Ubuntu 24.04 auch die neuen `t64`-Bibliotheken).
+
+**Selbst-Update bei Paket-Installationen**
+- Ist der Client über ein Paket installiert (Merkmal `/opt/n8-client/.n8-paket`), tauscht er seine Dateien **nicht mehr selbst** aus –
+  das würde der Paketmanager beim nächsten Update überschreiben. Stattdessen zeigt er an, dass eine neue Version da ist, und nennt den
+  passenden Befehl (z. B. *„Update über apt: sudo apt update && sudo apt upgrade“*).
+- **Einstellungen → Allgemein** zeigt bei Paket-Installationen einen Hinweis, über welchen Paketmanager die Updates laufen.
+- **System → Berechtigungen** meldet den Programmordner bei Paket-Installationen als in Ordnung (er gehört root, das ist richtig so).
+- Installationen aus dem tar.gz, unter Windows, macOS und Android aktualisieren sich weiter wie bisher selbst.
+
+**Technik**
+- Gebaut werden die Pakete mit [nFPM](https://nfpm.goreleaser.com/) 2.43 aus demselben Flutter-Bundle wie das tar.gz
+  (`packaging/nfpm.yaml`, `packaging/linux/build-packages.sh`). Der Linux-Build läuft jetzt auf **Ubuntu 22.04** (glibc 2.35),
+  damit Pakete und tar.gz auch auf Debian 12, Ubuntu 22.04 und Mint 21 starten.
+- Die Release-Seite listet DEB, RPM, Arch-Paket, PKGBUILD und tar.gz mit Link auf die Anleitung im Portal.
+- Neuer Test `test/package_marker_test.dart` (Merkmal-Datei und Update-Befehl je Paketmanager).
+
 ## [1.26.0] – 2026-12-02
 
 ### 🔒 Kommunikation zwischen N8-Client und N8-Portal nur noch verschlüsselt

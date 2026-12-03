@@ -2090,6 +2090,19 @@ class _UpdateSettings extends StatelessWidget {
             onAction: app.installUpdate,
           ),
         ],
+        if (SelfUpdater.packageManager != null) ...[
+          const SizedBox(height: 10),
+          Builder(builder: (_) {
+            final h = SelfUpdater.packageUpdateHint(SelfUpdater.packageManager!);
+            return _Hint(
+              l,
+              N8Colors.blue,
+              Icons.inventory_2_outlined,
+              'Installiert als Linux-Paket – Updates bringt ${h.name} zusammen mit den übrigen Programmen '
+              '(N8-Paketquelle). Von Hand: ${h.command}',
+            );
+          }),
+        ],
         if (app.ownSigning != null && app.ownSigning!.ownDebug && app.keyMismatch == null) ...[
           const SizedBox(height: 10),
           _Hint(

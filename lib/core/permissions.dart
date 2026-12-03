@@ -371,13 +371,16 @@ class PermissionChecker {
     final libsOk = (await _run('sh', ['-c', r'find "$1/lib" -name "*.so*" ! -perm -u=r | head -1 | grep -q . && exit 1 || exit 0', 'sh', dir]))?.exitCode == 0;
     final writable = await SelfUpdater.installWritable();
     final pkexec = (await _run('sh', ['-c', 'command -v pkexec']))?.exitCode == 0;
+    final pm = SelfUpdater.packageManager;
     out.add(PermissionInfo(
         'installDir',
         'Programmordner',
-        !exeOk || !libsOk
+        pm != null && exeOk && libsOk
+            ? 'Rechte in Ordnung – Linux-Paket, Updates über ${SelfUpdater.packageUpdateHint(pm).name}'
+            : !exeOk || !libsOk
             ? 'Rechte fehlerhaft (Programm oder Bibliotheken nicht lesbar/ausführbar)'
             : (writable ? 'Rechte in Ordnung, beschreibbar – Updates ohne Passwort' : 'Rechte in Ordnung; Updates ${pkexec ? 'fragen einmal nach dem Passwort (pkexec)' : 'brauchen pkexec (fehlt)'}'),
-        exeOk && libsOk && (writable || pkexec),
+        exeOk && libsOk && (writable || pkexec || pm != null),
         action: 'Rechte korrigieren'));
     // Startmenü-Eintrag (GNOME, KDE, XFCE …)
     final id = 'de.dien8schicht.n8_client.desktop';

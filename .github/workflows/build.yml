@@ -12,6 +12,7 @@ on:
 
 env:
   FLUTTER_VERSION: '3.50.1'
+  NFPM_VERSION: '2.43.0'
 
 permissions:
   contents: write
@@ -40,7 +41,8 @@ jobs:
   linux:
     name: Linux
     needs: test
-    runs-on: ubuntu-latest
+    # Ubuntu 22.04 (glibc 2.35): die Pakete laufen so auch auf Debian 12, Ubuntu 22.04 und Linux Mint 21
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
       - run: sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/microsoft*.sources; sudo apt-get update || true; sudo apt-get install -y libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config libsecret-1-dev
@@ -60,10 +62,28 @@ jobs:
           cp assets/brand/icons/n8-client-256.png dist/n8-client/n8-client.png
           chmod 755 dist/n8-client/install.sh dist/n8-client/n8_client
           tar -C dist -czf "N8-Client-$V-linux-x64.tar.gz" n8-client
+      - name: DEB-, RPM- und Arch-Paket, PKGBUILD
+        run: |
+          V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          curl -sSfL -o /tmp/nfpm.deb "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_amd64.deb"
+          sudo dpkg -i /tmp/nfpm.deb
+          mkdir -p pakete && cp "N8-Client-$V-linux-x64.tar.gz" pakete/
+          packaging/linux/build-packages.sh build/linux/x64/release/bundle "$V" pakete
+          # Probe: Paket-Inhalt (Programm, Startmenü, Icons in allen Größen)
+          dpkg-deb -c pakete/*.deb | grep -q './opt/n8-client/n8_client'
+          dpkg-deb -c pakete/*.deb | grep -q 'hicolor/512x512/apps/de.dien8schicht.n8_client.png'
+          dpkg-deb -c pakete/*.deb | grep -q 'applications/de.dien8schicht.n8_client.desktop'
+          mv pakete/*.deb pakete/*.rpm pakete/*.pkg.tar.zst .
+          mv pakete/PKGBUILD "N8-Client-$V-PKGBUILD"
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: N8-Client-*-linux-x64.tar.gz
+          path: |
+            N8-Client-*-linux-x64.tar.gz
+            n8-client_*.deb
+            n8-client-*.rpm
+            n8-client-*.pkg.tar.zst
+            N8-Client-*-PKGBUILD
 
   windows:
     name: Windows
@@ -281,11 +301,15 @@ jobs:
           |---|---|
           | Windows 10/11 (x64) | \`N8-Client-$V-windows-x64.zip\` – entpacken, \`n8_client.exe\` starten |
           | macOS 12+ | \`N8-Client-$V-macos.zip\` – nach *Programme* ziehen, beim ersten Start Rechtsklick → Öffnen |
-          | Linux x64 | \`N8-Client-$V-linux-x64.tar.gz\` – entpacken, \`./install.sh\` |
+          | Linux x64 – Debian, Ubuntu, Mint (DEB) | \`n8-client_$V-1_amd64.deb\` – \`sudo apt install ./n8-client_$V-1_amd64.deb\` |
+          | Linux x64 – Fedora, openSUSE (RPM) | \`n8-client-$V-1.x86_64.rpm\` – \`sudo dnf install ./n8-client-$V-1.x86_64.rpm\` |
+          | Linux x64 – Arch, CachyOS, Manjaro | \`n8-client-$V-1-x86_64.pkg.tar.zst\` – \`sudo pacman -U …\` (oder \`N8-Client-$V-PKGBUILD\` mit \`makepkg -si\`) |
+          | Linux x64 – alle anderen (Slackware …) | \`N8-Client-$V-linux-x64.tar.gz\` – entpacken, \`./install.sh\` |
           | Android 7+ | \`N8-Client-$V-android.apk\` |
           | iOS 15+ | \`N8-Client-$V-ios-unsigned.ipa\` – mit eigenem Apple-Konto signieren |
 
           Anleitung: https://github.com/${{ github.repository }}/blob/main/docs/anleitung/de/README.md
+          Schritt für Schritt je Distribution und **N8-Paketquelle** (apt, dnf, pacman – Updates mit dem System): https://www.auf-der-nachtschicht.de/software/client
           EOT
           # Signaturen der Pakete (aus den Build-Jobs)
           {

@@ -40,7 +40,38 @@ class SelfUpdater {
   String readyVersion = '';
   bool busy = false;
 
-  static bool get supported => Platform.isWindows || Platform.isLinux || Platform.isMacOS || Platform.isAndroid;
+  /// Selbst-Update möglich? Nicht, wenn der Client über die Paketverwaltung (DEB/RPM/Arch) installiert wurde –
+  /// dann bringt apt/dnf/pacman die neue Version (N8-Paketquelle).
+  static bool get supported =>
+      (Platform.isWindows || Platform.isLinux || Platform.isMacOS || Platform.isAndroid) && packageManager == null;
+
+  /// Linux-Paket: Inhalt der Kennzeichen-Datei `<Programmordner>/.n8-paket` (`deb`, `rpm` oder `arch`), sonst null.
+  /// Die Pakete aus der N8-Paketquelle legen die Datei an; das tar.gz und die Selbst-Installation nicht.
+  static final String? packageManager = Platform.isLinux ? _readPackageMarker('${File(Platform.resolvedExecutable).parent.path}/.n8-paket') : null;
+
+  static String? _readPackageMarker(String path) {
+    try {
+      final f = File(path);
+      return f.existsSync() ? parsePackageMarker(f.readAsStringSync()) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Kennzeichen-Datei auswerten: bekannte Paketarten, alles andere (nicht leer) gilt als „Paket“.
+  static String? parsePackageMarker(String content) {
+    final v = content.trim().toLowerCase().split(RegExp(r'\s+')).first;
+    if (v.isEmpty) return null;
+    return const {'deb', 'rpm', 'arch'}.contains(v) ? v : 'paket';
+  }
+
+  /// Name der Paketverwaltung und Befehl für das Update – für Hinweise in den Einstellungen.
+  static ({String name, String command}) packageUpdateHint(String pm) => switch (pm) {
+        'deb' => (name: 'apt', command: 'sudo apt update && sudo apt upgrade'),
+        'rpm' => (name: 'dnf', command: 'sudo dnf upgrade --refresh n8-client'),
+        'arch' => (name: 'pacman', command: 'sudo pacman -Syu'),
+        _ => (name: 'Paketverwaltung', command: 'Update über die Paketverwaltung der Distribution'),
+      };
 
   /// Ordner bzw. App-Bundle der laufenden Installation.
   static String get installDir {
