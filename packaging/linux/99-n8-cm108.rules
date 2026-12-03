@@ -1,0 +1,3 @@
+# N8 Client – USB-Soundkarten mit CM108/CM119 (C-Media) und AIOC: PTT über hidraw ohne root
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d8c", MODE="0666"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="7388", MODE="0666"

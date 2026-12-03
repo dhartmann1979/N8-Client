@@ -1663,7 +1663,16 @@ class AppController extends ChangeNotifier {
   /// Update laden (und bei auto=true in einem ruhigen Moment selbst installieren).
   Future<void> downloadUpdate({bool auto = false}) async {
     final r = latest;
-    if (r == null || updater.busy || !SelfUpdater.supported) return;
+    if (r == null || updater.busy) return;
+    final pm = SelfUpdater.packageManager;
+    if (pm != null) {
+      // Linux-Paket (DEB/RPM/Arch): die Paketverwaltung bringt die neue Version, kein Selbst-Update
+      final h = SelfUpdater.packageUpdateHint(pm);
+      updateStatus = 'Version ${r.version} verfügbar – Update über ${h.name}: ${h.command}';
+      notifyListeners();
+      return;
+    }
+    if (!SelfUpdater.supported) return;
     if (updater.readyPath != null && updater.readyVersion == r.version) {
       if (auto) _maybeInstall();
       return;

@@ -1,0 +1,37 @@
+# N8 Client – PKGBUILD für Arch Linux, CachyOS, EndeavourOS, Manjaro (Binärpaket aus dem GitHub-Release).
+# Bauen und installieren:  makepkg -si
+# Fertiges Paket ohne Bauen: siehe N8-Paketquelle (pacman) im N8-Portal unter /software/client
+pkgname=n8-client-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="FRN-Client (FreeRadioNetwork) im Die-N8schicht-Design"
+arch=('x86_64')
+url="https://github.com/dhartmann1979/N8-Client"
+license=('GPL-3.0-or-later')
+depends=('gtk3' 'alsa-lib' 'libsecret')
+optdepends=('pipewire-alsa: Ton über PipeWire' 'bluez: Bluetooth-PTT-Tasten')
+provides=('n8-client')
+conflicts=('n8-client')
+options=('!strip' '!debug')
+source=("https://github.com/dhartmann1979/N8-Client/releases/download/v${pkgver}/N8-Client-${pkgver}-linux-x64.tar.gz")
+sha256sums=('@SHA256@')
+
+package() {
+  cd "$srcdir/n8-client"
+  install -d "$pkgdir/opt/n8-client" "$pkgdir/usr/bin"
+  cp -r lib data n8_client "$pkgdir/opt/n8-client/"
+  echo arch > "$pkgdir/opt/n8-client/.n8-paket"
+  ln -s /opt/n8-client/n8_client "$pkgdir/usr/bin/n8-client"
+  install -Dm644 de.dien8schicht.n8_client.desktop "$pkgdir/usr/share/applications/de.dien8schicht.n8_client.desktop"
+  install -Dm644 de.dien8schicht.n8_client.metainfo.xml "$pkgdir/usr/share/metainfo/de.dien8schicht.n8_client.metainfo.xml"
+  install -d "$pkgdir/usr/share/icons"
+  cp -r icons/hicolor "$pkgdir/usr/share/icons/"
+  install -Dm644 /dev/stdin "$pkgdir/usr/lib/udev/rules.d/99-n8-cm108.rules" <<'RULES'
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d8c", MODE="0666"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="7388", MODE="0666"
+RULES
+  find "$pkgdir/opt/n8-client" -type d -exec chmod 755 {} +
+  find "$pkgdir/opt/n8-client" -type f -exec chmod 644 {} +
+  chmod 755 "$pkgdir/opt/n8-client/n8_client"
+  find "$pkgdir/opt/n8-client/lib" -name '*.so*' -exec chmod 755 {} +
+}

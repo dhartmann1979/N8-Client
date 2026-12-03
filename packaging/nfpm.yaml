@@ -1,0 +1,67 @@
+# N8 Client – Linux-Pakete (DEB, RPM, Arch) aus dem fertigen Flutter-Bundle, gebaut mit nfpm (goreleaser/nfpm).
+# Aufruf über packaging/linux/build-packages.sh (lokal und in GitHub Actions), nicht direkt.
+#   N8_VERSION  Version ohne Build-Nummer (z. B. 1.27.0)
+#   N8_BUNDLE   Ordner mit n8_client, lib/ und data/ (build/linux/x64/release/bundle)
+name: n8-client
+arch: amd64
+platform: linux
+version: ${N8_VERSION}
+release: 1
+section: hamradio
+priority: optional
+maintainer: Die N8schicht <pakete@auf-der-nachtschicht.de>
+vendor: Die N8schicht
+homepage: https://github.com/dhartmann1979/N8-Client
+license: GPL-3.0-or-later
+description: |-
+  FRN-Client (FreeRadioNetwork) im Die-N8schicht-Design.
+  Sprechen, chatten und moderieren auf FRN-Servern: Funkgerät-Anzeige, PTT per Maus, Tastatur oder
+  Bluetooth-Taste, Gateway-Betrieb mit Funkgerät, Statistik und Leitstelle.
+
+depends: [gtk3, alsa-lib, libsecret]
+overrides:
+  deb:
+    depends:
+      - libgtk-3-0 | libgtk-3-0t64
+      - libasound2 | libasound2t64
+      - libsecret-1-0
+  rpm:
+    depends: [gtk3, alsa-lib, libsecret]
+  archlinux:
+    depends: [gtk3, alsa-lib, libsecret]
+
+contents:
+  # Programm
+  - src: ${N8_BUNDLE}
+    dst: /opt/n8-client
+    type: tree
+  - src: /opt/n8-client/n8_client
+    dst: /usr/bin/n8-client
+    type: symlink
+  # Kennzeichen „über die Paketverwaltung installiert“ – der Client schaltet dann sein Selbst-Update ab
+  - src: packaging/linux/paket/deb
+    dst: /opt/n8-client/.n8-paket
+    packager: deb
+  - src: packaging/linux/paket/rpm
+    dst: /opt/n8-client/.n8-paket
+    packager: rpm
+  - src: packaging/linux/paket/arch
+    dst: /opt/n8-client/.n8-paket
+    packager: archlinux
+  # Startmenü (GNOME, KDE, XFCE …), AppStream (GNOME Software, KDE Discover) und hochauflösende Icons (hicolor)
+  - src: packaging/linux/de.dien8schicht.n8_client.desktop
+    dst: /usr/share/applications/de.dien8schicht.n8_client.desktop
+  - src: packaging/linux/de.dien8schicht.n8_client.metainfo.xml
+    dst: /usr/share/metainfo/de.dien8schicht.n8_client.metainfo.xml
+  - src: packaging/linux/icons/hicolor
+    dst: /usr/share/icons/hicolor
+    type: tree
+  # Gateway: USB-Soundkarten mit CM108/CM119 und AIOC (PTT über hidraw) ohne root
+  - src: packaging/linux/99-n8-cm108.rules
+    dst: /usr/lib/udev/rules.d/99-n8-cm108.rules
+  - src: LICENSE
+    dst: /usr/share/licenses/n8-client/LICENSE
+
+scripts:
+  postinstall: packaging/linux/paket/postinstall.sh
+  postremove: packaging/linux/paket/postremove.sh
