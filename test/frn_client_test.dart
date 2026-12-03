@@ -18,6 +18,9 @@ class MockFrnServer {
   final List<String> commands = [];
   final List<Uint8List> voice = [];
   String access = 'OK';
+
+  /// Wie der Java-Server, wenn er einen Befehl nicht verarbeiten kann: Verbindung des Absenders schließen.
+  bool Function(String line)? dropOn;
   final _buf = <int>[];
 
   int get port => server.port;
@@ -71,6 +74,10 @@ class MockFrnServer {
       return;
     }
     commands.add(line);
+    if (dropOn?.call(line) ?? false) {
+      c.destroy();
+      return;
+    }
     if (line == 'TX0') queue.add([1, 0, 1]);
   }
 
@@ -296,4 +303,40 @@ void main() {
     expect(firstLines.every((l) => l.startsWith('CT:<VX>')), isTrue);
     expect(delays.every((ms) => ms < 1000), isTrue);
   }, timeout: const Timeout(Duration(seconds: 20)));
+
+  test('Moderation: genau eine Zeile im Protokollformat, Kennung aus der Stationsliste', () async {
+    final events = c.events.asBroadcastStream();
+    unawaited(c.connect(login(srv.port)));
+    await waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
+    final anke = c.stations.firstWhere((s) => s.callsign == 'DL2XYZ');
+    c.mute(anke.modId);
+    c.unmute(' c2 ');
+    c.block('');
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final mod = srv.commands.where((l) => RegExp(r'^(MC|UM|BC|UC|AA|DA):').hasMatch(l)).toList();
+    // ohne Leerzeichen um die Kennung, und ein leeres <ID> geht gar nicht erst hinaus
+    expect(mod, ['MC:<ID>c2</ID>', 'UM:<ID>c2</ID>']);
+    expect(c.lastModCommand, 'UM:<ID>c2</ID>');
+  });
+
+  test('Trennt der Server nach einem Moderationsbefehl, steht im Protokoll, wer getrennt hat und was gesendet wurde', () async {
+    srv.access = 'ADMIN';
+    srv.dropOn = (l) => l.startsWith('MC:');
+    final events = c.events.asBroadcastStream();
+    final infos = <String>[];
+    events.listen((e) {
+      if (e is FrnInfoEvent) infos.add('${e.level}: ${e.text}');
+    });
+    unawaited(c.connect(login(srv.port)));
+    await waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
+    c.mute('c2');
+    final until = DateTime.now().add(const Duration(seconds: 5));
+    while (!infos.any((i) => i.startsWith('error:')) && DateTime.now().isBefore(until)) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(infos, contains(startsWith('info: FRN-Befehl gesendet: MC:<ID>c2</ID> (Zugang ADMIN)')));
+    final err = infos.firstWhere((i) => i.startsWith('error:'));
+    expect(err, contains('Der FRN-Server hat die Verbindung'));
+    expect(err, contains('„MC:<ID>c2</ID>“'));
+  });
 }

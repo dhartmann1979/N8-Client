@@ -220,6 +220,7 @@ class FrnClient {
         delay = 25;
       } catch (e) {
         if (session != _session) return;
+        _modLost(e);
         _info('warn', 'Verbindung zu $host:$port: ${_errText(e)}');
       }
       await _close();
@@ -308,6 +309,7 @@ class FrnClient {
         rttHistory.add(ms);
         if (rttHistory.length > 300) rttHistory.removeAt(0);
       }
+      if (dt < 6 || dt > 10) _modPacket(dt);
       switch (dt) {
         case 0:
           // nichts – kurz darauf wieder abfragen
@@ -357,6 +359,11 @@ class FrnClient {
           const kinds = {6: 'admins', 7: 'access', 8: 'blocks', 9: 'mutes', 10: 'access_mode'};
           final kind = kinds[dt]!;
           lists[kind] = lines.map((l) => FrnListEntry(parseTags(l), l)).toList();
+          if (_modRecent) {
+            final raw = lines.join(' | ');
+            _modPacket(dt, '$kind: ${lines.length} Einträge');
+            _info('info', 'FRN-Liste $kind nach „$lastModCommand“: ${raw.length > 300 ? '${raw.substring(0, 300)}…' : raw}');
+          }
           _emit(FrnListEvent(kind, lists[kind]!));
           _cmd('P');
         default:
@@ -371,6 +378,7 @@ class FrnClient {
   /// trennen, sondern alles Gepufferte verwerfen und neu abfragen – der Server antwortet auf jedes „P“ mit genau
   /// einem Paket, danach ist der Datenstrom wieder im Takt. Erst bei vielen Fehlern in kurzer Zeit neu verbinden.
   Future<void> _resync(ByteReader r, int session, String why) async {
+    _modPacket(-1, why);
     final now = DateTime.now();
     _resyncs
       ..add(now)
@@ -569,30 +577,78 @@ class FrnClient {
   // ------------------------------------------------------------ Moderation (nur ADMIN/OWNER/NETOWNER)
   // Bis 1.22.0 gingen diese Befehle mit <IP>…</IP> (und <CMNT>) hinaus – der Server sucht die Station aber über
   // <ID>, deshalb kam weder Stummschalten, Sperren noch Admin-Vergabe an.
-  void mute(String id) => _cmd('MC:<ID>${_c(id)}</ID>');
-  void unmute(String id) => _cmd('UM:<ID>${_c(id)}</ID>');
-  void block(String id) => _cmd('BC:<ID>${_c(id)}</ID>');
-  void unblock(String id) => _cmd('UC:<ID>${_c(id)}</ID>');
+  void mute(String id) => _mod('MC:<ID>${_c(id)}</ID>');
+  void unmute(String id) => _mod('UM:<ID>${_c(id)}</ID>');
+  void block(String id) => _mod('BC:<ID>${_c(id)}</ID>');
+  void unblock(String id) => _mod('UC:<ID>${_c(id)}</ID>');
 
   /// Admin-Rechte vergeben/entziehen – laut Protokoll nur als Server-Owner ([canGrantAdmin]).
-  void addAdmin(String id) => _cmd('AA:<ID>${_c(id)}</ID>');
-  void removeAdmin(String id) => _cmd('DA:<ID>${_c(id)}</ID>');
+  void addAdmin(String id) => _mod('AA:<ID>${_c(id)}</ID>');
+  void removeAdmin(String id) => _mod('DA:<ID>${_c(id)}</ID>');
 
   /// Zugangsliste: [netIndex] -1 = aktueller Raum.
-  void addAccess(String email, {int netIndex = -1}) => _cmd('AT:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
-  void removeAccess(String email) => _cmd('DT:<EA>${_c(email)}</EA>');
+  void addAccess(String email, {int netIndex = -1}) => _mod('AT:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
+  void removeAccess(String email) => _mod('DT:<EA>${_c(email)}</EA>');
 
   /// Senderecht für eine E-Mail-Adresse geben/entziehen ([netIndex] -1 = aktueller Raum).
-  void grantTx(String email, {int netIndex = -1}) => _cmd('ETX:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
-  void revokeTx(String email, {int netIndex = -1}) => _cmd('RTX:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
+  void grantTx(String email, {int netIndex = -1}) => _mod('ETX:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
+  void revokeTx(String email, {int netIndex = -1}) => _mod('RTX:<EA>${_c(email)}</EA><NI>$netIndex</NI>');
 
   /// Zugangskontrolle: nur Einträge der Zugangsliste dürfen sich verbinden.
-  void setAccessControl(bool on) => _cmd('ENA:${on ? 1 : 0}');
+  void setAccessControl(bool on) => _mod('ENA:${on ? 1 : 0}');
 
   /// Senderechte-Kontrolle: nur Stationen mit Senderecht dürfen senden.
-  void setTxControl(bool on) => _cmd('TXR:${on ? 1 : 0}');
+  void setTxControl(bool on) => _mod('TXR:${on ? 1 : 0}');
 
-  String _c(String s) => s.replaceAll(RegExp(r'[<>\r\n]'), ' ');
+  String _c(String s) => s.replaceAll(RegExp(r'[<>\r\n]'), ' ').trim();
+
+  // ------------------------------------------------------------ Moderations-Diagnose (1.29.0)
+  // Wirkt ein Befehl nicht und trennt der Server danach, soll das Ereignisprotokoll sagen, was genau hinausging, wer die
+  // Verbindung beendet hat und welche Pakete danach kamen – statt nur „Verbindung neu aufgebaut“.
+  static const modWindow = Duration(seconds: 10);
+  String lastModCommand = '';
+  DateTime? lastModAt;
+  final List<String> _modSeen = [];
+
+  bool get _modRecent => lastModAt != null && DateTime.now().difference(lastModAt!) < modWindow;
+
+  void _mod(String line) {
+    if (!online) {
+      _info('warn', 'Moderation nicht gesendet – keine Verbindung zum FRN-Server ($line)');
+      return;
+    }
+    if (RegExp(r'<(ID|EA)></\1>').hasMatch(line)) {
+      _info('warn', 'Moderation nicht gesendet – die Station hat keine Kennung ($line)');
+      return;
+    }
+    lastModCommand = line;
+    lastModAt = DateTime.now();
+    _modSeen.clear();
+    _info('info', 'FRN-Befehl gesendet: $line (Zugang $access)');
+    _cmd(line);
+  }
+
+  void _modPacket(int type, [String detail = '']) {
+    if (!_modRecent || type == 0 || type == 2 || _modSeen.length >= 20) return;
+    _modSeen.add(detail.isEmpty ? '$type' : '$type ($detail)');
+  }
+
+  /// Verbindung endete kurz nach einem Moderationsbefehl → genaue Meldung (wer hat getrennt, was kam danach).
+  void _modLost(Object e) {
+    if (!_modRecent) return;
+    final ms = DateTime.now().difference(lastModAt!).inMilliseconds;
+    final seen = _modSeen.isEmpty ? 'keine' : _modSeen.join(', ');
+    final byServer = e is SocketClosed || e is SocketException;
+    _info(
+        'error',
+        byServer
+            ? 'Der FRN-Server hat die Verbindung $ms ms nach „$lastModCommand“ beendet – er hat den Befehl nicht '
+                'angenommen (Zugang $access, Pakete danach: $seen). Ursache steht im Log des FRN-Servers '
+                '(N8-Portal: /api/admin/moderation).'
+            : 'Nach „$lastModCommand“ kam ein unverständliches Paket (${_errText(e)}, Pakete danach: $seen) – '
+                'Verbindung wurde neu aufgebaut.');
+    lastModAt = null;
+  }
 
   Future<void> dispose() async {
     await disconnect(silent: true);

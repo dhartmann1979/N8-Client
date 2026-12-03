@@ -2,6 +2,28 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.29.0] – 2026-12-03
+
+### 🛡️ Stummschalten, Sperren & Co.: genaue Diagnose statt stiller Neuverbindung
+
+**Anlass:** Stummschalten, Sperren, Aufheben und Entsperren wirkten nicht – der eigene Client wurde kurz getrennt, verband sich
+neu, und an der Ziel-Station änderte sich nichts. Geprüft: Der Client sendet die Befehle genau im Format des offiziellen
+FRN-Protokolls (freeradionetwork.eu, Abschnitt 2.2.1) – `MC:<ID>…</ID>`, `UM`, `BC`, `UC`, `AA`, `DA` mit der Kennung aus der
+Stationsliste, jeweils eine Zeile mit `\r\n`. Die Trennung kommt vom FRN-Server, der den Befehl nicht verarbeiten kann. Damit
+die genaue Ursache sichtbar wird und behoben werden kann, zeichnen Client und N8-Portal (ab 2.74) jetzt alles Nötige auf.
+
+- **Ereignisprotokoll:** Jeder Moderationsbefehl steht wörtlich darin („FRN-Befehl gesendet: MC:<ID>…</ID> (Zugang OWNER)“).
+  Endet die Verbindung bis 10 s danach, sagt der Client, **wer getrennt hat** – „Der FRN-Server hat die Verbindung 40 ms nach
+  „MC:<ID>…</ID>“ beendet – er hat den Befehl nicht angenommen“ – und welche Pakete bis dahin kamen. Kam stattdessen ein
+  unverständliches Paket, steht das ebenso darin. Verwaltungslisten, die der Server nach einem Befehl schickt, werden mit
+  ihrem Inhalt protokolliert.
+- **Saubere Befehle:** Leerzeichen um die Kennung werden entfernt; ohne Kennung (leeres `<ID>`/`<EA>`) und ohne Verbindung
+  geht kein Befehl hinaus, sondern eine Warnung ins Protokoll – ein leerer Befehl kann den Server nicht mehr zum Trennen bringen.
+- **N8-Portal 2.74:** `GET /api/admin/moderation` zeigt zu jedem Befehl die Zeilen des Server-Logs der folgenden 6 Sekunden,
+  ob eine Station mit dieser ID angemeldet ist und ob der Absender getrennt wurde.
+- **Tests:** zwei neue Protokoll-Tests – Befehle im genauen Format mit der Kennung aus der Stationsliste, und ein Test-Server,
+  der wie der Java-Server nach `MC` trennt (42 Tests).
+
 ## [1.28.0] – 2026-12-03
 
 ### 📦 Paket-Installationen auf allen Plattformen erkennen – dann updatet der System-Paketmanager
