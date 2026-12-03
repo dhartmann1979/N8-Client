@@ -1,5 +1,7 @@
 # N8 Client – Prüfen und Bauen für Windows, macOS, Linux, Android und iOS.
 # Bei jedem Push werden Tests und Builds ausgeführt; ein Tag „v1.2.3“ veröffentlicht ein Release mit allen Paketen.
+# Zusätzlich läuft der Workflow jede volle Stunde (schedule). Ein geplanter Lauf erzeugt nur dann ein Release,
+# wenn die Version aus pubspec.yaml noch keines hat (z. B. weil der Push-Build abgebrochen wurde) – sonst nur Prüfung + Builds.
 
 name: Build
 
@@ -9,6 +11,8 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '0 * * * *'   # jede volle Stunde (UTC)
 
 env:
   FLUTTER_VERSION: '3.50.1'
@@ -19,7 +23,8 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  # Geplante Läufe brechen nie einen laufenden (Release-)Build ab, sondern warten; ein Push bricht einen geplanten Lauf ab.
+  cancel-in-progress: ${{ github.event_name != 'schedule' && !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   test:
