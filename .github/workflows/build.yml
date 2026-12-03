@@ -146,7 +146,38 @@ jobs:
           git clone --depth 1 -b "$env:FLUTTER_VERSION" https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
           "$env:RUNNER_TEMP\flutter\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
           & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" --version
+      # flutter_recorder liefert Ogg/Opus/SpeexDSP für Windows nur als x64-DLLs, und pffft.c kennt _alloca auf ARM64
+      # nicht ohne <malloc.h>: deshalb die Xiph-Bibliotheken aus vcpkg (arm64-windows) und ein kleiner Quell-Fix.
+      - name: ARM64 – Xiph-Bibliotheken aus vcpkg und pffft-Fix für flutter_recorder
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          $root = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $root -or -not (Test-Path "$root\vcpkg.exe")) {
+            $root = "$env:RUNNER_TEMP\vcpkg"
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git $root
+            & "$root\bootstrap-vcpkg.bat" -disableMetrics
+          }
+          & "$root\vcpkg.exe" install libogg opus speexdsp --triplet arm64-windows
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg fehlgeschlagen" }
+          "VCPKG_ROOT=$root" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          (Get-Content pubspec.yaml -Raw) -replace "(?m)^  user_defines:\r?\n", "  user_defines:`n    flutter_recorder:`n      windows_use_system_xiph: true`n" | Set-Content -NoNewline pubspec.yaml
+          Select-String -Path pubspec.yaml -Pattern 'flutter_recorder:' -Context 0,1
+          flutter pub get
+          Get-ChildItem "$env:LOCALAPPDATA\Pub\Cache\hosted\pub.dev\flutter_recorder-*\src\pffft\pffft.c" | ForEach-Object {
+            $c = Get-Content $_.FullName -Raw
+            if ($c -notmatch '#include <malloc.h>') {
+              $c.Replace('#include <stdlib.h>', "#include <stdlib.h>`n#include <malloc.h>") | Set-Content -NoNewline $_.FullName
+              Write-Output "gepatcht: $($_.FullName)"
+            }
+          }
       - run: flutter build windows --release
+      - name: ARM64 – Xiph-DLLs neben das Programm legen
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          Copy-Item "$env:VCPKG_ROOT\installed\arm64-windows\bin\*.dll" build/windows/arm64/runner/Release/
+          Get-ChildItem build/windows/arm64/runner/Release -Filter *.dll | Select-Object Name, Length
 
       # Weg A: Certum „Open Source Code Signing“ (Cloud/SimplySign) – Herausgeber: „Open Source Developer, <Name>“
       - name: Signieren mit Certum (SimplySign)

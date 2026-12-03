@@ -32,6 +32,9 @@ Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/la
 - Sprachaufnahme auf Linux ARM64: `flutter_recorder` liefert Ogg/Opus/SpeexDSP nur fertig für x86_64. Der ARM64-Build bindet
   deshalb die Bibliotheken der Distribution ein (`linux_use_system_xiph`) und legt `libogg`, `libopus` und `libspeexdsp` mit ins
   Paket – der Client läuft so auch ohne nachinstallierte Audio-Bibliotheken.
+- Windows ARM64: Ogg/Opus/SpeexDSP kommen aus vcpkg (`arm64-windows`, `windows_use_system_xiph`) und liegen als DLL neben
+  `n8_client.exe`; `pffft.c` aus flutter_recorder bekommt im Build `#include <malloc.h>`, weil MSVC auf ARM64 `_alloca` sonst
+  nicht kennt.
 - `packaging/linux/build-packages.sh` nimmt die Architektur als 4. Wert (`amd64`/`arm64`, sonst `uname -m`), `packaging/nfpm.yaml`
   hat `arch: ${N8_ARCH}`; das PKGBUILD schreibt `packaging/arch/pkgbuild.sh` im Release-Job aus beiden Archiven.
 - Neuer Test `test/updater_arch_test.dart` (Paketwahl je Architektur, kein x64-Paket für ARM64-Linux).
