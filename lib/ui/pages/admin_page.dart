@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_controller.dart';
 import '../../frn/models.dart';
+import '../../frn/n8hello.dart';
 import '../../theme/n8_theme.dart';
 import '../widgets/n8_widgets.dart';
 import 'live_panels.dart';
@@ -55,24 +56,28 @@ class _AdminPageState extends State<AdminPage> {
       'admins': lists['admins']?.length ?? 0,
       'access': lists['access']?.length ?? 0,
     };
+    final me = app.ownRole;
+    final seg = N8Seg<String>(
+      items: [
+        ('stations', 'Stationen (${counts['stations']})'),
+        ('mutes', 'Stumm (${counts['mutes']})'),
+        ('blocks', 'Gesperrt (${counts['blocks']})'),
+        ('admins', 'Admins (${counts['admins']})'),
+        ('access', 'Zugangsliste (${counts['access']})'),
+      ],
+      value: tab,
+      onChanged: (v) => setState(() => tab = v),
+    );
+    // 1.35.0: eigene Rolle mit dem gleichen Abzeichen wie an den Stationen; schmal (Handy) unter den Reitern statt daneben
+    final mine = N8Chip(me.isEmpty ? 'Zugang ${app.frn.access}' : 'Du bist ${roleLabel(me)}',
+        tone: me == 'admin' ? N8Tone.info : N8Tone.warn, icon: me.isEmpty ? Icons.verified_user_outlined : roleIcon(me), small: true);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Flexible(
-          child: N8Seg<String>(
-            items: [
-              ('stations', 'Stationen (${counts['stations']})'),
-              ('mutes', 'Stumm (${counts['mutes']})'),
-              ('blocks', 'Gesperrt (${counts['blocks']})'),
-              ('admins', 'Admins (${counts['admins']})'),
-              ('access', 'Zugangsliste (${counts['access']})'),
-            ],
-            value: tab,
-            onChanged: (v) => setState(() => tab = v),
-          ),
-        ),
-        const SizedBox(width: 10),
-        N8Chip('Zugang ${app.frn.access}', tone: N8Tone.info, icon: Icons.verified_user_outlined, small: true),
-      ]),
+      LayoutBuilder(builder: (context, c) {
+        if (c.maxWidth < 760) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [seg, const SizedBox(height: 8), mine]);
+        }
+        return Row(children: [Flexible(child: seg), const SizedBox(width: 10), mine]);
+      }),
       const SizedBox(height: 14),
       Expanded(
         child: Glass(
@@ -102,31 +107,37 @@ class _AdminPageState extends State<AdminPage> {
                     softWrap: true, style: TextStyle(fontSize: 12, color: l.textDim)),
               ]),
             ),
-            if (app.roleOf(s) case final r when r.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 8), child: RoleBadge(r)),
+            if (app.roleOf(s) case final r when r.isNotEmpty)
+              Padding(padding: const EdgeInsets.only(left: 8), child: RoleBadge(r, pending: app.rolePending(s))),
             if (app.n8VersionOf(s) case final v?) Padding(padding: const EdgeInsets.only(left: 6), child: N8Badge(v)),
             if (s.muted) const Padding(padding: EdgeInsets.only(left: 8), child: N8Chip('stumm', small: true, tone: N8Tone.bad)),
             if (app.isOwn(s)) const Padding(padding: EdgeInsets.only(left: 8), child: N8Chip('Ich', small: true, tone: N8Tone.info)),
           ]);
+          final role = app.roleOf(s);
+          // Server-Owner und Raum-Owner stehen über den Admins: keine Moderation und kein Admin-Knopf (der Server lehnt ab).
+          // Der Server-Owner darf Raum-Owner moderieren.
+          final above = (role == 'owner' || role == 'netowner') && rolePrio(role) >= rolePrio(app.ownRole);
           final actions = app.isOwn(s)
               ? const <Widget>[]
+              : above
+                  ? <Widget>[N8Chip('${roleLabel(role)} · nicht moderierbar', small: true, icon: Icons.lock_outline)]
               : <Widget>[
                   N8Button(s.muted ? 'Aufheben' : 'Stumm', small: true, icon: s.muted ? Icons.mic_none : Icons.mic_off_outlined,
-                      kind: s.muted ? N8BtnKind.good : N8BtnKind.normal, onPressed: () {
-                    s.muted ? app.frn.unmute(s.modId) : app.frn.mute(s.modId);
-                    app.log.info('${s.muted ? 'Stummschaltung aufheben' : 'Stumm schalten'}: ${s.callsign} (ID ${s.modId}) gesendet');
-                  }),
+                      kind: s.muted ? N8BtnKind.good : N8BtnKind.normal,
+                      onPressed: () => app.moderate(s.muted ? 'unmute' : 'mute', s.modId, s.callsign)),
                   N8Button('Sperren', small: true, icon: Icons.block, kind: N8BtnKind.danger, onPressed: () async {
                     if (await confirmN8(context, 'Station sperren?', '${s.callsign} wird getrennt und kann sich nicht mehr anmelden.')) {
-                      app.frn.block(s.modId);
-                      app.log.info('Sperre für ${s.callsign} (ID ${s.modId}) gesendet');
+                      app.moderate('block', s.modId, s.callsign);
                     }
                   }),
                   // 1.32.0: Admin vergeben/entziehen für OWNER, NETOWNER und ADMIN – der Server entscheidet. Ist die Station
                   // schon Admin (Rolle aus dem N8-Portal), wird der Knopf zu „Admin entziehen“ (DA).
                   // 1.34.0: bis zur Bestätigung „Wartet …“ statt eines Knopfs, der scheinbar nichts tut.
-                  if (app.adminPendingOf(s) case final p?)
+                  if (role == 'owner' || role == 'netowner')
+                    const SizedBox.shrink() // Owner brauchen keine Admin-Rechte
+                  else if (app.adminPendingOf(s) case final p?)
                     N8Button(p.add ? 'Admin wartet …' : 'Entzug wartet …', small: true, icon: Icons.hourglass_top, onPressed: null)
-                  else if (app.roleOf(s) == 'admin')
+                  else if (role == 'admin')
                     N8Button('Admin entziehen', small: true, icon: Icons.remove_moderator_outlined, kind: N8BtnKind.danger,
                         onPressed: !app.frn.canGrantAdmin
                             ? null
@@ -171,7 +182,7 @@ class _AdminPageState extends State<AdminPage> {
     final (title, icon, action, actionIcon) = switch (kind) {
       'mutes' => ('Stumm geschaltete Stationen', Icons.mic_off_outlined, 'Aufheben', Icons.mic_none),
       'blocks' => ('Gesperrte Stationen', Icons.block, 'Entsperren', Icons.lock_open),
-      _ => ('Admins des Servers', Icons.admin_panel_settings_outlined, 'Entfernen', Icons.remove_moderator_outlined),
+      _ => ('Admins dieses Raums (Liste des FRN-Servers)', Icons.admin_panel_settings_outlined, 'Entfernen', Icons.remove_moderator_outlined),
     };
     return ListView(children: [
       SectionHeader(title, icon: icon, count: '${entries.length}'),
@@ -187,33 +198,52 @@ class _AdminPageState extends State<AdminPage> {
           child: Text('Keine Einträge – der Server schickt diese Liste nur an Admins.', style: TextStyle(color: l.textDim)),
         ),
       for (final e in entries)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(children: [
+        LayoutBuilder(builder: (context, c) {
+          // 1.35.0: Eintrag mit Station im Raum verknüpfen (Rufzeichen/Kennung) – „im Raum“ und deren Rolle sichtbar
+          final st = app.stations
+              .where((x) => (e.id.isNotEmpty && normId(x.modId) == normId(e.id)) || (e.callsign.isNotEmpty && x.callsign.toUpperCase() == e.callsign))
+              .firstOrNull;
+          final pending = st != null && app.adminPendingOf(st) != null;
+          final button = N8Button(pending ? 'Wartet …' : action, small: true, icon: pending ? Icons.hourglass_top : actionIcon,
+              kind: kind == 'mutes' || kind == 'blocks' ? N8BtnKind.good : N8BtnKind.danger,
+              onPressed: pending || e.id.isEmpty && st == null || (kind == 'admins' && !app.frn.canGrantAdmin)
+                  ? null
+                  : () async {
+                      switch (kind) {
+                        case 'mutes':
+                          app.moderate('unmute', e.id.isNotEmpty ? e.id : st!.modId, e.title);
+                        case 'blocks':
+                          app.moderate('unblock', e.id, e.title);
+                        default:
+                          if (await confirmN8(context, 'Admin-Rechte entziehen?', '${e.title} kann danach nicht mehr moderieren.')) {
+                            app.removeAdminEntry(e);
+                          }
+                      }
+                    });
+          final head = Row(children: [
             N8Avatar(e.title.isEmpty ? '?' : e.title.substring(0, e.title.length.clamp(0, 2)).toUpperCase(), size: 34),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(e.title, softWrap: true, style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
+                Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  if (kind == 'admins') RoleBadge('admin', pending: pending, size: 18),
+                  Text(e.title, softWrap: true, style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
+                  if (st != null) N8Chip(app.isOwn(st) ? 'Ich' : 'im Raum', small: true, tone: N8Tone.ok),
+                ]),
                 if (e.subtitle.isNotEmpty) Text(e.subtitle, softWrap: true, style: TextStyle(fontSize: 12, color: l.textDim)),
               ]),
             ),
-            N8Button(action, small: true, icon: actionIcon, kind: kind == 'mutes' || kind == 'blocks' ? N8BtnKind.good : N8BtnKind.danger,
-                onPressed: e.id.isEmpty || (kind == 'admins' && !app.frn.canGrantAdmin)
-                    ? null
-                    : () {
-                        switch (kind) {
-                          case 'mutes':
-                            app.frn.unmute(e.id);
-                          case 'blocks':
-                            app.frn.unblock(e.id);
-                          default:
-                            app.frn.removeAdmin(e.id);
-                        }
-                        app.log.info('$action: ${e.title}');
-                      }),
-          ]),
-        ),
+          ]);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: c.maxWidth < 480
+                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    head,
+                    Padding(padding: const EdgeInsets.only(left: 44, top: 6), child: Align(alignment: Alignment.centerLeft, child: button)),
+                  ])
+                : Row(children: [Expanded(child: head), const SizedBox(width: 8), button]),
+          );
+        }),
     ]);
   }
 

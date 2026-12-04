@@ -492,10 +492,37 @@ class AppController extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------ N8-Kennung und Rollen (Portal ab 2.46)
-  /// Rolle einer Station: eigene aus der FRN-Anmeldung (AL), andere aus der Antwort des Portals.
-  String roleOf(FrnStation s) {
-    if (isOwn(s)) return roleOfAccess(frn.access);
-    return extraOf(s)?.role ?? '';
+  /// Rolle einer Station (1.35.0): Owner/Raum-Owner aus Anmeldung bzw. Portal, Admin aus der Admin-Liste des FRN-Servers
+  /// (selbst empfangen oder vom Portal gelesen – die jüngere zählt). Bis 1.34.0 galt für die eigene Station nur die AL der
+  /// Anmeldung und für andere nur das Portal, das seinerseits nur die AL der Anmeldung kannte – nach AA/DA, nach einem
+  /// Neustart des Portals oder bei einem abgelehnten Befehl passten die Abzeichen nicht mehr zum Raum.
+  String roleOf(FrnStation s, {bool confirmedOnly = false}) => resolveRole(
+        own: isOwn(s),
+        ownAccess: frn.access,
+        portal: extraOf(s),
+        portalAt: helloAt,
+        inAdminList: inAdminList(s),
+        adminListAt: frn.listsAt['admins'],
+        confirmedOnly: confirmedOnly,
+      );
+
+  /// Wartet die Rolle der Station noch auf Bestätigung (eigene Vergabe oder Vermutung des Portals nach AA/DA)?
+  bool rolePending(FrnStation s) => adminPendingOf(s) != null || (extraOf(s)?.pending ?? false);
+
+  /// Steht die Station in der Admin-Liste, die der FRN-Server geschickt hat? null = keine Liste (nur für Admins/Owner).
+  bool? inAdminList(FrnStation s) {
+    final l = frn.lists['admins'];
+    if (l == null) return null;
+    final id = normId(s.modId), call = s.callsign.toUpperCase();
+    return l.any((e) => (e.id.isNotEmpty && normId(e.id) == id) || (e.callsign.isNotEmpty && e.callsign == call));
+  }
+
+  /// Eigene Rolle (für Kopfzeile und Verwalten).
+  String get ownRole {
+    for (final s in stations) {
+      if (isOwn(s)) return roleOf(s);
+    }
+    return roleOfAccess(frn.access);
   }
 
   /// N8-Client-Version einer Station (null = anderer Client oder unbekannt). Die eigene Station kennt sich selbst.
@@ -653,6 +680,10 @@ class AppController extends ChangeNotifier {
       final key = s.id.isNotEmpty ? s.id : s.callsign.toUpperCase();
       final old = extraOf(s) ?? const StationExtra();
       extrasById = {...extrasById, key: StationExtra(role: add ? 'admin' : '', n8Version: old.n8Version, n8Os: old.n8Os, n8Mode: old.n8Mode)};
+      final list = [...?frn.lists['admins']]..removeWhere((e) => normId(e.id) == normId(s.modId) || e.callsign == s.callsign.toUpperCase());
+      if (add) list.add(FrnListEntry(parseTags('<ON>${s.callsign}, ${s.name}</ON><ID>${s.modId}</ID>'), ''));
+      frn.lists['admins'] = list;
+      frn.listsAt['admins'] = DateTime.now();
       notice(add ? '${s.callsign} ist jetzt Admin.' : '${s.callsign} ist kein Admin mehr.');
       notifyListeners();
       return;
@@ -671,11 +702,52 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 1.35.0: Eintrag der Admin-Liste entfernen – ist die Station im Raum, mit Bestätigung wie an der Station.
+  void removeAdminEntry(FrnListEntry e) {
+    final st = stations.where((s) => (e.id.isNotEmpty && normId(s.modId) == normId(e.id)) || (e.callsign.isNotEmpty && s.callsign.toUpperCase() == e.callsign)).firstOrNull;
+    if (st != null) return requestAdmin(st, add: false);
+    if (!frn.canGrantAdmin || !frn.online || e.id.isEmpty) {
+      notice('Admin ${e.title} nicht entfernt – ${!frn.online ? 'keine Verbindung' : e.id.isEmpty ? 'keine Kennung' : 'dein Zugang darf das nicht'}.', warn: true);
+      return;
+    }
+    frn.removeAdmin(e.id);
+    log.info('Admin entfernen: ${e.title} (DA, ID ${e.id}) gesendet');
+    notice('Entzug der Admin-Rechte von ${e.title} gesendet – die Admin-Liste des Servers zeigt das Ergebnis.');
+  }
+
+  /// 1.35.0: Stumm schalten, aufheben, sperren, entsperren mit Rückmeldung. [id] = Kennung aus Stations- oder Serverliste.
+  /// Ob es gewirkt hat, zeigt die Liste des Servers (Stumm-Symbol an der Station, Einträge unter „Verwalten“).
+  void moderate(String cmd, String id, String who) {
+    final (what, send) = switch (cmd) {
+      'mute' => ('Stumm schalten', frn.mute),
+      'unmute' => ('Stummschaltung aufheben', frn.unmute),
+      'block' => ('Sperre', frn.block),
+      'unblock' => ('Sperre aufheben', frn.unblock),
+      _ => throw ArgumentError(cmd),
+    };
+    if (!frn.online) {
+      notice('$what für $who nicht gesendet – keine Verbindung zum FRN-Server.', warn: true);
+      return;
+    }
+    if (id.isEmpty) {
+      notice('$what für $who nicht gesendet – keine Kennung.', warn: true);
+      return;
+    }
+    send(id);
+    log.info('$what: $who (ID $id) gesendet');
+    notice('$what für $who gesendet.');
+  }
+
   bool _adminConfirmed(AdminPending p) {
     final st = stationById(p.id);
-    final role = st != null ? roleOf(st) : (extrasById[p.id]?.role ?? extrasByCall[p.callsign.toUpperCase()]?.role ?? '');
-    final inList = (frn.lists['admins'] ?? const <FrnListEntry>[]).any((e) => e.id.isNotEmpty && e.id == p.id);
-    return p.add ? (role.isNotEmpty || inList) : (role == '' && !inList);
+    if (st == null) {
+      final x = extrasById[p.id] ?? extrasByCall[p.callsign.toUpperCase()];
+      if (x == null || x.pending) return false;
+      return p.add ? x.role.isNotEmpty : x.role.isEmpty;
+    }
+    // 1.35.0: nur bestätigte Quellen – die Vermutung des Portals gleich nach AA/DA ist noch keine Bestätigung
+    final role = roleOf(st, confirmedOnly: true);
+    return p.add ? role.isNotEmpty : role != 'admin';
   }
 
   void _checkAdminPending() {
@@ -2340,7 +2412,11 @@ class AppController extends ChangeNotifier {
     ];
     chat['@DL2XYZ'] = [m('DL2XYZ · Anke', 'c3', 'Kannst du mir nachher die Relais-Daten schicken?', 3, ChatKind.private)];
     unread['@DL2XYZ'] = 1;
-    frn.lists['admins'] = [FrnListEntry(parseTags('<ON>DO1ADN, Daniel</ON><EA>daniel@example.org</EA><ID>c1</ID>'), '')];
+    frn.lists['admins'] = [
+      FrnListEntry(parseTags('<ON>DO1ADN, Daniel</ON><EA>daniel@example.org</EA><ID>c1</ID>'), ''),
+      FrnListEntry(parseTags('<ON>DM5QRP, Sabine</ON><EA>sabine@example.org</EA><ID>c6</ID>'), ''),
+    ];
+    frn.listsAt['admins'] = DateTime.now();
     frn.lists['mutes'] = [FrnListEntry(parseTags('<ON>DK7LNK, Crosslink DMR</ON><CT>Minden - Server</CT><ID>c7</ID>'), '')];
     frn.lists['blocks'] = [FrnListEntry(parseTags('<ON>XX0SPAM, Unbekannt</ON><EA>spam@example.com</EA><ID>b1</ID>'), '')];
     frn.lists['access'] = [

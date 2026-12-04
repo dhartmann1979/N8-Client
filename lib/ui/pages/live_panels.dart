@@ -375,7 +375,7 @@ class StationsPanel extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     // Rufzeichen, Name, Ort und Band umbrechen statt abzuschneiden
                     Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      if (app.roleOf(s) case final r when r.isNotEmpty) RoleBadge(r),
+                      if (app.roleOf(s) case final r when r.isNotEmpty) RoleBadge(r, pending: app.rolePending(s)),
                       Text(s.callsign, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: l.text)),
                       if (app.n8VersionOf(s) case final v?) N8Badge(v),
                       if (s.name.isNotEmpty) Text(s.name, softWrap: true, style: TextStyle(fontSize: 13, color: l.textDim)),
@@ -433,7 +433,18 @@ void _demoStation(BuildContext context, AppController app) {
   });
 }
 
-IconData roleIcon(String role) => role == 'admin' ? Icons.shield_outlined : Icons.workspace_premium_outlined;
+/// 1.35.0: jede Rolle mit eigenem Zeichen und eigener Farbe – gleich wie im N8-Portal (👑 Server-Owner · ⭐ Raum-Owner · 🛡️ Admin).
+IconData roleIcon(String role) => switch (role) {
+      'owner' => Icons.workspace_premium,
+      'netowner' => Icons.star_rounded,
+      _ => Icons.shield,
+    };
+
+Color roleColor(String role) => switch (role) {
+      'owner' => N8Colors.amber,
+      'netowner' => N8Colors.orange,
+      _ => N8Colors.blue,
+    };
 
 /// „N8-Client 1.22.0 · Android · Gateway“
 String n8Line(AppController app, FrnStation s, String version) {
@@ -447,24 +458,33 @@ String n8Line(AppController app, FrnStation s, String version) {
   ].where((e) => e.isNotEmpty).join(' · ');
 }
 
-/// Kleines Abzeichen vor dem Rufzeichen: Owner (Server), Raum-Owner, Admin.
+/// Kleines Abzeichen vor dem Rufzeichen: Server-Owner, Raum-Owner, Admin. [pending]: Vergabe/Entzug noch nicht vom
+/// FRN-Server bestätigt – blass mit gestricheltem Rand.
 class RoleBadge extends StatelessWidget {
   final String role;
-  const RoleBadge(this.role, {super.key});
+  final bool pending;
+  final double size;
+  const RoleBadge(this.role, {super.key, this.pending = false, this.size = 20});
   @override
   Widget build(BuildContext context) {
-    final c = role == 'admin' ? N8Colors.blue : N8Colors.amber;
+    final c = roleColor(role);
     return Tooltip(
-      message: roleLabel(role),
-      child: Container(
-        width: 20,
-        height: 20,
-        decoration: BoxDecoration(
-          color: c.withValues(alpha: .18),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: c.withValues(alpha: .5)),
+      message: pending ? '${roleLabel(role)} – wartet auf Bestätigung des Servers' : roleLabel(role),
+      child: Semantics(
+        label: roleLabel(role),
+        child: Opacity(
+          opacity: pending ? .55 : 1,
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: c.withValues(alpha: pending ? .08 : .18),
+              borderRadius: BorderRadius.circular(size * .3),
+              border: Border.all(color: c.withValues(alpha: pending ? .8 : .5), width: pending ? 1.4 : 1),
+            ),
+            child: Icon(pending ? Icons.hourglass_top : roleIcon(role), size: size * .65, color: c),
+          ),
         ),
-        child: Icon(roleIcon(role), size: 13, color: c),
       ),
     );
   }
@@ -510,7 +530,8 @@ Future<void> showStationMenu(BuildContext context, AppController app, FrnStation
       if (app.roleOf(s).isNotEmpty || app.n8VersionOf(s) != null) ...[
         Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
           if (app.roleOf(s) case final r when r.isNotEmpty)
-            N8Chip(roleLabel(r), small: true, tone: r == 'admin' ? N8Tone.info : N8Tone.warn, icon: roleIcon(r)),
+            N8Chip(app.rolePending(s) ? '${roleLabel(r)} · wartet auf Server' : roleLabel(r),
+                small: true, tone: r == 'admin' ? N8Tone.info : N8Tone.warn, icon: roleIcon(r)),
           if (app.n8VersionOf(s) case final v?) N8Chip(n8Line(app, s, v), small: true, tone: N8Tone.ok, icon: Icons.nightlight_round),
         ]),
         const SizedBox(height: 10),
@@ -559,7 +580,7 @@ Future<void> showStationMenu(BuildContext context, AppController app, FrnStation
                 if (ctx.mounted) Navigator.pop(ctx);
               }
             })
-          else if (app.frn.canGrantAdmin)
+          else if (app.frn.canGrantAdmin && app.roleOf(s).isEmpty)
             N8Button('Zum Admin machen', icon: Icons.admin_panel_settings_outlined, onPressed: () async {
               final ok = await confirmN8(ctx, 'Admin-Rechte vergeben?', '${s.callsign} darf danach selbst Stationen stumm schalten und sperren.');
               if (ok) {

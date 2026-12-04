@@ -2,6 +2,51 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.35.0] – 2026-12-04
+
+### 👑 Rollen-Abzeichen passen zum Raum
+
+**Das Problem (Daniel, 04.12.2026):** Die Abzeichen an den Stationen passten nicht zu dem, was im Raum gesetzt ist. Ein
+entzogener Admin trug weiter sein 🛡️, ein neu ernannter keins, Owner und Raum-Owner sahen gleich aus.
+
+**Die Ursachen:**
+- Die **eigene Rolle** kam nur aus der FRN-Anmeldung (`AL=`). Wurde einem während der Sitzung Admin gegeben oder entzogen,
+  zeigte der Client bis zur nächsten Anmeldung den alten Stand.
+- Die **Rollen der anderen** kamen nur vom N8-Portal – und das kannte bis 2.76 ebenfalls nur die `AL` der Anmeldung plus eine
+  Vermutung nach jedem `AA`/`DA`, auch wenn der FRN-Server den Befehl abgelehnt hatte. Nach einem Neustart des Portals fehlten
+  die Rollen ganz.
+- Die **Admin-Liste, die der FRN-Server selbst schickt** (Pakettyp 6, für Admins und Owner), wurde für die Abzeichen gar nicht
+  benutzt – und Listen eines früheren Raums blieben nach einem Raumwechsel stehen.
+
+**Jetzt:**
+- Die **Admin-Liste des FRN-Servers ist die Wahrheit**: der Client nimmt sie, wenn er sie bekommt; das N8-Portal (ab 2.77)
+  liest dieselbe Liste aus `AdminListNN.xml`. Gilt die jüngere der beiden Quellen. Stationen werden über ihre Kennung **oder ihr
+  Rufzeichen** erkannt – auch nach einer neuen Anmeldung mit neuer Kennung.
+- **Server-Owner** und **Raum-Owner** aus der Anmeldung bzw. vom Portal (das sie aus `server.properties` liest), die höchste
+  Rolle gewinnt.
+- **Eigene Abzeichen je Rolle**, gleich im Client, im N8-Portal und im DMR-Dashboard: 👑 gelb = Server-Owner, ⭐ orange =
+  Raum-Owner, 🛡️ blau = Admin. Wartet eine Vergabe noch auf den Server, ist das Abzeichen **blass mit Sanduhr** („wartet auf
+  Bestätigung des Servers“).
+- Listen gehören zur Anmeldung: beim Verbinden und Raumwechsel werden alte Listen verworfen.
+- Die Bestätigung einer Admin-Vergabe zählt nur noch echte Quellen (Liste des Servers, bestätigte Portal-Rolle) – die
+  Vermutung des Portals direkt nach dem Befehl nicht mehr.
+
+### 🛡️ Verwalten überarbeitet
+- Oben **„Du bist Admin / Raum-Owner / Server-Owner“** mit dem passenden Abzeichen statt nur *Zugang ADMIN*; am Handy unter den
+  Reitern statt daneben.
+- **Stationen:** Server-Owner und Raum-Owner sind als *„nicht moderierbar“* gekennzeichnet und haben keine Knöpfe mehr, die der
+  Server ohnehin ablehnt (der Server-Owner darf Raum-Owner weiter moderieren). Stumm, Aufheben und Sperren melden sich jetzt
+  sofort unten mit *„… gesendet“* bzw. einer klaren Warnung ohne Verbindung.
+- **Admins:** *„Admins dieses Raums (Liste des FRN-Servers)“* mit 🛡️, *„im Raum“* bzw. *„Ich“*, wenn die Station gerade da ist.
+  **Entfernen** fragt vorher nach und läuft – ist die Station im Raum – über dieselbe Bestätigung wie an der Station
+  (*„Wartet …“*). Am Handy steht der Knopf unter dem Namen.
+- Geprüft in Desktop 1440×900, Tablet 1024×768, Handy 412×892 und quer, PoC 240×320 / 320×480 / 480×320 – alle Reiter ohne
+  Überlauf.
+
+Technik: `resolveRole()` in `lib/frn/n8hello.dart` (reine Funktion), `AppController.roleOf/rolePending/inAdminList/ownRole/
+moderate/removeAdminEntry`, `FrnClient.listsAt`, `StationExtra.pending` (Portal 2.77 liefert `pending`). Neue Tests:
+`test/role_resolve_test.dart` (68 Tests).
+
 ## [1.34.0] – 2026-12-03
 
 ### 🛡️ Admin vergeben: sofortige Rückmeldung statt „nichts passiert“

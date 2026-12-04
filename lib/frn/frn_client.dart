@@ -134,6 +134,8 @@ class FrnClient {
   List<FrnStation> stations = [];
   List<String> rooms = [];
   final Map<String, List<FrnListEntry>> lists = {};
+  /// Wann jede Liste zuletzt vom Server kam (1.35.0: die jüngere Quelle der Admin-Rolle gilt).
+  final Map<String, DateTime> listsAt = {};
   int talkerFromList = 0;
 
   // Netzwerk-Messwerte
@@ -259,6 +261,9 @@ class FrnClient {
     final ver = await r.readLine();
     final resp = await r.readLine();
     final t = parseTags(resp);
+    // 1.35.0: Listen gelten für den Raum dieser Anmeldung – alte (anderer Raum, anderer Zugang) nicht weiterverwenden
+    lists.clear();
+    listsAt.clear();
     access = t['AL'] ?? '';
     serverVersion = t['SV'] ?? ver;
     netInfo = stripHtml(t['MT'] ?? '');
@@ -362,6 +367,7 @@ class FrnClient {
           const kinds = {6: 'admins', 7: 'access', 8: 'blocks', 9: 'mutes', 10: 'access_mode', 11: 'tx_mode'};
           final kind = kinds[dt]!;
           lists[kind] = lines.map((l) => FrnListEntry(parseTags(l), l)).toList();
+          listsAt[kind] = DateTime.now();
           if (_modRecent) {
             final raw = lines.join(' | ');
             _modPacket(dt, '$kind: ${lines.length} Einträge');

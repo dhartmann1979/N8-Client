@@ -112,9 +112,20 @@ Start, auf Backup ausweichen, Stationszahl je Raum vom Dashboard holen (für Ser
 
 Ein Tipp auf eine Station öffnet ihr Fenster. Unter dem Bild stehen, wenn bekannt:
 
-- **Rolle** – *Owner* (Besitzer des Servers), *Raum-Owner* (Besitzer dieses Raums) oder *Admin*. Die eigene Rolle meldet der
-  FRN-Server bei der Anmeldung (sie steht auch in der Statusleiste unter *Zugang*). Die Rollen der anderen Stationen kommen
-  vom **N8-Portal** des Servers (adn-frn-server ab 2.46) – das FRN-Protokoll selbst verrät sie nicht.
+- **Rolle** – 👑 *Server-Owner* (Besitzer des Servers, gelb), ⭐ *Raum-Owner* (Besitzer dieses Raums, orange) oder 🛡️ *Admin*
+  (blau). Dieselben Abzeichen zeigen das N8-Portal und das DMR-Dashboard.
+
+**Woher die Rollen kommen (ab 1.35.0):**
+
+| Rolle | Quelle |
+|---|---|
+| Server-Owner, Raum-Owner | eigene: FRN-Anmeldung (*Zugang* in der Statusleiste) · andere: N8-Portal, das sie aus der `server.properties` des FRN-Servers liest |
+| Admin | die **Admin-Liste des FRN-Servers** für diesen Raum – der Client bekommt sie selbst, wenn er Admin oder Owner ist, das N8-Portal (ab 2.77) liest sie aus `AdminListNN.xml`; die jüngere Quelle gilt |
+
+Die *Zugang*-Angabe der Anmeldung stimmt nach einer Admin-Vergabe oder einem Entzug während der Sitzung nicht mehr – deshalb
+zählt für Admins die Liste. Stationen werden über ihre Kennung oder ihr Rufzeichen gefunden. Ein **blasses Abzeichen mit
+Sanduhr** heißt: Admin gerade vergeben oder entzogen, der FRN-Server hat es noch nicht in seine Liste geschrieben. Bestätigt er
+es nicht innerhalb von 20 s, zeigt das Portal wieder den Stand der Liste und schreibt den Grund ins Ereignisprotokoll.
 - **N8-Client** mit Version, System und – bei Crosslink/Gateway – Betriebsart, z. B. *N8-Client 1.22.0 · Linux · Gateway*.
 
 **Wie der Client sich zu erkennen gibt:** Die FRN-Anmeldung bleibt unverändert, der Client funktioniert also weiter an jedem
@@ -174,7 +185,7 @@ In QRL/QRT zeigt die PTT-Taste das Ohr bzw. den durchgestrichenen Lautsprecher, 
   Genauso öffnet ein Tipp auf den **Raumnamen im Funkdisplay** die Liste – praktisch auf dem Handy und auf PoC-Geräten.
   Station antippen für eine private Nachricht (Admins: Moderation).
   Ein grüner Rahmen zeigt, wer gerade spricht; das Mikrofon-Symbol mit Strich: stumm geschaltet.
-  Vor dem Rufzeichen steht die **Rolle** (gelbes Abzeichen: Owner bzw. Raum-Owner, blaues Schild: Admin), dahinter das
+  Vor dem Rufzeichen steht die **Rolle** (👑 gelb: Server-Owner, ⭐ orange: Raum-Owner, 🛡️ blau: Admin), dahinter das
   **N8-Abzeichen**, wenn die Station ebenfalls den N8-Client nutzt – mehr unter [Rollen und N8-Kennung](#rollen-und-n8-kennung).
 - **② PTT:** gedrückt halten und sprechen, loslassen zum Hören. Die Taste füllt den Platz unter dem Funkdisplay und wird beim
   Senden **magenta**; „Warte auf Freigabe“ heißt, der Server hat noch nicht freigegeben (z. B. weil gerade jemand spricht).
@@ -284,6 +295,13 @@ Wer auf dem FRN-Server als **ADMIN, OWNER oder NETOWNER** eingetragen ist, sieht
   Server ab, steht das im Protokoll.
 - **Stumm, Gesperrt, Admins:** Listen des Servers mit Aufheben, Entsperren bzw. Entfernen.
 
+**Ab 1.35.0:** Oben steht deine Rolle mit Abzeichen (*„Du bist Admin“*). Server-Owner und Raum-Owner sind in der Stationsliste
+als *„nicht moderierbar“* gekennzeichnet – der Server lehnt Befehle gegen sie ab (der Server-Owner darf Raum-Owner moderieren).
+Stumm, Aufheben und Sperren bestätigen das Senden unten sofort. Unter **Admins** stehen die Admins dieses Raums laut FRN-Server,
+mit *„im Raum“*, wenn sie gerade da sind; **Entfernen** fragt nach und wartet auf die Bestätigung des Servers.
+
+![Admins des Raums](../../screenshots/desktop-admins.png)
+
 Die neue Rolle sieht die Station sofort mit 🛡️ in der Stationsliste, wenn der Server das N8-Portal ab 2.47 nutzt; der FRN-Server
 selbst meldet sie ihr sonst erst bei der nächsten Anmeldung.
 
@@ -310,7 +328,7 @@ Ob der Server einen Befehl übernommen hat, zeigen die Listen, sobald er sie neu
 Auf dem Handy stehen die Knöpfe **Stumm · Sperren · Admin** in einer eigenen Zeile unter Rufzeichen und Ort – Rufzeichen,
 Ort und Band werden dort nicht mehr abgeschnitten.
 
-![Verwalten am Handy](../../screenshots/handy-verwalten.png) ![Zugangsliste am Handy](../../screenshots/handy-zugangsliste.png)
+![Verwalten am Handy](../../screenshots/handy-verwalten.png) ![Rollen am Handy](../../screenshots/handy-admin-rollen.png) ![Zugangsliste am Handy](../../screenshots/handy-zugangsliste.png)
 
 Sperren und Admin-Rechte fragen vorher nach. Alles landet im Protokoll (System → Protokoll): ab 1.29.0 jeder Befehl wörtlich
 (z. B. `MC:<IP>…</IP><ID>…</ID><CMNT></CMNT>`), und trennt der Server kurz danach, steht dort, dass **der Server** die Verbindung nach genau diesem Befehl
@@ -897,6 +915,7 @@ Bluetooth-PTT-Taste verwenden.
 | „Konto ist auf dem Server gesperrt“ | Den Betreiber des Servers ansprechen. |
 | Verbindet und trennt ständig | Läuft das Konto schon auf einem anderen Gerät? FRN erlaubt jedes Konto nur einmal. |
 | „Keine Sendefreigabe vom Server“ | Raum belegt, man ist stumm geschaltet oder der Raum ist nur lesend. |
+| Abzeichen passt nicht zum Raum | Ab 1.35.0 gilt die Admin-Liste des FRN-Servers. Ohne eigene Admin-Rechte kommen die Rollen vom N8-Portal (ab 2.77, liest dieselbe Liste) – *Konto & Server* → N8-Kennung muss „Erkannt“ zeigen. Im Portal zeigt `/api/admin/moderation` unter `roles`, welche Admin-Listen und Rollen es sieht. |
 | „Admin“ angetippt, aber die Station wird kein Admin | Ab 1.34.0 meldet der Client nach 15 s, wenn keine Bestätigung kam. Dann hat der FRN-Server den Befehl nicht angenommen (Zugang prüfen – manche Server erlauben das nur dem Server-Owner) oder das N8-Portal ist nicht erreichbar (*Konto & Server* → N8-Kennung). Details: Ereignisprotokoll, N8-Portal `/api/admin/moderation`. |
 | Der Client fehlt im Startmenü oder hat kein Icon | Ab 1.33.0 repariert der Client das beim nächsten Start selbst (System → Update & Version: *Startmenü-Verknüpfung mit Icon reparieren*). Sofort: System → Berechtigungen → *Startmenü & Icon* → **Reparieren**, unter Linux auch `n8-client --menue`. KDE zeigt neue Einträge manchmal erst nach dem Ab- und Anmelden. |
 | Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |

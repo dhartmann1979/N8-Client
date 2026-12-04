@@ -19,9 +19,11 @@ import 'package:http/http.dart' as http;
 /// Was das Portal über eine Station im Raum weiß.
 class StationExtra {
   final String role; // owner · netowner · admin · ''
+  /// 1.35.0 / Portal 2.77: Rolle nach AA/DA nur vermutet – der FRN-Server hat sie noch nicht in seine Admin-Liste geschrieben.
+  final bool pending;
   final String? n8Version; // null = kein N8-Client
   final String n8Os, n8Mode;
-  const StationExtra({this.role = '', this.n8Version, this.n8Os = '', this.n8Mode = ''});
+  const StationExtra({this.role = '', this.pending = false, this.n8Version, this.n8Os = '', this.n8Mode = ''});
 
   bool get isN8 => n8Version != null;
 
@@ -29,6 +31,7 @@ class StationExtra {
     final a = d['app'];
     return StationExtra(
       role: (d['role'] ?? '').toString(),
+      pending: d['pending'] == true,
       n8Version: a is Map ? (a['version'] ?? '').toString() : null,
       n8Os: a is Map ? (a['os'] ?? '').toString() : '',
       n8Mode: a is Map ? (a['mode'] ?? '').toString() : '',
@@ -45,11 +48,44 @@ String roleOfAccess(String al) => switch (al.toUpperCase()) {
 };
 
 String roleLabel(String role) => switch (role) {
-  'owner' => 'Owner',
+  'owner' => 'Server-Owner',
   'netowner' => 'Raum-Owner',
   'admin' => 'Admin',
   _ => '',
 };
+
+/// Rangfolge der Rollen – die höchste gewinnt.
+int rolePrio(String role) => switch (role) { 'owner' => 3, 'netowner' => 2, 'admin' => 1, _ => 0 };
+
+/// Client-Kennung ohne Tilden und Groß-/Kleinschreibung („~BF8D~“ = „bf8d“) – wie das Portal.
+String normId(String s) => s.trim().replaceAll('~', '').trim().toLowerCase();
+
+/// Rolle einer Station aus allen Quellen (1.35.0) – reine Funktion, damit sie testbar ist.
+///
+/// * Owner und Raum-Owner ändern sich nicht im Betrieb: eigene aus der FRN-Anmeldung (AL), andere vom Portal.
+/// * Admin: die Admin-Liste des FRN-Servers ist die Wahrheit. Der Client bekommt sie selbst (nur mit Zugang
+///   ADMIN/OWNER/NETOWNER, Pakettyp 6), das Portal liest sie aus AdminListNN.xml. Die jüngere der beiden Quellen gilt.
+///   Die AL der eigenen Anmeldung zählt nur, wenn keine Liste bekannt ist – sie ist nach AA/DA veraltet.
+/// * [confirmedOnly]: eine nur vermutete Portal-Rolle (gleich nach AA/DA) zählt nicht – für die Bestätigung im Client.
+String resolveRole({
+  required bool own,
+  required String ownAccess,
+  StationExtra? portal,
+  DateTime? portalAt,
+  bool? inAdminList,
+  DateTime? adminListAt,
+  bool confirmedOnly = false,
+}) {
+  final al = own ? roleOfAccess(ownAccess) : '';
+  final p = portal == null || (confirmedOnly && portal.pending) ? null : portal.role;
+  final high = [al, p ?? ''].where((r) => r == 'owner' || r == 'netowner').fold('', (a, b) => rolePrio(b) > rolePrio(a) ? b : a);
+  if (high.isNotEmpty) return high;
+  final listNewer = inAdminList != null && (p == null || portalAt == null || adminListAt == null || !adminListAt.isBefore(portalAt));
+  if (listNewer) return inAdminList ? 'admin' : '';
+  if (p != null) return p == 'admin' ? 'admin' : '';
+  if (inAdminList != null) return inAdminList ? 'admin' : '';
+  return al;
+}
 
 const Map<String, String> n8OsLabels = {'windows': 'Windows', 'macos': 'macOS', 'linux': 'Linux', 'android': 'Android', 'ios': 'iOS'};
 

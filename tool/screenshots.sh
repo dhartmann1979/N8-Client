@@ -119,4 +119,6 @@ shot desktop-statistik    1440 900 N8_TAB=stats
 shot handy-statistik       412 892 N8_TAB=stats
 shot handy-verwalten      412 892 N8_TAB=admin N8_ACCESS=OWNER
 shot handy-zugangsliste  412 892 N8_TAB=admin N8_ACCESS=OWNER N8_ADMIN_TAB=access
+shot desktop-admins      1440 900 N8_TAB=admin N8_ACCESS=ADMIN N8_ADMIN_TAB=admins
+shot handy-admin-rollen   412 892 N8_TAB=admin N8_ACCESS=ADMIN
 rm -rf "$HOME_DIR"

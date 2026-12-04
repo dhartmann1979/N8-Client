@@ -107,6 +107,12 @@ class FrnListEntry {
   /// Kennung für UC/UM/DA – wie bei der Client-Liste `<ID>`, ersatzweise `<IP>`.
   String get id => _nz(tags['ID']) ?? _nz(tags['IP']) ?? '';
   String get email => _nz(tags['EA']) ?? _nz(tags['EMailAddress']) ?? '';
+  /// Rufzeichen aus `<ON>` („DL1AAA, Anke“ → „DL1AAA“), leer wenn unbekannt.
+  String get callsign {
+    final on = tags['ON'] ?? tags['OperatorName'] ?? '';
+    final i = on.indexOf(',');
+    return (i >= 0 ? on.substring(0, i) : on).trim().toUpperCase();
+  }
   static String? _nz(String? s) => s == null || s.trim().isEmpty ? null : s.trim();
   String get subtitle => [tags['CT'], tags['NN'], tags['BC'], tags['EA']].where((e) => e != null && e.isNotEmpty).join(' · ');
 }
