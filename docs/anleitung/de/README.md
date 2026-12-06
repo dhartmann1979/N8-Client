@@ -914,6 +914,7 @@ Bluetooth-PTT-Taste verwenden.
 | „FRN-Anmeldung abgelehnt: E-Mail oder Passwort falsch“ | E-Mail und Passwort genau wie in der FRN-E-Mail eintragen; Rufzeichen und Name müssen zum Konto passen. |
 | „Konto ist auf dem Server gesperrt“ | Den Betreiber des Servers ansprechen. |
 | Verbindet und trennt ständig | Läuft das Konto schon auf einem anderen Gerät? FRN erlaubt jedes Konto nur einmal. |
+| Nach etwa 30 s Senden trennt und verbindet der Client neu | Behoben in 1.36.0 – bitte aktualisieren (System → Update & Version). Ursache: der FRN-Server schweigt gegenüber dem Sprecher, ältere Versionen hielten das für eine tote Verbindung. Wie lange ein Durchgang dauern darf, legt *PTT & Tasten → Sendezeitbegrenzung* fest (Standard 180 s). |
 | „Keine Sendefreigabe vom Server“ | Raum belegt, man ist stumm geschaltet oder der Raum ist nur lesend. |
 | Abzeichen passt nicht zum Raum | Ab 1.35.0 gilt die Admin-Liste des FRN-Servers. Ohne eigene Admin-Rechte kommen die Rollen vom N8-Portal (ab 2.77, liest dieselbe Liste) – *Konto & Server* → N8-Kennung muss „Erkannt“ zeigen. Im Portal zeigt `/api/admin/moderation` unter `roles`, welche Admin-Listen und Rollen es sieht. |
 | „Admin“ angetippt, aber die Station wird kein Admin | Ab 1.34.0 meldet der Client nach 15 s, wenn keine Bestätigung kam. Dann hat der FRN-Server den Befehl nicht angenommen (Zugang prüfen – manche Server erlauben das nur dem Server-Owner) oder das N8-Portal ist nicht erreichbar (*Konto & Server* → N8-Kennung). Details: Ereignisprotokoll, N8-Portal `/api/admin/moderation`. |

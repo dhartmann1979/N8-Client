@@ -119,7 +119,15 @@ class FrnClient {
   int _session = 0;
   Timer? _keepAlive;
   Timer? _rxWatch;
-  DateTime _lastRx = DateTime.now();
+  DateTime _lastRx = DateTime.now(); // Takt der Abfrage („P“), wird auch beim Senden von „P“ gesetzt
+  DateTime _lastIn = DateTime.now(); // letztes Byte vom Server
+  DateTime _lastTxOut = DateTime.fromMillisecondsSinceEpoch(0); // letztes eigenes Sprachpaket (TX1)
+
+  /// Verbindung gilt als tot, wenn so lange weder etwas vom Server kam noch eigene Sprache hinausging. 1.36.0: Der
+  /// FRN-Server schickt dem Sprecher während seines Durchgangs nichts (auch keine Antwort auf „P“) – bis 1.35.0 hat der
+  /// Client deshalb nach 30 s Senden „Zeitüberschreitung“ erkannt und neu verbunden. Wie SvxLink (QsoFrn,
+  /// CON_TIMEOUT_TIME) zählt jetzt auch gesendete Sprache als Lebenszeichen.
+  Duration conTimeout = const Duration(seconds: 30);
 
   FrnState state = FrnState.offline;
   String stateDetail = '';
@@ -287,8 +295,12 @@ class FrnClient {
     _cmd('RX0');
     _cmd('P');
     _lastRx = DateTime.now();
+    _lastIn = _lastRx;
     _keepAlive?.cancel();
     _keepAlive = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      // Während des eigenen Durchgangs nicht abfragen (wie SvxLink): der Server beantwortet „P“ dann nicht, die
+      // Abfragen stauten sich und verfälschten danach Antwortzeit und Takt.
+      if (tx == TxState.tx) return;
       if (DateTime.now().difference(_lastRx) > const Duration(seconds: 1)) {
         _cmd('P');
         _lastRx = DateTime.now();
@@ -308,8 +320,10 @@ class FrnClient {
 
   Future<void> _readLoop(ByteReader r, int session) async {
     while (session == _session) {
-      final dt = await r.readByte(timeout: const Duration(seconds: 30));
+      final dt = await _nextPacketType(r, session);
+      if (dt < 0) return;
       _lastRx = DateTime.now();
+      _lastIn = _lastRx;
       if (_pSent != 0) {
         final ms = (DateTime.now().microsecondsSinceEpoch - _pSent) / 1000;
         _pSent = 0;
@@ -322,7 +336,7 @@ class FrnClient {
         case 0:
           // nichts – kurz darauf wieder abfragen
           Future<void>.delayed(const Duration(milliseconds: 20), () {
-            if (session == _session) _cmd('P');
+            if (session == _session && tx != TxState.tx) _cmd('P');
           });
         case 1:
           await r.readExactly(2);
@@ -377,6 +391,24 @@ class FrnClient {
           _cmd('P');
         default:
           await _resync(r, session, 'unbekannter Pakettyp $dt');
+      }
+    }
+  }
+
+  /// Wartet auf das nächste Typ-Byte. Zeitüberschreitung nur, wenn seit [conTimeout] weder der Server etwas geschickt
+  /// hat noch eigene Sprache hinausging – lange Durchgänge trennen die Verbindung nicht mehr. -1 = Sitzung beendet.
+  Future<int> _nextPacketType(ByteReader r, int session) async {
+    while (true) {
+      try {
+        return await r.readByte(timeout: const Duration(seconds: 1));
+      } on TimeoutException {
+        if (session != _session) return -1;
+        final now = DateTime.now();
+        final quiet = now.difference(_lastIn);
+        final txQuiet = now.difference(_lastTxOut);
+        if (quiet > conTimeout && txQuiet > conTimeout) {
+          throw TimeoutException('seit ${quiet.inSeconds} s keine Daten vom Server', conTimeout);
+        }
       }
     }
   }
@@ -543,6 +575,7 @@ class FrnClient {
       ..add(const [0x54, 0x58, 0x31, 13, 10]) // "TX1\r\n"
       ..add(pkt);
     _send(b.takeBytes());
+    _lastTxOut = DateTime.now();
     txPackets++;
   }
 
@@ -567,7 +600,14 @@ class FrnClient {
 
   void _txClose([String reason = '']) {
     _cmd('RX0');
+    final wasTx = tx == TxState.tx;
     tx = TxState.idle;
+    if (wasTx) {
+      // Abfrage sofort wieder aufnehmen (während des Durchgangs ruhte sie); alte Messung verwerfen
+      _pSent = 0;
+      _cmd('P');
+      _lastRx = DateTime.now();
+    }
     _txLateEnd = false;
     _txPending.clear();
     _txEnc = null;

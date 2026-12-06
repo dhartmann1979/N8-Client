@@ -2,6 +2,28 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.36.0] – 2026-12-06
+
+### 📡 Lange Durchgänge brechen nicht mehr nach 30 Sekunden ab
+
+**Das Problem (Daniel, 06.12.2026):** Nutzer konnten nur rund 30 Sekunden am Stück senden. Danach trennte der Client die
+Verbindung, baute sie neu auf – und der Durchgang war weg.
+
+**Die Ursache:** Der FRN-Server schickt dem Sprecher während seines eigenen Durchgangs **nichts** – auch keine Antwort auf die
+Abfrage „P“. Der Client hielt eine Verbindung aber für tot, wenn 30 s lang kein einziges Byte vom Server kam
+(„Zeitüberschreitung“), und verband neu. Dazu fragte er während des Sendens weiter jede Sekunde mit „P“ nach; diese Abfragen
+blieben unbeantwortet und verfälschten danach die Antwortzeit in der Statistik.
+
+**Jetzt (wie SvxLink/QsoFrn):**
+- **Eigene Sprache zählt als Lebenszeichen.** Tot ist eine Verbindung erst, wenn 30 s lang weder vom Server etwas kam noch
+  eigene Sprache hinausging. Durchgänge dürfen so lang sein, wie die *Sendezeitbegrenzung* (PTT & Tasten, Standard 180 s)
+  erlaubt – oder unbegrenzt, wenn sie aus ist.
+- **Keine Abfragen während des Sendens.** Nach dem Durchgang (RX0) fragt der Client sofort wieder ab; die Antwortzeit wird
+  nicht mehr durch unbeantwortete Abfragen verfälscht.
+- Eine wirklich tote Verbindung (Server antwortet gar nicht mehr) wird wie bisher nach 30 s erkannt und neu aufgebaut.
+- Gilt für alle Sendequellen: Bildschirm-PTT, Tasten, Bluetooth, PoC, Gateway und VOX.
+- Zwei neue Tests (langer Durchgang gegen einen schweigenden Server, tote Verbindung ohne Durchgang). Tests: 70.
+
 ## [1.35.0] – 2026-12-04
 
 ### 👑 Rollen-Abzeichen passen zum Raum

@@ -246,6 +246,9 @@ Befehle wörtlich im Protokoll; trennt der Server binnen 10 s, meldet der Client
 Jede Verbindung sendet sofort die Anmeldung; der Java-FRN-Server trennt Verbindungen ohne Eingabe und protokolliert sie als
 „not FRN protocol compliant (no input)“. Deshalb öffnet der Client keine Probe-Verbindungen zum FRN-Port, solange er verbunden ist
 (Prüfbericht, seit 1.23.2).
+Während des eigenen Durchgangs schickt der FRN-Server dem Sprecher nichts (auch keine Antwort auf `P`). Ab 1.36.0 fragt der
+Client dann nicht ab und wertet gesendete Sprache als Lebenszeichen (wie SvxLink): eine Verbindung gilt erst als tot, wenn 30 s
+lang weder etwas kam noch etwas hinausging – lange Durchgänge trennen nicht mehr nach 30 s.
 Kommentierte Beschreibung im Kopf von [`lib/frn/frn_client.dart`](lib/frn/frn_client.dart).
 
 ## Sicherheit

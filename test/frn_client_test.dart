@@ -19,6 +19,15 @@ class MockFrnServer {
   final List<Uint8List> voice = [];
   String access = 'OK';
 
+  /// Wie der Java-FRN-Server: dem Sprecher während seines Durchgangs nichts schicken, auch keine Antwort auf „P“.
+  bool silentWhileTalking = false;
+  bool talking = false;
+  int pWhileTalking = 0;
+
+  /// Server antwortet gar nicht mehr (tote Verbindung).
+  bool mute = false;
+  int logins = 0;
+
   /// Wie der Java-Server, wenn er einen Befehl nicht verarbeiten kann: Verbindung des Absenders schließen.
   bool Function(String line)? dropOn;
   final _buf = <int>[];
@@ -54,6 +63,7 @@ class MockFrnServer {
     final c = client!;
     if (line.startsWith('CT:')) {
       commands.add(line);
+      logins++;
       c.add(latin1.encode('2014003\r\n'));
       c.add(latin1.encode('<MT>Willkommen</MT><SV>4.15.0</SV><AL>$access</AL><BN>backup.example</BN><BP>10025</BP><ID>me1</ID><NT>Test</NT>\r\n'));
       if (access == 'OK' || access == 'ADMIN' || access == 'OWNER' || access == 'NETOWNER') {
@@ -66,6 +76,11 @@ class MockFrnServer {
       return;
     }
     if (line == 'P') {
+      if (mute) return;
+      if (silentWhileTalking && talking) {
+        pWhileTalking++;
+        return;
+      }
       if (queue.isEmpty) {
         c.add([0]);
       } else {
@@ -78,6 +93,12 @@ class MockFrnServer {
       c.destroy();
       return;
     }
+    if (line == 'TX0' && silentWhileTalking) {
+      talking = true;
+      c.add([1, 0, 1]); // Freigabe kommt ungefragt
+      return;
+    }
+    if (line == 'RX0') talking = false;
     if (line == 'TX0') queue.add([1, 0, 1]);
   }
 
@@ -193,6 +214,40 @@ void main() {
     expect(srv.commands, containsAllInOrder(['TX0', 'RX0']));
     expect(srv.voice.length, 3); // 800 + 2500 = 3300 Samples = 2 volle Pakete + aufgefüllter Rest
     expect(c.tx, TxState.idle);
+  });
+
+  test('Langer Durchgang: Server schweigt beim Senden – keine Zeitüberschreitung, keine Neuverbindung (1.36.0)', () async {
+    srv.silentWhileTalking = true;
+    c.conTimeout = const Duration(milliseconds: 1500);
+    final events = c.events.asBroadcastStream();
+    unawaited(c.connect(login(srv.port)));
+    await waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
+    final granted = waitFor<FrnTxEvent>(events, (e) => e is FrnTxEvent && e.state == TxState.tx);
+    c.txBegin();
+    await granted;
+    // 4 s senden (fast dreimal so lang wie die Zeitüberschreitung), alle 200 ms ein Paket wie vom Mikrofon
+    for (var i = 0; i < 20; i++) {
+      c.txAudio(Int16List(1600));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    expect(c.tx, TxState.tx, reason: 'Durchgang darf nicht abbrechen');
+    c.txEnd();
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    expect(srv.logins, 1, reason: 'keine Neuverbindung');
+    expect(c.online, isTrue);
+    expect(srv.pWhileTalking, lessThanOrEqualTo(1), reason: 'während des Durchgangs keine Abfragen (höchstens eine, die schon unterwegs war)');
+    expect(srv.voice.length, greaterThanOrEqualTo(20));
+    expect(srv.commands.last, 'RX0');
+  });
+
+  test('Tote Verbindung ohne eigenen Durchgang wird weiterhin erkannt', () async {
+    c.conTimeout = const Duration(milliseconds: 1200);
+    final events = c.events.asBroadcastStream();
+    unawaited(c.connect(login(srv.port)));
+    await waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
+    srv.mute = true;
+    await waitFor<FrnStateEvent>(events, (e) => e is FrnStateEvent && e.state != FrnState.online);
+    expect(c.online, isFalse);
   });
 
   test('Text, Status und Moderation werden im FRN-Format gesendet', () async {
