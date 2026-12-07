@@ -450,7 +450,8 @@ beendet hat. Mit dem N8-Portal ab 2.74 zeigt `/api/admin/moderation` dazu die Ze
   der Monitor darf trotzdem ausgehen. Android fragt beim ersten Verbinden einmal nach der Ausnahme von der Akku-Optimierung.
 - **Hintergrundbetrieb:** „Im Hintergrund verbunden bleiben“ (Standard: an). Android startet beim Verbinden einen Dienst mit der
   Benachrichtigung *N8 Client verbunden · Raum …* (beim Empfang: *DL2XYZ spricht*); antippen öffnet die App. Er bleibt auch
-  während eines Verbindungsneuaufbaus bestehen. Die **Zurück-Taste** schickt den Client in den Hintergrund, statt ihn zu beenden. Beim Einschalten fragt Android, ob die Akku-Optimierung für den
+  während eines Verbindungsneuaufbaus und bei ausgeschaltetem Display bestehen (ab 1.37.0; der Client prüft alle 15 s, ob er
+  noch läuft, und startet ihn sonst neu). Die **Zurück-Taste** schickt den Client in den Hintergrund, statt ihn zu beenden. Beim Einschalten fragt Android, ob die Akku-Optimierung für den
   N8 Client abgeschaltet werden darf – bitte erlauben. iOS hält die App über Hintergrund-Audio aktiv. Am Rechner läuft der
   Client minimiert einfach weiter (Tastatur-PTT nur mit Fokus, im Hintergrund die Bluetooth-Taste nutzen).
 
@@ -915,7 +916,8 @@ Bluetooth-PTT-Taste verwenden.
 | „Konto ist auf dem Server gesperrt“ | Den Betreiber des Servers ansprechen. |
 | Verbindet und trennt ständig | Läuft das Konto schon auf einem anderen Gerät? FRN erlaubt jedes Konto nur einmal. |
 | Nach etwa 30 s Senden trennt und verbindet der Client neu | Behoben in 1.36.0 – bitte aktualisieren (System → Update & Version). Ursache: der FRN-Server schweigt gegenüber dem Sprecher, ältere Versionen hielten das für eine tote Verbindung. Wie lange ein Durchgang dauern darf, legt *PTT & Tasten → Sendezeitbegrenzung* fest (Standard 180 s). |
-| „Keine Sendefreigabe vom Server“ | Raum belegt, man ist stumm geschaltet oder der Raum ist nur lesend. |
+| Android: Verbindung bricht ab, wenn das Display ausgeht („Zeitüberschreitung“, früher zusätzlich „Absturz: SocketException … errno 103“) | Behoben in 1.37.0 – bitte aktualisieren. Ältere Versionen beendeten den Hintergrunddienst bei Display aus. Hält Android die App trotzdem an, steht im Protokoll „Android hat den N8 Client … s angehalten“: dann in den App-Einstellungen *Akku → Nicht eingeschränkt* wählen und *Im Hintergrund verbunden bleiben* einschalten. |
+| „Keine Sendefreigabe …“ | Ab 1.37.0 steht der Grund dabei: *Raum belegt – … spricht*, *stumm geschaltet*, *Server antwortet nicht* (Verbindung gestört), *App war angehalten* oder *keine Freigabe innerhalb 3 s* (Raum nur lesend bzw. Senden nur mit Freigabe). |
 | Abzeichen passt nicht zum Raum | Ab 1.35.0 gilt die Admin-Liste des FRN-Servers. Ohne eigene Admin-Rechte kommen die Rollen vom N8-Portal (ab 2.77, liest dieselbe Liste) – *Konto & Server* → N8-Kennung muss „Erkannt“ zeigen. Im Portal zeigt `/api/admin/moderation` unter `roles`, welche Admin-Listen und Rollen es sieht. |
 | „Admin“ angetippt, aber die Station wird kein Admin | Ab 1.34.0 meldet der Client nach 15 s, wenn keine Bestätigung kam. Dann hat der FRN-Server den Befehl nicht angenommen (Zugang prüfen – manche Server erlauben das nur dem Server-Owner) oder das N8-Portal ist nicht erreichbar (*Konto & Server* → N8-Kennung). Details: Ereignisprotokoll, N8-Portal `/api/admin/moderation`. |
 | Der Client fehlt im Startmenü oder hat kein Icon | Ab 1.33.0 repariert der Client das beim nächsten Start selbst (System → Update & Version: *Startmenü-Verknüpfung mit Icon reparieren*). Sofort: System → Berechtigungen → *Startmenü & Icon* → **Reparieren**, unter Linux auch `n8-client --menue`. KDE zeigt neue Einträge manchmal erst nach dem Ab- und Anmelden. |

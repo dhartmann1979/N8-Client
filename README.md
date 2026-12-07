@@ -249,6 +249,10 @@ Jede Verbindung sendet sofort die Anmeldung; der Java-FRN-Server trennt Verbindu
 Während des eigenen Durchgangs schickt der FRN-Server dem Sprecher nichts (auch keine Antwort auf `P`). Ab 1.36.0 fragt der
 Client dann nicht ab und wertet gesendete Sprache als Lebenszeichen (wie SvxLink): eine Verbindung gilt erst als tot, wenn 30 s
 lang weder etwas kam noch etwas hinausging – lange Durchgänge trennen nicht mehr nach 30 s.
+Android-Hintergrund (ab 1.37.0): Der Vordergrunddienst wird **ohne** `stopWithTask`-Option gestartet – *flutter_foreground_task* 11
+beendet den Dienst damit bei jedem Display-aus (Activity pausiert), die App fror ein und die Verbindung lief in die
+Zeitüberschreitung. Ein Wächter prüft den Dienst alle 15 s, ein ausgesetzter Lesetakt (> 10 s) gilt als „App angehalten“ und
+führt sofort zum Neuaufbau; Socket-Fehler (errno 103) werden nicht mehr als Absturz gemeldet.
 Kommentierte Beschreibung im Kopf von [`lib/frn/frn_client.dart`](lib/frn/frn_client.dart).
 
 ## Sicherheit

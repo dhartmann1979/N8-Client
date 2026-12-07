@@ -26,6 +26,9 @@ class MockFrnServer {
 
   /// Server antwortet gar nicht mehr (tote Verbindung).
   bool mute = false;
+
+  /// Sendewunsch (TX0) nicht freigeben.
+  bool denyTx = false;
   int logins = 0;
 
   /// Wie der Java-Server, wenn er einen Befehl nicht verarbeiten kann: Verbindung des Absenders schließen.
@@ -99,7 +102,7 @@ class MockFrnServer {
       return;
     }
     if (line == 'RX0') talking = false;
-    if (line == 'TX0') queue.add([1, 0, 1]);
+    if (line == 'TX0' && !denyTx) queue.add([1, 0, 1]);
   }
 
   void queueList(int type, List<String> lines) {
@@ -238,6 +241,40 @@ void main() {
     expect(srv.pWhileTalking, lessThanOrEqualTo(1), reason: 'während des Durchgangs keine Abfragen (höchstens eine, die schon unterwegs war)');
     expect(srv.voice.length, greaterThanOrEqualTo(20));
     expect(srv.commands.last, 'RX0');
+  });
+
+  test('Keine Sendefreigabe: Grund wird genannt – Raum belegt mit Sprecher oder ohne Antwort (1.37.0)', () async {
+    srv.denyTx = true;
+    c.txGrantTimeout = const Duration(milliseconds: 400);
+    final events = c.events.asBroadcastStream();
+    unawaited(c.connect(login(srv.port)));
+    await waitFor<FrnClientsEvent>(events, (e) => e is FrnClientsEvent && e.stations.isNotEmpty);
+    // Raum frei: kein „Raum belegt“ mehr behaupten
+    var warn = waitFor<FrnInfoEvent>(events, (e) => e is FrnInfoEvent && e.text.startsWith('Keine Sendefreigabe'));
+    c.txBegin();
+    var w = await warn;
+    expect(w.text, isNot(contains('Raum belegt')));
+    expect(w.text, contains('innerhalb'));
+    expect(c.tx, TxState.idle);
+    // DL2XYZ spricht (Stationsliste meldet Sprecher 2)
+    srv.queueClients(2, [
+      '<S>0</S><M>0</M><NN>Germany</NN><CT>Minden - JO42</CT><BC>PC Only</BC><CL>2</CL><ON>DO1ADN, Daniel</ON><ID>me1</ID><DS>N8</DS><IP>ip1</IP>',
+      '<S>2</S><M>1</M><NN>Germany</NN><CT>Bielefeld - Mitte</CT><BC>446.00625FM CTC88.5</BC><CL>1</CL><ON>DL2XYZ, Anke</ON><ID>c2</ID><DS></DS><IP>ip2</IP>',
+    ]);
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    expect(c.talkerFromList, 2);
+    warn = waitFor<FrnInfoEvent>(events, (e) => e is FrnInfoEvent && e.text.startsWith('Keine Sendefreigabe'));
+    c.txBegin();
+    w = await warn;
+    expect(w.text, 'Keine Sendefreigabe: Raum belegt – DL2XYZ spricht');
+  });
+
+  test('Eingefrorene App: lange Pause im Lesetakt führt sofort zum Neuaufbau mit klarer Ursache (1.37.0)', () {
+    final e = TimeoutException('App war 290 s von Android angehalten');
+    expect(FrnClient.errorText(e), 'Zeitüberschreitung (App war 290 s von Android angehalten)');
+    expect(FrnClient.errorText(TimeoutException(null)), 'Zeitüberschreitung');
+    expect(FrnClient.errorText(const SocketException('x', osError: OSError('Software caused connection abort', 103))),
+        'Software caused connection abort');
   });
 
   test('Tote Verbindung ohne eigenen Durchgang wird weiterhin erkannt', () async {

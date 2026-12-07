@@ -217,6 +217,10 @@ class FrnClient {
           s.setOption(SocketOption.tcpNoDelay, true);
         } catch (_) {}
         _sock = s;
+        // 1.37.0: Schreibfehler eines toten Sockets (z. B. errno 103 „Software caused connection abort“, wenn Android
+        // das Netz bei Display aus gekappt hat) landen in `done`. Unbeobachtet meldete die App sie als „Absturz“ –
+        // die Verbindung wird ohnehin über Zeitüberschreitung/Lesefehler neu aufgebaut.
+        unawaited(s.done.then<void>((_) {}, onError: (Object _) {}));
         _reader = ByteReader(s);
         connectedHost = host;
         connectedPort = port;
@@ -250,9 +254,12 @@ class FrnClient {
     if (session == _session) _setState(FrnState.offline);
   }
 
-  String _errText(Object e) {
+  String _errText(Object e) => errorText(e);
+
+  /// Fehlertext für das Ereignisprotokoll (öffentlich für Tests).
+  static String errorText(Object e) {
     if (e is SocketException) return e.osError?.message ?? e.message;
-    if (e is TimeoutException) return 'Zeitüberschreitung';
+    if (e is TimeoutException) return e.message == null ? 'Zeitüberschreitung' : 'Zeitüberschreitung (${e.message})';
     return e.toString();
   }
 
@@ -398,12 +405,20 @@ class FrnClient {
   /// Wartet auf das nächste Typ-Byte. Zeitüberschreitung nur, wenn seit [conTimeout] weder der Server etwas geschickt
   /// hat noch eigene Sprache hinausging – lange Durchgänge trennen die Verbindung nicht mehr. -1 = Sitzung beendet.
   Future<int> _nextPacketType(ByteReader r, int session) async {
+    var loopAt = DateTime.now();
     while (true) {
       try {
         return await r.readByte(timeout: const Duration(seconds: 1));
       } on TimeoutException {
         if (session != _session) return -1;
         final now = DateTime.now();
+        // 1.37.0: Kam die 1-s-Prüfung viel zu spät, war die App eingefroren (Android bei Display aus ohne
+        // Vordergrunddienst). Der Server hat uns dann längst getrennt – sofort neu verbinden, Ursache klar benennen.
+        final paused = now.difference(loopAt);
+        loopAt = now;
+        if (paused > const Duration(seconds: 10) && now.difference(_lastIn) > conTimeout) {
+          throw TimeoutException('App war ${paused.inSeconds} s von Android angehalten', conTimeout);
+        }
         final quiet = now.difference(_lastIn);
         final txQuiet = now.difference(_lastTxOut);
         if (quiet > conTimeout && txQuiet > conTimeout) {
@@ -532,12 +547,36 @@ class FrnClient {
     _emit(FrnTxEvent(TxState.waiting));
     _cmd('TX0');
     final gen = _txGen;
-    Timer(const Duration(seconds: 3), () {
+    final asked = DateTime.now();
+    Timer(txGrantTimeout, () {
       if (tx == TxState.waiting && gen == _txGen) {
-        _info('warn', 'Keine Sendefreigabe vom Server (Raum belegt oder stumm geschaltet)');
+        _info('warn', txDeniedReason(DateTime.now().difference(asked)));
         _txClose('keine Freigabe');
       }
     });
+  }
+
+  /// So lange wartet der Client nach „TX0“ auf die Freigabe (Typ 1).
+  Duration txGrantTimeout = const Duration(seconds: 3);
+
+  /// 1.37.0: Grund für fehlende Sendefreigabe genauer benennen – bis 1.36.0 hieß es immer „Raum belegt oder stumm
+  /// geschaltet“, auch wenn der Raum frei war und nur die App eingefroren oder die Verbindung schon tot war.
+  String txDeniedReason(Duration waited) {
+    if (rxActive || talkerFromList != 0) {
+      final st = stations.where((s) => s.index == (rxActive ? rxIndex : talkerFromList)).firstOrNull;
+      return 'Keine Sendefreigabe: Raum belegt${st != null ? ' – ${st.callsign} spricht' : ''}';
+    }
+    if (waited > txGrantTimeout + const Duration(seconds: 3)) {
+      return 'Keine Sendefreigabe: App war ${waited.inSeconds} s angehalten (Energiesparen bei Display aus)';
+    }
+    if (ownId.isNotEmpty && stations.any((s) => s.id == ownId && s.muted)) {
+      return 'Keine Sendefreigabe: diese Station ist im Raum stumm geschaltet';
+    }
+    final quiet = DateTime.now().difference(_lastIn);
+    if (quiet > const Duration(seconds: 5)) {
+      return 'Keine Sendefreigabe: Server antwortet seit ${quiet.inSeconds} s nicht (Verbindung gestört)';
+    }
+    return 'Keine Sendefreigabe vom Server innerhalb ${txGrantTimeout.inSeconds} s (stumm geschaltet, gesperrt oder Senden nur auf Freigabe)';
   }
 
   void _onDoTx() {

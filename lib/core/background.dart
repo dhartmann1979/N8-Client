@@ -50,7 +50,11 @@ class BackgroundService {
         allowWakeLock: true,
         allowWifiLock: true,
         allowAutoRestart: false,
-        stopWithTask: true,
+        // 1.37.0: KEIN stopWithTask mehr. flutter_foreground_task 11 hängt bei stopWithTask=true einen Beobachter an,
+        // der den Dienst beendet, sobald keine Activity mehr „resumed“ ist – also bei JEDEM Display-aus und App-Wechsel.
+        // Damit fielen Wake-Lock und WLAN-Sperre weg, Android fror die App ein, die FRN-Verbindung lief in die
+        // Zeitüberschreitung („Absturz immer, wenn das Display ausgeht“). Ohne den Wert gilt android:stopWithTask aus
+        // dem Manifest: Wegwischen der App beendet den Dienst weiterhin, Display aus nicht.
       ),
     );
     _inited = true;
@@ -88,6 +92,16 @@ class BackgroundService {
     } catch (e) {
       running = false;
       error = '$e';
+    }
+  }
+
+  /// Läuft der Dienst wirklich? (Android kann ihn beenden, ohne dass die App davon erfährt.)
+  Future<bool> get isRunning async {
+    if (!supported) return false;
+    try {
+      return await FlutterForegroundTask.isRunningService;
+    } catch (_) {
+      return false;
     }
   }
 

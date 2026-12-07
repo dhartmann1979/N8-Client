@@ -2,6 +2,40 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.37.0] – 2026-12-07
+
+### 📱 Android: Verbindung hält bei ausgeschaltetem Display
+
+**Das Problem (Daniel, 07.12.2026):** Auf Android riss die FRN-Verbindung ab, sobald das Display ausging. Im Protokoll
+standen danach „Verbindung zu …:10024: Zeitüberschreitung“, direkt dahinter „Absturz: SocketException: Software caused
+connection abort (errno 103)“, beim Wiederverbinden „Mikrofon neu geöffnet (Start der Aufnahme fehlgeschlagen)“ und mehrfach
+„Keine Sendefreigabe vom Server (Raum belegt oder stumm geschaltet)“.
+
+**Die Ursache:** Der Vordergrunddienst („N8 Client verbunden“), der CPU und WLAN wach hält, wurde mit der Option
+`stopWithTask` gestartet. Das Plugin *flutter_foreground_task* 11 setzt diese Option nicht nur beim Wegwischen der App um,
+sondern beendet den Dienst, **sobald keine Activity mehr im Vordergrund ist** – also bei jedem Display-aus und jedem
+App-Wechsel. Ohne Dienst fiel der Wake-Lock weg, Android fror die App ein, der FRN-Server trennte die stumme Verbindung. Erst
+beim Einschalten des Displays lief die App weiter, stellte die Zeitüberschreitung fest und verband neu. Auch das Mikrofon darf
+ab Android 14 ohne Dienst im Hintergrund nicht starten.
+
+**Jetzt:**
+- **Der Dienst bleibt an**, wenn das Display ausgeht oder eine andere App geöffnet wird. Wegwischen der App beendet ihn
+  weiterhin (über `android:stopWithTask` im Manifest).
+- **Wächter:** Alle 15 s prüft der Client, ob der Dienst wirklich läuft, und startet ihn sonst neu („Hintergrunddienst wurde
+  von Android beendet – wird neu gestartet“). Beim Zurückholen der App wird er ebenfalls geprüft (dann auch mit Mikrofon).
+- **Einfrieren erkennen:** Hält Android die App trotzdem an (z. B. Hersteller-Energiesparen), steht das klar im Protokoll
+  („Android hat den N8 Client 290 s angehalten …“), und die Verbindung wird sofort neu aufgebaut –
+  „Zeitüberschreitung (App war … s von Android angehalten)“ statt einer allgemeinen Zeitüberschreitung.
+- **Kein „Absturz“ mehr für Netzfehler:** Schreibfehler einer bereits toten Verbindung (errno 103 u. ä.) werden abgefangen und
+  höchstens als Hinweis „Netzwerk: … – Verbindung wird neu aufgebaut“ protokolliert, nicht als Absturzbericht.
+- **Sendefreigabe mit Grund:** Statt immer „Raum belegt oder stumm geschaltet“ nennt der Client jetzt, was zutrifft:
+  „Raum belegt – DL2XYZ spricht“, „diese Station ist im Raum stumm geschaltet“, „Server antwortet seit … s nicht
+  (Verbindung gestört)“, „App war … s angehalten“ oder „keine Freigabe innerhalb 3 s“.
+- Neue Tests (Freigabe-Gründe, Fehlertexte, Dienst-Option, Netzfehler im Absturzprotokoll). Tests: 74.
+
+**Tipp:** Bei manchen Herstellern (Samsung, Xiaomi, Huawei …) zusätzlich in den App-Einstellungen *Akku → Nicht
+eingeschränkt* wählen. Der Prüfbericht unter *System* zeigt, ob Akku-Optimierung oder Hintergrund-Beschränkung aktiv sind.
+
 ## [1.36.0] – 2026-12-06
 
 ### 📡 Lange Durchgänge brechen nicht mehr nach 30 Sekunden ab

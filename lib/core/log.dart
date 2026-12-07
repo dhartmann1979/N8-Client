@@ -41,6 +41,13 @@ class AppLog extends ChangeNotifier {
 
   /// Absturz festhalten – wird beim nächsten Start angezeigt.
   void crash(Object error, StackTrace? stack) {
+    // 1.37.0: Netzfehler eines bereits toten Sockets (z. B. errno 103 nach Display aus) sind kein Absturz – die
+    // Verbindung baut sich selbst neu auf. Nur als Hinweis protokollieren, nicht als Absturzbericht.
+    if (error is SocketException) {
+      add('warn', 'Netzwerk: ${error.osError?.message ?? error.message}'
+          '${error.osError != null ? ' (errno ${error.osError!.errorCode})' : ''} – Verbindung wird neu aufgebaut');
+      return;
+    }
     add('error', 'Absturz: $error');
     try {
       _crashFile?.writeAsStringSync(

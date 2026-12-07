@@ -234,6 +234,14 @@ class AppController extends ChangeNotifier {
       _foreground = st == AppLifecycleState.resumed;
       if (_foreground) _maybeInstall();
       // zurück aus den Systemeinstellungen: Freigaben neu prüfen, ggf. Mikrofon neu öffnen
+      if (back && !demo && BackgroundService.supported) {
+        // zurück im Vordergrund: Vordergrunddienst prüfen – nur jetzt darf Android ihn mit Mikrofon neu starten
+        unawaited(background.isRunning.then((ok) async {
+          if (ok || frn.state == FrnState.offline) return;
+          background.running = false;
+          await _updateBackground();
+        }));
+      }
       if (back && !demo) {
         unawaited(checkPermissions().then((_) async {
           if (!audio.inputReady && permissions.any((p) => p.key == 'mic' && p.ok)) await _initInput();
@@ -258,6 +266,7 @@ class AppController extends ChangeNotifier {
     }));
     _scheduleUpdateCheck();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      _freezeCheck();
       _rxWatchdog();
       if (talker != null || pttActive) notifyListeners();
     });
@@ -1717,6 +1726,30 @@ class AppController extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------ Hintergrundbetrieb
+  DateTime _lastTick = DateTime.now();
+  int _bgCheck = 0;
+
+  /// 1.37.0: Erkennt, wenn Android die App angehalten hat (Sekundentakt setzt aus), und prüft alle 15 s, ob der
+  /// Vordergrunddienst noch läuft – sonst neu starten. Ohne Dienst hält Android bei ausgeschaltetem Display weder CPU
+  /// noch Netz wach; die Verbindung riss dann ab und kam erst beim Einschalten des Displays wieder.
+  void _freezeCheck() {
+    final now = DateTime.now();
+    final gap = now.difference(_lastTick);
+    _lastTick = now;
+    if (demo || !BackgroundService.supported || frn.state == FrnState.offline) return;
+    if (gap > const Duration(seconds: 10)) {
+      log.warn('Android hat den N8 Client ${gap.inSeconds} s angehalten (Energiesparen bei Display aus) – '
+          'Hintergrundbetrieb und Akku-Optimierung in den Einstellungen prüfen');
+    }
+    if (!settings.backgroundMode || ++_bgCheck % 15 != 0) return;
+    unawaited(background.isRunning.then((ok) async {
+      if (ok || !settings.backgroundMode || frn.state == FrnState.offline) return;
+      if (background.running) log.warn('Hintergrunddienst wurde von Android beendet – wird neu gestartet');
+      background.running = false;
+      await _updateBackground();
+    }));
+  }
+
   Future<void> _updateBackground() async {
     if (demo || !BackgroundService.supported) return;
     if (!settings.backgroundMode || frn.state == FrnState.offline) {
