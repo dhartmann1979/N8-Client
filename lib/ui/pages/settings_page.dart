@@ -94,7 +94,7 @@ const settingsKeywords = <String, String>{
   'gateway': 'gateway funkgerät ptt squelch cos vox com-port seriell rts dtr cts dsr dcd cm108 cm119 gpio soundkarte interface aioc digirig uri nachlauf',
   'account': 'rufzeichen callsign passwort e-mail profil server port backup raum system manager sysman frn-konto anfordern',
   'audio': 'lautsprecher kopfhörer ausgabe lautstärke mikrofon eingabe verstärkung agc rauschsperre bluetooth headset test aufnahme wiedergabe piep testton',
-  'ptt': 'sendetaste halten umschalten sendezeit timeout tastatur medientasten poc bluetooth ble taste anlernen lautsprechermikrofon spp led vox sprachsteuerung stimme freihand',
+  'ptt': 'sendetaste halten umschalten sendezeit timeout tastatur medientasten poc hytera pnc funkgerät tastencode bluetooth ble taste anlernen lautsprechermikrofon spp led vox sprachsteuerung stimme freihand',
   'look': 'design farbe farbprofil schrift skin funkgerät anzeige wellenform spektrum wasserfall vu oszilloskop layout anordnung blöcke vorlagen größe effekte bildschirm',
   'update': 'version hardware gerät cpu speicher ram system',
 };
@@ -1002,9 +1002,11 @@ class _SettingsPageState extends State<SettingsPage> {
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim),
               ),
               const SizedBox(height: 8),
+              _PocDeviceBox(app, onChanged: () => setState(() {})),
+              const SizedBox(height: 14),
               _note(
                 l,
-                'PoC-Geräte (z. B. Inrico, Sonim, Runbo, Hytera, Caltta, Zello-kompatible) melden die seitliche PTT-Taste oft als '
+                'PoC-Geräte (z. B. Hytera, Inrico, Sonim, Runbo, Caltta, Zello-kompatible) melden die seitliche PTT-Taste oft als '
                 'Systemnachricht statt als Tastendruck. Der N8 Client hört auf die bekannten Nachrichten – auch im Hintergrund. '
                 'Meldet dein Gerät andere Namen, trage sie hier ein (mehrere durch Komma trennen).',
               ),
@@ -1042,6 +1044,20 @@ class _SettingsPageState extends State<SettingsPage> {
                           },
                         ),
                       ),
+                      SizedBox(
+                        width: w,
+                        child: N8Field(
+                          label: 'Zusätzliche PTT-Tastencodes',
+                          hint: 'z. B. 634 (Hytera), mehrere durch Komma',
+                          mono: true,
+                          value: s.pocKeys,
+                          onChanged: (v) {
+                            s.pocKeys = v;
+                            _save();
+                            unawaited(app.applyPocKeys());
+                          },
+                        ),
+                      ),
                     ],
                   );
                 },
@@ -1049,11 +1065,18 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  N8Button('Übernehmen', icon: Icons.check, onPressed: app.applyPocActions),
+                  N8Button('Übernehmen', icon: Icons.check, onPressed: () {
+                    unawaited(app.applyPocActions());
+                    unawaited(app.applyPocKeys());
+                  }),
+                  const SizedBox(width: 8),
+                  N8Button(app.pocLearning ? 'PTT drücken …' : 'Taste anlernen',
+                      icon: Icons.fiber_manual_record, onPressed: app.pocLearning ? null : app.startPocLearn),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       app.lastPocAction.isEmpty ? 'Noch keine PoC-Taste empfangen.' : 'Zuletzt empfangen: ${app.lastPocAction}',
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 12, color: l.textDim, fontFamily: n8Mono),
                     ),
@@ -4097,6 +4120,7 @@ class _DisplayPartState extends State<_DisplayPart> {
   @override
   Widget build(BuildContext context) {
     final s = widget.app.settings;
+    final l = N8Scope.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -4113,13 +4137,31 @@ class _DisplayPartState extends State<_DisplayPart> {
         const SizedBox(height: 8),
         N8Switch(
           label: 'Effekte reduzieren',
-          help: 'Glas-Unschärfe aus – schneller auf schwachen Geräten und PoC-Funkgeräten (bei sehr kleinen Displays automatisch).',
+          help: 'Glas-Unschärfe aus – schneller auf schwachen Geräten (auf PoC-Funkgeräten und sehr kleinen Displays automatisch).',
           value: s.reduceEffects,
           onChanged: (v) => setState(() {
             s.reduceEffects = v;
             _save();
           }),
         ),
+        const SizedBox(height: 8),
+        Text('Informationsgrad kleiner Displays', style: TextStyle(fontWeight: FontWeight.w600, color: l.text)),
+        const SizedBox(height: 6),
+        N8Seg<String>(
+          items: const [('auto', 'Automatisch'), ('low', 'Knapp'), ('mid', 'Mittel'), ('high', 'Ausführlich')],
+          value: s.infoLevel,
+          onChanged: (v) => setState(() {
+            s.infoLevel = v;
+            _save();
+          }),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'PoC-Funkgeräte und Mini-Displays: Automatisch zeigt bei 240×320 nur Sprecher und Tastenzustand, ab 320×480 '
+          'zusätzlich die letzten Durchgänge und auf größeren Displays auch Stationen im Raum und Tageswerte.',
+          style: TextStyle(fontSize: 12, color: l.textDim),
+        ),
+        const SizedBox(height: 8),
         N8Switch(
           label: 'Bildschirm anlassen, solange verbunden',
           help: 'Nur Android/iOS. Aus (Standard): der Bildschirm darf ausgehen – der Client bleibt im Hintergrund aktiv.',
@@ -4259,6 +4301,61 @@ class _HardwareCardState extends State<_HardwareCard> {
           );
         },
       ),
+    );
+  }
+}
+
+
+/// PoC-Funkgerät: Erkennung, Übersteuerung (automatisch/ein/aus), PTT-Schaltfläche ausblenden, Hinweise je Hersteller.
+class _PocDeviceBox extends StatelessWidget {
+  final AppController app;
+  final VoidCallback onChanged;
+  const _PocDeviceBox(this.app, {required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final s = app.settings;
+    final p = app.poc;
+    final detected = p.isPoc
+        ? 'Erkannt: ${p.label.isEmpty ? 'PoC-Funkgerät' : p.label}${p.reasons.isEmpty ? '' : ' – ${p.reasons.join(', ')}'}'
+        : 'Kein PoC-Funkgerät erkannt';
+    void set(VoidCallback f) {
+      f();
+      onChanged();
+      unawaited(app.saveSettings().then((_) async {
+        await app.applyPocKeys();
+        await app.applyPocActions();
+      }));
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          N8Chip(app.pocActive ? 'PoC-Modus aktiv' : 'PoC-Modus aus', tone: app.pocActive ? N8Tone.ok : N8Tone.idle, icon: Icons.settings_remote_outlined),
+          if (p.hytera) const N8Chip('Hytera-Profil', tone: N8Tone.info, icon: Icons.verified_outlined),
+        ]),
+        const SizedBox(height: 6),
+        Text(detected, style: TextStyle(fontSize: 12.5, color: l.textDim)),
+        const SizedBox(height: 10),
+        N8Seg<String>(
+          items: const [('auto', 'Automatisch'), ('on', 'Immer PoC'), ('off', 'Nie PoC')],
+          value: s.pocMode,
+          onChanged: (v) => set(() => s.pocMode = v),
+        ),
+        const SizedBox(height: 4),
+        N8Switch(
+          label: 'PTT-Schaltfläche auf PoC-Geräten ausblenden',
+          help: 'Das Gerät hat eine eigene PTT-Taste – der Platz geht an Sprecher, Stationen und Pegel.',
+          value: s.hidePttOnPoc,
+          onChanged: (v) => set(() => s.hidePttOnPoc = v),
+        ),
+        if (p.profile != null && p.profile!.hint.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(p.profile!.hint, style: TextStyle(fontSize: 12.5, color: l.textDim)),
+        ],
+      ],
     );
   }
 }

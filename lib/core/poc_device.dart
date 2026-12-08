@@ -1,0 +1,167 @@
+// PoC-Funkgeräte (Android-Handfunkgeräte mit eigener PTT-Taste) erkennen.
+//
+// Die Erkennung ist eine reine Funktion über die Angaben, die Android liefert (Hersteller, Marke, Modell, Gerät,
+// erkannte PTT-Tastencodes der Eingabegeräte, Namen der Eingabegeräte, installierte PoC-Apps). So lässt sie sich
+// ohne Gerät testen. Hersteller-Profile bringen die passenden PTT-Nachrichten und Tastencodes mit – Schwerpunkt
+// Hytera (PNC-, PDC-, PTC- und P-Serie).
+
+/// Profil eines PoC-Herstellers: bekannte PTT-Nachrichten (Broadcasts) und Tastencodes.
+class PocProfile {
+  final String vendor;
+  final List<String> down, up;
+  final List<int> keys;
+  final String hint;
+  const PocProfile(this.vendor, {this.down = const [], this.up = const [], this.keys = const [], this.hint = ''});
+}
+
+/// Tastencodes, die PoC-Geräte für die seitliche PTT-Taste melden (nur aktiv, wenn ein PoC-Gerät erkannt ist –
+/// auf normalen Handys bleiben die Tasten unangetastet).
+///  • 634 – Hytera P50/P60 und weitere Hytera-Geräte (Linux KEY_SELECTIVE_SCREEN 0x27A, als PTT belegt)
+///  • 228, 230 – verbreitet bei PoC-Firmware (u. a. Motorola LEX, viele chinesische PoC-Geräte, ProPTT2-Standard)
+///  • 301, 381 – Ulefone Armor mit PTT-Taste · 520–522 – Urovo
+const genericPocKeys = <int>[634, 228, 230, 301, 381, 520, 521, 522];
+
+const hyteraProfile = PocProfile(
+  'Hytera',
+  down: [
+    'com.hytera.ptt.down', 'com.hytera.action.PTT_DOWN', 'com.hytera.intent.action.PTT_DOWN', //
+    'hytera.intent.action.PTT_DOWN', 'com.hytera.ptt.KEY_DOWN', 'android.intent.action.PTT_DOWN',
+  ],
+  up: [
+    'com.hytera.ptt.up', 'com.hytera.action.PTT_UP', 'com.hytera.intent.action.PTT_UP', //
+    'hytera.intent.action.PTT_UP', 'com.hytera.ptt.KEY_UP', 'android.intent.action.PTT_UP',
+  ],
+  keys: [634, 636, 230, 228],
+  hint: 'Hytera: PTT kommt je nach Modell als Systemnachricht (auch im Hintergrund) oder als Tastencode 634. '
+      'Belegt HyTalk die Taste fest, in HyTalk unter Einstellungen die PTT-Taste für andere Apps freigeben bzw. HyTalk beenden.',
+);
+
+/// Hersteller → Profil (Kleinbuchstaben, Teil von Hersteller/Marke).
+const pocVendors = <String, PocProfile>{
+  'hytera': hyteraProfile,
+  'inrico': PocProfile('Inrico', keys: [230, 228]),
+  'sonim': PocProfile('Sonim', down: ['com.sonim.intent.action.PTT_KEY_DOWN'], up: ['com.sonim.intent.action.PTT_KEY_UP']),
+  'runbo': PocProfile('Runbo', down: ['com.runbo.ptt.key.down'], up: ['com.runbo.ptt.key.up']),
+  'caltta': PocProfile('Caltta', down: ['com.caltta.ptt.down'], up: ['com.caltta.ptt.up']),
+  'kirisun': PocProfile('Kirisun'),
+  'ruggear': PocProfile('RugGear', down: ['android.intent.action.PTT.down'], up: ['android.intent.action.PTT.up']),
+  'boxchip': PocProfile('BoxChip'),
+  'retevis': PocProfile('Retevis'),
+  'ailunce': PocProfile('Ailunce'),
+  'anysecu': PocProfile('Anysecu'),
+  'siyata': PocProfile('Siyata'),
+  'aoro': PocProfile('AORO'),
+  'uniwa': PocProfile('UNIWA'),
+  'belfone': PocProfile('Belfone'),
+  'senhaix': PocProfile('SenHaiX'),
+  'zastone': PocProfile('Zastone'),
+  'tid': PocProfile('TID'),
+};
+
+/// Hytera-Modelle: PNC (PoC), PDC/PTC (Hybrid DMR/TETRA + LTE), P50/P60, MNC (Mobil-PoC), VM (Bodycam mit PTT).
+final _hyteraModel = RegExp(r'^(PNC|PDC|PTC|MNC|VM)\s?\d{3}|^P[56]0\b', caseSensitive: false);
+
+/// Modelle anderer Hersteller, deren Name schon „PoC-Funkgerät“ verrät.
+final _pocModel = RegExp(
+  r'\b(poc|ptt)\b|^LEX\s?[FL]\d+',
+  caseSensitive: false,
+);
+
+/// Android-Pakete von PoC-Diensten der Hersteller (Hytera HyTalk u. a.).
+const pocApps = <String, String>{
+  'com.hytera.ocean': 'Hytera HyTalk',
+  'com.hytalkpro.ocean': 'Hytera HyTalk Pro',
+  'com.hytera.hytalk': 'Hytera HyTalk',
+  'com.hytera.poc': 'Hytera PoC',
+  'com.inrico.poc': 'Inrico PoC',
+  'com.corget': 'RealPTT',
+  'com.caltta.ptt': 'Caltta PoC',
+};
+
+class PocDetection {
+  final bool isPoc;
+  final String vendor; // z. B. „Hytera“ oder leer
+  final String model;
+  final List<String> reasons; // woran erkannt (für die Einstellungen)
+  final PocProfile? profile;
+  const PocDetection({required this.isPoc, this.vendor = '', this.model = '', this.reasons = const [], this.profile});
+
+  static const none = PocDetection(isPoc: false);
+
+  bool get hytera => vendor == 'Hytera';
+
+  String get label => [vendor, model].where((e) => e.isNotEmpty).join(' ');
+
+  /// Alle PTT-Tastencodes, auf die der Client auf diesem Gerät hört.
+  List<int> keys([List<int> extra = const []]) => {...?profile?.keys, ...genericPocKeys, ...extra}.toList();
+}
+
+/// Erkennung aus den Angaben von Android (`pocInfo`).
+PocDetection detectPoc(Map<String, dynamic> m) {
+  String s(String k) => '${m[k] ?? ''}'.trim();
+  final man = s('manufacturer'), brand = s('brand'), model = s('model'), device = s('device');
+  final hay = '$man $brand'.toLowerCase();
+  final reasons = <String>[];
+  PocProfile? profile;
+  var vendor = '';
+  for (final e in pocVendors.entries) {
+    if (RegExp('\\b${e.key}\\b').hasMatch(hay) || (e.key.length > 4 && hay.contains(e.key))) {
+      profile = e.value;
+      vendor = e.value.vendor;
+      break;
+    }
+  }
+  // Hytera-Modelle auch ohne passenden Herstellereintrag (z. B. Geräte, die als „HYT“ oder ODM-Name melden)
+  final hytModel = _hyteraModel.hasMatch(model) || _hyteraModel.hasMatch(device);
+  if (vendor.isEmpty && (hytModel || hay.contains('hyt'))) {
+    profile = hyteraProfile;
+    vendor = 'Hytera';
+  }
+  var poc = false;
+  if (vendor.isNotEmpty) {
+    poc = true;
+    reasons.add('Hersteller $vendor');
+  }
+  if (vendor == 'Hytera' && hytModel) reasons.add('Modell $model');
+  if (vendor.isEmpty && _pocModel.hasMatch(model)) {
+    poc = true;
+    reasons.add('Modellname $model');
+  }
+  final keys = ((m['pttKeys'] as List?) ?? const []).map((e) => '$e').toList();
+  if (keys.isNotEmpty) {
+    poc = true;
+    reasons.add('PTT-Taste (Code ${keys.join(', ')})');
+  }
+  final inputs = ((m['inputs'] as List?) ?? const []).map((e) => '$e').where((n) => RegExp(r'ptt|poc|side.?key', caseSensitive: false).hasMatch(n)).toList();
+  if (inputs.isNotEmpty) {
+    poc = true;
+    reasons.add('Eingabegerät „${inputs.first}“');
+  }
+  final apps = ((m['apps'] as List?) ?? const []).map((e) => '$e').where(pocApps.containsKey).toList();
+  if (apps.isNotEmpty) {
+    poc = true;
+    reasons.add('PoC-App ${pocApps[apps.first]}');
+    if (vendor.isEmpty && apps.first.contains('hyt')) {
+      vendor = 'Hytera';
+      profile = hyteraProfile;
+    }
+  }
+  return PocDetection(isPoc: poc, vendor: vendor, model: model, reasons: reasons, profile: profile);
+}
+
+/// Informationsgrad der Funkansicht auf kleinen Displays: 0 = knapp (Raum, Sprecher, Zeit), 1 = mittel
+/// (+ Stationen im Raum, letzte Durchgänge), 2 = ausführlich (+ Pegel, Grafen). [pref] 'auto', 'low', 'mid', 'high'.
+int infoLevel(double w, double h, String pref) {
+  switch (pref) {
+    case 'low':
+      return 0;
+    case 'mid':
+      return 1;
+    case 'high':
+      return 2;
+  }
+  final area = w * h;
+  if (w < 300 || h < 300 || area < 100000) return 0; // 240×320, 240×240, 320×240
+  if (area < 200000 || (w < 380 && h < 560)) return 1; // 320×480, 480×320, 360×480
+  return 2;
+}

@@ -2,6 +2,59 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.38.0] – 2026-12-08
+
+### 📟 PoC-Funkgeräte erkennen, PTT-Schaltfläche ausblenden, Infos nach Displaygröße – Schwerpunkt Hytera
+
+**Der Wunsch (Daniel, 08.12.2026):** PoC-Geräte erkennen und die PTT-Taste auf dem Bildschirm ausblenden, den
+Informationsgrad an die Displaygröße anpassen und vor allem Hytera-PoC besser unterstützen.
+
+**Erkennung (Android, beim Start):** Neues Modul `lib/core/poc_device.dart`. Der Client prüft
+- den **Hersteller** (Hytera, Inrico, Sonim, Runbo, Caltta, Kirisun, RugGear, BoxChip, Retevis, Anysecu, Siyata …),
+- das **Modell** – Hytera-Serien PNC, PDC, PTC, MNC, VM und P50/P60, auch wenn das Gerät einen ODM-Hersteller meldet –
+  sowie Modellnamen mit „PoC“/„PTT“,
+- ob ein **eingebautes Eingabegerät eine PTT-Taste** hat (bekannte PTT-Tastencodes, externe Tastaturen zählen nicht) oder
+  „ptt“/„poc“ im Namen trägt,
+- ob ein **PoC-Dienst** installiert ist (z. B. Hytera HyTalk `com.hytera.ocean`, HyTalk Pro).
+
+Das Ergebnis steht mit Begründung in den Einstellungen und im Protokoll („PoC-Funkgerät erkannt: Hytera PNC380 (Hersteller
+Hytera, Modell PNC380, PTT-Taste (Code 634))“).
+
+**Manuelle Übersteuerung:** *PTT & Tasten → Tastatur, Medientasten & PoC → PoC-Funkgeräte*: **Automatisch** (Standard),
+**Immer PoC** oder **Nie PoC**, dazu der Schalter **PTT-Schaltfläche auf PoC-Geräten ausblenden** (Standard an).
+
+**Auf PoC-Geräten:**
+- Die **PTT-Schaltfläche verschwindet** – gesendet wird mit der Gerätetaste. Stattdessen zeigt der Client den Zustand der Taste
+  („PTT-Taste bereit“, groß „SENDET 0:14“ in Magenta, „QRL · PTT gesperrt“) mit der Betriebsart-Schaltfläche.
+- **Informationsgrad nach Displaygröße** (neues Panel `lib/ui/widgets/poc_panel.dart`): *knapp* bei 240×320 (Funkdisplay,
+  Tastenzustand, höchstens zwei letzte Durchgänge), *mittel* ab 320×480 bzw. 480×320 (so viele letzte Durchgänge, wie Platz ist;
+  quer rechts neben dem Display), *ausführlich* ab ca. 360×640 (dazu Tageswerte und Stationen im Raum mit QTH). Nichts blättert.
+  Fest einstellbar unter *Darstellung → Oberfläche → Informationsgrad kleiner Displays*.
+- Auf größeren Ansichten (eigene Anordnung) zeigt die Tasten-Leiste „PTT über Gerätetaste“ mit dem Gerätenamen statt der
+  Bluetooth-Taste.
+- Glas-Unschärfe automatisch aus (schwache Grafik, Akku).
+
+**Hytera besser unterstützt:**
+- **Hytera-Profil**: zusätzliche PTT-Nachrichten (`com.hytera.ptt.down/up`, `com.hytera.action.PTT_DOWN/UP`,
+  `com.hytera.intent.action.PTT_DOWN/UP`, `hytera.intent.action.PTT_DOWN/UP`, `android.intent.action.PTT_DOWN/UP`) – auch im
+  Hintergrund – und **Tastencodes 634** (seitliche PTT, z. B. P60), 636, 230, 228 im Vordergrund.
+- **PTT-Tastencodes nativ**: Die Android-Seite fängt die Codes ab, bevor sie Flutter erreichen (kein doppeltes Auslösen als
+  Tastatur-PTT); beim Wechsel in den Hintergrund wird eine gehaltene Taste sauber losgelassen. Auf normalen Handys bleiben
+  diese Codes unangetastet.
+- **Nachrichten ohne Richtung im Namen** (z. B. `com.meigsmart.meigkeyaccessibility.onkeyevent` mancher Hytera-/Meig-Geräte):
+  Richtung und Taste werden aus den Zusatzangaben gelesen (KeyEvent bzw. keycode/action). Unbekannte Formate erscheinen mit
+  allen Zusatzangaben als „Zuletzt empfangen“ – so lässt sich ein neues Gerät schnell einrichten.
+- **Taste anlernen**: neuer Knopf – PTT am Gerät drücken, der Tastencode landet in *Zusätzliche PTT-Tastencodes*.
+- Hinweis zu HyTalk, falls die Hytera-App die Taste exklusiv belegt.
+
+**Weiteres:** Vorführmodus `N8_POC=1` (Hytera PNC380) bzw. `N8_POC=<Modell>` für Screenshots; neue Screenshots
+`poc-hytera-*` und `desktop-poc-tasten`, Anleitung Kapitel 13 erweitert. Neue Tests für Erkennung, Profile und
+Informationsgrad. Tests: 80.
+
+**Hinweis:** Die Hytera-Nachrichten und -Tastencodes stammen aus öffentlich dokumentierten Geräten (P60: Tastencode 634;
+HyTalk: `android.intent.action.PTT_DOWN/UP`). Für einzelne Modelle sind sie unbestätigt – meldet ein Gerät etwas anderes,
+zeigt der Client es unter „Zuletzt empfangen“ an, und *Taste anlernen* übernimmt den Code.
+
 ## [1.37.0] – 2026-12-07
 
 ### 📱 Android: Verbindung hält bei ausgeschaltetem Display

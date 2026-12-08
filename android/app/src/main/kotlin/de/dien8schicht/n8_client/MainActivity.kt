@@ -2,7 +2,8 @@ package de.dien8schicht.n8_client
 
 // N8 Client – Android-Anbindung:
 //  • Bluetooth-Audio: verbundene Headsets/Lautsprecher mit Name, Profil und Akkustand, Audio-Route (Mikrofon/Ton über BT)
-//  • PoC-Funkgeräte: PTT-Taste über Broadcast-Intents der Hersteller (auch im Hintergrund)
+//  • PoC-Funkgeräte: PTT-Taste über Broadcast-Intents der Hersteller (auch im Hintergrund) und über Tastencodes
+//    (z. B. Hytera 634, im Vordergrund); Geräteerkennung über Hersteller, Eingabegeräte und PoC-Apps
 //  • Hintergrund: „Zurück“ schickt die App in den Hintergrund statt sie zu beenden
 
 import android.annotation.SuppressLint
@@ -52,6 +53,18 @@ class MainActivity : FlutterActivity() {
     )
     private var downActions = defaultDown
     private var upActions = defaultUp
+    /** Nachrichten ohne Richtung im Namen: Richtung und Taste stecken in den Extras (KeyEvent bzw. keycode/action). */
+    private val neutralActions = listOf("com.meigsmart.meigkeyaccessibility.onkeyevent", "android.intent.action.PTT", "com.hytera.ptt")
+    /** PTT-Tastencodes (nur aktiv, wenn ein PoC-Gerät erkannt oder eingeschaltet ist). */
+    @Volatile private var pocKeys: Set<Int> = emptySet()
+    @Volatile private var pocLearn = false
+    private var pocDown = -1
+
+    /** Kandidaten für die Erkennung einer PTT-Taste an den Eingabegeräten. */
+    private val pttKeyCandidates = intArrayOf(634, 228, 230, 301, 381, 520, 521, 522)
+    private val pocPackages = listOf(
+        "com.hytera.ocean", "com.hytalkpro.ocean", "com.hytera.hytalk", "com.hytera.poc", "com.inrico.poc", "com.corget", "com.caltta.ptt"
+    )
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -89,6 +102,15 @@ class MainActivity : FlutterActivity() {
                     "cm108Gpio" -> result.success(cm108Gpio(call.argument<Int>("data") ?: 0, call.argument<Int>("dir") ?: 0))
                     "cm108Input" -> result.success(cm108Last)
                     "cm108Close" -> { cm108Close(); result.success(true) }
+                    "pocInfo" -> result.success(pocInfo())
+                    "setPocKeys" -> {
+                        pocKeys = (call.argument<List<Int>>("keys") ?: emptyList()).toSet()
+                        result.success(true)
+                    }
+                    "pocLearn" -> {
+                        pocLearn = call.argument<Boolean>("on") ?: false
+                        result.success(true)
+                    }
                     "setPttActions" -> {
                         val d = call.argument<List<String>>("down") ?: emptyList()
                         val u = call.argument<List<String>>("up") ?: emptyList()
@@ -124,11 +146,36 @@ class MainActivity : FlutterActivity() {
     private fun registerPtt() {
         pttReceiver?.let { runCatching { unregisterReceiver(it) } }
         val f = IntentFilter()
-        (downActions + upActions).forEach { f.addAction(it) }
+        (downActions + upActions + neutralActions).distinct().forEach { f.addAction(it) }
         val r = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, i: Intent?) {
                 val a = i?.action ?: return
-                emit(mapOf("type" to "ptt", "down" to downActions.contains(a), "action" to a))
+                if (a in downActions || a in upActions) {
+                    emit(mapOf("type" to "ptt", "down" to downActions.contains(a), "action" to a))
+                    return
+                }
+                // Richtung aus den Extras: KeyEvent oder keycode/action (0 = gedrückt, 1 = losgelassen)
+                val x = i.extras
+                val ke = keyEventOf(i)
+                val code = ke?.keyCode ?: listOf("keycode", "keyCode", "KEYCODE", "key_code", "code").firstNotNullOfOrNull { k ->
+                    x?.get(k)?.toString()?.toIntOrNull()
+                } ?: -1
+                val dirRaw = ke?.action?.toString() ?: listOf("action", "keyaction", "key_action", "event", "state", "down").firstNotNullOfOrNull { k ->
+                    x?.get(k)?.toString()
+                }
+                val down = when (dirRaw?.lowercase()) {
+                    "0", "down", "true", "pressed", "keydown" -> true
+                    "1", "up", "false", "released", "keyup" -> false
+                    else -> null
+                }
+                @Suppress("DEPRECATION")
+                val keys = x?.keySet()?.joinToString(",") { "$it=${x?.get(it)}" } ?: ""
+                if (pocLearn && code > 0) emit(mapOf("type" to "pockey", "code" to code, "action" to a))
+                if (down != null && (code < 0 || code in pocKeys)) {
+                    emit(mapOf("type" to "ptt", "down" to down, "action" to "$a${if (code > 0) " ($code)" else ""}"))
+                } else {
+                    emit(mapOf("type" to "pocraw", "action" to "$a [$keys]"))
+                }
             }
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(r, f, Context.RECEIVER_EXPORTED) else registerReceiver(r, f)
@@ -659,6 +706,68 @@ class MainActivity : FlutterActivity() {
             session.commit(sender.intentSender)
         }
         return true
+    }
+
+    @Suppress("DEPRECATION")
+    private fun keyEventOf(i: Intent): android.view.KeyEvent? =
+        if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_KEY_EVENT, android.view.KeyEvent::class.java)
+        else i.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
+
+    // ------------------------------------------------------------ PoC-Tasten im Vordergrund
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val code = event.keyCode
+        if (pocLearn && event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+            code != android.view.KeyEvent.KEYCODE_BACK && code != android.view.KeyEvent.KEYCODE_HOME) {
+            emit(mapOf("type" to "pockey", "code" to code, "action" to "KEY $code"))
+            return true
+        }
+        if (code in pocKeys) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 && pocDown != code) {
+                pocDown = code
+                emit(mapOf("type" to "ptt", "down" to true, "action" to "Taste $code"))
+            } else if (event.action == android.view.KeyEvent.ACTION_UP) {
+                pocDown = -1
+                emit(mapOf("type" to "ptt", "down" to false, "action" to "Taste $code"))
+            }
+            return true // nicht an Flutter weiterreichen (sonst doppelt als Tastatur-PTT)
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onPause() {
+        // Taste beim Wechsel in den Hintergrund nicht „hängen“ lassen
+        if (pocDown >= 0) {
+            emit(mapOf("type" to "ptt", "down" to false, "action" to "Taste $pocDown"))
+            pocDown = -1
+        }
+        super.onPause()
+    }
+
+    /** Angaben für die PoC-Erkennung: Hersteller/Modell, PTT-Tasten der Eingabegeräte, Eingabegeräte, PoC-Apps. */
+    private fun pocInfo(): Map<String, Any> {
+        val keys = mutableSetOf<Int>()
+        val inputs = mutableListOf<String>()
+        for (id in android.view.InputDevice.getDeviceIds()) {
+            val d = android.view.InputDevice.getDevice(id) ?: continue
+            if (d.isVirtual) continue
+            inputs.add(d.name)
+            if (Build.VERSION.SDK_INT >= 29 && d.isExternal) continue // Tastaturen/Headsets zählen nicht
+            val has = d.hasKeys(*pttKeyCandidates)
+            pttKeyCandidates.forEachIndexed { n, k -> if (has[n]) keys.add(k) }
+        }
+        val apps = pocPackages.filter { p ->
+            runCatching { packageManager.getPackageInfo(p, 0); true }.getOrDefault(false)
+        }
+        return mapOf(
+            "manufacturer" to Build.MANUFACTURER,
+            "brand" to Build.BRAND,
+            "model" to Build.MODEL,
+            "device" to Build.DEVICE,
+            "product" to Build.PRODUCT,
+            "pttKeys" to keys.sorted(),
+            "inputs" to inputs.distinct(),
+            "apps" to apps,
+        )
     }
 
     override fun onDestroy() {

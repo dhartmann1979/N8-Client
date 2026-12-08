@@ -35,6 +35,7 @@ import 'install_source.dart';
 import 'mac_permissions.dart';
 import 'menu_shortcut.dart';
 import 'permissions.dart';
+import 'poc_device.dart';
 import 'self_update.dart';
 import '../gateway/gateway.dart';
 import 'layout.dart';
@@ -77,6 +78,10 @@ class AppController extends ChangeNotifier {
   Timer? _installWait;
   AppLifecycleListener? _life;
   String lastPocAction = '';
+
+  /// PoC-Funkgerät (Android-Handfunkgerät mit eigener PTT-Taste): Ergebnis der Erkennung beim Start.
+  PocDetection poc = PocDetection.none;
+  bool pocLearning = false;
 
   String version = '1.0.0';
   String build = '';
@@ -154,7 +159,7 @@ class AppController extends ChangeNotifier {
         presetByKey(settings.preset),
         n8Fonts.firstWhere((f) => f.key == settings.font, orElse: () => n8Fonts.first),
         scale: settings.uiScale,
-        effects: !settings.reduceEffects,
+        effects: !settings.reduceEffects && !pocActive, // PoC-Geräte: schwache Grafik, Akku schonen
       );
 
   // ------------------------------------------------------------ Start
@@ -203,6 +208,13 @@ class AppController extends ChangeNotifier {
           lastPocAction = '${e['action']}';
         }
         e['down'] == true ? pttDown(spp ? 'spp' : 'poc') : pttUp(spp ? 'spp' : 'poc');
+        if (!spp) notifyListeners();
+      }
+      if (e is Map && e['type'] == 'pockey') _onPocKeyLearned(e['code'] as int? ?? -1);
+      if (e is Map && e['type'] == 'pocraw') {
+        lastPocAction = '${e['action']}';
+        log.info('PoC-Nachricht ohne erkennbare Richtung: $lastPocAction');
+        notifyListeners();
       }
       if (e is Map && e['type'] == 'spp') {
         if (e['status'] != null) {
@@ -291,14 +303,91 @@ class AppController extends ChangeNotifier {
     ]);
     if (settings.btAudioRoute || settings.btMedia) await _applyBtRoute();
     if (settings.sppAddress.isNotEmpty) await btAudio.sppStart(settings.sppAddress);
-    await setPocActions(_split(settings.pocDown), _split(settings.pocUp));
+    await detectPocDevice();
     _gatewayMonitor(); // VOX des Gateways: Mikrofon ist jetzt bereit
     notifyListeners();
   }
 
   static List<String> _split(String s) => s.split(RegExp(r'[,;\s]+')).where((e) => e.isNotEmpty).toList();
 
-  Future<void> applyPocActions() => setPocActions(_split(settings.pocDown), _split(settings.pocUp));
+  /// PTT-Nachrichten: eigene Einträge plus die des erkannten Herstellers (z. B. Hytera).
+  Future<void> applyPocActions() {
+    final p = pocActive ? poc.profile : null;
+    return setPocActions([..._split(settings.pocDown), ...?p?.down], [..._split(settings.pocUp), ...?p?.up]);
+  }
+
+  /// Eingetragene PTT-Tastencodes (Einstellung „Zusätzliche Tastencodes“).
+  List<int> get pocExtraKeys => _split(settings.pocKeys).map(int.tryParse).whereType<int>().toList();
+
+  /// PoC-Modus: automatisch erkannt oder in den Einstellungen fest ein-/ausgeschaltet.
+  bool get pocActive => settings.pocMode == 'on' || (settings.pocMode == 'auto' && poc.isPoc);
+
+  /// Tastencodes, die als PTT gelten (im Vordergrund): bei PoC-Geräten Hersteller- und allgemeine Codes,
+  /// sonst nur selbst eingetragene.
+  List<int> get activePocKeys => pocActive ? poc.keys(pocExtraKeys) : pocExtraKeys;
+
+  /// Gerät erkennen (Android) und Tasten/Nachrichten des Herstellers einrichten.
+  Future<void> detectPocDevice() async {
+    if (demo) {
+      final d = Platform.environment['N8_POC'] ?? '';
+      if (d.isNotEmpty) {
+        poc = detectPoc({'manufacturer': 'Hytera', 'brand': 'Hytera', 'model': d == '1' ? 'PNC380' : d, 'pttKeys': [634]});
+      }
+      notifyListeners();
+      return;
+    }
+    if (Platform.isAndroid) {
+      try {
+        final m = Map<String, dynamic>.from(await n8System.invokeMethod<Map>('pocInfo') ?? {});
+        poc = detectPoc(m);
+        log.info(poc.isPoc
+            ? 'PoC-Funkgerät erkannt: ${poc.label.isEmpty ? 'unbekannt' : poc.label} (${poc.reasons.join(', ')})'
+            : 'Kein PoC-Funkgerät erkannt (${m['manufacturer']} ${m['model']})');
+      } catch (e) {
+        log.warn('PoC-Erkennung: $e');
+      }
+    }
+    await applyPocKeys();
+    await applyPocActions();
+    notifyListeners();
+  }
+
+  Future<void> applyPocKeys() async {
+    if (!Platform.isAndroid || demo) return;
+    try {
+      await n8System.invokeMethod('setPocKeys', {'keys': activePocKeys});
+    } catch (_) {}
+  }
+
+  /// PTT-Taste des PoC-Geräts anlernen: nächster Tastendruck bzw. nächste Nachricht mit Tastencode.
+  Future<void> startPocLearn() async {
+    pocLearning = true;
+    notifyListeners();
+    if (Platform.isAndroid && !demo) {
+      try {
+        await n8System.invokeMethod('pocLearn', {'on': true});
+      } catch (_) {}
+    }
+    Future<void>.delayed(const Duration(seconds: 15), () {
+      if (pocLearning) _stopPocLearn();
+    });
+  }
+
+  void _stopPocLearn() {
+    pocLearning = false;
+    if (Platform.isAndroid && !demo) unawaited(n8System.invokeMethod('pocLearn', {'on': false}).catchError((_) => null));
+    notifyListeners();
+  }
+
+  void _onPocKeyLearned(int code) {
+    if (!pocLearning || code <= 0) return;
+    final keys = {...pocExtraKeys, code}.toList();
+    settings.pocKeys = keys.join(', ');
+    lastPocAction = 'Taste $code angelernt';
+    log.info('PoC-PTT-Taste angelernt: Tastencode $code');
+    _stopPocLearn();
+    unawaited(saveSettings().then((_) => applyPocKeys()));
+  }
 
   /// Bluetooth-Audio: [mode] 'headset' (Ton und Mikrofon über das Freisprechprofil), 'media' (Ton in voller Qualität
   /// über A2DP, Mikrofon am Gerät) oder 'off'.
@@ -1153,7 +1242,8 @@ class AppController extends ChangeNotifier {
     bool any(Iterable<String> k) => k.any(keys.contains);
     if (any(['opMode', 'gwIf', 'gwPort', 'gwHid', 'gwPttLine', 'gwCosLine', 'gwCmCos', 'gwGpio', 'gwVox'])) await applyGateway();
     if (any(['bleLedOff', 'bleLedRx', 'bleLedTx'])) applyBleLed();
-    if (any(['pocDown', 'pocUp'])) await applyPocActions();
+    if (any(['pocDown', 'pocUp', 'pocMode'])) await applyPocActions();
+    if (any(['pocKeys', 'pocMode'])) await applyPocKeys();
     if (any(['backgroundMode', 'preventSleep']) && !demo) {
       await _updateBackground();
       await _keepAwake(frn.online);
@@ -1938,7 +2028,8 @@ class AppController extends ChangeNotifier {
   /// Bluetooth-PTT-Taste verbunden und einsatzbereit – dann blendet die Handy-Ansicht die PTT-Taste aus und zeigt
   /// stattdessen Leistungswerte und Grafen.
   bool get blePttReady => demo ? demoBlePtt : (settings.blePtt && ble.connected);
-  bool get hidePttButton => settings.hidePttWithBle && blePttReady;
+  /// PTT-Schaltfläche ausblenden: Bluetooth-Taste verbunden oder PoC-Funkgerät mit eigener PTT-Taste.
+  bool get hidePttButton => (settings.hidePttWithBle && blePttReady) || (pocActive && settings.hidePttOnPoc);
 
   /// Funkgerät-Design wählen (Darstellung → Funkgerät-Design).
   Future<void> setRadioSkin(String id) async {
@@ -2456,6 +2547,8 @@ class AppController extends ChangeNotifier {
       FrnListEntry(parseTags('<ON>DL2XYZ, Anke</ON><EA>anke@example.org</EA>'), ''),
       FrnListEntry(parseTags('<ON>DG9ABC, Jürgen</ON><EA>juergen@example.org</EA>'), ''),
     ];
+    // Screenshots 1.38.0: PoC-Funkgerät (N8_POC=1 → Hytera PNC380, sonst Modellname)
+    unawaited(detectPocDevice());
     // Screenshots 1.34.0: Admin-Vergabe wartet auf Bestätigung (N8_ADMIN_WAIT=<Rufzeichen>)
     final aw = Platform.environment['N8_ADMIN_WAIT'] ?? '';
     for (final st in stations.where((x) => aw.isNotEmpty && x.callsign == aw)) {

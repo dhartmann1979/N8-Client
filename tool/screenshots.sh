@@ -98,6 +98,13 @@ shot poc-240x320          240 320
 shot poc-320x480          320 480
 shot poc-quer-480x320     480 320
 shot poc-senden-320x480   320 480 N8_DEMO_TX=1
+# 1.38.0: erkanntes PoC-Funkgerät (Hytera PNC380) – PTT-Schaltfläche ausgeblendet, Infos nach Displaygröße
+shot poc-hytera-240x320       240 320 N8_POC=1
+shot poc-hytera-320x480       320 480 N8_POC=1
+shot poc-hytera-senden-320x480 320 480 N8_POC=1 N8_DEMO_TX=1
+shot poc-hytera-quer-480x320  480 320 N8_POC=1
+shot poc-hytera-360x640       360 640 N8_POC=1
+shot desktop-poc-tasten      1440 900 N8_POC=1 N8_TAB=settings N8_SETTINGS=keys
 shot handy-quer           892 412
 shot handy-bt             412 892 N8_DEMO_BTPTT=1
 shot handy-vu             412 892 N8_VIZ=vu

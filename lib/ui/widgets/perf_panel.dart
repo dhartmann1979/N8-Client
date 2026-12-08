@@ -99,9 +99,10 @@ class BtKeyFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final ble = app.ble;
     final tx = app.pttActive;
-    final name = app.demo ? 'PTT-Z' : (ble.name.isNotEmpty ? ble.name : app.settings.bleDeviceName);
-    final bat = app.demo ? 82 : ble.battery;
-    final rssi = app.demo ? -58 : ble.rssi;
+    final pocKey = !app.blePttReady && app.pocActive;
+    final name = pocKey ? (app.poc.label.isEmpty ? 'PoC-Funkgerät' : app.poc.label) : (app.demo ? 'PTT-Z' : (ble.name.isNotEmpty ? ble.name : app.settings.bleDeviceName));
+    final bat = pocKey ? -1 : (app.demo ? 82 : ble.battery);
+    final rssi = pocKey ? 0 : (app.demo ? -58 : ble.rssi);
     final presses = app.demo ? 27 : ble.presses;
     final dur = tx && app.txStart != null ? DateTime.now().difference(app.txStart!) : Duration.zero;
     String mmss(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
@@ -109,7 +110,9 @@ class BtKeyFooter extends StatelessWidget {
         ? (Icons.mic, 'SENDET  ${mmss(dur)}', lcdTextTx)
         : app.pttLocked
             ? (Icons.lock_outline, '${app.qCode} · Taste gesperrt', lcdTextWarn)
-            : (Icons.bluetooth_connected, 'BT-Taste bereit', lcdTextOk);
+            : pocKey
+                ? (Icons.settings_remote_outlined, 'PTT-Taste bereit', lcdTextOk)
+                : (Icons.bluetooth_connected, 'BT-Taste bereit', lcdTextOk);
     final batCol = bat <= 15 ? lcdTextBad : (bat <= 35 ? lcdTextWarn : lcdTextOk);
     TextStyle st(double size, Color c, {FontWeight w = FontWeight.w600}) => TextStyle(fontFamily: n8Mono, fontSize: size, fontWeight: w, color: c);
     Widget bit(IconData ic, String t, {Color? c}) => Row(mainAxisSize: MainAxisSize.min, children: [
@@ -133,7 +136,7 @@ class BtKeyFooter extends StatelessWidget {
       const SizedBox(height: 4),
       Wrap(spacing: 12, runSpacing: 2, children: [
         bit(Icons.radio_button_checked, name, c: lcdTextOk),
-        bit(Icons.touch_app_outlined, '$presses× gedrückt'),
+        if (!pocKey) bit(Icons.touch_app_outlined, '$presses× gedrückt'),
         for (final (_, icon, n, b, _) in audio) bit(icon, b >= 0 ? '$n $b %' : n),
       ]),
     ]);
@@ -149,9 +152,11 @@ class BtKeyBar extends StatelessWidget {
     final l = N8Scope.of(context);
     final ble = app.ble;
     final tx = app.pttActive;
-    final name = app.demo ? 'PTT-Z' : (ble.name.isNotEmpty ? ble.name : app.settings.bleDeviceName);
-    final bat = app.demo ? 82 : ble.battery;
-    final rssi = app.demo ? -58 : ble.rssi;
+    // PoC-Funkgerät statt Bluetooth-Taste: eigene PTT-Taste des Geräts
+    final pocKey = !app.blePttReady && app.pocActive;
+    final name = pocKey ? (app.poc.label.isEmpty ? 'PoC-Funkgerät' : app.poc.label) : (app.demo ? 'PTT-Z' : (ble.name.isNotEmpty ? ble.name : app.settings.bleDeviceName));
+    final bat = pocKey ? -1 : (app.demo ? 82 : ble.battery);
+    final rssi = pocKey ? 0 : (app.demo ? -58 : ble.rssi);
     final presses = app.demo ? 27 : ble.presses;
     final col = tx ? const Color(0xFFFF2DD1) : const Color(0xFF3D9BFF);
     final dur = tx && app.txStart != null ? DateTime.now().difference(app.txStart!) : Duration.zero;
@@ -173,12 +178,15 @@ class BtKeyBar extends StatelessWidget {
             color: (tx ? col : N8Colors.green).withValues(alpha: .18),
             border: Border.all(color: (tx ? col : N8Colors.green).withValues(alpha: .7)),
           ),
-          child: Icon(tx ? Icons.mic : Icons.bluetooth_connected, size: 18, color: tx ? col : N8Colors.green),
+          child: Icon(tx ? Icons.mic : (pocKey ? Icons.settings_remote_outlined : Icons.bluetooth_connected), size: 18, color: tx ? col : N8Colors.green),
         ),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(tx ? 'SENDET · ${mmss(dur)}' : (app.pttLocked ? '${app.qCode} · Bluetooth-Taste gesperrt' : 'PTT über Bluetooth-Taste'),
+            Text(
+                tx
+                    ? 'SENDET · ${mmss(dur)}'
+                    : (app.pttLocked ? '${app.qCode} · ${pocKey ? 'PTT-Taste' : 'Bluetooth-Taste'} gesperrt' : (pocKey ? 'PTT über Gerätetaste' : 'PTT über Bluetooth-Taste')),
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: tx ? const Color(0xFFFF7AE4) : l.text, letterSpacing: tx ? 1 : 0)),
             Row(children: [
@@ -189,7 +197,7 @@ class BtKeyBar extends StatelessWidget {
               ],
               Expanded(
                 child: Text(
-                  [name, if (rssi != 0) '$rssi dBm', '$presses×'].join(' · '),
+                  [name, if (rssi != 0) '$rssi dBm', if (!pocKey) '$presses×'].join(' · '),
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 11.5, color: l.textDim),
                 ),

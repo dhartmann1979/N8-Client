@@ -34,7 +34,7 @@ Jeder Einstellungs-Abschnitt und jede Seite lässt sich mit **⟲ Standard** auf
 | 🎙️ **Sprechen** | Große PTT-Taste (halten oder umschalten), auf Wunsch **VOX – Senden per Stimme** (PTT & Tasten, Standard: aus) mit **Betriebsart QRV / QRL (nur hören) / QRT (stumm, inkognito)** direkt an der Taste, Tastatur-PTT mit frei anlernbarer Taste, **Bluetooth-PTT-Tasten** (BLE anlernen; Tasten, die als Tastatur/Medientaste melden, über „Tastatur & Medientasten“) |
 | 🔊 **Audio** | Mikrofon und Lautsprecher **wählbar**, Verstärkung, automatische Pegelregelung (AGC), Rauschsperre, Lautstärke, schnelle Pegelanzeigen (20 ms, Spitzenwert), Mikrofon-Test, **Schnelltest: 5 s aufnehmen und sofort abspielen** mit Pegelbewertung, Freigabeton und Roger-Piep – alles auf einer Seite |
 | 🎧 **Bluetooth** | **Überwachte BT-PTT-Taste** mit Name, Modell, **Akku**, Signalstärke und Tastendrücken – ist sie verbunden, ersetzt auf Handy und Tablet ein **Leistungs-Panel** mit Grafen (Ping, Jitter, Verlust, Qualität, Heute) die PTT-Taste; **Status-LEDs** (RX/TX) an Bluetooth-Mikrofonen; **Lautsprechermikrofone mit PTT über SPP** (`+PTT=P/R`, Zello-Format) und im System gekoppelte BLE-Tasten (z. B. TIDRADIO TID-PTT); **nur verbundene, aktive Bluetooth-Audio-Geräte**, je Gerät eine Karte mit Profilen, Akku, „Ton aktiv“ und den Knöpfen *Ton hier* / *Ton + Mikrofon hier* – bei mehreren Geräten trifft die Auswahl über die Geräteadresse immer das richtige; Senden erst, wenn das Headset-Mikrofon wirklich aktiv ist; Headset-Sprachverbindung **nur bei Bedarf** (wenig Bluetooth-Verkehr); **Bluetooth-Headsets** mit Akku (Android) direkt in den Gerätelisten; Modus **Ton (Medien, A2DP)** oder **Headset: Ton + Mikrofon** (Freisprechprofil, Wiedergabe als Sprachanruf, Mikrofon am Headset) |
-| 📟 **PoC & jede Bildschirmgröße** | Eigene Ansichten für Desktop, Tablet, Handy hochkant und **quer** und **PoC-Funkgeräte** ab 240×320; PTT-Taste von PoC-Geräten (Hersteller-Nachrichten, auch im Hintergrund), Bedienung per Steuerkreuz, Effekte reduzierbar |
+| 📟 **PoC & jede Bildschirmgröße** | Eigene Ansichten für Desktop, Tablet, Handy hochkant und **quer** und **PoC-Funkgeräte** ab 240×320; **PoC-Geräte werden erkannt** (Hersteller, Modell, PTT-Taste, PoC-App; übersteuerbar) – PTT-Schaltfläche weg, Infos nach Displaygröße; **Hytera-Profil** (PNC/PDC/PTC/P50/P60: Nachrichten + Tastencode 634), Taste anlernen, Bedienung per Steuerkreuz |
 | 💬 **Chat** | Raum-Chat und **private Nachrichten** an einzelne Stationen, Zähler für ungelesene Nachrichten, Server-Meldungen, **Chat leeren** (Raum, privat oder alle) |
 | 🏠 **Räume** | Raum-Auswahl als **Dropdown** – links über der Stationsliste und direkt im Funkdisplay (Raumname antippen), Stationszahl je Raum (bei Servern mit ADN-FRN-Dashboard), ungelesene Nachrichten anderer Räume |
 | 👥 **Stationen** | Rufzeichen, Name, Ort, Band, Typ (PC/Gateway/Crosslink), Status, stumm geschaltet, wer gerade spricht; **Rolle (Owner, Raum-Owner, Admin)** und **N8-Abzeichen** für Stationen mit N8-Client – in der Liste und im Stations-Fenster sowie unter 🛡️ Verwalten (Server mit N8-Portal ab 2.46, zuverlässig ab 2.47.1); ob die Kennung angekommen ist, zeigt *Konto & Server* |
@@ -96,6 +96,8 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 |---|---|---|---|
 | <img src="docs/screenshots/poc-240x320.png" width="150" alt="240×320"> | <img src="docs/screenshots/poc-320x480.png" width="170" alt="320×480"> | <img src="docs/screenshots/poc-senden-320x480.png" width="170" alt="Senden"> | <img src="docs/screenshots/poc-quer-480x320.png" width="250" alt="Querformat"> |
 | 240×320 | 320×480 | Senden | Querformat |
+| <img src="docs/screenshots/poc-hytera-240x320.png" width="150" alt="Hytera 240×320"> | <img src="docs/screenshots/poc-hytera-320x480.png" width="170" alt="Hytera 320×480"> | <img src="docs/screenshots/poc-hytera-360x640.png" width="170" alt="Hytera 360×640"> | <img src="docs/screenshots/poc-hytera-quer-480x320.png" width="250" alt="Hytera quer"> |
+| Hytera erkannt: knapp | mittel | ausführlich | quer |
 
 | Reiter Statistik – Audio, Netzwerk, Qualität | Tablet (1024×768) |
 |---|---|
@@ -223,11 +225,12 @@ lib/
 │              level.dart (Pegel je 20 ms), bt_audio.dart (Bluetooth-Audio, PoC-Nachrichten)
 ├─ ptt/        ble_ptt.dart – Bluetooth-Tasten suchen, anlernen, verbinden
 ├─ core/       app_controller.dart (Steuerung), settings.dart, stats.dart (Verlust/Jitter/Qualität),
-│              background.dart (Hintergrunddienst), log.dart (Absturzerkennung), updater.dart
+│              background.dart (Hintergrunddienst), log.dart (Absturzerkennung), updater.dart,
+│              poc_device.dart (PoC-Erkennung, Hersteller-Profile wie Hytera, Informationsgrad)
 ├─ theme/      n8_theme.dart – Farbprofile und Schriften der N8-Portale
 └─ ui/         widgets/n8_widgets.dart (Glas, Kopfzeile, Statusleiste, Baum-Menü …), widgets/radio_panel.dart
-               (Funkgerät-Anzeige), pages/
-android/…/MainActivity.kt   Bluetooth-Audio mit Akku, Audio-Route, PoC-PTT-Nachrichten, Zurück = Hintergrund
+               (Funkgerät-Anzeige), widgets/poc_panel.dart (Infos statt PTT auf PoC-Geräten), pages/
+android/…/MainActivity.kt   Bluetooth-Audio mit Akku, Audio-Route, PoC-PTT-Nachrichten und -Tastencodes, PoC-Erkennung, Zurück = Hintergrund
 ios/Runner/AppDelegate.swift  Audio-Sitzung (Hintergrund, Bluetooth-Headset), Route
 test/          gsm610_test.dart, frn_client_test.dart (+ Referenzdaten aus tool/make_gsm_fixtures.py)
 ```

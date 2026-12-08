@@ -19,6 +19,8 @@ import 'stats_page.dart';
 import '../widgets/perf_panel.dart';
 import '../widgets/layout_view.dart';
 import '../widgets/update_card.dart';
+import '../widgets/poc_panel.dart';
+import '../../core/poc_device.dart' show infoLevel;
 
 class HomeShell extends StatefulWidget {
   final AppController app;
@@ -379,6 +381,26 @@ class _HomeShellState extends State<HomeShell> {
         ),
       );
     }
+    // PoC-Funkgerät mit eigener PTT-Taste: statt der Schaltfläche Infos – so viele, wie das Display hergibt
+    final pocView = app.pocActive && app.hidePttButton && !app.blePttReady;
+    final level = infoLevel(size.width, size.height, app.settings.infoLevel);
+    if (landscape && pocView) {
+      // quer: links Display und Zustand der PTT-Taste, rechts die letzten Durchgänge (ab Stufe „mittel“)
+      final left = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: SingleChildScrollView(child: RadioPanel(app, size: RadioSize.mini))),
+        const SizedBox(height: 4),
+        PocInfoPanel(app, level: 0, list: false),
+      ]);
+      if (level == 0 || size.width < 420) return left;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: left),
+          const SizedBox(width: 6),
+          SizedBox(width: (size.width * .42).clamp(170.0, 320.0), child: PocInfoPanel(app, level: level, head: false)),
+        ],
+      );
+    }
     if (landscape) {
       final ptt = (size.height * .42).clamp(72.0, 150.0);
       return Row(
@@ -402,7 +424,9 @@ class _HomeShellState extends State<HomeShell> {
       children: [
         RadioPanel(app, size: RadioSize.mini),
         const SizedBox(height: 6),
-        if (app.hidePttButton && size.height >= 560)
+        if (pocView)
+          Expanded(child: PocInfoPanel(app, level: level))
+        else if (app.hidePttButton && size.height >= 560)
           Expanded(child: PerfPanel(app))
         else
           Expanded(

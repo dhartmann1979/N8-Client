@@ -82,5 +82,13 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- PoC-Funkgeräte erkennen: PoC-Dienste der Hersteller (Hytera HyTalk u. a.) -->
+        <package android:name="com.hytera.ocean"/>
+        <package android:name="com.hytalkpro.ocean"/>
+        <package android:name="com.hytera.hytalk"/>
+        <package android:name="com.hytera.poc"/>
+        <package android:name="com.inrico.poc"/>
+        <package android:name="com.corget"/>
+        <package android:name="com.caltta.ptt"/>
     </queries>
 </manifest>

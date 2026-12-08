@@ -15,7 +15,7 @@ const Map<String, List<String>> resetSections = {
   'vox': ['vox', 'voxDb', 'voxAttackMs', 'voxHangMs'],
   'ble': ['blePttMode', 'hidePttWithBle'],
   'leds': ['bleLedOff', 'bleLedRx', 'bleLedTx'],
-  'keys': ['keyboardPtt', 'keyId', 'keyLabel', 'pocDown', 'pocUp'],
+  'keys': ['keyboardPtt', 'keyId', 'keyLabel', 'pocDown', 'pocUp', 'pocMode', 'hidePttOnPoc', 'pocKeys'],
   // Gateway
   'gwif': [
     'gwIf', 'gwPort', 'gwPttLine', 'gwPttInvert', 'gwCosLine', 'gwCosInvert', //
@@ -28,7 +28,7 @@ const Map<String, List<String>> resetSections = {
   'arrange': ['layouts', 'layoutGap'],
   'colors': ['preset', 'font'],
   'radiocontent': ['rcLeds', 'rcLast', 'rcBt', 'rcStats', 'rcLevel', 'radioStats'],
-  'display': ['uiScale', 'reduceEffects', 'screenOn', 'chatNotify'],
+  'display': ['uiScale', 'reduceEffects', 'screenOn', 'chatNotify', 'infoLevel'],
 };
 
 /// Seiten ohne eigene Blöcke → Einstellungen.

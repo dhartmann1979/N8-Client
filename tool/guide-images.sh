@@ -43,6 +43,8 @@ convert $S/handy-bt-audio.png -crop 412x470+0+596 +repage -quality 82 $B/12-bt-a
 convert $S/desktop-update.png -crop 860x100+290+112 +repage -quality 85 $B/10-update.webp
 ann $S/desktop-update-paket.png $B/10-update-paket.webp "500,186,1062,216,1" "305,462,700,500,2" "305,566,1402,662,3"
 montage $S/poc-240x320.png $S/poc-320x480.png $S/poc-senden-320x480.png $S/poc-quer-480x320.png -tile 4x1 -geometry +8+0 -background none $B/12-poc.webp
+montage $S/poc-hytera-240x320.png $S/poc-hytera-320x480.png $S/poc-hytera-senden-320x480.png $S/poc-hytera-360x640.png $S/poc-hytera-quer-480x320.png -tile 5x1 -geometry +8+0 -background none $B/12b-poc-hytera.webp
+ann $S/desktop-poc-tasten.png $B/07b-poc-tasten.webp "315,415,1390,475,1" "315,482,1390,572,2" "315,780,850,848,3"
 convert $S/tablet.png -resize 70% -quality 82 $B/13-tablet.webp
 for f in handy-funk handy-chat handy-stationen handy-statistik handy-quer handy-bt handy-quer-bt handy-vu handy-oszi-senden handy-bt-spektrum handy-menue handy-einstellung-seite handy-update-bereit handy-update-paket handy-audio handy-darstellung handy-ptt handy-gateway; do convert $S/$f.png -quality 82 $B/$f.webp; done
 echo "Anleitungsbilder erzeugt."

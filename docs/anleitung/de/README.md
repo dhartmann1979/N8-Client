@@ -565,15 +565,57 @@ Der N8 Client passt sich an jede Bildschirmgröße an:
 | ab ca. 1180 px Breite | drei gleich hohe Spalten: Räume & Stationen · Funkdisplay und PTT · Chat; Statistik als eigener Reiter |
 | Tablet (ab 760 px) | Funkgerät und PTT links, Chat rechts; Stationen als eigener Reiter |
 | Handy | Reiter Funk, Chat, Stationen, Statistik; große PTT-Taste füllt den Platz unter dem Display |
-| PoC-Funkgeräte, sehr kleine Displays (unter 380 px Breite oder 560 px Höhe, z. B. 240×320, 320×480) | einzeilige Kopfzeile, kompaktes Display mit LEDs, Raum, Uhr, Akku der BT-Taste, Sprecher, Pegel und Zeit – der Rest des Bildschirms ist die PTT-Taste; im Querformat nebeneinander |
+| PoC-Funkgeräte, sehr kleine Displays (unter 380 px Breite oder 560 px Höhe, z. B. 240×320, 320×480) | einzeilige Kopfzeile, kompaktes Display mit LEDs, Raum, Uhr, Akku der BT-Taste, Sprecher, Pegel und Zeit – der Rest des Bildschirms ist die PTT-Taste; im Querformat nebeneinander. Auf erkannten PoC-Funkgeräten statt der Taste Infos nach Displaygröße (siehe unten) |
 
 Auf kleinen Displays schaltet der Client die Glas-Unschärfe automatisch ab (*Darstellung → Oberfläche → Effekte reduzieren*, auch
 manuell für schwache Geräte). Mit Steuerkreuz bzw. Tastatur lässt sich die Oberfläche über den hervorgehobenen Fokus bedienen.
 
-**PTT-Taste am PoC-Gerät:** Viele PoC-Geräte (Inrico, Sonim, Runbo, Hytera, Caltta, Zello-kompatible …) melden die seitliche PTT-Taste
-als Systemnachricht. Der N8 Client kennt die üblichen Nachrichten und reagiert darauf **auch im Hintergrund**. Meldet ein Gerät
-andere Namen: *PTT & Tasten → Tastatur & Medientasten → PoC-Funkgeräte* eintragen und *Übernehmen*; der zuletzt empfangene Name
-steht darunter. Geräte, deren PTT-Taste als normale Taste meldet, lernt man oben mit *Anlernen* an.
+**PoC-Funkgerät erkennen (ab 1.38.0):** Auf Android erkennt der N8 Client PoC-Funkgeräte (Handfunkgeräte mit eigener
+PTT-Taste) beim Start selbst – am Hersteller (Hytera, Inrico, Sonim, Runbo, Caltta, Kirisun, RugGear …), am Modell (bei Hytera
+PNC, PDC, PTC, MNC, P50/P60), an einer PTT-Taste der eingebauten Eingabegeräte und an installierten PoC-Diensten (z. B. Hytera
+HyTalk). Dann
+
+- **verschwindet die PTT-Schaltfläche** – gesendet wird mit der Taste am Gerät. Der freie Platz zeigt den Zustand der Taste
+  („PTT-Taste bereit“ bzw. groß „SENDET 0:14“), die Betriebsart (QRV/QRL/QRT) und – je nach Displaygröße – mehr Infos;
+- schaltet sich die Glas-Unschärfe ab (schont schwache Grafik und Akku);
+- hört der Client zusätzlich auf die **Tastencodes und Nachrichten des Herstellers** (siehe Hytera unten).
+
+![Hytera-PoC: 240×320, 320×480, Senden, 360×640, quer](bilder/12b-poc-hytera.webp)
+
+**Informationsgrad nach Displaygröße** (*Darstellung → Oberfläche → Informationsgrad kleiner Displays*, Standard *Automatisch*):
+
+| Display | Stufe | zu sehen |
+|---|---|---|
+| bis ca. 240×320 / 320×240 | knapp | Funkdisplay, Zustand der PTT-Taste, höchstens zwei letzte Durchgänge |
+| ca. 320×480 / 480×320 | mittel | dazu so viele letzte Durchgänge, wie hineinpassen (quer: rechts daneben) |
+| ab ca. 360×640 | ausführlich | dazu Tageswerte (Durchgänge, Sprechzeit, eigene Sendezeit) und die Stationen im Raum |
+
+Mit *Knapp*, *Mittel* oder *Ausführlich* lässt sich die Stufe fest einstellen. Es wird nie geblättert – jede Liste zeigt so viele
+Zeilen, wie Platz ist.
+
+![PoC-Einstellungen](bilder/07b-poc-tasten.webp)
+
+**Einstellungen** unter *PTT & Tasten → Tastatur, Medientasten & PoC → PoC-Funkgeräte (Android)*:
+
+- **①** Ergebnis der Erkennung mit Begründung (z. B. „Erkannt: Hytera PNC380 – Hersteller Hytera, Modell PNC380, PTT-Taste
+  (Code 634)“) und ob das Hytera-Profil aktiv ist.
+- **②** *Automatisch* (Standard), *Immer PoC* oder *Nie PoC* übersteuert die Erkennung – etwa für ein Gerät, das nicht erkannt
+  wird, oder ein Handy, das fälschlich als PoC gilt. Der Schalter *PTT-Schaltfläche auf PoC-Geräten ausblenden* holt die
+  Bildschirm-Taste bei Bedarf zurück.
+- **③** *Zusätzliche PTT-Tastencodes* und **Taste anlernen**: „Taste anlernen“ wählen und die PTT-Taste am Gerät drücken – der
+  Code wird eingetragen. Tastencodes wirken, solange der Client im Vordergrund ist; Systemnachrichten (Felder darüber)
+  auch im Hintergrund. Der zuletzt empfangene Name bzw. Code steht neben den Knöpfen, auch Nachrichten, deren Richtung der
+  Client nicht erkennt (mit ihren Zusatzangaben – hilfreich, um sie einzutragen).
+
+**Hytera (PNC360/370/380/550/560, PDC550/680/760, P50/P60 u. a.):** Je nach Modell und Firmware kommt die PTT-Taste als
+Systemnachricht (`android.intent.action.PTT_DOWN`/`_UP`, `com.hytera.ptt.down`/`up` und weitere Hytera-Varianten – auch im
+Hintergrund) oder als Tastencode **634** (seitliche PTT, z. B. P60). Das Hytera-Profil hört auf beides. Belegt die Hytera-App
+**HyTalk** die Taste fest, in HyTalk die PTT-Taste für andere Apps freigeben bzw. HyTalk beenden. Meldet ein Gerät die Taste
+anders: mit *Taste anlernen* den Code übernehmen oder den angezeigten Namen der Nachricht eintragen.
+
+**Andere PoC-Geräte:** Inrico, Sonim, Runbo, Caltta, RugGear, Zello-kompatible … melden die seitliche PTT-Taste meist als
+Systemnachricht; die üblichen Namen kennt der Client. Geräte, deren PTT-Taste als normale Taste meldet, funktionieren auch mit
+*Anlernen* der Tastatur-PTT oben.
 
 ## 14. Statistik
 

@@ -191,6 +191,10 @@ class AppSettings {
   bool btMedia = false; // Ton über Bluetooth als Medien (A2DP, volle Qualität), Mikrofon am Gerät
   String pocDown = ''; // zusätzliche PTT-Broadcasts (Android, PoC), durch Komma getrennt
   String pocUp = '';
+  String pocMode = 'auto'; // PoC-Funkgerät: auto (erkennen), on (immer), off (nie)
+  bool hidePttOnPoc = true; // PoC-Gerät: PTT-Schaltfläche ausblenden, das Gerät hat eine eigene PTT-Taste
+  String pocKeys = ''; // zusätzliche PTT-Tastencodes (Android), durch Komma getrennt
+  String infoLevel = 'auto'; // Informationsgrad kleiner Displays: auto, low, mid, high
 
   // System
   bool updateCheck = true;
@@ -371,6 +375,10 @@ class AppSettings {
         'btMedia': btMedia,
         'pocDown': pocDown,
         'pocUp': pocUp,
+        'pocMode': pocMode,
+        'hidePttOnPoc': hidePttOnPoc,
+        'pocKeys': pocKeys,
+        'infoLevel': infoLevel,
         'updateCheck': updateCheck,
         'lastUpdateCheck': lastUpdateCheck,
       };
@@ -516,6 +524,10 @@ class AppSettings {
     btMedia = v('btMedia', false);
     pocDown = v('pocDown', '');
     pocUp = v('pocUp', '');
+    pocMode = v('pocMode', 'auto');
+    hidePttOnPoc = v('hidePttOnPoc', true);
+    pocKeys = v('pocKeys', '');
+    infoLevel = v('infoLevel', 'auto');
     updateCheck = v('updateCheck', true);
     lastUpdateCheck = v('lastUpdateCheck', '');
   }
