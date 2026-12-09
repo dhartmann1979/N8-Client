@@ -680,11 +680,11 @@ Fußzeile „OK Menü * Status“), ab **1.49.1** steht in Ruhe **zZz**, der Peg
 | ① | **Zustand** | **zZz** (blau auf schwarz, nichts los), **RX** (grün, jemand spricht), **TX** (rot, du sendest); getrennt **AUS**, beim Verbinden **···**. Alle gleich breit. |
 | ② | **Verbindung** | Balken = Zustand der FRN-Verbindung (4 = verbunden, 2 = verbindet, keiner = getrennt). |
 | ③ | **FRN und Betriebsart** | **QRV**, **QRL** (braun, nur hören) oder **QRT** (rot, stumm); ✱ schaltet um. Ein **Schloss** dahinter = Tastensperre an. |
-| ④ | **Uhr, Akku, Mobilfunk, WLAN** | rechts in dieser Reihenfolge (ab 1.56.0): **Uhrzeit** des Geräts (die Android-Statusleiste ist im Vollbild ausgeblendet), **Akku** mit Prozent (rot ab 15 %, grün beim Laden), **Mobilfunk** mit Netzart (2G–5G) und vier Balken – nur mit SIM-Karte –, **WLAN** als Fächer (0–4 Bögen) – nur wenn WLAN eingeschaltet ist, durchgestrichen = nicht verbunden. Jedes Element lässt sich unter *Programmieren › Mini-Ansicht* abschalten. |
+| ④ | **Uhr, Akku, Mobilfunk, WLAN** | rechts in dieser Reihenfolge (ab 1.57.0): **Uhrzeit** des Geräts (die Android-Statusleiste ist im Vollbild ausgeblendet), **Akku** mit Prozent (rot ab 15 %, grün beim Laden), **Mobilfunk** mit Netzart (2G–5G) und vier Balken – nur mit SIM-Karte –, **WLAN** als Fächer (0–4 Bögen) – nur wenn WLAN eingeschaltet ist, durchgestrichen = nicht verbunden. Jedes Element lässt sich unter *Programmieren › Mini-Ansicht* abschalten. |
 | ⑤ | **Kanalzeile** | blaue Kanalnummer und Kanal (Raum). In Ruhe steht hier der **Server**, weil der Kanal groß darunter steht; bei der Kanalwahl gelb. |
 | ⑥ | **Hauptanzeige** | Empfang: **Rufzeichen** des Sprechers; Senden: **dein Rufzeichen**; Ruhe: **Nummer und Kanalname**; Kanalwahl: gewählter Kanal in Gelb. |
 | ⑦ | **Detailzeile** | Empfang: Name und QTH; Senden: „→ Kanal“; Ruhe: Stationen im Kanal; Kanalwahl: Server. |
-| ⑧ | **Kästchen** | Empfang: Gerät (z. B. *PC Only*, *Android*), Band, Land; Senden: Stationen im Kanal und Sendezeitbegrenzung (*TOT 3:00*); Ruhe: nur *SPERRE*, wenn die Tastensperre an ist. Die Betriebsart (QRV/QRL/QRT) steht seit 1.56.0 nur noch oben in der Statuszeile, die Lautstärke nicht mehr im Display. |
+| ⑧ | **Kästchen** | Empfang: Gerät (z. B. *PC Only*, *Android*), Band, Land; Senden: Stationen im Kanal und Sendezeitbegrenzung (*TOT 3:00*); Ruhe: nur *SPERRE*, wenn die Tastensperre an ist. Die Betriebsart (QRV/QRL/QRT) steht seit 1.57.0 nur noch oben in der Statuszeile, die Lautstärke nicht mehr im Display. |
 | ⑨ | **Zustand in Worten** | **Empfang** (grün), **SPRICHT** (rot), **PTT gesperrt** (gelb), **KANALWAHL** (gelb), **OFFLINE**/**VERBINDE**, **EINRICHTEN** (kein Konto). In Ruhe frei – dort steht ggf. der **Hinweis**: „Update 1.50.0 · Menü›System“ oder „! Mikrofon · Menü“ (gelb). |
 | ⑩ | **Zusatzzeile** | Empfang: wann die Station heute zuletzt zu hören war und wie oft; Senden: Restzeit („2:47 übrig von 3:00“); Kanalwahl: „wechselt gleich“ bzw. „OK wechseln · Zurück nein“. |
 | ⑪ | **Zuletzt** | die zuletzt gehörte andere Station mit Name und „vor 2 min“; noch niemand: „Noch keine Rufe gehört“. |
@@ -754,7 +754,7 @@ Einstellung **miniLayout** im Codeplug, die Vorschau dort zeigt genau die Darste
 
 - **Seiten:** Gehört, Kanäle, Stationen und Info lassen sich ausblenden und umsortieren; *Funk* ist immer die erste Seite.
   ◀ ▶ und die Zifferntasten 1–5 folgen der eingestellten Reihenfolge, ausgeblendete Seiten werden übersprungen.
-- **Optionen:** Uhr, Akku, Mobilfunk, WLAN (ab 1.56.0) und Betriebsart in der Statuszeile, **Voice-Pegel** (Stufen) oder **dB** (dBFS), **Spitzenwert-Marke**, **Bildschirmschoner** (Wartezeit und Stil, siehe unten).
+- **Optionen:** Uhr, Akku, Mobilfunk, WLAN (ab 1.57.0) und Betriebsart in der Statuszeile, **Voice-Pegel** (Stufen) oder **dB** (dBFS), **Spitzenwert-Marke**, **Bildschirmschoner** (Wartezeit und Stil, siehe unten).
 - Passen zu viele Module nicht aufs Display, verkleinert die Ansicht den Inhalt, statt etwas abzuschneiden.
 
 ![Stand 1.48.0: Kanalwahl, QRL mit schwachem Akku, eigene Anordnung mit dB-Skala und Feld H, Info](bilder/13i-mini-gd88.webp)

@@ -461,7 +461,7 @@ class MiniPreview extends StatelessWidget {
             Text('▂▄▆', style: _t(7, c: _acc)),
             const SizedBox(width: 3),
             if (tx) Text('TX', style: _t(7, c: _tx, w: FontWeight.w800)) else if (rx) Text('RX', style: _t(7, c: _rx, w: FontWeight.w800)),
-            // 1.56.0: rechts Uhr, Akku, Mobilfunk, WLAN – verkleinert sich statt überzulaufen
+            // 1.57.0: rechts Uhr, Akku, Mobilfunk, WLAN – verkleinert sich statt überzulaufen
             Expanded(
               child: FittedBox(
                 fit: BoxFit.scaleDown,

@@ -57,7 +57,7 @@ void main() {
     });
   });
 
-  group('Empfang Statuszeile (1.56.0)', () {
+  group('Empfang Statuszeile (1.57.0)', () {
     test('Android: SIM, Stufen, Netzart, WLAN an/aus/getrennt', () {
       expect(SignalInfo.fromAndroid({'sim': true, 'cell': 3, 'gen': '4G', 'wifiOn': true, 'wifi': 2}), const SignalInfo(cell: 3, gen: '4G', wifi: 2));
       expect(SignalInfo.fromAndroid({'sim': false, 'cell': 3, 'gen': '4G', 'wifiOn': false, 'wifi': -1}), SignalInfo.none);

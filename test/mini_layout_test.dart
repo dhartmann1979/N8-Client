@@ -85,7 +85,7 @@ void main() {
     expect(find.text('TX'), findsOneWidget);
   });
 
-  testWidgets('Statuszeile 1.56.0: rechts Uhr, Akku, Mobilfunk, WLAN; keine QRV-/VOL-Kästchen mehr', (t) async {
+  testWidgets('Statuszeile 1.57.0: rechts Uhr, Akku, Mobilfunk, WLAN; keine QRV-/VOL-Kästchen mehr', (t) async {
     final lay = MiniLayout.defaults();
     await t.pumpWidget(MaterialApp(home: Center(child: MiniFunkPreview(layout: lay.toJson(), state: MiniDemoState.idle))));
     await t.pump();

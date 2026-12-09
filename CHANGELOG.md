@@ -2,7 +2,7 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
-## [1.56.0] – 2026-12-09
+## [1.57.0] – 2026-12-09
 
 ### 📶 Mini-Ansicht: Statuszeile mit Mobilfunk und WLAN, Funk-Seite aufgeräumt
 

@@ -1280,7 +1280,7 @@ class MiniShellState extends State<MiniShell> {
         prefix: _chIndex >= 0 ? '${_chIndex + 1}' : null,
         big: app.currentRoom,
         detail: '${app.stations.length} ${app.stations.length == 1 ? 'Station' : 'Stationen'} im Kanal',
-        // 1.56.0: QRV- und VOL-Kästchen entfallen (Betriebsart steht in der Statuszeile)
+        // 1.57.0: QRV- und VOL-Kästchen entfallen (Betriebsart steht in der Statuszeile)
         badges: [
           if (app.keys.locked) const MiniBadge('SPERRE', fg: GdColors.amber),
         ],

@@ -149,7 +149,7 @@ if ($p) { "$($p.GetConnectionCost().NetworkCostType)|$($p.IsWwanConnectionProfil
   }
 }
 
-/// 1.56.0: Empfangsstärke für die Statuszeile der Mini-Ansicht.
+/// 1.57.0: Empfangsstärke für die Statuszeile der Mini-Ansicht.
 /// [cell]: 0–4, −1 = keine SIM/unbekannt (ausgeblendet). [gen]: 2G–5G oder leer.
 /// [wifi]: 0–4, −1 = WLAN an, aber nicht verbunden, −2 = WLAN aus/nicht vorhanden (ausgeblendet).
 class SignalInfo {

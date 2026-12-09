@@ -584,7 +584,7 @@ class AppController extends ChangeNotifier implements KeyHost {
     } catch (_) {}
   }
 
-  /// 1.56.0: Empfang Mobilfunk/WLAN für die Statuszeile der Mini-Ansicht (Android; Demo: N8_MOBIL=3:4G, N8_WLAN=3).
+  /// 1.57.0: Empfang Mobilfunk/WLAN für die Statuszeile der Mini-Ansicht (Android; Demo: N8_MOBIL=3:4G, N8_WLAN=3).
   SignalInfo signal = SignalInfo.none;
 
   Future<void> readSignal() async {

@@ -65,7 +65,7 @@ class MiniFunkData {
   final int battery; // −1 = unbekannt
   final bool charging;
   final DateTime now;
-  // 1.56.0: Empfang Mobilfunk (−1 = keine SIM/unbekannt → ausgeblendet) mit Netzart (2G–5G, leer = unbekannt) und
+  // 1.57.0: Empfang Mobilfunk (−1 = keine SIM/unbekannt → ausgeblendet) mit Netzart (2G–5G, leer = unbekannt) und
   // WLAN (−2 = aus/nicht vorhanden → ausgeblendet, −1 = an, aber nicht verbunden, 0–4 = Stärke)
   final int cell;
   final String cellGen;
@@ -257,7 +257,7 @@ class MiniStatusBar extends StatelessWidget {
         ],
       ],
     );
-    // 1.56.0: rechts in fester Reihenfolge Uhr, Akku, Mobilfunk, WLAN (Wunsch Daniel); links bleibt alles wie gehabt
+    // 1.57.0: rechts in fester Reihenfolge Uhr, Akku, Mobilfunk, WLAN (Wunsch Daniel); links bleibt alles wie gehabt
     final right = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -334,7 +334,7 @@ class MiniStatusBar extends StatelessWidget {
   }
 }
 
-/// 1.56.0: kleine Empfangsanzeigen der Statuszeile, gezeichnet statt Icons, damit sie bei 8 px noch scharf sind.
+/// 1.57.0: kleine Empfangsanzeigen der Statuszeile, gezeichnet statt Icons, damit sie bei 8 px noch scharf sind.
 /// Mobilfunk: vier ansteigende Balken (Stufe 0–4). WLAN: Punkt und drei Bögen (Stufe 0–4); −1 = nicht verbunden
 /// (alles blass mit Querstrich).
 class SignalPainter extends CustomPainter {
