@@ -70,4 +70,9 @@ convert $S/desktop-cps-lernen.png -crop 640x520+400+190 +repage -quality 82 $B/1
 # 1.44.0: Status-LED
 ann $S/desktop-status-led.png $B/13f-status-led.webp "316,196,790,226,1" "318,240,1388,320,2" "318,376,1388,764,3" "318,800,1388,840,4"
 ann $S/desktop-cps-led.png $B/19k-cps-led.webp "53,576,255,612,1" "301,416,817,840,2" "850,288,1385,360,3" "1044,438,1278,466,4" "850,480,1385,590,5"
+# 1.46.0: Zello ersetzen – PTT im Hintergrund, Gerät einrichten, Fernwartung
+ann $S/handy-poc-ptt-hintergrund.png $B/13h-ptt-hintergrund.webp "40,298,246,368,1" "40,512,218,542,2" "40,546,380,716,3"
+ann $S/desktop-cps-einrichten.png $B/19l-cps-einrichten.webp "304,248,1398,320,1" "304,338,842,592,2" "860,338,1398,592,3" "304,608,1398,840,4"
+convert $S/desktop-cps-eingerichtet.png -crop 1130x520+290+330 +repage -quality 82 $B/19m-cps-eingerichtet.webp
+ann $S/desktop-cps-fernwartung.png $B/19n-cps-fernwartung.webp "318,352,520,386,1" "314,402,1074,828,2" "1104,338,1398,622,3" "1104,638,1398,786,4" "1104,800,1398,840,5"
 echo "Anleitungsbilder erzeugt."

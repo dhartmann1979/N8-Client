@@ -1,0 +1,71 @@
+// 1.46.0: Gerät einrichten (PoC ohne Zello) – Auswertung der ADB-Ausgaben und Umstell-Befehle.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:n8_client/core/cps_client.dart';
+import 'package:n8_client/core/device_setup.dart';
+
+void main() {
+  test('getprop, Pakete, wm', () {
+    final p = parseGetprop('[ro.product.model]: [YM-258]\n[ro.build.version.sdk]: [27]\n[persist.sys.ptt.app]: [com.loudtalks]\n');
+    expect(p['ro.product.model'], 'YM-258');
+    expect(p['ro.build.version.sdk'], '27');
+    expect(parsePackages('package:com.a\npackage:/data/app/x.apk=com.b\nfoo\n'), ['com.a', 'com.b']);
+    expect(parseWm('Physical size: 160x128\nOverride size: 213x171\nPhysical density: 120\nOverride density: 90\n'), ('160x128', '213x171', '90'));
+  });
+
+  test('Startbildschirm aus resolve-activity', () {
+    expect(parseHome('priority=0 preferredOrder=0\nde.dien8schicht.n8_client/.HomeAlias\n'), n8Home);
+    expect(parseHome('android/com.android.internal.app.ResolverActivity\n'), 'chooser');
+    expect(parseHome('No activity found\n'), '');
+  });
+
+  test('Zello-Verweise ersetzen', () {
+    expect(replaceZello('com.loudtalks'), n8Package);
+    expect(replaceZello('com.loudtalks/com.zello.ui.Svc'), n8Main);
+    expect(replaceZello('a;com.zello.work;b'), 'a;$n8Package;b');
+    expect(replaceZello('com.elink.sos'), isNull);
+    expect(const SettingRef('system', 'ptt_key_app', 'com.loudtalks').zello, isTrue);
+    expect(shq("it's"), "'it'\\''s'");
+  });
+
+  test('Bedienungshilfe ergänzen, vorhandene bleiben', () {
+    final cur = parseAccessibility('com.x/.A:com.y/.B');
+    expect(addAccessibility(cur), 'com.x/.A:com.y/.B:$n8PttService');
+    expect(addAccessibility(parseAccessibility('null')), n8PttService);
+    expect(addAccessibility([n8PttService]), n8PttService);
+  });
+
+  test('PTT-Empfänger aus dumpsys package r', () {
+    const dump = '  Non-Data Actions:\n      com.zello.ptt.down:\n        8a1c2f0 $n8Package/.PttReceiver filter 4b1\n'
+        '        77de120 com.elink.keyservice/.PttForwarder filter 9c2\n      android.intent.action.BOOT_COMPLETED:\n'
+        '        11aa22 com.x/.Boot filter 1\n';
+    final r = parsePttReceivers(dump);
+    expect(r.length, 2);
+    expect(r.first, ('com.zello.ptt.down', '$n8Package/.PttReceiver'));
+  });
+
+  test('Bericht und Schritte', () {
+    final sec = splitSections('##props\n[ro.build.version.sdk]: [29]\n[ro.product.model]: [YM-258]\n##home\nandroid/com.android.internal.app.ResolverActivity\n'
+        '##pkgs\npackage:$n8Package\npackage:com.loudtalks\n##sys\nptt_key_app=com.loudtalks\n##sec\naccessibility_enabled=0\n'
+        '##ops\nSYSTEM_ALERT_WINDOW: default; time=+1d\n##n8\n    versionName=1.46.0\n      android.permission.RECORD_AUDIO: granted=true\n');
+    final r = buildReport(sec, '');
+    expect(r.model, 'YM-258');
+    expect(r.sdk, 29);
+    expect(r.home, 'chooser');
+    expect(r.zelloInstalled, ['com.loudtalks']);
+    expect(r.n8Version, '1.46.0');
+    expect(r.micGranted, isTrue);
+    expect(r.overlayOk, isFalse);
+    expect(r.todo, contains('Startbildschirm auf N8 Client'));
+    final steps = setupSteps(r);
+    final home = steps.firstWhere((s) => s.id == 'home');
+    expect(home.commands.last, 'cmd role add-role-holder android.app.role.HOME $n8Package');
+    final z = steps.firstWhere((s) => s.id == 'zello');
+    expect(z.commands.single, "settings put system ptt_key_app '$n8Package'");
+    final ptt = steps.firstWhere((s) => s.id == 'ptt');
+    expect(ptt.commands.first, contains(n8PttService));
+    // Android 8.1: kein Rollen-Befehl, Overlay ohnehin erlaubt
+    final r8 = buildReport(splitSections('##props\n[ro.build.version.sdk]: [27]\n'), '');
+    expect(setupSteps(r8).firstWhere((s) => s.id == 'home').commands.length, 2);
+    expect(r8.overlayOk, isTrue);
+  });
+}

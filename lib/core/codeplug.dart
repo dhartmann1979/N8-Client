@@ -97,7 +97,7 @@ const codeplugKeys = [
   'account', 'servers', 'serverIndex', 'channels', 'homeChannel', 'keyMap', 'encoder', //
   'autoConnect', 'useBackup', 'n8Hello', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep',
   'pocMode', 'hidePttOnPoc', 'pocKeys', 'miniView', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias', 'cpsWlan',
-  'updateWifiOnly',
+  'updateWifiOnly', 'pttFront', 'pttWake', 'bootStart',
   'ledMode', 'ledOnlyPoc', 'ledTx', 'ledRx', 'ledIdle', 'ledConnect', 'ledOffline', 'ledIntents',
 ];
 
@@ -177,7 +177,7 @@ class Codeplug {
     cmp('Tasten', ['keyMap', 'pocKeys']);
     cmp('Drehknopf', ['encoder']);
     cmp('Anzeige', ['miniView', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias']);
-    cmp('System', ['autoConnect', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep', 'pocMode', 'hidePttOnPoc', 'cpsWlan', 'updateWifiOnly']);
+    cmp('System', ['autoConnect', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep', 'pocMode', 'hidePttOnPoc', 'pttFront', 'pttWake', 'bootStart', 'cpsWlan', 'updateWifiOnly']);
     if (homeApp != other.homeApp) out['Startbildschirm'] = homeApp ? 'N8 Client als Home-App' : 'Home-App aus';
     return out;
   }
