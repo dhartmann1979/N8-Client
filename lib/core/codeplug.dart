@@ -98,6 +98,7 @@ const codeplugKeys = [
   'autoConnect', 'useBackup', 'n8Hello', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep',
   'pocMode', 'hidePttOnPoc', 'pocKeys', 'miniView', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias', 'cpsWlan',
   'updateWifiOnly',
+  'ledMode', 'ledOnlyPoc', 'ledTx', 'ledRx', 'ledIdle', 'ledConnect', 'ledOffline', 'ledIntents',
 ];
 
 /// Codeplug-Datei / Übertragung. [settings] = Teilmenge von AppSettings.toJson, [password] nur, wenn mitgegeben.

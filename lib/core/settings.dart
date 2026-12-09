@@ -200,6 +200,36 @@ class AppSettings {
   String infoLevel = 'auto'; // Informationsgrad kleiner Displays: auto, low, mid, high
   String miniView = 'auto'; // Mini-Ansicht mit Tastenbedienung (160×128, ELINK YM-258): auto, on, off
 
+  // Status-LED des Geräts (PoC, 1.44.0) – siehe core/device_led.dart
+  String ledMode = 'auto'; // auto, sysfs, input, notify, broadcast, off
+  bool ledOnlyPoc = true; // nur auf PoC-Funkgeräten ansteuern (normale Handys bleiben unberührt)
+  String ledTx = 'red:on', ledRx = 'green:on', ledIdle = 'green:flash', ledConnect = 'yellow:blink', ledOffline = 'red:flash';
+  String ledIntents = ''; // eigene Hersteller-Nachrichten, eine je Zeile („AKTION feld={color} … @paket“)
+
+  /// Farbe:Muster eines LED-Zustands über den Einstellungs-Schlüssel (ledTx …).
+  String ledSpec(String key) => switch (key) {
+        'ledTx' => ledTx,
+        'ledRx' => ledRx,
+        'ledIdle' => ledIdle,
+        'ledConnect' => ledConnect,
+        _ => ledOffline,
+      };
+
+  void setLedSpec(String key, String v) {
+    switch (key) {
+      case 'ledTx':
+        ledTx = v;
+      case 'ledRx':
+        ledRx = v;
+      case 'ledIdle':
+        ledIdle = v;
+      case 'ledConnect':
+        ledConnect = v;
+      default:
+        ledOffline = v;
+    }
+  }
+
   // Gerät programmieren (N8 CPS, 1.40.0)
   List<Channel> channels = []; // Kanalliste (Server + Raum) für Drehknopf und Kanaltasten; leer = Räume des Servers
   int homeChannel = 0;
@@ -393,6 +423,14 @@ class AppSettings {
         'pocKeys': pocKeys,
         'infoLevel': infoLevel,
         'miniView': miniView,
+        'ledMode': ledMode,
+        'ledOnlyPoc': ledOnlyPoc,
+        'ledTx': ledTx,
+        'ledRx': ledRx,
+        'ledIdle': ledIdle,
+        'ledConnect': ledConnect,
+        'ledOffline': ledOffline,
+        'ledIntents': ledIntents,
         'channels': [for (final c in channels) c.toJson()],
         'homeChannel': homeChannel,
         'keyMap': [for (final k in keyMap) k.toJson()],
@@ -562,6 +600,14 @@ class AppSettings {
     pocKeys = v('pocKeys', '');
     infoLevel = v('infoLevel', 'auto');
     miniView = v('miniView', 'auto');
+    ledMode = v('ledMode', 'auto');
+    ledOnlyPoc = v('ledOnlyPoc', true);
+    ledTx = v('ledTx', 'red:on');
+    ledRx = v('ledRx', 'green:on');
+    ledIdle = v('ledIdle', 'green:flash');
+    ledConnect = v('ledConnect', 'yellow:blink');
+    ledOffline = v('ledOffline', 'red:flash');
+    ledIntents = v('ledIntents', '');
     List<Map<String, dynamic>> maps(Object? o) => [for (final e in (o is List ? o : const [])) if (e is Map) e.cast<String, dynamic>()];
     channels = [for (final m in maps(j['channels'])) Channel.fromJson(m)];
     homeChannel = v('homeChannel', 0);

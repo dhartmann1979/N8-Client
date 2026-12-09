@@ -160,6 +160,10 @@ shot desktop-cps-lernen      1440 900 N8_TAB=cps N8_CPS_PAGE=keys N8_CPS_DIALOG=
 shot desktop-cps-schreiben   1440 900 N8_TAB=cps N8_CPS_PAGE=channels N8_CPS_DIALOG=write
 shot desktop-cps-profile     1440 900 N8_TAB=cps N8_CPS_PAGE=device N8_CPS_DIALOG=profiles
 shot desktop-cps-uebernehmen 1440 900 N8_TAB=cps N8_CPS_PAGE=account N8_CPS_DIALOG=takeover
+# 1.44.0: Status-LED des Geräts
+shot desktop-status-led     1440 900 N8_TAB=settings N8_SETTINGS=devled N8_POC=YM-258 N8_MINI=off
+shot handy-status-led        412 892 N8_TAB=settings N8_SETTINGS=devled N8_POC=1 N8_LED=rx
+shot desktop-cps-led        1440 900 N8_TAB=cps N8_CPS_PAGE=led N8_CPS_LEDSCAN=1
 # 1.45.0: echte Displayauflösung (240×320 px mit Dichte 1,5 = 160×213 Punkte)
 shot poc-dichte-ohne-160x213  160 213
 shot poc-dichte-mit-160x213   160 213 N8_DISPLAY=240x320@240

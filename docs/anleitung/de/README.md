@@ -756,6 +756,38 @@ bzw. den Schalter ausschalten. Auf normalen Handys bietet sich der Client nie vo
 Systemnachricht; die üblichen Namen kennt der Client. Geräte, deren PTT-Taste als normale Taste meldet, funktionieren auch mit
 *Anlernen* der Tastatur-PTT oben.
 
+### 13.2 Status-LED des Funkgeräts (ab 1.44.0)
+
+![Status-LED](bilder/13f-status-led.webp)
+
+Viele PoC-Funkgeräte haben oben eine LED. Der N8 Client schaltet sie wie bei einem Handfunkgerät: **rot beim Senden, grün
+beim Empfang**, kurz grün aufblitzen in Bereitschaft, gelb blinkend beim Verbinden, rot aufblitzend, wenn die Verbindung weg
+ist. Einstellen unter *Einstellungen → PTT & Tasten → Status-LED des Geräts*:
+
+① Der aktuelle Zustand, die Farbe und der Weg, über den der Client die LED gerade schaltet.
+② **Ansteuerung**: *Automatisch* nimmt den ersten Weg, der am Gerät geht. Fest wählbar: *LED-Treiber (sysfs)*,
+*Tasten-/Eingabe-LED*, *Benachrichtigungs-LED*, *Hersteller-Nachricht* oder *Aus*. *Nur auf PoC-Funkgeräten* (Standard)
+lässt normale Handys in Ruhe.
+③ **Farbe und Muster je Zustand** (Dauerlicht, Blinken, schnell blinken, kurz aufblitzen); die LED links führt es vor, die
+Zeile des aktuellen Zustands ist hervorgehoben. ▶ zeigt die Einstellung 3 s lang am Gerät.
+④ **Hersteller-Nachrichten**: eigene Vorlagen, mehrere mit `;` getrennt, z. B.
+`com.hersteller.LED color={color} on={on} @com.hersteller.dienst`. Platzhalter: `{state}` (tx, rx, idle, connecting, offline),
+`{color}` (red, green, yellow …), `{on}` (1/0), `{r}` `{g}` `{b}` (0–255), `{argb}`, `{pattern}`, `{onMs}`, `{offMs}`.
+
+Darunter: **LED testen (alle Farben)**, jeden Weg einzeln testen und **Gerät neu prüfen**. Die **Diagnose** listet alle LEDs
+des Treibers (✓ schaltbar, ✗ gesperrt) und die letzte Rückmeldung von Android.
+
+| Weg | Wie | Wann er geht |
+|---|---|---|
+| LED-Treiber (sysfs) | schreibt in `/sys/class/leds/…/brightness` | wenn die Firmware die Dateien für Apps freigibt (bei einfachen PoC-Geräten häufig, bei Markenhandys selten) |
+| Tasten-/Eingabe-LED | Leuchten an Eingabegeräten | ab Android 12, wenn das Tastenfeld LEDs meldet |
+| Benachrichtigungs-LED | stille Benachrichtigung mit Lichtfarbe | Geräte mit Benachrichtigungs-LED; meist nur bei dunklem Display |
+| Hersteller-Nachricht | Systemnachricht an die Firmware | wenn man ihren Namen kennt – siehe 19.7a *LED-Schnittstellen suchen* |
+
+**Gut zu wissen:** Android gibt Apps offiziell keinen Zugriff auf die Geräte-LED; ob es klappt, entscheidet die Firmware.
+Leuchtet beim Test nichts, am Rechner unter *Programmieren → Status-LED* per USB **LED-Schnittstellen suchen**. Die
+Benachrichtigungs-LED kann in der Benachrichtigungsleiste den Eintrag „Status-LED“ zeigen – das ist gewollt.
+
 ## 14. Statistik
 
 ![Statistik](bilder/14-statistik.webp)
@@ -1160,6 +1192,18 @@ wird, ändert der Drehknopf nichts.
 | System | PoC-Funkgerät, zusätzliche PTT-Codes, PTT-Schaltfläche ausblenden | wie *PTT & Tasten → PoC-Funkgeräte* |
 | System | Als N8 Client am Portal melden | Rollen-Abzeichen (siehe Kapitel 4) |
 | System | Programmieren über WLAN erlauben | Standard aus; USB geht immer |
+| Status-LED | Ansteuerung, Farben/Muster, Hersteller-Nachrichten | wie *PTT & Tasten → Status-LED des Geräts* (13.2) |
+
+### 19.7a Status-LED
+
+![Status-LED in der CPS](bilder/19k-cps-led.webp)
+
+① *Bedienung → Status-LED*. ② Ansteuerung, Farbe und Muster je Zustand wie am Gerät (13.2) – ▶ zeigt die Farbe sofort am
+verbundenen Gerät. ③ **Am Gerät prüfen** zeigt, welche LEDs der Treiber hat und ob der Client sie schalten darf; darunter
+*Alle Farben zeigen* und jeden Weg einzeln testen. ④ **LED-Schnittstellen suchen (USB)** liest per ADB aus der Firmware,
+auf welche Nachrichten mit „led“, „light“ oder „indicator“ im Namen sie hört, dazu die Rechte der LED-Dateien.
+⑤ *übernehmen* trägt eine gefundene Nachricht als Vorlage ein (Feldnamen sind ein Vorschlag) – danach mit ▶ am Gerät testen
+und *Aufs Gerät schreiben*. Die Beispielnamen im Bild („com.beispiel…“) sind Vorführdaten.
 
 ### 19.8 Aufs Gerät schreiben
 
@@ -1311,6 +1355,7 @@ Bluetooth-PTT-Taste verwenden.
 | Abzeichen passt nicht zum Raum | Ab 1.35.0 gilt die Admin-Liste des FRN-Servers. Ohne eigene Admin-Rechte kommen die Rollen vom N8-Portal (ab 2.77, liest dieselbe Liste) – *Konto & Server* → N8-Kennung muss „Erkannt“ zeigen. Im Portal zeigt `/api/admin/moderation` unter `roles`, welche Admin-Listen und Rollen es sieht. |
 | „Admin“ angetippt, aber die Station wird kein Admin | Ab 1.34.0 meldet der Client nach 15 s, wenn keine Bestätigung kam. Dann hat der FRN-Server den Befehl nicht angenommen (Zugang prüfen – manche Server erlauben das nur dem Server-Owner) oder das N8-Portal ist nicht erreichbar (*Konto & Server* → N8-Kennung). Details: Ereignisprotokoll, N8-Portal `/api/admin/moderation`. |
 | Der Client fehlt im Startmenü oder hat kein Icon | Ab 1.33.0 repariert der Client das beim nächsten Start selbst (System → Update & Version: *Startmenü-Verknüpfung mit Icon reparieren*). Sofort: System → Berechtigungen → *Startmenü & Icon* → **Reparieren**, unter Linux auch `n8-client --menue`. KDE zeigt neue Einträge manchmal erst nach dem Ab- und Anmelden. |
+| PoC-Gerät: Status-LED bleibt dunkel | *PTT & Tasten → Status-LED des Geräts → Gerät neu prüfen*: Steht bei allen LEDs ✗ und „keine Benachrichtigungs-LED“, sperrt die Firmware die LED für Apps. Dann am Rechner *Programmieren → Status-LED → LED-Schnittstellen suchen (USB)* und eine gefundene Nachricht übernehmen. Die Benachrichtigungs-LED leuchtet bei vielen Geräten nur bei dunklem Display. |
 | Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |
 | Bluetooth-Taste wird nicht gefunden | Taste einschalten und ggf. aus der Kopplung einer anderen App lösen; unter Android „Geräte in der Nähe“ erlauben. Im System gekoppelte BLE-Tasten stehen mit „gekoppelt“ oben in der Liste. Klassische Mikrofone (SPP) unter *Lautsprechermikrofon mit PTT* wählen. |
 | Gateway: Funkgerät wird nicht getastet | Gateway → Status → **PTT testen**. Bleibt es stumm: andere Leitung (RTS/DTR) bzw. anderen GPIO wählen oder **PTT umkehren**; unter Linux System → Berechtigungen (Gruppe `dialout` bzw. udev-Regel). |

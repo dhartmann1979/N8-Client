@@ -33,6 +33,7 @@ import 'cache_db.dart';
 import 'cache_key.dart';
 import 'install_source.dart';
 import 'key_actions.dart';
+import 'led_controller.dart';
 import 'codeplug.dart';
 import 'display_info.dart';
 import 'cps_service.dart';
@@ -531,6 +532,9 @@ class AppController extends ChangeNotifier implements KeyHost {
   late final CpsService cps = CpsService(this);
   /// 1.43.0: WLAN einrichten (Provisioning) – am Gerät, über „Programmieren“ und in der Mini-Ansicht
   final Wifi wifi = Wifi();
+
+  /// Status-LED des Geräts (PoC, 1.44.0).
+  late final LedController led = LedController(() => settings, demo: () => demo, onLog: log.info);
   bool _keyMute = false;
 
   /// Geräteangaben von Android (Hersteller, Modell, Android-Version) – für „Gerät programmieren“.
@@ -1854,6 +1858,13 @@ class AppController extends ChangeNotifier implements KeyHost {
   void _syncBt() {
     final tx = pttActive, rx = talker != null;
     unawaited(ble.setLed(tx ? 'tx' : (rx ? 'rx' : 'off')));
+    led.update(
+      tx: tx,
+      rx: rx,
+      online: frn.state == FrnState.online,
+      connecting: frn.state == FrnState.connecting || frn.state == FrnState.loggingIn,
+      pocActive: pocActive,
+    );
     if (!btOnDemandActive) return;
     if (tx || rx) {
       _btHang?.cancel();

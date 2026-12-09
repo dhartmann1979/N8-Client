@@ -1,0 +1,104 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:n8_client/core/codeplug.dart';
+import 'package:n8_client/core/device_led.dart';
+import 'package:n8_client/core/settings.dart';
+
+void main() {
+  test('LedSpec: lesen, Farbe, Muster, ungültige Werte', () {
+    final s = LedSpec.parse('red:blink');
+    expect(s.argb, 0xFFFF0000);
+    expect((s.onMs, s.offMs), (500, 500));
+    expect(LedSpec.parse('yellow').pattern, 'on');
+    expect(LedSpec.parse('lila:xyz'), LedSpec.off);
+    expect(LedSpec.parse('off:blink').argb, 0);
+    expect(LedSpec.parse('green:flash').label, 'Grün · Kurz aufblitzen (alle 3 s)');
+  });
+
+  test('Zustand: TX vor RX vor Verbindung', () {
+    expect(ledStateOf(tx: true, rx: true, online: true, connecting: false), 'tx');
+    expect(ledStateOf(tx: false, rx: true, online: true, connecting: false), 'rx');
+    expect(ledStateOf(tx: false, rx: false, online: true, connecting: false), 'idle');
+    expect(ledStateOf(tx: false, rx: false, online: false, connecting: true), 'connecting');
+    expect(ledStateOf(tx: false, rx: false, online: false, connecting: false), 'offline');
+    for (final (_, _, key) in ledStates) {
+      expect(ledDefaults.containsKey(key), isTrue);
+    }
+  });
+
+  test('sysfs: Farbkanal aus dem Namen, Hintergrundbeleuchtung ausgenommen', () {
+    expect(ledChannelOf('red'), 'r');
+    expect(ledChannelOf('led_g'), 'g');
+    expect(ledChannelOf('indicator-blue'), 'b');
+    expect(ledChannelOf('white'), 'w');
+    expect(ledChannelOf('lcd-backlight'), '');
+    expect(ledChannelOf('button-backlight'), '');
+    expect(ledChannelOf('flashlight'), '');
+    expect(ledChannelOf('torch-light0'), '');
+  });
+
+  test('sysfs: Gelb = Rot + Grün, skaliert auf max_brightness, nicht schaltbare bleiben weg', () {
+    const nodes = [
+      LedNode('red', '/l/red', max: 255, writable: true),
+      LedNode('green', '/l/green', max: 1, writable: true),
+      LedNode('blue', '/l/blue', max: 255, writable: false),
+      LedNode('lcd-backlight', '/l/lcd', max: 255, writable: true),
+    ];
+    expect(sysfsLevels(nodes, LedSpec.parse('yellow:on')), {'/l/red': 255, '/l/green': 1});
+    expect(sysfsLevels(nodes, LedSpec.parse('red:on')), {'/l/red': 255, '/l/green': 0});
+    expect(sysfsLevels(nodes, LedSpec.off), {'/l/red': 0, '/l/green': 0});
+  });
+
+  test('Wege: automatisch sysfs → Eingabe-LED → Benachrichtigungs-LED, Nachrichten zusätzlich', () {
+    final sys = LedProbe.fromJson({
+      'sysfs': [
+        {'name': 'red', 'path': '/l/red', 'max': 255, 'write': true},
+      ],
+      'notifyLed': true,
+    });
+    expect(ledBackends('auto', sys, hasIntents: false), ['sysfs']);
+    expect(ledBackends('auto', sys, hasIntents: true), ['sysfs', 'broadcast']);
+    final input = LedProbe.fromJson({'input': ['Tastenfeld: led'], 'notifyLed': false});
+    expect(ledBackends('auto', input, hasIntents: false), ['input']);
+    final none = LedProbe.fromJson({'notifyLed': false});
+    expect(ledBackends('auto', none, hasIntents: false), isEmpty);
+    expect(ledBackends('auto', LedProbe.fromJson({}), hasIntents: false), ['notify']); // unbekannt → versuchen
+    expect(ledBackends('notify', none, hasIntents: false), ['notify']);
+    expect(ledBackends('off', sys, hasIntents: true), isEmpty);
+  });
+
+  test('Hersteller-Vorlagen: lesen, Platzhalter, Typen, Paket', () {
+    final l = LedIntent.parseAll('com.x.LED color={color} on={on} r={r} mode=fest @com.x.svc ; # Kommentar\n kein-punkt a=b\ncom.y.SET argb={argb} ok=true');
+    expect(l.length, 2);
+    final m = l.first.resolve('tx', LedSpec.parse('red:blink'));
+    expect(m['action'], 'com.x.LED');
+    expect(m['package'], 'com.x.svc');
+    expect(m['extras'], {'color': 'red', 'on': 1, 'r': 255, 'mode': 'fest'});
+    final y = l[1].resolve('idle', LedSpec.parse('green:on'));
+    expect(y['extras'], {'argb': 0xFF00FF00.toSigned(32), 'ok': true});
+    final off = l.first.resolve('offline', LedSpec.off);
+    expect((off['extras'] as Map)['on'], 0);
+  });
+
+  test('ADB-Suche: LED-Empfänger aus dumpsys package r', () {
+    final r = parseLedReceivers(demoLedDump);
+    expect(r, [
+      ('com.beispiel.poc.action.LED_CONTROL', 'com.beispiel.poc/.LedReceiver'),
+      ('com.beispiel.indicator.SET', 'com.beispiel.sysui/.IndicatorReceiver'),
+    ]);
+    expect(LedIntent.tryParse(ledIntentSuggestion(r.first.$1))!.action, r.first.$1);
+    expect(parseLedLs(demoLedLs).map((e) => e.$1), ['red', 'green', 'lcd-backlight']);
+  });
+
+  test('Einstellungen und Codeplug enthalten die LED-Werte', () {
+    final s = AppSettings()
+      ..ledTx = 'blue:fast'
+      ..ledIntents = 'com.x.LED on={on}';
+    final back = AppSettings()..applyCodeplug(Codeplug.fromSettingsJson(s.toJson()).settings);
+    expect(back.ledTx, 'blue:fast');
+    expect(back.ledIntents, 'com.x.LED on={on}');
+    expect(back.ledSpec('ledTx'), 'blue:fast');
+    for (final k in ['ledMode', 'ledOnlyPoc', 'ledTx', 'ledRx', 'ledIdle', 'ledConnect', 'ledOffline', 'ledIntents']) {
+      expect(codeplugKeys, contains(k));
+    }
+  });
+}

@@ -21,6 +21,7 @@ import 'package:path_provider/path_provider.dart';
 import '../audio/bt_audio.dart' show n8System;
 import 'app_controller.dart';
 import 'codeplug.dart';
+import 'device_led.dart';
 
 const cpsPort = 47800;
 
@@ -268,6 +269,28 @@ class CpsService {
           if (s.remote) return send(403, {'error': 'WLAN ändern geht nur über USB'});
           final ok = await app.wifi.forget(r.uri.queryParameters['ssid'] ?? '');
           return send(200, {'ok': ok, 'state': (await app.wifi.state()).toJson()});
+        case ('GET', '/cps/led'):
+          await app.led.runProbe();
+          return send(200, {
+            'text': app.led.describe(),
+            'sysfs': [for (final n in app.led.probe.nodes) {'name': n.name, 'path': n.path, 'max': n.max, 'write': n.writable}],
+            'input': app.led.probe.inputLights,
+            'notifyLed': app.led.probe.notifyKnown ? app.led.probe.notifyLed : null,
+            'actions': app.led.probe.actions,
+            'sdk': app.led.probe.sdk,
+          });
+        case ('POST', '/cps/led'):
+          // LED am Gerät testen: {spec: "red:blink", mode: "auto"|"sysfs"|…, intents: "…" (ungespeicherte Vorlagen)}
+          final b = await body();
+          final mode = '${b['mode'] ?? 'auto'}';
+          final saved = app.settings.ledIntents;
+          if (b['intents'] is String) app.settings.ledIntents = b['intents'] as String;
+          try {
+            await app.led.test(LedSpec.parse('${b['spec'] ?? 'red:on'}'), mode: mode == 'auto' ? null : mode, seconds: 4, label: 'CPS');
+          } finally {
+            app.settings.ledIntents = saved;
+          }
+          return send(200, {'ok': true, 'results': app.led.results, 'backends': app.led.backends});
         case ('POST', '/cps/end'):
           await _learn(false);
           _sessions.removeWhere((_, v) => v == s);

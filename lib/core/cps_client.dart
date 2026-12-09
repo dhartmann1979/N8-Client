@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import 'codeplug.dart';
+import 'device_led.dart';
 import 'cps_service.dart' show cpsPort;
 import 'wifi.dart';
 
@@ -225,6 +226,25 @@ class CpsLink {
   Future<WifiState> wifiForget(String ssid) async {
     final j = await _req('DELETE', '/cps/wifi?ssid=${Uri.encodeQueryComponent(ssid)}');
     return WifiState.fromJson(j['state'] as Map? ?? const {});
+  }
+
+  /// LED-Prüfung am Gerät (welche LEDs, welche Wege).
+  Future<Map<String, dynamic>> ledProbe() => _req('GET', '/cps/led', timeout: const Duration(seconds: 15));
+
+  /// LED am Gerät für ein paar Sekunden zeigen.
+  Future<Map<String, dynamic>> ledTest(String spec, {String mode = 'auto', String? intents}) =>
+      _req('POST', '/cps/led', body: {'spec': spec, 'mode': mode, 'intents': ?intents});
+
+  /// Nur bei USB: Rechner-ADB und Seriennummer – für „LED-Schnittstellen suchen“.
+  String? adbPath, serial;
+
+  /// Per ADB nach LED-Schnittstellen der Firmware suchen: Empfänger von LED-Nachrichten und /sys/class/leds-Rechte.
+  Future<(List<(String, String)>, List<(String, String)>)> ledScan() async {
+    if (adbPath == null || serial == null) throw CpsException('Suche nur über USB (ADB) möglich');
+    final adb = Adb(adbPath!);
+    final dump = await adb.run(['-s', serial!, 'shell', 'dumpsys', 'package', 'r'], timeout: const Duration(seconds: 40));
+    final ls = await adb.run(['-s', serial!, 'shell', 'ls -lL /sys/class/leds/*/brightness 2>/dev/null']);
+    return (parseLedReceivers('${dump.stdout}'), parseLedLs('${ls.stdout}'));
   }
 
   Future<void> close() async {
