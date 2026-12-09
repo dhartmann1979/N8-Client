@@ -582,7 +582,7 @@ Der N8 Client passt sich an jede Bildschirmgröße an:
 | Mini-Displays bis ca. 200×280, z. B. 160×128 (ELINK YM-258) | eigene **Mini-Ansicht** im Funkgerät-Stil mit Seiten Funk, Gehört, Kanäle, Stationen, Info – ganz ohne Touch bedienbar (siehe 13.1) |
 | PoC-Funkgeräte, sehr kleine Displays (unter 380 px Breite oder 560 px Höhe, z. B. 240×320, 320×480) | einzeilige Kopfzeile, kompaktes Display mit LEDs, Raum, Uhr, Akku der BT-Taste, Sprecher, Pegel und Zeit – der Rest des Bildschirms ist die PTT-Taste; im Querformat nebeneinander. Auf erkannten PoC-Funkgeräten statt der Taste Infos nach Displaygröße (siehe unten) |
 
-**Echte Displayauflösung (ab 1.44.0, Android):** Welche Ansicht passt, entscheidet unter Android die **Auflösung, die das
+**Echte Displayauflösung (ab 1.45.0, Android):** Welche Ansicht passt, entscheidet unter Android die **Auflösung, die das
 System meldet** – Pixel, Pixeldichte (dpi) und daraus die Diagonale –, nicht mehr nur die Fenstergröße in logischen Punkten.
 Viele preiswerte PoC-Geräte melden nämlich eine unpassende Dichte: Ein 240×320-Display mit Dichte 1,5 wäre nur 160×213
 Punkte groß und bekam bisher fälschlich die Mini-Ansicht; ein 160×128-Display mit sehr niedriger Dichte dagegen keine.
@@ -1046,7 +1046,7 @@ bearbeiten → aufs Gerät schreiben**. Fertige Einstellungen speicherst du als 
 *System* per USB, oder direkt am Gerät in der vollen Ansicht unter *PTT & Tasten → PoC-Funkgeräte*). IP-Adresse des Geräts eingeben → **Verbinden**.
 
 **Bestätigung am Gerät – immer:** Auf dem Gerät erscheint **„Gerät programmieren?“** mit dem Namen des Rechners.
-**Ablehnen** ist vorausgewählt; mit ◀ ▶ auf **Erlauben** gehen und OK drücken – oder ab 1.44.0 direkt die **linke
+**Ablehnen** ist vorausgewählt; mit ◀ ▶ auf **Erlauben** gehen und OK drücken – oder ab 1.45.0 direkt die **linke
 Softtaste** (Erlauben) bzw. **rechte Softtaste**/Zurück (Ablehnen). Die Anfrage schaltet das Display ein, erscheint auch
 über dem Sperrbildschirm und holt den Client nach vorn, wenn er im Hintergrund lief. Danach meldet das Gerät kurz
 „Gerät programmieren: … verbunden“, nach dem Schreiben „Einstellungen vom Rechner übernommen“. Über WLAN zeigt der Dialog zusätzlich eine
@@ -1181,12 +1181,38 @@ Die Anzeige der Mini-Ansicht ist in [13.1](#131-mini-ansicht-160128--elink-ym-25
 - **🔒** in der Statusleiste: Tastensperre an. Gedrückte Tasten zeigen kurz „Tasten gesperrt“.
 - Kurze Rückmeldungen wie „Lautstärke 80 %“, „Ton aus“ oder „Tastensperre an“ erscheinen unten in Gelb.
 
+### 19.10 WLAN einrichten (ab 1.43.0)
+
+Unter **Gerät → WLAN** gibst du dem Gerät die WLAN-Zugangsdaten mit – praktisch für Geräte ohne Touch und ohne
+Tastatur wie das ELINK YM-258. Das wirkt **sofort am Gerät** und gehört nicht zum Codeplug (kein „Schreiben“ nötig).
+
+- **Am Gerät** links: WLAN an/aus, verbundenes Netz, IP-Adresse, Signal, Band und Kanal, ob das Gerät nur 2,4 GHz kann,
+  und die gespeicherten Netze (✕ vergisst ein Netz am Gerät).
+- **Netz einrichten** rechts: SSID, Sicherheit (WPA/WPA2, WPA3 ab Android 10, WEP, offen), Kennwort, verstecktes Netz.
+  **Am Gerät verbinden** legt das Netz an, verbindet und wartet bis zu 25 s auf eine IP-Adresse. Ein gleichnamiges Netz
+  wird ersetzt (neues Kennwort).
+- **Netze in Reichweite des Geräts**: „Aktualisieren“ lässt das Gerät suchen (bis 10 s). Ein Klick trägt das Netz oben
+  ein. Reine 5-GHz-Netze sind ausgegraut – **das YM-258 kann nur 2,4 GHz**. Bei Dualband-Routern mit getrennten Namen
+  den 2,4-GHz-Namen nehmen.
+- **Nur über USB:** Das WLAN-Kennwort geht wie das FRN-Kennwort nie über WLAN; über WLAN verbunden lässt sich das WLAN
+  nur ansehen.
+- **Android 10 und neuer:** Dort dürfen Apps kein WLAN mehr fest anlegen. Der Client hinterlegt einen **WLAN-Vorschlag**;
+  Android verbindet, sobald das Netz in Reichweite ist (eventuell erst nach Bestätigung einer Mitteilung).
+
+**Am Gerät selbst:** *Menü → WLAN* zeigt das verbundene Netz, schaltet WLAN an/aus, sucht Netze und verbindet mit
+**gespeicherten (★) oder offenen** Netzen per OK. Netze mit Kennwort (**PW**) richtest du am Rechner ein, ein Kennwort
+lässt sich auf 160 × 128 ohne Tastatur nicht sinnvoll tippen. **5G** steht bei Netzen, die das Gerät nicht nutzen kann.
+Die Seite *Info* zeigt zusätzlich das WLAN.
+
 **Fehlerhilfe**
 - *Kein Gerät am USB:* anderes Kabel (manche laden nur), USB-Debugging an? Am Gerät „USB-Debugging zulassen“ bestätigt?
 - *ADB nicht gefunden:* Platform-Tools laden, entpacken und den Pfad zu `adb` (`adb.exe`) eintragen.
 - *Gerät nicht erreichbar über WLAN:* „Programmieren über WLAN erlauben“ am Gerät an? Gleiches Netz? Gast-WLANs trennen Geräte oft voneinander.
 - *Am Gerät abgelehnt:* im Dialog war „Ablehnen“ gewählt oder 60 s vergangen – neu verbinden.
 - *Taste tut nichts:* Code mit „Tasten lernen“ prüfen; manche Geräte melden die seitliche PTT nur als Systemnachricht (dann *PoC-Funkgeräte* nutzen).
+- *WLAN: keine Netze gefunden:* Android liefert Suchergebnisse nur mit Standort-Berechtigung für den Client (und bei manchen Geräten nur mit eingeschaltetem Standort).
+- *WLAN: gespeichert, aber keine Verbindung:* Kennwort und Sicherheit prüfen; sendet das Netz nur auf 5 GHz? Das YM-258 kann nur 2,4 GHz.
+- *WLAN: Netz lässt sich nicht vergessen:* Netze, die eine andere App oder die Einstellungen angelegt haben, darf der Client unter Android 8/9 meist nicht löschen.
 
 ---
 
@@ -1273,7 +1299,7 @@ Bluetooth-PTT-Taste verwenden.
 
 | Meldung / Problem | Lösung |
 |---|---|
-| Programmieren: „Der N8 Client auf dem Gerät antwortet nicht“ | Am Gerät N8 Client ab 1.41 installiert und einmal geöffnet? Display entsperren, Kabel neu stecken, *Neu suchen*. Ab 1.44.0 holt der Rechner den Client selbst nach vorn und wartet bis zu 25 s. Steht „am Gerät USB-Debugging erlauben“ in der Liste, am Gerät die USB-Debugging-Abfrage mit OK bestätigen. |
+| Programmieren: „Der N8 Client auf dem Gerät antwortet nicht“ | Am Gerät N8 Client ab 1.41 installiert und einmal geöffnet? Display entsperren, Kabel neu stecken, *Neu suchen*. Ab 1.45.0 holt der Rechner den Client selbst nach vorn und wartet bis zu 25 s. Steht „am Gerät USB-Debugging erlauben“ in der Liste, am Gerät die USB-Debugging-Abfrage mit OK bestätigen. |
 | Programmieren: „Am Gerät abgelehnt“, obwohl niemand etwas gedrückt hat | Die Anfrage am Gerät wartet 60 Sekunden und lehnt dann ab. Am Gerät *Erlauben* wählen (◀ ▶ + OK oder linke Softtaste). |
 | Kleines PoC-Gerät zeigt die falsche Ansicht | *Darstellung → Oberfläche* zeigt, welche Auflösung das System meldet und welche Ansicht daraus folgt. Mit *Mini-Ansicht: Immer/Nie* bzw. *Informationsgrad* fest einstellen. |
 | „FRN-Anmeldung abgelehnt: E-Mail oder Passwort falsch“ | E-Mail und Passwort genau wie in der FRN-E-Mail eintragen; Rufzeichen und Name müssen zum Konto passen. |

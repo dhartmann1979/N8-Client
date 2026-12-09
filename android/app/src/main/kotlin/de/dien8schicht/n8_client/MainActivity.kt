@@ -9,6 +9,7 @@ package de.dien8schicht.n8_client
 //    Ereignis „navkey“ an die Oberfläche; Home-App (Startbildschirm) über den abschaltbaren Alias „HomeAlias“
 //  • Gerät programmieren (1.40.0, N8 CPS): Tastenbelegung kurz/lang („navkey“ mit Feld „fn“), Drehknopf (Keycodes oder
 //    Scroll-Ereignisse → fn „enc:+1“/„enc:-1“), Tasten lernen („rawkey“), Bestätigungsdialog, Taschenlampe
+//  • WLAN einrichten (1.43.0): wifiState/wifiScan/wifiConnect/wifiForget/wifiSelect/wifiEnable → WifiSetup.kt
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -36,6 +37,7 @@ class MainActivity : FlutterActivity() {
     private var audioCallback: AudioDeviceCallback? = null
     private val main = Handler(Looper.getMainLooper())
     private val spp = SppPtt { emit(it) }
+    private val wifi by lazy { WifiSetup(this) }
     private var commListener: Any? = null
     /** Bluetooth-Profile (Freisprechen, Medien, LE-Audio) – nur Geräte mit verbundenem Audio-Profil zählen als aktiv */
     private val profiles = mutableMapOf<Int, android.bluetooth.BluetoothProfile>()
@@ -159,6 +161,16 @@ class MainActivity : FlutterActivity() {
                     "torch" -> result.success(torch(call.argument<Boolean>("on") ?: false))
                     "battery" -> result.success(battery())
                     "netInfo" -> result.success(netInfo())
+                    // 1.43.0: WLAN einrichten (Provisioning)
+                    "wifiState" -> result.success(wifi.state())
+                    "wifiScan" -> wifi.scan { result.success(it) }
+                    "wifiConnect" -> result.success(wifi.connect(
+                        call.argument<String>("ssid") ?: "", call.argument<String>("password") ?: "",
+                        call.argument<String>("security") ?: "wpa", call.argument<Boolean>("hidden") ?: false
+                    ))
+                    "wifiForget" -> result.success(wifi.forget(call.argument<String>("ssid") ?: ""))
+                    "wifiSelect" -> result.success(wifi.select(call.argument<String>("ssid") ?: ""))
+                    "wifiEnable" -> result.success(wifi.setEnabled(call.argument<Boolean>("on") ?: true))
                     "homeState" -> result.success(homeState())
                     "setHomeApp" -> result.success(setHomeApp(call.argument<Boolean>("on") ?: false))
                     "openHomeSettings" -> result.success(openHomeSettings())
@@ -873,7 +885,7 @@ class MainActivity : FlutterActivity() {
                 answered = true
                 done(ok)
             }
-            // 1.44.0: Anfrage soll auch bei ausgeschaltetem/gesperrtem Display oder App im Hintergrund ankommen
+            // 1.45.0: Anfrage soll auch bei ausgeschaltetem/gesperrtem Display oder App im Hintergrund ankommen
             wakeForCps()
             runCatching {
                 startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -1032,7 +1044,7 @@ class MainActivity : FlutterActivity() {
         super.onPause()
     }
 
-    /** 1.44.0: Echte Displaygröße in Pixeln (ohne abgezogene System-/Navigationsleisten), Dichte und dpi. */
+    /** 1.45.0: Echte Displaygröße in Pixeln (ohne abgezogene System-/Navigationsleisten), Dichte und dpi. */
     private fun displayInfo(): Map<String, Any> {
         var w = 0
         var h = 0

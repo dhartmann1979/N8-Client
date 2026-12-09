@@ -70,12 +70,12 @@ void main() {
       srv = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
       srv!.listen((r) {
         r.response.headers.contentType = ContentType.json;
-        r.response.write(jsonEncode({'app': 'N8 Client', 'version': '1.44.0'}));
+        r.response.write(jsonEncode({'app': 'N8 Client', 'version': '1.45.0'}));
         r.response.close();
       });
     });
     final info = await ln.waitInfo(max: const Duration(seconds: 5), every: const Duration(milliseconds: 200));
-    expect(info['version'], '1.44.0');
+    expect(info['version'], '1.45.0');
     await expectLater(
         CpsLink('http://127.0.0.1:${port + 1 > 65535 ? 1 : port + 1}', usb: true, label: 'x')
             .waitInfo(max: const Duration(milliseconds: 600), every: const Duration(milliseconds: 200)),

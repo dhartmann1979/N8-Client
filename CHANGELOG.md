@@ -2,7 +2,7 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
-## [1.44.0] – 2026-12-09
+## [1.45.0] – 2026-12-09
 
 ### 📐 Android: echte Displayauflösung entscheidet über die Ansicht · 🛠️ CPS: Gerät nimmt die Verbindung vom Rechner zuverlässig an
 
@@ -47,10 +47,39 @@ Desktop-Client Verbindung annehmen.“
   „Vorheriger Stand wiederhergestellt“, „Verbindung beendet“.
 
 **Tests:** neu `test/display_test.dart` (Displayklassen, Diagonale mit unplausiblen dpi, Mini-/PoC-Wahl nach Pixeln,
-Informationsgrad, CPS-Warten auf den Dienst) – jetzt 105 Tests.
+Informationsgrad, CPS-Warten auf den Dienst) – jetzt 112 Tests.
 
 **Doku:** Anleitung Kapitel 13 (Echte Displayauflösung, Bilder 13f/13g), 19.1 (Verbinden, Softtasten), Fehlerbehebung;
 Screenshots `poc-dichte-*`, `desktop-display-erkannt`, `desktop-cps-geraet`.
+
+## [1.43.0] – 2026-12-09
+
+### 📡 WLAN einrichten – Zugangsdaten vom Rechner an das PoC-Funkgerät übergeben
+
+**Der Wunsch (Daniel, 09.12.2026):** Der N8 Client soll WLAN-Zugangsdaten an ein PoC-Funkgerät übergeben können
+(Provisioning) – für Geräte ohne Touch wie das ELINK YM-258 (Android 8.1, nur 2,4 GHz).
+
+**Neue Seite „WLAN“ unter *Programmieren → Gerät*:** zeigt WLAN an/aus, verbundenes Netz, IP, Signal, Band/Kanal und ob das
+Gerät nur 2,4 GHz kann, dazu die gespeicherten Netze (vergessen per ✕). *Netz einrichten:* SSID, Sicherheit (WPA/WPA2, WPA3,
+WEP, offen), Kennwort, verstecktes Netz → **Am Gerät verbinden** legt das Netz an, verbindet und wartet bis 25 s auf eine
+IP-Adresse. *Netze in Reichweite des Geräts* mit Band, Kanal, Sicherheit und Signal; reine 5-GHz-Netze sind ausgegraut
+(„Gerät kann nur 2,4 GHz“), ein Klick trägt das Netz ein. Prüft Eingaben vorher (SSID ≤ 32 Byte, WPA 8–63 Zeichen bzw.
+64 Hex, WEP 5/13/10/26). Das WLAN-Kennwort geht **nur über USB**, nie über WLAN.
+
+**Programmier-Dienst:** `GET /cps/wifi[?scan=1]`, `POST /cps/wifi`, `DELETE /cps/wifi?ssid=…` (Ändern nur in USB-Sitzungen).
+
+**Android:** neue Berechtigung `CHANGE_WIFI_STATE`; `WifiSetup.kt` mit `wifiState`, `wifiScan`, `wifiConnect`,
+`wifiForget`, `wifiSelect`, `wifiEnable`. Bis Android 9 über `WifiConfiguration` (`addNetwork`/`updateNetwork`/
+`enableNetwork`, gleichnamige Netze werden ersetzt), ab Android 10 als WLAN-Vorschlag (`WifiNetworkSuggestion`).
+
+**Mini-Ansicht:** *Menü → WLAN* zeigt das verbundene Netz, schaltet WLAN an/aus, sucht Netze (2,4 GHz zuerst, gespeicherte
+vor fremden) und verbindet per OK mit gespeicherten (★) oder offenen Netzen; Netze mit Kennwort (PW) verweisen auf
+*Programmieren › WLAN* am PC. Die Seite *Info* zeigt das WLAN.
+
+**Anleitung:** neuer Abschnitt **19.10 WLAN einrichten** und drei Punkte in der Fehlerhilfe.
+
+**Tests:** 7 neue (Band/Kanal, Eingabeprüfung, Zustand, Verbinden mit Warten auf IP, Fehlermeldungen, Suche, WLAN-Menü der
+Mini-Ansicht 160×128). Insgesamt 107.
 
 ## [1.42.0] – 2026-12-09
 

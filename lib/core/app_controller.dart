@@ -36,6 +36,7 @@ import 'key_actions.dart';
 import 'codeplug.dart';
 import 'display_info.dart';
 import 'cps_service.dart';
+import 'wifi.dart';
 import 'mac_permissions.dart';
 import 'menu_shortcut.dart';
 import 'permissions.dart';
@@ -355,7 +356,7 @@ class AppController extends ChangeNotifier implements KeyHost {
   /// sonst nur selbst eingetragene.
   List<int> get activePocKeys => pocActive ? poc.keys(pocExtraKeys) : pocExtraKeys;
 
-  /// 1.44.0: Echte Displaygröße (Android: Pixel, Dichte, dpi) – entscheidet über Mini-/PoC-/Handy-/Tablet-Ansicht.
+  /// 1.45.0: Echte Displaygröße (Android: Pixel, Dichte, dpi) – entscheidet über Mini-/PoC-/Handy-/Tablet-Ansicht.
   /// null = unbekannt (Desktop, iOS) → Entscheidung nach logischer Fenstergröße wie bisher.
   DisplayInfo? display;
 
@@ -528,6 +529,8 @@ class AppController extends ChangeNotifier implements KeyHost {
 
   /// Programmier-Dienst für den Desktop-Client („Gerät programmieren“), nur Android.
   late final CpsService cps = CpsService(this);
+  /// 1.43.0: WLAN einrichten (Provisioning) – am Gerät, über „Programmieren“ und in der Mini-Ansicht
+  final Wifi wifi = Wifi();
   bool _keyMute = false;
 
   /// Geräteangaben von Android (Hersteller, Modell, Android-Version) – für „Gerät programmieren“.

@@ -1,4 +1,4 @@
-// 1.44.0: Echte Displayauflösung des Geräts (Android liefert Pixel, Dichte und dpi) und die passende Ansicht dazu.
+// 1.45.0: Echte Displayauflösung des Geräts (Android liefert Pixel, Dichte und dpi) und die passende Ansicht dazu.
 //
 // Flutter rechnet in logischen Punkten (Pixel ÷ Dichte). Billige PoC-Geräte melden oft eine unpassende Dichte – ein
 // 160×128-Display mit Dichte 0,75 wäre dann 213×171 Punkte groß und bekäme nicht die Mini-Ansicht, ein 240×320-Display mit

@@ -23,6 +23,7 @@ import '../../audio/bt_audio.dart' show moveAppToBack;
 import '../../core/app_controller.dart';
 import '../../core/codeplug.dart' show Channel;
 import '../../core/stats.dart';
+import '../../core/wifi.dart';
 import '../../frn/frn_client.dart';
 import '../../theme/n8_theme.dart';
 import '../widgets/n8_widgets.dart';
@@ -54,10 +55,14 @@ class MiniShellState extends State<MiniShell> {
   late int page = widget.initialPage.clamp(0, miniPages.length - 1);
   int sel = 0; // Auswahl in Liste bzw. Menü
   int top = 0; // erste sichtbare Zeile
-  String? menu; // null = zu, 'main' = Hauptmenü, 'apps' = App-Liste, 'konto' = FRN-Konto
+  String? menu; // null = zu, 'main' = Hauptmenü, 'apps' = App-Liste, 'konto' = FRN-Konto, 'wlan' = WLAN (1.43.0)
   String? edit; // Konto-Feld, das gerade bearbeitet wird
   final TextEditingController _text = TextEditingController();
   List<(String, String)> apps = const [];
+  // 1.43.0: WLAN – Zustand (auch für die Info-Seite) und Netze der letzten Suche
+  WifiState wifi = const WifiState(supported: false);
+  List<WifiNet> wifiNets = const [];
+  bool wifiScanning = false;
   /// Vorgewählter Kanal (Index in [_chs]) – 1.41.0: gemeinsam mit Drehknopf/Kanaltasten in app.keys; OK übernimmt.
   int? get chPreview => app.keys.preselect;
 
@@ -77,12 +82,14 @@ class MiniShellState extends State<MiniShell> {
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       if (_ticks++ % 60 == 0) unawaited(app.readBattery());
+      if (_ticks % 10 == 1 && (menu == 'wlan' || page == 4)) unawaited(_wifiRefresh());
       // Vorwahl verfällt nach 6 s ohne Bestätigung (wie am Funkgerät)
       setState(() {});
     });
     app.onNavKey = _nav;
     app.onHomeKey = _home;
     unawaited(app.setMiniKeys(true));
+    unawaited(_wifiRefresh());
     // Vorführung/Screenshots: N8_MINI_MENU=main|apps, N8_MINI_PAGE=0–3
     if (app.demo) {
       final m = Platform.environment['N8_MINI_MENU'] ?? '';
@@ -90,6 +97,16 @@ class MiniShellState extends State<MiniShell> {
       if (m == 'apps') unawaited(_openApps());
       if (m == 'konto') _openKonto();
       if (m == 'edit') _startEdit('callsign');
+      if (m == 'wlan') {
+        menu = 'wlan';
+        wifi = const WifiState(enabled: true, ssid: 'Shack', ip: '192.168.178.57', freq: 2437, rssi: -58, level: 3, saved: ['Shack', 'Auto-Hotspot']);
+        wifiNets = const [
+          WifiNet(ssid: 'Shack', freq: 2437, level: 3, saved: true),
+          WifiNet(ssid: 'Auto-Hotspot', freq: 2462, level: 2, saved: true),
+          WifiNet(ssid: 'Gast', freq: 2412, level: 2, security: 'open'),
+          WifiNet(ssid: 'FRITZ!Box 5G', freq: 5180, level: 3),
+        ];
+      }
       page = int.tryParse(Platform.environment['N8_MINI_PAGE'] ?? '') ?? page;
       final ch = int.tryParse(Platform.environment['N8_MINI_CH'] ?? '');
       if (ch != null) {
@@ -152,6 +169,7 @@ class MiniShellState extends State<MiniShell> {
       ),
       if (app.homeOffered && !app.homeDefault) _Item('Startbildschirm aus', Icons.home_work_outlined, () => app.setHomeApp(false)),
       if (app.settings.account.complete || app.demo) _Item('FRN-Konto', Icons.person_outline, _openKonto),
+      if (app.wifi.available || app.demo) _Item('WLAN', Icons.wifi, openWifi),
       _Item('Volle Ansicht', Icons.open_in_full, () => widget.onFullView('settings')),
       _Item('Schließen', Icons.close, () => setState(() => menu = null)),
     ];
@@ -224,6 +242,102 @@ class MiniShellState extends State<MiniShell> {
     _focus.requestFocus();
   }
 
+  // ------------------------------------------------------------ WLAN (1.43.0)
+  // Ohne Tastatur kein Kennwort: gespeicherte und offene Netze lassen sich hier wählen, neue Netze mit Kennwort kommen
+  // vom Rechner (Programmieren › WLAN, per USB).
+  Future<void> _wifiRefresh() async {
+    if (app.demo && app.wifi.call == null) return;
+    final st = await app.wifi.state();
+    if (mounted) setState(() => wifi = st);
+  }
+
+  /// WLAN-Menü öffnen (öffentlich für Tests).
+  void openWifi() {
+    menu = 'wlan';
+    sel = 0;
+    top = 0;
+    unawaited(_wifiRefresh());
+    unawaited(_wifiScan());
+  }
+
+  Future<void> _wifiScan() async {
+    if ((app.demo && app.wifi.call == null) || wifiScanning) return;
+    setState(() => wifiScanning = true);
+    final nets = await app.wifi.scan();
+    if (!mounted) return;
+    setState(() {
+      wifiScanning = false;
+      // 2,4-GHz-taugliche zuerst, gespeicherte vor fremden
+      wifiNets = [...nets]..sort((a, b) {
+          final u = (b.usableWith(band5: wifi.band5) ? 1 : 0) - (a.usableWith(band5: wifi.band5) ? 1 : 0);
+          if (u != 0) return u;
+          final s = (b.saved ? 1 : 0) - (a.saved ? 1 : 0);
+          return s != 0 ? s : b.rssi.compareTo(a.rssi);
+        });
+    });
+  }
+
+  /// Feste Zeilen oben im WLAN-Menü: Zustand, an/aus, suchen.
+  static const _wifiFixed = 3;
+
+  void _wifiOk() {
+    if (sel == 0) return; // Zustandszeile
+    if (sel == 1) {
+      final on = !wifi.enabled;
+      _say(on ? 'WLAN wird eingeschaltet' : 'WLAN aus');
+      unawaited(app.wifi.enable(on).then((_) => Future<void>.delayed(const Duration(seconds: 2))).then((_) => _wifiRefresh()));
+      return;
+    }
+    if (sel == 2) {
+      _say('Suche Netze …');
+      unawaited(_wifiScan());
+      return;
+    }
+    final i = sel - _wifiFixed;
+    if (i >= wifiNets.length) return;
+    final n = wifiNets[i];
+    if (!n.usableWith(band5: wifi.band5)) return _say('Nur ${wifiBandLabel(n.band)} – Gerät kann 2,4 GHz');
+    if (wifi.connected && wifi.ssid == n.ssid) return _say('Schon verbunden');
+    if (!n.noPassword) return _say('Kennwort am PC: Programmieren › WLAN');
+    _say('Verbinde ${n.ssid} …');
+    if (app.demo && app.wifi.call == null) return;
+    final f = n.saved || wifi.saved.contains(n.ssid) ? app.wifi.select(n.ssid) : app.wifi.connect(n.ssid, '', security: 'open');
+    unawaited(f.then((r) {
+      if (!mounted) return;
+      setState(() {
+        wifi = r.state;
+        _say(r.connected ? 'Verbunden: ${n.ssid}' : (r.error ?? 'Keine Verbindung'));
+      });
+    }));
+  }
+
+  List<_Row> _wifiRows(N8Look l) {
+    final st = wifi;
+    return [
+      _Row(
+        st.connected ? st.ssid : (st.enabled ? 'nicht verbunden' : 'WLAN aus'),
+        st.connected ? st.ip.split('.').skip(2).join('.') : '',
+        icon: st.connected ? Icons.wifi : Icons.wifi_off,
+        color: st.connected ? _green : l.textDim,
+      ),
+      _Row(st.enabled ? 'WLAN ausschalten' : 'WLAN einschalten', '', icon: Icons.power_settings_new),
+      _Row(wifiScanning ? 'Suche läuft …' : 'Netze suchen', '', icon: Icons.radar),
+      for (final n in wifiNets)
+        () {
+          final ok = n.usableWith(band5: st.band5);
+          final cur = st.connected && st.ssid == n.ssid;
+          return _Row(
+            n.ssid,
+            !ok ? '5G' : (n.noPassword ? '' : 'PW'),
+            mark: cur ? '●' : (n.saved ? '★' : '${n.level}'),
+            markColor: cur ? _green : (ok ? l.textDim : l.textFaint),
+            color: ok ? null : l.textFaint,
+            active: cur,
+          );
+        }(),
+    ];
+  }
+
   Future<void> _openApps() async {
     final l = await app.launcherApps();
     if (!mounted) return;
@@ -259,6 +373,7 @@ class MiniShellState extends State<MiniShell> {
     if (menu == 'main') return _menuItems().length;
     if (menu == 'apps') return apps.length;
     if (menu == 'konto') return _fields.length + 1;
+    if (menu == 'wlan') return _wifiFixed + wifiNets.length;
     return switch (page) {
       1 => _heard().length,
       2 => _chs.length,
@@ -287,7 +402,7 @@ class MiniShellState extends State<MiniShell> {
           }
         case 'left' || 'right':
           if (menu != null) {
-            if (k == 'left') menu = menu == 'apps' || menu == 'konto' ? 'main' : null;
+            if (k == 'left') menu = menu == 'apps' || menu == 'konto' || menu == 'wlan' ? 'main' : null;
           } else {
             _goto((page + (k == 'left' ? -1 : 1) + miniPages.length) % miniPages.length);
           }
@@ -303,7 +418,7 @@ class MiniShellState extends State<MiniShell> {
           if (repeat > 0) return;
           if (chPreview != null && menu == null) {
             app.keys.cancelPreselect();
-          } else if (menu == 'apps' || menu == 'konto') {
+          } else if (menu == 'apps' || menu == 'konto' || menu == 'wlan') {
             menu = 'main';
             sel = 0;
             top = 0;
@@ -333,6 +448,7 @@ class MiniShellState extends State<MiniShell> {
             it.label == 'Raum wechseln' ||
             it.label == 'Apps' ||
             it.label.contains('Konto') ||
+            it.label == 'WLAN' ||
             it.label.startsWith('Betriebsart') ||
             it.label.startsWith('Lautstärke');
         if (!keep) menu = null;
@@ -352,6 +468,10 @@ class MiniShellState extends State<MiniShell> {
         page = 0;
         if (app.settings.account.complete && !app.frn.online && !app.demo) unawaited(app.connect());
       }
+      return;
+    }
+    if (menu == 'wlan') {
+      _wifiOk();
       return;
     }
     if (menu == 'apps') {
@@ -466,6 +586,7 @@ class MiniShellState extends State<MiniShell> {
                                 ? _list(l, k, switch (menu) {
                                     'apps' => 'Apps',
                                     'konto' => 'FRN-Konto',
+                                    'wlan' => 'WLAN${wifi.band5 ? '' : ' · 2,4 GHz'}',
                                     _ => 'Menü',
                                   })
                                 : _page(l, k, tx)),
@@ -807,6 +928,7 @@ class MiniShellState extends State<MiniShell> {
       _Row('Kanal', _chIndex >= 0 ? 'CH${_ch(_chIndex)} ${app.currentRoom}' : app.currentRoom, dimLeft: true),
       _Row('Heute', '${t.count}× · ${_mmss(t.airtime)}', dimLeft: true),
       _Row('Eigene TX', _mmss(t.txTime), dimLeft: true),
+      if (wifi.supported) _Row('WLAN', wifi.connected ? '${wifi.ssid} ${wifi.ip}' : (wifi.enabled ? 'nicht verbunden' : 'aus'), dimLeft: true),
       if (app.battery >= 0) _Row('Akku', '${app.battery} %${app.charging ? ' lädt' : ''}', dimLeft: true),
       _Row('Betrieb', app.qCode, dimLeft: true),
       _Row('Version', 'v${app.version}', dimLeft: true),
@@ -861,6 +983,8 @@ class MiniShellState extends State<MiniShell> {
       for (final a in apps) {
         rows.add(_Row(a.$1, '', icon: a.$2 == 'settings' ? Icons.settings_outlined : Icons.apps));
       }
+    } else if (menu == 'wlan') {
+      rows.addAll(_wifiRows(l));
     } else if (menu == 'konto') {
       for (final f in _fields) {
         final v = _get(f.$1);

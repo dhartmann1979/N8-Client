@@ -7,6 +7,9 @@
 // • Jede Sitzung muss am Gerät bestätigt werden (Dialog, „Ablehnen“ vorausgewählt). Über WLAN zusätzlich mit der
 //   6-stelligen PIN, die der Dialog zeigt (3 Versuche). Das FRN-Kennwort geht nur über USB – nie über WLAN.
 // • Vor dem Schreiben wird der alte Stand gesichert; POST /cps/undo stellt ihn wieder her.
+// • WLAN einrichten (1.43.0): GET /cps/wifi[?scan=1] liefert Zustand (und Netze in Reichweite), POST /cps/wifi verbindet
+//   mit SSID/Kennwort, DELETE /cps/wifi?ssid=… vergisst ein Netz. Ändern nur über USB – das WLAN-Kennwort geht wie das
+//   FRN-Kennwort nie über WLAN, und über WLAN würde die Sitzung beim Netzwechsel ohnehin abreißen.
 
 import 'dart:async';
 import 'dart:convert';
@@ -52,7 +55,7 @@ class CpsService {
   Timer? _retry, _restart;
 
   /// Dienst (neu) starten – nach dem Start der App und wenn sich „über WLAN erlauben“ ändert.
-  /// 1.44.0: Ist der Port (noch) belegt – etwa kurz nach einem Neustart der App –, wird alle 5 s neu versucht.
+  /// 1.45.0: Ist der Port (noch) belegt – etwa kurz nach einem Neustart der App –, wird alle 5 s neu versucht.
   /// Beim Umschalten USB ↔ WLAN bleiben USB-Sitzungen erhalten; nur WLAN-Sitzungen enden, wenn WLAN aus ist.
   Future<void> start() async {
     final serve = Platform.isAndroid || Platform.environment['N8_CPS_SERVE'] == '1';
@@ -246,6 +249,25 @@ class CpsService {
             'n': learned.length,
             'keys': [for (final k in learned.skip(math.min(after, learned.length))) {'code': k.$1, 'source': k.$2}],
           });
+        case ('GET', '/cps/wifi'):
+          final st = await app.wifi.state();
+          final scan = r.uri.queryParameters['scan'] == '1';
+          return send(200, {
+            'state': st.toJson(),
+            if (scan) 'nets': [for (final n in await app.wifi.scan()) n.toJson()],
+          });
+        case ('POST', '/cps/wifi'):
+          if (s.remote) return send(403, {'error': 'WLAN einrichten geht nur über USB'});
+          final b = await body();
+          final ssid = '${b['ssid'] ?? ''}';
+          app.log.info('Gerät programmieren: WLAN „$ssid“ einrichten');
+          final res = await app.wifi.connect(ssid, '${b['password'] ?? ''}', security: '${b['security'] ?? 'wpa'}', hidden: b['hidden'] == true);
+          app.log.info('Gerät programmieren: WLAN – ${res.message}');
+          return send(200, res.toJson());
+        case ('DELETE', '/cps/wifi'):
+          if (s.remote) return send(403, {'error': 'WLAN ändern geht nur über USB'});
+          final ok = await app.wifi.forget(r.uri.queryParameters['ssid'] ?? '');
+          return send(200, {'ok': ok, 'state': (await app.wifi.state()).toJson()});
         case ('POST', '/cps/end'):
           await _learn(false);
           _sessions.removeWhere((_, v) => v == s);
