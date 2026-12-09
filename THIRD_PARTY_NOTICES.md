@@ -62,6 +62,7 @@ IBM Plex Sans, Inter, Barlow, Exo 2, Rajdhani, JetBrains Mono und DSEG7 (7-Segme
 | permission_handler | Berechtigungen | MIT |
 | wakelock_plus | Bildschirm anlassen | BSD-3-Clause |
 | flutter_svg | Logo | MIT |
+| geolocator | GPS für die APRS-Positionsmeldung | MIT |
 
 Die vollständigen Lizenztexte aller Pakete (inklusive libgsm und der Schriften) zeigt die App unter
 **Einstellungen → System → Über → Lizenzen**.

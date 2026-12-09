@@ -61,6 +61,33 @@ final List<SGroup> settingsSchema = [
       const SField('sysmanPort', 'Sysman-Port', SKind.integer, min: 1, max: 65535),
     ]),
   ]),
+  SGroup('s_aprs', 'APRS & Position', 'GPS-Position smart an APRS melden – mit FRN-Raum, Gerät und Version.', [
+    SSection('aprs', 'APRS-Positionsmeldung', [
+      const SField.toggle('aprsOn', 'Position an APRS melden',
+          help: 'Nur mit GPS und gültigem Amateurfunk-Rufzeichen. Die Position ist danach öffentlich (z. B. auf aprs.fi) sichtbar.'),
+      const SField('aprsServer', 'APRS-IS-Server', SKind.text, help: 'Voreingestellt: aprs.die-n8schicht.de'),
+      const SField('aprsPort', 'Port', SKind.integer, min: 1, max: 65535),
+      SField('aprsSsid', 'SSID', SKind.choice,
+          options: _opts('-1=Automatisch (Handy 9, Rechner 10)|0=ohne|1|2|3|4|5|6|7=7 (Handfunkgerät)|8|9=9 (mobil)|10=10 (Internet)|11|12|13|14|15')),
+      const SField('aprsPasscode', 'Passcode', SKind.text, help: 'Leer = aus dem Rufzeichen berechnen.'),
+      SField('aprsSymbol', 'Symbol', SKind.choice, options: _opts('auto=Automatisch (Person/Fahrzeug)|person=Person|car=Auto|bike=Fahrrad|house=Haus|phone=Telefon')),
+      const SField('aprsComment', 'Kommentar', SKind.text, help: 'Leer = „N8-Client FRN <Raum>“.'),
+      const SField.toggle('aprsRoom', 'FRN-Raum und Server mitsenden'),
+      const SField.toggle('aprsOnlyOnline', 'Nur melden, solange mit FRN verbunden'),
+      SField('aprsAmbiguity', 'Genauigkeit', SKind.choice,
+          options: _opts('0=Genau|1=~200 m|2=~2 km|3=~20 km|4=~100 km')),
+      const SField('aprsMaxAccM', 'Ungenauere Positionen nicht melden', SKind.integer, min: 5, max: 1000, step: 5, unit: 'm'),
+    ]),
+    SSection('aprssb', 'SmartBeaconing', [
+      const SField('aprsSlowMin', 'Im Stand alle', SKind.integer, min: 5, max: 120, step: 5, unit: 'min'),
+      const SField('aprsFastSec', 'Bei hoher Geschwindigkeit alle', SKind.integer, min: 20, max: 600, step: 10, unit: 's'),
+      const SField('aprsLowKmh', 'Langsam unter', SKind.integer, min: 1, max: 30, unit: 'km/h'),
+      const SField('aprsHighKmh', 'Schnell ab', SKind.integer, min: 20, max: 200, step: 5, unit: 'km/h'),
+      const SField('aprsTurnDeg', 'Kurve ab', SKind.integer, min: 5, max: 90, unit: '°'),
+      const SField('aprsTurnSlope', 'Kurven-Steigung', SKind.integer, min: 0, max: 1000, step: 10, unit: '°·km/h'),
+      const SField('aprsTurnSec', 'Kurvenmeldung frühestens nach', SKind.integer, min: 5, max: 120, step: 5, unit: 's'),
+    ]),
+  ]),
   SGroup('s_audio', 'Audio', 'Lautstärke, Mikrofon und Töne.', [
     SSection('output', 'Wiedergabe', [
       const SField('rxVolume', 'Lautstärke', SKind.decimal, min: 0, max: 2, step: .05, unit: '×'),

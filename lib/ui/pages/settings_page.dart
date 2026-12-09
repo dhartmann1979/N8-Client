@@ -34,6 +34,7 @@ import '../widgets/update_card.dart';
 import '../../core/layout.dart';
 import '../../core/hardware.dart';
 import 'live_panels.dart';
+import 'aprs_settings.dart';
 import 'gateway_settings.dart';
 import '../../audio/bt_audio.dart';
 
@@ -66,7 +67,7 @@ List<TreeGroup> settingsTreeFor(String opMode) => [
 
 /// Frühere Einzelseiten → neue Sammelseiten (Sprünge, Screenshots, gespeicherte Verweise).
 String settingsPageFor(String key) => switch (key) {
-  'password' || 'server' || 'sysman' || 'account' => 'account',
+  'password' || 'server' || 'sysman' || 'account' || 'aprs' => 'account',
   'output' || 'input' || 'audio' || 'test' || 'btaudio' => 'audio',
   'pttmode' || 'vox' || 'keys' || 'ble' || 'spp' || 'leds' || 'devled' || 'ptt' => 'ptt',
   'radio' || 'layout' || 'theme' || 'display' || 'styles' || 'arrange' || 'colors' || 'radiocontent' || 'look' => 'look',
@@ -95,7 +96,7 @@ bool Function()? settingsBackHandler;
 const settingsKeywords = <String, String>{
   'mode': 'betriebsart client crosslink gateway client-typ band frequenz ctcss dcs',
   'gateway': 'gateway funkgerät ptt squelch cos vox com-port seriell rts dtr cts dsr dcd cm108 cm119 gpio soundkarte interface aioc digirig uri nachlauf',
-  'account': 'rufzeichen callsign passwort e-mail profil server port backup raum system manager sysman frn-konto anfordern',
+  'account': 'rufzeichen callsign passwort e-mail profil server port backup raum system manager sysman frn-konto anfordern aprs gps position standort smartbeaconing karte aprs.fi',
   'audio': 'lautsprecher kopfhörer ausgabe lautstärke mikrofon eingabe verstärkung agc rauschsperre bluetooth headset test aufnahme wiedergabe piep testton',
   'ptt': 'sendetaste halten umschalten sendezeit timeout tastatur medientasten poc hytera pnc funkgerät tastencode bluetooth ble taste anlernen lautsprechermikrofon spp led vox sprachsteuerung stimme freihand',
   'look': 'design farbe farbprofil schrift skin funkgerät anzeige wellenform spektrum wasserfall vu oszilloskop layout anordnung blöcke vorlagen größe effekte bildschirm',
@@ -103,7 +104,7 @@ const settingsKeywords = <String, String>{
 };
 
 const settingsNotes = <String, String>{
-  'account': 'Profile, FRN-Konto, Server, Passwort anfordern',
+  'account': 'Profile, FRN-Konto, Server, Passwort anfordern, APRS',
   'mode': 'Client, Crosslink oder Gateway',
   'gateway': 'Funkgerät: PTT, Squelch, COM-Port, CM108, VOX',
   'audio': 'Wiedergabe, Mikrofon, Bluetooth-Audio, Test',
@@ -624,6 +625,14 @@ class _SettingsPageState extends State<SettingsPage> {
               'Nur ändern, wenn euer Netz einen eigenen betreibt',
               open: false,
               child: _part(context, l, 'sysman'),
+            ),
+            SettingsSection(
+              'aprs',
+              'APRS-Position',
+              Icons.satellite_alt_outlined,
+              'GPS-Position smart melden, Server, SmartBeaconing',
+              open: s.aprsOn && !narrow,
+              child: AprsSettings(app),
             ),
           ],
         );

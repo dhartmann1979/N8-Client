@@ -42,6 +42,36 @@ Mobilfunkstärke in der Titelleiste anzeigen: Uhrzeit, dann Akku, dann Mobil, da
   „x“ = nicht verbunden).
 - Anleitung Kapitel 13.1 (Display erklärt, ④ jetzt Uhr/Akku/Mobilfunk/WLAN), Screenshots der Mini-Ansicht und der
   CPS-Seite *Mini-Ansicht* erneuert. Neue Tests für Auswertung, Reihenfolge und Abschalten.
+## [1.56.0] – 2026-12-09
+
+### 🛰️ APRS: GPS-Position smart melden – mit FRN-Raum, Gerät und Version
+
+**Der Wunsch (Daniel, 09.12.2026):** „Wenn N8-Client auf einem System mit GPS läuft, soll er mit einstellbaren Optionen
+GPS-Daten smart an das APRS-System der N8schicht weiterreichen – mit aktuellem Kanal und Position, allen nötigen Infos,
+Gerätetyp N8-Client, Version usw. Der APRS-Server kann gewechselt werden, voreingestellt ist aprs.die-n8schicht.de.“
+
+**Neu unter Einstellungen → Konto & Server → APRS-Position** (und im CPS unter *Alle Einstellungen → APRS & Position*):
+
+- **Positionsmeldung an APRS-IS** – Schalter, Standard **aus** (die Position ist danach öffentlich, z. B. auf aprs.fi).
+  Server einstellbar, voreingestellt **`aprs.die-n8schicht.de:14580`**.
+- **SmartBeaconing:** im Stand bzw. langsam alle 30 min, ab 90 km/h jede Minute, dazwischen passend zum Tempo – und
+  zusätzlich in **Kurven** (ab 25° + Steigung ÷ Tempo, frühestens 15 s nach der letzten Meldung). Alle Werte einstellbar.
+- **Inhalt:** Position mit Kurs, Geschwindigkeit und Höhe, Kommentar „N8-Client FRN &lt;Raum&gt;“ (oder eigener Text) und eine
+  **Statusmeldung** „FRN &lt;Raum&gt; @ &lt;Server&gt; - N8-Client &lt;Version&gt; &lt;System/PoC-Modell&gt;“. Ziel-Kennung `APZN8C`
+  (N8-Client). Beim **Raum- oder Kanalwechsel** geht sofort eine neue Meldung raus.
+- **Rufzeichen & Passcode:** Rufzeichen aus dem FRN-Konto (nur gültige Amateurfunk-Rufzeichen – sonst sendet der Client
+  nichts), **SSID** automatisch (Handy/PoC `-9`, Rechner `-10`) oder fest, Passcode wird berechnet oder eingetragen. Bestätigt
+  der Server den Passcode nicht, zeigt der Status das an.
+- **Datenschutz:** Position auf ~200 m bis ~100 km **verschleierbar** (APRS-Mehrdeutigkeit, dann ohne Kurs/Tempo/Höhe),
+  „Nur melden, solange mit FRN verbunden“ (Standard an), ungenaue Ortung (WLAN/IP, Standard schlechter als ±50 m) wird
+  nicht gemeldet.
+- **GPS-Quellen:** Android direkt der GPS-Empfänger (LocationManager – auch auf PoC-Geräten ohne Google-Dienste), iOS und
+  macOS CoreLocation, Windows der Standortdienst, Linux/macOS **gpsd** (`127.0.0.1:2947`). Unter Android läuft der
+  Vordergrunddienst bei eingeschaltetem APRS zusätzlich als Standort-Dienst – die Meldung geht auch bei Display aus weiter.
+- **Live-Status:** GPS-Zustand, Position, Server (angemeldet/bestätigt), letzte Meldung mit Grund (erste/Zeit/Kurve/Raum),
+  gesendetes Paket und **Jetzt melden**.
+- Neue Freigaben: Standort (Android ab 12 jetzt auch angefragt, aber nur bei eingeschaltetem APRS), iOS/macOS
+  Standort-Hinweistexte, macOS-Berechtigung *Standort*.
 
 ## [1.55.0] – 2026-12-09
 

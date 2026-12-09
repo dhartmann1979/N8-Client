@@ -4,6 +4,10 @@
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Der N8 Client verbindet sich mit FRN-Servern und Diensten im eigenen Netzwerk (z. B. Server im Heimnetz).</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Der N8 Client meldet deine GPS-Position an APRS, wenn du die APRS-Positionsmeldung in den Einstellungen einschaltest.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Der N8 Client meldet deine GPS-Position an APRS, wenn du die APRS-Positionsmeldung in den Einstellungen einschaltest.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Der N8 Client braucht das Mikrofon, um auf dem FRN-Server zu sprechen (PTT).</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>

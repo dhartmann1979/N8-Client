@@ -85,6 +85,7 @@ class _CpsPageState extends State<CpsPage> {
     // 1.47.0: alles, was der Client kennt – für PoC-Geräte ohne Touch
     TreeGroup('all', 'Alle Einstellungen', Icons.settings_suggest_outlined, [
       TreeLeaf('s_server', 'Verbindung', Icons.cell_tower),
+      TreeLeaf('s_aprs', 'APRS & Position', Icons.satellite_alt_outlined),
       TreeLeaf('s_audio', 'Audio', Icons.graphic_eq),
       TreeLeaf('s_ptt', 'PTT & Senden', Icons.mic_none),
       TreeLeaf('s_mode', 'Betriebsart', Icons.settings_input_antenna),
