@@ -1451,7 +1451,14 @@ class _CpsPageState extends State<CpsPage> {
         pin = '';
         var go = false;
         await _dialog('PIN eingeben', Icons.pin_outlined, (l, set) {
-          return N8Field(label: 'PIN vom Display des Geräts', value: pin, mono: true, onChanged: (v) => pin = v);
+          return N8Field(
+            label: 'PIN vom Display des Geräts',
+            help: 'Steht nach „Erlauben“ groß im Display des Geräts (und in der Mini-Ansicht unter Info). '
+                'Bis 1.47.0 stand sie nur im Bestätigungsdialog („PIN …“).',
+            value: pin,
+            mono: true,
+            onChanged: (v) => pin = v,
+          );
         }, ok: 'Weiter', onOk: () => go = true);
         if (!go) throw CpsException('Abgebrochen');
         try {

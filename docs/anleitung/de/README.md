@@ -1105,7 +1105,7 @@ bearbeiten → aufs Gerät schreiben**. Fertige Einstellungen speicherst du als 
 Softtaste** (Erlauben) bzw. **rechte Softtaste**/Zurück (Ablehnen). Die Anfrage schaltet das Display ein, erscheint auch
 über dem Sperrbildschirm und holt den Client nach vorn, wenn er im Hintergrund lief. Danach meldet das Gerät kurz
 „Gerät programmieren: … verbunden“, nach dem Schreiben „Einstellungen vom Rechner übernommen“. Über WLAN zeigt der Dialog zusätzlich eine
-**6-stellige PIN**, die du am Rechner eingibst (3 Versuche). Ohne Bestätigung kommt niemand an die Einstellungen.
+**6-stellige PIN** (schon im Titel der Anfrage). Ab 1.47.1 steht sie nach „Erlauben“ zusätzlich **groß im Display**, bis du sie am Rechner eingegeben hast (3 Versuche, 3 Minuten gültig; auch in der Mini-Ansicht unter *Info*). Ohne Bestätigung kommt niemand an die Einstellungen.
 Das **FRN-Kennwort** wird nur über USB gelesen und geschrieben – nie über WLAN. Eine Sitzung endet nach 10 Minuten ohne
 Zugriff oder mit **Trennen**.
 
@@ -1464,6 +1464,7 @@ Bluetooth-PTT-Taste verwenden.
 | Meldung / Problem | Lösung |
 |---|---|
 | Programmieren: „Der N8 Client auf dem Gerät antwortet nicht“ | Am Gerät N8 Client ab 1.41 installiert und einmal geöffnet? Display entsperren, Kabel neu stecken, *Neu suchen*. Ab 1.45.0 holt der Rechner den Client selbst nach vorn und wartet bis zu 25 s. Steht „am Gerät USB-Debugging erlauben“ in der Liste, am Gerät die USB-Debugging-Abfrage mit OK bestätigen. |
+| Programmieren über WLAN: keine PIN auf dem Gerät | Ab 1.47.1 (auf dem Gerät) steht die PIN nach „Erlauben“ groß im Display und in der Mini-Ansicht unter *Info*. Ältere Versionen zeigen sie nur im Titel bzw. Text der Anfrage – vor „Erlauben“ ablesen. Ohne PIN geht es per USB-Kabel. |
 | Programmieren: „Am Gerät abgelehnt“, obwohl niemand etwas gedrückt hat | Die Anfrage am Gerät wartet 60 Sekunden und lehnt dann ab. Am Gerät *Erlauben* wählen (◀ ▶ + OK oder linke Softtaste). |
 | Kleines PoC-Gerät zeigt die falsche Ansicht | *Darstellung → Oberfläche* zeigt, welche Auflösung das System meldet und welche Ansicht daraus folgt. Mit *Mini-Ansicht: Immer/Nie* bzw. *Informationsgrad* fest einstellen. |
 | „FRN-Anmeldung abgelehnt: E-Mail oder Passwort falsch“ | E-Mail und Passwort genau wie in der FRN-E-Mail eintragen; Rufzeichen und Name müssen zum Konto passen. |

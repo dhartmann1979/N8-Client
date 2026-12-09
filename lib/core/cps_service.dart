@@ -136,6 +136,18 @@ class CpsService {
     } catch (_) {}
   }
 
+  /// PIN, die gerade auf dem Display steht (auch für die Mini-Ansicht/Info), leer = keine.
+  String pinShown = '';
+
+  /// PIN groß anzeigen (nativer Dialog über jeder Ansicht) bzw. mit '' schließen.
+  void _showPin(String pin) {
+    pinShown = pin;
+    if (pin.isNotEmpty) app.notice('PIN für den Rechner: $pin');
+    app.refresh();
+    if (!Platform.isAndroid || app.demo) return;
+    unawaited(n8System.invokeMethod('cpsPin', {'pin': pin}).catchError((_) => null));
+  }
+
   Future<bool> _ask(String title, String text) async {
     final f = confirm;
     if (f != null) return f(title, text);
@@ -175,14 +187,19 @@ class CpsService {
         final pin = remote ? List.generate(6, (_) => _rnd.nextInt(10)).join() : null;
         _asking = true;
         final ok = await _ask(
-          'Gerät programmieren?',
+          pin == null ? 'Gerät programmieren?' : 'PIN ${pin.substring(0, 3)} ${pin.substring(3)} – programmieren?',
           '${who.isEmpty ? 'Ein Rechner' : who} möchte dieses Gerät ${remote ? 'über WLAN' : 'über USB'} programmieren.'
-              '${pin == null ? '' : '\n\nPIN: $pin'}',
+              '${pin == null ? '' : ' Nach „Erlauben“ steht die PIN groß im Display.'}',
         ).timeout(const Duration(seconds: 65), onTimeout: () => false).whenComplete(() => _asking = false);
         if (!ok) return send(403, {'error': 'Am Gerät abgelehnt'});
         if (pin != null) {
           final ch = _token(12);
           _pins[ch] = (pin, 0);
+          _showPin(pin);
+          // 1.47.1: PIN läuft nach 3 Minuten ab (Anzeige schließt dann auch)
+          Timer(const Duration(minutes: 3), () {
+            if (_pins.remove(ch) != null) _showPin('');
+          });
           return send(200, {'pin': true, 'challenge': ch});
         }
         final t = _token(24);
@@ -196,16 +213,18 @@ class CpsService {
         final b = await body();
         final ch = '${b['challenge']}';
         final p = _pins[ch];
-        if (p == null) return send(403, {'error': 'Anfrage abgelaufen'});
+        if (p == null) return send(403, {'error': 'Anfrage abgelaufen – bitte neu verbinden'});
         if ('${b['pin']}' != p.$1) {
           if (p.$2 >= 2) {
             _pins.remove(ch);
+            _showPin('');
             return send(403, {'error': 'PIN dreimal falsch – bitte neu verbinden'});
           }
           _pins[ch] = (p.$1, p.$2 + 1);
           return send(401, {'error': 'PIN falsch'});
         }
         _pins.remove(ch);
+        _showPin('');
         final t = _token(24);
         _sessions[t] = _Session(true);
         app.log.info('Gerät programmieren: Sitzung über WLAN erlaubt');

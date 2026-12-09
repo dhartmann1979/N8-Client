@@ -2,6 +2,28 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.47.1] – 2026-12-09
+
+### 🔢 CPS über WLAN: PIN steht jetzt groß im Display
+
+**Gemeldet (Daniel, 09.12.2026):** „Leider keine PIN auf dem Gerät“ – die CPS fragte nach der PIN, am PoC-Gerät war keine zu sehen.
+
+**Ursache:** Die PIN stand nur im Text des Bestätigungsdialogs, unter dem Hinweis auf die Softtasten. Auf kleinen Displays
+(160×128, 240×320) war sie abgeschnitten, und nach „Erlauben“ schloss der Dialog – die PIN war weg, während der Rechner
+erst danach nach ihr fragt.
+
+**Jetzt:**
+- Die PIN steht schon im **Titel** der Anfrage („PIN 123 456 – programmieren?“).
+- Nach „Erlauben“ zeigt das Gerät die PIN **groß in einem eigenen Fenster** (nativ, über jeder Ansicht, weckt das Display),
+  bis der Rechner sie richtig eingegeben hat, nach dem dritten Fehlversuch oder nach 3 Minuten.
+- Zusätzlich: Hinweis „PIN für den Rechner: …“, in der **Mini-Ansicht unter Info** und in den Einstellungen unter
+  *Programmieren über WLAN erlauben*.
+- Eine PIN läuft nach 3 Minuten ab („Anfrage abgelaufen – bitte neu verbinden“).
+- Die CPS erklärt im PIN-Feld, wo die PIN steht. **Ausweg ohne PIN:** per USB-Kabel verbinden – dort gibt es keine PIN.
+
+Hinweis: Die neue Anzeige braucht 1.47.1 **auf dem Gerät**. Mit älteren Versionen dort steht die PIN nur im
+Bestätigungsdialog – vor „Erlauben“ ablesen.
+
 ## [1.47.0] – 2026-12-09
 
 ### 🛠️ CPS: alle Einstellungen und die Mini-Ansicht am Rechner einstellen – mit Live-Vorschau

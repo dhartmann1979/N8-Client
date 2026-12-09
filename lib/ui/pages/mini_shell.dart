@@ -923,6 +923,8 @@ class MiniShellState extends State<MiniShell> {
   List<_Row> _infoRows() {
     final t = app.today;
     return [
+      // 1.47.1: wartende PIN für „Gerät programmieren“ über WLAN
+      if (app.cps.pinShown.isNotEmpty) _Row('PIN', app.cps.pinShown, mono: true, active: true),
       _Row('Station', app.settings.account.callsign.isEmpty ? '–' : app.settings.account.callsign, dimLeft: true),
       _Row('Server', app.frn.connectedHost.isNotEmpty ? app.frn.connectedHost : app.settings.server.label, dimLeft: true),
       _Row('Kanal', _chIndex >= 0 ? 'CH${_ch(_chIndex)} ${app.currentRoom}' : app.currentRoom, dimLeft: true),

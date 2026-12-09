@@ -152,6 +152,9 @@ class AppController extends ChangeNotifier implements KeyHost {
   @override
   void notice(String text, {bool warn = false}) => onNotice?.call(text, warn);
 
+  /// Oberfläche neu zeichnen (z. B. wenn der Programmier-Dienst eine PIN zeigt).
+  void refresh() => notifyListeners();
+
   /// 1.34.0: Admin-Vergabe/-Entzug, auf deren Bestätigung gewartet wird – Schlüssel = Stationskennung.
   final Map<String, AdminPending> adminPending = {};
   static const adminConfirmWindow = Duration(seconds: 15);
