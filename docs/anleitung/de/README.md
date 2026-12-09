@@ -1055,7 +1055,7 @@ bearbeiten → aufs Gerät schreiben**. Fertige Einstellungen speicherst du als 
 |---|---|---|
 | ① | **Programmieren** | Reiter im Hauptmenü (nur am Rechner im breiten Fenster) |
 | ② | **Werkzeugleiste** | **Neu** (leerer Codeplug mit Standardwerten) · **Profile** (gespeicherte laden/löschen) · **Als Profil speichern** · **Aus diesem Client** (FRN-Daten dieses Rechners übernehmen) · **Vom Gerät lesen** · **Aufs Gerät schreiben** · **Tasten lernen** · **Verbinden / Trennen** |
-| ③ | **Seiten** | Gerät & Verbindung · WLAN · FRN-Konto · Server · Kanäle · Tasten · Drehknopf & Kanalwechsel · Status-LED · Anzeige · Mini-Ansicht · System · **Alle Einstellungen** (19.11) |
+| ③ | **Seiten** | Gerät & Verbindung · WLAN · FRN-Konto · Server · Kanäle · Tasten · Drehknopf & Kanalwechsel · Status-LED · Anzeige · Mini-Ansicht · System · **Alle Einstellungen** (19.13) |
 | ④ | **Einstellungen der Seite** | wie unten beschrieben |
 | ⑤ | **Statuszeile** | Verbindung (USB/WLAN, Gerät, Client-Version), geladenes Profil, gelb **Nicht geschrieben**, solange Änderungen noch nicht auf dem Gerät sind |
 
@@ -1260,9 +1260,9 @@ Die Seite *Info* zeigt zusätzlich das WLAN.
 
 ---
 
-### 19.11 Alle Einstellungen (ab 1.47.0)
+### 19.13 Alle Einstellungen (ab 1.47.0)
 
-![Alle Einstellungen in der CPS](bilder/19l-cps-alle.webp)
+![Alle Einstellungen in der CPS](bilder/19o-cps-alle.webp)
 
 Ein PoC-Gerät ohne Touch lässt sich am Gerät kaum durch die Einstellungen bedienen. Darum enthält die CPS **alle Einstellungen
 des Clients** – in derselben Ordnung wie im Client unter *Einstellungen*:
@@ -1281,9 +1281,9 @@ Was vom zuletzt gelesenen Stand des Geräts **abweicht**, ist gelb markiert ③;
 einer Kopplung hängt (Audiogeräte, Bluetooth-Kopplungen, COM-Port, Fenster). **Aufs Gerät schreiben** listet die geänderten
 Gruppen, bevor es schreibt. Profile (.n8cp) enthalten alle diese Einstellungen.
 
-### 19.12 Mini-Ansicht gestalten (ab 1.47.0)
+### 19.14 Mini-Ansicht gestalten (ab 1.47.0)
 
-![Mini-Ansicht in der CPS](bilder/19m-cps-mini.webp)
+![Mini-Ansicht in der CPS](bilder/19p-cps-mini.webp)
 
 *Einstellungen → Mini-Ansicht* legt fest, was das Gerät mit Mini-Display (160×128, z. B. ELINK YM-258) zeigt:
 
@@ -1297,7 +1297,7 @@ Gruppen, bevor es schreibt. Profile (.n8cp) enthalten alle diese Einstellungen.
 - **③ Vorschau:** das Display in 160×128 (doppelt groß), sofort mit jeder Änderung – umschaltbar zwischen **Bereit**,
   **Empfang** und **Senden** (Vorführdaten).
 
-![Vorschau beim Senden](bilder/19n-cps-mini-senden.webp)
+![Vorschau beim Senden](bilder/19q-cps-mini-senden.webp)
 
 Ältere Clients übergehen die Anordnung; unbekannte Bausteine (aus einer neueren CPS) lässt das Gerät einfach weg.
 

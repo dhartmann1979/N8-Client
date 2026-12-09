@@ -33,7 +33,7 @@ Einstellungen, Module, Widgets, Anordnung wählen.“ und „Vorschau-Ansicht f�
 **Tests:** neu `test/settings_schema_test.dart` (jede Schema-Einstellung existiert, Codeplug überträgt alle, Werte nach Art)
 und `test/cps_mini_preview_test.dart` (Vorschau ohne Überlauf in allen Seiten und Zuständen, Normalisieren).
 
-**Doku:** Anleitung 19.11 *Alle Einstellungen*, 19.12 *Mini-Ansicht gestalten* (Bilder 19l–19n); Screenshots
+**Doku:** Anleitung 19.13 *Alle Einstellungen*, 19.14 *Mini-Ansicht gestalten* (Bilder 19o–19q); Screenshots
 `desktop-cps-alle-*`, `desktop-cps-mini*`.
 
 ## [1.45.0] – 2026-12-09
