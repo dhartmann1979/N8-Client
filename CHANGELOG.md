@@ -2,7 +2,7 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
-## [1.49.0] – 2026-12-09
+## [1.51.0] – 2026-12-09
 
 ### 🛡️ Berechtigungs-Check in der Fernwartung – alle Rechte des N8 Clients am PoC-Gerät prüfen und per ADB korrigieren
 
@@ -22,6 +22,87 @@ Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/la
 **Technik:** `lib/core/device_setup.dart` – `parseAppops`, `PermCheck`, `permissionChecks(report)` (rein, getestet);
 `DeviceTools.permCheck/permFix`, Karte „Berechtigungen“ in `cps_device_tools.dart`. Vorführung `N8_PERMS=1|fixed`.
 Tests: +1 (`device_setup_test.dart`).
+## [1.50.0] – 2026-12-09
+
+### 🔒 Sperrbildschirm über den Bildschirmschoner · Startbildschirm im N8-Mini-Android
+
+**Der Wunsch (Daniel, 09.12.2026):** „Ich würde auch begrüßen ein mini android dafür zu bauen aus dem backup wo schon mal
+der n8-client eingebettet ist und als Home und mit Sperrbildschirmfunktion der Screensaver dann wird die App für PoCs rund.“
+
+**Sperrbildschirm (Mini-Ansicht)**
+- Der Bildschirmschoner sperrt auf Wunsch zugleich: sobald er startet, wenn das **Display ausgeht** oder über
+  *Menü → Jetzt sperren*. **PTT und Empfang bleiben frei**, gesperrt sind Menü, Kanalwahl, Drehknopf und belegte Tasten.
+- Arten: **aus** (Standard), **OK lang** (OK 1,2 s halten, Balken läuft voll; oder Taste mit Funktion *Tastensperre*),
+  **PIN** (4 Ziffern mit Drehknopf bzw. ▲▼ und OK oder Zifferntasten; nach 5 Fehlversuchen 30 s Pause).
+- Sperrbildschirm mit Uhr, Datum und **GESPERRT**; nach 10 s ohne Taste zurück in den Schoner.
+- Mini-Menü: *Sperre: aus/OK lang/PIN* (beim ersten Umschalten auf PIN wird sie festgelegt), *PIN ändern*, *Jetzt sperren*.
+- CPS: *Mini-Ansicht → Sperrbildschirm* mit PIN-Feld, Vorschau **Sperre**; Codeplug `miniLayout.options.lock`
+  (`off`/`key`/`pin`) und `lockPin`.
+
+**N8-Mini-Android (eigene Firmware für das ELINK YM-258)**
+- Meldet die Firmware `ro.n8.firmware=1` und steckt der Client als System-App darin, bietet er sich beim Start selbst als
+  **Startbildschirm** an (Home-Alias an); *System & Update* zeigt *Firmware: N8-Mini-Android*.
+- Android meldet Display aus/an an den Client (Ereignis `screen`).
+
+- **Anleitung 13.1:** neuer Abschnitt *Sperrbildschirm* mit Bildern 13l (160×128) und 13m (240×320), Menütabelle,
+  Startbildschirm im N8-Mini-Android.
+- Tests: Sperre mit dem Schoner, OK lang, PIN über Drehknopf und Zifferntasten, falsche PIN, PIN im Menü festlegen.
+
+## [1.49.1] – 2026-12-09
+
+### 💤 Mini-Ansicht: zZz, Bildschirmschoner, Voice-Pegel, PoC-Geräte ohne Touch
+
+**Die Wünsche (Daniel, 09.12.2026):** „Anstatt Ruhe könnte in gleicher Größe wie RX TX zZz stehen“, „Bildschirmschoner
+nach einstellbarer Zeit mit Optionen im Menü“, „und mit Vorschaubild auch ins PoC CPS Menü“, „simples touchloses
+Tastenmenü für Geräte ohne Touch und die Optik auf kleine PoC Geräte übernehmen, und statt S-Meter ist es Voice Pegel
+schön abkürzen“.
+
+- **zZz statt RUHE** in der Statuszeile; das Kästchen ist für zZz, RX, TX, AUS und ··· gleich breit.
+- **Bildschirmschoner:** nach *aus/30 s/1/2/5/10 min* (Standard 2 min) in Ruhe ohne Taste. Stile **Uhr** (groß, mit
+  Datum, Kanal und Akku), **zZz** oder **Schwarz**; wandert jede Minute (kein Einbrennen). Empfang, Senden und jede
+  Taste wecken, die weckende Taste löst nichts aus. Im Mini-Menü *Schoner* und *Schoner-Stil*, im Codeplug
+  (`miniLayout.options.saver`, `saverStyle`) und in der CPS unter *Mini-Ansicht → Bildschirmschoner* mit Vorschau
+  **Schoner**.
+- **Voice-Pegel (VP)** statt S-Meter: FRN hat keine Feldstärke, angezeigt wird der Sprachpegel – Kästchen **VP**,
+  Wert ohne „S“ („9+9“, unter Stufe 1 „--“). Benennung auch in CPS und Anordnung.
+- **PoC-Geräte ohne Touch:** Android meldet jetzt, ob ein Touchscreen da ist (`pocInfo.touch` aus Systemmerkmal und
+  Eingabegerät). Bei *Mini-Ansicht: Automatisch* bekommen PoC-Geräte mit kleinem Display (PoC-Klasse bis 480×640) ohne
+  Touch die Mini-Ansicht mit Tastenmenü; sie skaliert bis 3-fach (vorher 1,7-fach).
+- Die Mini-Ansicht nutzt jetzt die eingestellte Schrift auch in Listen und Menüs (vorher Systemschrift).
+- JetBrains Mono enthält jetzt → ● ▲ ▼ ◀ ▶ ✓ und Rahmenzeichen (kein Wechsel der Schrift mitten im Text).
+- **Anleitung 13.1:** Display-Erklärung ①–⑰ neu mit Bild, Voice-Pegel, Bildschirmschoner, PoC ohne Touch; Bilder 13b–13e
+  neu, 13j (Schoner) und 13k (240×320) neu.
+- Tests: Bildschirmschoner (160×128 und 240×320, alle Stile, Taste weckt ohne Wirkung).
+
+## [1.49.0] – 2026-12-09
+
+### 📟 Mini-Ansicht nach dem Display-Entwurf · Berechtigungen und System & Update im Mini-Menü · Update-Hinweis
+
+**Der Wunsch (Daniel, 09.12.2026):** „Der N8-Client muss über die Android Statusleiste immer im Vordergrund … Mir ist das
+noch nicht hübsch genug. So sollte das layout aussehen.“ (Entwurf mit nummerierten Bereichen) und „Ins Minimenü muss der
+Berechtigungs-Check und Systeminfo mit Updatecheck sowie auf dem Funkdisplay ein Hinweis zwecks Update.“
+
+**Funk-Seite wie im Entwurf (160×128)**
+- Durchgehend **Monospace** (JetBrains Mono): Kanalgruppe/Server mit Position *3/16*, **groß** blaue Kanalnummer und
+  Kanalname, Detailzeile, Kästchen (QRV, VOL …), Trennlinie.
+- **Mitte:** Zustand mit Zeit (Empfang, SPRICHT, PTT gesperrt, KANALWAHL …), „Zuletzt DL1ABC Peter vor 2 min“ bzw.
+  „Noch keine Rufe gehört“. „Bereit“ steht in Ruhe nicht mehr doppelt (das zeigt das grüne QRV-Kästchen).
+- **S-Meter immer unten** in einem eigenen Feld mit heller Kante, **S**-Kästchen blau gefüllt, gröbere Segmente.
+- Fußzeile **„OK Menü  * Status“**, rechts die Seite („1/5“); Softkeys in Monospace.
+- **Hinweis in der Mitte** (gelb, nur in Ruhe): „Update 1.49.1 · Menü›System“ bzw. „! *Berechtigung* · Menü“.
+
+**Mini-Menü**
+- **Berechtigungen:** alle Prüfpunkte mit ✓ / !, „Alles beheben“ bzw. „Neu prüfen“, OK auf einem Punkt behebt ihn.
+  Die Zahl fehlender Rechte steht im Menüeintrag.
+- **System & Update:** Auf Update prüfen → Update laden → Installieren; Version, neueste Version, Prüfstatus,
+  Auto-Update (OK schaltet), Gerät, Android, Display, PoC-Erkennung, Akku, Berechtigungen.
+
+**Vollbild:** seit 1.48.0 blendet der Client auf PoC-Geräten mit kleinem Display die Android-Statusleiste aus
+(*Menü → Vollbild: Auto/Immer/Nie*) – auf dem YM-258 lief bisher noch eine ältere Version.
+
+**Tests:** neuer Test in `test/mini_shell_test.dart` (Menüs Berechtigungen und System, Update-Hinweis, 160×128 und
+128×160 ohne Überlauf).
+
 ## [1.48.0] – 2026-12-09
 
 ### 📟 Mini-Ansicht im N8-GD-88-Stil · S-Meter aus dem Audiopegel, MIC beim Senden · Anordnung per CPS · Vollbild auf PoC-Geräten

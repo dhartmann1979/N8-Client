@@ -14,7 +14,7 @@ const miniPageIds = <String, String>{'funk': 'Funk', 'heard': 'Gehört', 'channe
 const miniWidgets = <String, (String, String, Set<String>)>{
   'channel': ('Kanalzeile', 'Kanalnummer und -name, rechts RUHE/RX/TX', {'funk'}),
   'speaker': ('Sprecher', 'Großes Rufzeichen, Name, QTH, Gerät und Sprechdauer – beim Senden die eigene Station', {'funk'}),
-  'meter': ('S-Meter / MIC', 'Empfangspegel als S-Meter, beim Senden Mikrofonpegel in dB', {'funk'}),
+  'meter': ('Voice-Pegel / MIC', 'Empfangspegel als Voice-Pegel (VP, Stufen 1…9+), beim Senden Mikrofonpegel in dB', {'funk'}),
   'lastHeard': ('Zuletzt gehört', 'Feld „B“: letzte Station mit Uhrzeit', {'funk'}),
   'today': ('Heute', 'Durchgänge, Sendezeit und Stationen im Kanal', {'funk'}),
   'hints': ('Tastenhinweise', 'Kurzhilfe ▲▼ Kanal · OK · PTT', {'funk'}),
@@ -34,7 +34,24 @@ const miniOptionDefaults = <String, Object>{
   'qcode': true, // Betriebsart (QRV/QRL/QRT) in der Statuszeile
   'meterScale': 's', // 's' = S1…S9+40, 'db' = dBFS
   'peak': true, // Spitzenwert-Marke am Pegel
+  'saver': 120, // 1.49.1: Bildschirmschoner nach so vielen Sekunden Ruhe ohne Taste, 0 = aus
+  'saverStyle': 'clock', // 'clock' = große Uhr, 'zzz' = wanderndes zZz, 'black' = schwarz
+  // 1.50.0: Sperrbildschirm – sperrt, sobald der Schoner startet oder das Display ausgeht
+  'lock': 'off', // 'off' = keine Sperre, 'key' = OK lang drücken, 'pin' = PIN (4 Ziffern)
+  'lockPin': '', // PIN für 'pin' (genau 4 Ziffern); leer = wie 'key'
 };
+
+/// 1.50.0: Arten der Sperre – Reihenfolge fürs Durchschalten im Menü.
+const miniLockModes = <String, String>{'off': 'aus', 'key': 'OK lang', 'pin': 'PIN'};
+
+/// Gültige PIN der Sperre: genau 4 Ziffern.
+bool miniPinValid(String p) => RegExp(r'^\d{4}$').hasMatch(p);
+
+/// Wartezeiten des Bildschirmschoners (Sekunden, 0 = aus) und Stile – Reihenfolge fürs Durchschalten im Menü.
+const miniSaverTimes = [0, 30, 60, 120, 300, 600];
+const miniSaverStyles = <String, String>{'clock': 'Uhr', 'zzz': 'zZz', 'black': 'Schwarz'};
+
+String miniSaverLabel(int s) => s <= 0 ? 'aus' : (s < 60 ? '$s s' : '${s ~/ 60} min');
 
 class MiniPage {
   final String id;
@@ -92,6 +109,10 @@ class MiniLayout {
         if (v != null && v.runtimeType == e.value.runtimeType) o[e.key] = v as Object;
       }
       if (o['meterScale'] != 's' && o['meterScale'] != 'db') o['meterScale'] = 's';
+      if (!miniSaverStyles.containsKey(o['saverStyle'])) o['saverStyle'] = 'clock';
+      if ((o['saver'] as int) < 0) o['saver'] = 0;
+      if (!miniLockModes.containsKey(o['lock'])) o['lock'] = 'off';
+      if (!miniPinValid('${o['lockPin']}')) o['lockPin'] = '';
     }
     return MiniLayout(pages, o);
   }
@@ -132,6 +153,13 @@ String sLabel(double dbfs) {
   if (s <= 9) return 'S${s.floor()}';
   final over = ((s - 9) * 10).round();
   return over <= 0 ? 'S9' : 'S9+$over';
+}
+
+/// 1.49.1: Voice-Pegel („VP“) – FRN hat keine Feldstärke, darum ohne „S“: „--“ (unter Stufe 1), „5“, „9“, „9+12“.
+String vpLabel(double dbfs) {
+  final s = sUnits(dbfs);
+  if (s < 1) return '--';
+  return sLabel(dbfs).substring(1);
 }
 
 /// MIC-Pegel wie beim N8-GD-88: Skala −30…0 dB, blau = gut, gelb = laut, rot = übersteuert.

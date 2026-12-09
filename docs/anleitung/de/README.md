@@ -649,44 +649,48 @@ Hintergrund) oder als Tastencode **634** (seitliche PTT, z. B. P60). Das Hytera-
 **HyTalk** die Taste fest, in HyTalk die PTT-Taste für andere Apps freigeben bzw. HyTalk beenden. Meldet ein Gerät die Taste
 anders: mit *Taste anlernen* den Code übernehmen oder den angezeigten Namen der Nachricht eintragen.
 
-### 13.1 Mini-Ansicht 160×128 – ELINK YM-258 (ab 1.39.0, im N8-GD-88-Stil ab 1.48.0)
+### 13.1 Mini-Ansicht 160×128 – ELINK YM-258 und PoC ohne Touch (ab 1.39.0, neues Display-Layout ab 1.49.0)
 
 Für PoC-Funkgeräte mit Mini-Display ohne Touch hat der Client eine eigene Ansicht im Stil eines Funkgeräts. Seit 1.48.0
 sieht sie aus wie das Display des **N8-GD-88**: blaue Statuszeile, großer Sprecher, Kennzeichen-Kästchen und ein
-**S-Meter**, das beim Senden zum **MIC-Pegel** wird. Sie gilt automatisch auf dem ELINK YM-258 und auf jedem Display bis
+**Pegel** (ab 1.49.1 Voice-Pegel **VP**), der beim Senden zum **MIC-Pegel** wird. Sie gilt automatisch auf dem ELINK YM-258 und auf jedem Display bis
 etwa 200×280 Punkte (auch hochkant 128×160; größere Mini-Displays werden mitskaliert). Welche Module die Funk-Seite in
 welcher Reihenfolge zeigt, stellst du am Rechner unter *Programmieren* ein (siehe unten, *Anordnung*).
 
+**Ab 1.49.0** folgt die Funk-Seite dem Display-Entwurf (durchgehend Monospace-Schrift, Pegel unten in eigenem Feld,
+Fußzeile „OK Menü * Status“), ab **1.49.1** steht in Ruhe **zZz**, der Pegel heißt **VP** (Voice-Pegel), es gibt einen
+**Bildschirmschoner**, und kleine PoC-Geräte **ohne Touch** (z. B. 240×320) bekommen dieselbe Ansicht mit Tastenmenü.
+
 #### Das Display erklärt
 
-![Display der Mini-Ansicht mit Nummern](bilder/13e-mini-display.webp)
+![Display der Mini-Ansicht mit Nummern (Empfang)](bilder/13e-mini-display.webp)
 
 | Nr. | Element | Bedeutung |
 |---|---|---|
-| ① | **Zustand** | **RUHE** (schwarz, nichts los), **RX** (grün, jemand spricht), **TX** (rot, du sendest); getrennt **AUS**, beim Verbinden **···**. |
-| ② | **Verbindung und Betriebsart** | Balken = Zustand der FRN-Verbindung (4 = verbunden, 2 = verbindet, keiner = getrennt), dahinter **FRN** und die Betriebsart **QRV**, **QRL** (braun, nur hören) oder **QRT** (rot, stumm). Ein **Schloss** erscheint, wenn die Tastensperre an ist. |
-| ③ | **Akku** | Ladestand in Prozent; rot ab 15 %, grün beim Laden. |
-| ④ | **Uhr** | Uhrzeit des Geräts. |
-| ⑤ | **Kanalzeile** | blaue Kanalnummer und Kanalname (Raum). In Ruhe steht hier der **Server**, weil der Kanal groß darunter steht; bei der Kanalwahl gelb. |
-| ⑥ | **Hauptanzeige** | Empfang: **Rufzeichen** des Sprechers; Senden: **dein Rufzeichen**; Ruhe: **Kanalname**; Kanalwahl: gewählter Kanal in Gelb. |
-| ⑦ | **Detailzeile** | Empfang: Name und QTH; Senden: „→ Kanal“; Ruhe: Stationen im Kanal; Kanalwahl: Server. |
-| ⑧ | **Kennzeichen** | Empfang: Gerät (z. B. *PC Only*, *Android*), Band, Land; Senden: Betriebsart, Stationen, Sendezeitbegrenzung (*TOT 3:00*); Ruhe: Betriebsart und Lautstärke (*VOL 100*), ggf. *SPERRE*. |
-| ⑨ | **Zustand in Worten** | **Empfang** (grün), **SPRICHT** (rot), **Bereit** (grün), **PTT gesperrt** (gelb, QRL/QRT), **KANALWAHL** (gelb), **OFFLINE**/**VERBINDE**, **EINRICHTEN** (kein Konto). |
-| ⑩ | **Zusatzzeile** | Empfang: wann die Station heute zuletzt zu hören war und wie oft; Senden: Restzeit („2:47 übrig von 3:00“); Kanalwahl: „OK wechseln · Zurück nein“. |
-| ⑪ | **S-Meter / MIC** | Empfang: **Audiopegel als S-Meter** (Skala 1 3 5 7 9 +40, grün bis S9, darüber gelb/rot), weiße Marke = Spitzenwert der letzten Sekunde. Senden: **MIC** mit Skala −30 … 0 dB – **blau** gut, **gelb** laut, **rot** übersteuert. |
-| ⑫ | **B – zuletzt gehört** | die zuletzt gehörte andere Station mit Name. |
-| ⑬ | **Kanalposition** | Kanal x von y („1/5“). |
-| ⑭ | **Dauer** | Dauer des laufenden Durchgangs (Empfang oder Senden). |
-| ⑮ | **Pegelwert** | S-Stufe (z. B. **S9+9**), beim Senden **−12 dB**; mit Skala *dB* am Rechner auch beim Empfang in dBFS. |
-| ⑯ | **linker Softkey** | **Menü**, **OK** (Kanal übernehmen) oder **Wählen**. |
-| ⑰ | **Seite** | aktuelle Seite („Funk 1/5“); kurze Rückmeldungen erscheinen hier 3 s lang in Gelb. |
-| ⑱ | **rechter Softkey** | **Zurück**, **Funk** (zurück zur Funk-Seite) oder **Nein** (Kanalwahl verwerfen). |
+| ① | **Zustand** | **zZz** (blau auf schwarz, nichts los), **RX** (grün, jemand spricht), **TX** (rot, du sendest); getrennt **AUS**, beim Verbinden **···**. Alle gleich breit. |
+| ② | **Verbindung** | Balken = Zustand der FRN-Verbindung (4 = verbunden, 2 = verbindet, keiner = getrennt). |
+| ③ | **FRN und Betriebsart** | **QRV**, **QRL** (braun, nur hören) oder **QRT** (rot, stumm); ✱ schaltet um. Ein **Schloss** dahinter = Tastensperre an. |
+| ④ | **Akku** | Symbol und Prozent; rot ab 15 %, grün beim Laden. |
+| ⑤ | **Uhr** | Uhrzeit des Geräts (die Android-Statusleiste ist im Vollbild ausgeblendet). |
+| ⑥ | **Kanalzeile** | blaue Kanalnummer und Kanal (Raum). In Ruhe steht hier der **Server**, weil der Kanal groß darunter steht; bei der Kanalwahl gelb. |
+| ⑦ | **Hauptanzeige** | Empfang: **Rufzeichen** des Sprechers; Senden: **dein Rufzeichen**; Ruhe: **Nummer und Kanalname**; Kanalwahl: gewählter Kanal in Gelb. |
+| ⑧ | **Detailzeile** | Empfang: Name und QTH; Senden: „→ Kanal“; Ruhe: Stationen im Kanal; Kanalwahl: Server. |
+| ⑨ | **Kästchen** | Empfang: Gerät (z. B. *PC Only*, *Android*), Band, Land; Senden: Betriebsart, Stationen, Sendezeitbegrenzung (*TOT 3:00*); Ruhe: Betriebsart (grün = bereit, gelb = PTT gesperrt) und Lautstärke, ggf. *SPERRE*. |
+| ⑩ | **Zustand in Worten** | **Empfang** (grün), **SPRICHT** (rot), **PTT gesperrt** (gelb), **KANALWAHL** (gelb), **OFFLINE**/**VERBINDE**, **EINRICHTEN** (kein Konto). In Ruhe frei – dort steht ggf. der **Hinweis**: „Update 1.50.0 · Menü›System“ oder „! Mikrofon · Menü“ (gelb). |
+| ⑪ | **Zusatzzeile** | Empfang: wann die Station heute zuletzt zu hören war und wie oft; Senden: Restzeit („2:47 übrig von 3:00“); Kanalwahl: „wechselt gleich“ bzw. „OK wechseln · Zurück nein“. |
+| ⑫ | **Zuletzt** | die zuletzt gehörte andere Station mit Name und „vor 2 min“; noch niemand: „Noch keine Rufe gehört“. |
+| ⑬ | **Voice-Pegel / MIC** | Empfang: **VP** – Pegel der Sprache (Skala 1 3 5 7 9 +40, grün bis 9, darüber gelb/rot), weiße Marke = Spitzenwert der letzten Sekunde. Senden: **MIC** mit Skala −30 … 0 dB – **blau** gut, **gelb** laut, **rot** übersteuert. |
+| ⑭ | **Fußzeile** | Funk-Seite: **OK Menü  * Status**, rechts die Seite („1/5“). Andere Seiten: Menü · Seitenname · Funk. Menü: Wählen · Zurück. Kurze Rückmeldungen erscheinen in der Mitte 3 s lang in Gelb. |
+| ⑮ | **Kanalposition** | Kanal x von y („1/5“). |
+| ⑯ | **Dauer** | Dauer des laufenden Durchgangs (Empfang oder Senden). |
+| ⑰ | **Pegelwert** | Voice-Pegel als Stufe (z. B. **9+9**, unter Stufe 1 „--“), beim Senden **−12 dB**; mit Skala *dB* (am Rechner) auch beim Empfang in dBFS. |
 
-**Woher kommt das S-Meter?** FRN überträgt keine Feldstärke. Wie beim N8-GD-88 zeigt der Client deshalb den **Pegel des
-empfangenen Tons**: S1 = −66 dBFS, je S-Stufe 6 dB, S9 = −18 dBFS, darüber S9+10 … S9+18 (0 dBFS). Leise Stationen stehen
-also niedrig, laute oder übersteuernde hoch – genau das, was man zum Einstellen braucht.
+**Was ist der Voice-Pegel (VP)?** FRN überträgt keine Feldstärke, ein S-Meter gibt es also nicht. Wie beim N8-GD-88 zeigt
+der Client stattdessen den **Pegel der empfangenen Sprache** in S-Meter-ähnlichen Stufen: 1 = −66 dBFS, je Stufe 6 dB,
+9 = −18 dBFS, darüber 9+10 … 9+18 (0 dBFS). Leise Stationen stehen niedrig, laute oder übersteuernde hoch – genau das,
+was man zum Einstellen braucht. Darum heißt die Anzeige seit 1.49.1 **VP** statt S.
 
-![ELINK YM-258: Empfang, Senden, Bereit, Gehört](bilder/13b-mini-ym258.webp)
+![ELINK YM-258: Ruhe, Empfang, Senden, Ruhe mit Update-Hinweis](bilder/13b-mini-ym258.webp)
 
 #### Die fünf Seiten
 
@@ -701,7 +705,7 @@ also niedrig, laute oder übersteuernde hoch – genau das, was man zum Einstell
 Listen zeigen so viele Zeilen, wie Platz ist; die Auswahl ist ein heller Balken mit Farbkante, rechts zeigt eine schmale Leiste,
 wo in der Liste du bist, oben rechts steht die Position („3/7“).
 
-![ELINK YM-258: Kanäle, Stationen, Menü, FRN-Konto](bilder/13c-mini-ym258-menue.webp)
+![ELINK YM-258: Menü oben, Menü unten, Berechtigungen, System & Update](bilder/13c-mini-ym258-menue.webp)
 
 #### Tasten
 
@@ -723,7 +727,7 @@ wo in der Liste du bist, oben rechts steht die Position („3/7“).
 gelb und zeigt Nummer, Namen, Server und Stationszahl, darunter **KANALWAHL**, unten „Kanal wechseln?“. **OK** übernimmt, **Nein**/Zurück verwirft; ohne
 Bestätigung verfällt die Vorwahl nach 6 s. So wechselt niemand versehentlich den Raum.
 
-![ELINK YM-258: Kanal-Vorwahl, Info, QRL mit schwachem Akku, Apps](bilder/13d-mini-ym258-kanal.webp)
+![ELINK YM-258: Kanal-Vorwahl, Gehört, Info, Ruhe](bilder/13d-mini-ym258-kanal.webp)
 
 #### Anordnung: Module, Seiten und Optionen (ab 1.48.0)
 
@@ -734,17 +738,74 @@ Einstellung **miniLayout** im Codeplug, die Vorschau dort zeigt genau die Darste
 |---|---|---|
 | **Kanalzeile** | Kanalnummer, Name, Position | an, 1. |
 | **Sprecher** | großes Rufzeichen, Detailzeile, Kennzeichen, Zustand und Zeit | an, 2. |
-| **S-Meter / MIC** | Empfangspegel als S-Meter, beim Senden MIC | an, 3. |
-| **Zuletzt gehört** | Feld **B** | an, 4. |
+| **Voice-Pegel / MIC** | Sprachpegel (VP), beim Senden MIC – steht immer unten | an, 3. |
+| **Zuletzt gehört** | „Zuletzt … vor 2 min“ in der Mitte | an, 4. |
 | **Heute** | Feld **H**: Durchgänge, Sprechzeit, eigene Sendezeit | aus |
 | **Tastenhinweise** | „▲▼ Kanal OK Menü ◀▶ Seite“ | aus |
 
 - **Seiten:** Gehört, Kanäle, Stationen und Info lassen sich ausblenden und umsortieren; *Funk* ist immer die erste Seite.
   ◀ ▶ und die Zifferntasten 1–5 folgen der eingestellten Reihenfolge, ausgeblendete Seiten werden übersprungen.
-- **Optionen:** Uhr, Akku und Betriebsart in der Statuszeile, **Skala S** (S-Stufen) oder **dB** (dBFS), **Spitzenwert-Marke**.
+- **Optionen:** Uhr, Akku und Betriebsart in der Statuszeile, **Voice-Pegel** (Stufen) oder **dB** (dBFS), **Spitzenwert-Marke**, **Bildschirmschoner** (Wartezeit und Stil, siehe unten).
 - Passen zu viele Module nicht aufs Display, verkleinert die Ansicht den Inhalt, statt etwas abzuschneiden.
 
-![Kanalwahl, QRL mit schwachem Akku, eigene Anordnung mit dB-Skala und Feld H, Info](bilder/13i-mini-gd88.webp)
+![Stand 1.48.0: Kanalwahl, QRL mit schwachem Akku, eigene Anordnung mit dB-Skala und Feld H, Info](bilder/13i-mini-gd88.webp)
+
+#### Bildschirmschoner (ab 1.49.1)
+
+Nach einer einstellbaren Zeit **in Ruhe ohne Taste** (kein Empfang, nicht senden, kein Menü offen) wechselt die Mini-Ansicht
+auf einen schwarzen Schoner. Empfang, Senden und **jede Taste** wecken sofort; die weckende Taste löst nichts aus – du
+wechselst also nicht versehentlich den Kanal. Uhr und zZz wandern jede Minute ein Stück, damit nichts einbrennt.
+
+| Stil | Anzeige |
+|---|---|
+| **Uhr** (Standard) | große Uhrzeit, Wochentag und Datum, darunter „zZz · Kanal · Akku“ |
+| **zZz** | nur ein wanderndes „zZz“ |
+| **Schwarz** | ganz dunkel |
+
+Wartezeit: **aus, 30 s, 1, 2 (Standard), 5 oder 10 min**. Einstellen am Gerät im *Menü → Schoner: 2 min* (jedes OK die
+nächste Zeit) und *Schoner-Stil: Uhr*, am Rechner unter *Programmieren → Mini-Ansicht → Bildschirmschoner* – dort zeigt die
+Vorschau rechts mit **Schoner** genau das Bild des Geräts.
+
+![Bildschirmschoner: Uhr und zZz](bilder/13j-mini-schoner.webp)
+
+#### Sperrbildschirm (ab 1.50.0)
+
+Der Bildschirmschoner kann das Gerät zugleich **sperren** – wie der Sperrbildschirm eines Handys, nur mit Tasten. Gesperrt
+wird, sobald der **Schoner startet** oder das **Display ausgeht** (Ein/Aus-Taste), außerdem über *Menü → Jetzt sperren*.
+**PTT und Empfang bleiben immer frei:** Wer gesperrt ist, hört weiter mit und kann jederzeit senden; nur Menü, Kanalwahl,
+Drehknopf und belegte Tasten sind gesperrt.
+
+| Sperre | Entsperren |
+|---|---|
+| **aus** (Standard) | keine Sperre – der Schoner verhält sich wie bisher |
+| **OK lang** | **OK 1,2 s halten** – der blaue Balken läuft voll. Alternativ eine Taste mit der Funktion *Tastensperre*. |
+| **PIN** | 4-stellige PIN: Taste drücken, dann je Stelle mit **Drehknopf oder ▲ ▼** die Ziffer wählen und **OK** (Zifferntasten gehen auch). ◀ bzw. Zurück geht eine Stelle zurück. Nach **5 falschen PINs** 30 s Pause. |
+
+Die erste Taste weckt nur (zeigt den Sperrbildschirm mit Uhr, Datum und **GESPERRT**); nach 10 s ohne Taste geht es zurück
+in den Schoner. Eingegebene Stellen erscheinen als ●, nur die aktuelle Ziffer ist zu sehen.
+
+**Einstellen am Gerät:** *Menü → Sperre: aus* – jedes OK schaltet *aus → OK lang → PIN*. Ist noch keine PIN festgelegt,
+fragt der Client sie beim Umschalten auf PIN ab (**NEUE PIN**, Ziffern mit ▲ ▼ bzw. Drehknopf, OK weiter; nach der
+4. Stelle gespeichert). *PIN ändern* legt eine neue fest, *Jetzt sperren* sperrt sofort.
+**Am Rechner:** *Programmieren → Mini-Ansicht → Sperrbildschirm* (keine Sperre / OK lang / PIN und das PIN-Feld); die
+Vorschau rechts zeigt mit **Sperre** das Bild des Geräts. Im Codeplug: `miniLayout.options.lock` (`off`, `key`, `pin`) und
+`lockPin`.
+
+> **Tipp:** Mit dem N8-Mini-Android (eigene Firmware für das YM-258, siehe N8-PoC) ist die Android-eigene Bildschirmsperre
+> ausgeschaltet – die Sperre des Clients ist dann die einzige.
+
+![Sperre: OK lang, PIN-Eingabe, falsche PIN, Menü, neue PIN festlegen](bilder/13l-mini-sperre.webp)
+
+![Sperrbildschirm auf 240×320](bilder/13m-sperre-240x320.webp)
+
+#### Kleine PoC-Geräte ohne Touch (ab 1.49.1)
+
+Die Mini-Ansicht mit Tastenmenü gilt bei *Mini-Ansicht: Automatisch* jetzt auch für **PoC-Funkgeräte mit kleinem Display
+(bis 480×640) ohne Touchscreen**. Der Client fragt Android, ob ein Touchscreen da ist (Systemmerkmal *und* Eingabegerät);
+fehlt einer, steht unter *PoC-Funkgeräte* „ohne Touch“ in der Erkennung. Die Ansicht wächst mit dem Display mit
+(z. B. 1,5-fach auf 240×320). Mit Touch bleibt es bei der normalen PoC-Oberfläche; *Mini-Ansicht: Immer* erzwingt sie.
+
+![PoC-Gerät 240×320 ohne Touch: Ruhe, Empfang, Senden, Menü, System](bilder/13k-poc-240x320.webp)
 
 #### Vollbild (ab 1.48.0)
 
@@ -773,7 +834,14 @@ Oberfläche → Vollbild* oder am Rechner im Codeplug (*Programmieren*).
 | **Als Startbildschirm / Startbildschirm: aktiv** | Client als Home-App anbieten bzw. Auswahl der Home-App öffnen (siehe unten) |
 | **Startbildschirm aus** | Angebot zurückziehen (nur solange er nicht gewählt ist) |
 | **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort, QTH und Land am Gerät eintragen |
+| **Berechtigungen** | ab 1.49.0: alle Prüfpunkte mit ✓ / ! (Mikrofon, Bluetooth, Benachrichtigungen, Akku-Optimierung, Updates installieren …). Erste Zeile **Alles beheben** bzw. **Neu prüfen**, OK auf einem Punkt behebt ihn (oder zeigt die Erklärung). Fehlen nötige Rechte, steht die Zahl im Eintrag („Berechtigungen (2!)“). |
+| **System & Update** | ab 1.49.0: oben **Auf Update prüfen** → bei neuer Version **Update laden x.y.z** → **Installieren x.y.z**; darunter Version, neueste Version, Prüfstatus, **Auto-Update** (OK schaltet an/aus), Gerät, Android-Version, Display, PoC-Erkennung, Akku, Berechtigungen. |
 | **Vollbild: Auto** | jedes OK schaltet Auto → Immer → Nie (Android-Leisten ausblenden, siehe *Vollbild*) |
+| **Schoner: 2 min** | ab 1.49.1: jedes OK die nächste Wartezeit (aus, 30 s … 10 min), siehe *Bildschirmschoner* |
+| **Schoner-Stil: Uhr** | ab 1.49.1: Uhr → zZz → Schwarz |
+| **Sperre: aus** | ab 1.50.0: jedes OK aus → OK lang → PIN (beim ersten Mal PIN festlegen), siehe *Sperrbildschirm* |
+| **PIN ändern** | ab 1.50.0, nur bei Sperre PIN: neue 4-stellige PIN festlegen |
+| **Jetzt sperren** | ab 1.50.0, nur mit Sperre: sofort sperren |
 | **Volle Ansicht** | normale Oberfläche mit allen Einstellungen (auf 160×128 sehr eng; Zurück führt in die Mini-Ansicht) |
 | **Schließen** | Menü zu |
 
@@ -800,6 +868,10 @@ verbindet. Pflichtfelder, die noch fehlen, sind gelb.
 
 Zurücknehmen: in den Android-Einstellungen eine andere Startbildschirm-App wählen und danach im Client *Startbildschirm aus*
 bzw. den Schalter ausschalten. Auf normalen Handys bietet sich der Client nie von selbst als Startbildschirm an.
+
+**N8-Mini-Android (ab 1.50.0):** In der eigenen Firmware für das YM-258 steckt der Client als System-App, und die Firmware
+meldet sich mit `ro.n8.firmware=1`. Dann bietet sich der Client beim Start **selbst** als Startbildschirm an, die Firmware
+setzt ihn beim ersten Einschalten als Standard – Schritte 1 und 2 entfallen. Unter *System & Update* steht dann *Firmware: N8-Mini-Android*.
 
 **Andere PoC-Geräte:** Inrico, Sonim, Runbo, Caltta, RugGear, Zello-kompatible … melden die seitliche PTT-Taste meist als
 Systemnachricht; die üblichen Namen kennt der Client. Geräte, deren PTT-Taste als normale Taste meldet, funktionieren auch mit
@@ -1371,12 +1443,12 @@ WLAN, ohne App am Gerät dafür.
 ① **Live** holt etwa 2–3 Bilder pro Sekunde (`screencap`), *Bild holen* ein einzelnes. Rechts oben Auflösung und Bildrate.
 ② **Ins Bild klicken** = am Gerät tippen, **ziehen** = wischen. Mit dem Bild im Fokus gehen **Pfeiltasten, Enter (OK),
 Esc/Rücktaste (Zurück), Pos1 (Home), F1/F2 (Softkeys)** ans Gerät – so bedienst du auch ein Gerät ohne Touch wie das YM-258.
-③ **Rechte-Check** (ab 1.49.0, siehe unten): alle Rechte des Clients prüfen und fehlende korrigieren.
+③ **Rechte-Check** (ab 1.51.0, siehe unten): alle Rechte des Clients prüfen und fehlende korrigieren.
 ④ **Tasten:** Steuerkreuz mit OK, Softkeys, Zurück, Home, Menü, Lautstärke, Wecken, Apps, Ein/Aus, Ziffern, * und #.
 Darunter (scrollen): **PTT am Gerät** – gedrückt halten = der N8 Client am Gerät sendet über dessen Mikrofon (wie die
 Seitentaste), zum Testen der Funkstrecke aus der Ferne – und **Text eingeben**, das Text ans Gerät schickt.
 
-#### Berechtigungs-Check (ab 1.49.0)
+#### Berechtigungs-Check (ab 1.51.0)
 
 Oben rechts in der Fernwartung prüft **Rechte-Check → Prüfen** per ADB alle Rechte, die der N8 Client am PoC-Gerät
 braucht, und zeigt sie mit ✓ (in Ordnung), ✗ (fehlt, nötig) oder ⚠ (fehlt, empfohlen):
@@ -1448,12 +1520,15 @@ Gruppen, bevor es schreibt. Profile (.n8cp) enthalten alle diese Einstellungen.
 - **① Seiten:** Funk, Gehört, Kanäle, Stationen, Info – ein-/ausschalten und mit ▲ ▼ ordnen. Am Gerät blättert man mit ◀ ▶
   durch die eingeschalteten Seiten. Die Funk-Seite bleibt immer an.
 - **② Bausteine der Funk-Seite:** *Kanalzeile* (Nummer, Raum, RX/TX), *Sprecher* (Rufzeichen groß, Name, QTH – beim Senden
-  eigenes Rufzeichen und Restzeit; immer dabei), *S-Meter/MIC-Pegel* (Empfang: Audiopegel als S-Meter, Senden:
-  Mikrofonpegel), *Zuletzt gehört* (zweites Feld wie Kanal B), *Tageswerte*, *Tastenhinweise*. Haken = angezeigt, ▲ ▼ =
+  eigenes Rufzeichen und Restzeit; immer dabei), *Voice-Pegel/MIC* (Empfang: Sprachpegel VP, Senden:
+  Mikrofonpegel; steht ab 1.49.0 immer unten), *Zuletzt gehört* (zweites Feld wie Kanal B), *Tageswerte*, *Tastenhinweise*. Haken = angezeigt, ▲ ▼ =
   Reihenfolge von oben nach unten. Darunter die **Statusleiste** (Uhr, Akku, QRV/QRL/QRT) und die Skala des Pegels
-  (S-Meter S1…S9+ oder dB), ab 1.48.0 auch die **Spitzenwert-Marke** am Pegel.
+  (Voice-Pegel 1…9+ oder dB), ab 1.48.0 auch die **Spitzenwert-Marke** am Pegel, ab 1.49.1 der
+  **Bildschirmschoner** (Wartezeit aus/30 s/1/2/5/10 min, Stil Uhr/zZz/Schwarz), ab 1.50.0 der **Sperrbildschirm**
+  (keine Sperre / OK lang / PIN mit PIN-Feld).
 - **③ Vorschau:** das Display in 160×128 (doppelt groß), sofort mit jeder Änderung – umschaltbar zwischen **Bereit**,
-  **Empfang** und **Senden** (Vorführdaten). Ab 1.48.0 zeigt sie die Funk-Seite mit **demselben Code wie das Gerät**
+  **Empfang**, **Senden**, ab 1.49.1 **Schoner** und ab 1.50.0 **Sperre** (Vorführdaten; die Wahl eines Schoner-Stils schaltet die Vorschau
+  dorthin). Ab 1.48.0 zeigt sie die Funk-Seite mit **demselben Code wie das Gerät**
   (N8-GD-88-Stil, siehe 13.1) – was hier steht, steht genau so auf dem Display.
 - **Vollbild** (Android-Leisten ausblenden, ab 1.48.0) steht unter *Einstellungen → Anzeige*.
 

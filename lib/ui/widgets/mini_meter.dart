@@ -92,10 +92,10 @@ class _MiniMeterState extends State<MiniMeter> with SingleTickerProviderStateMix
       value = _shown <= -60 ? '—' : '${_shown.round()} dB';
       vc = _shown > -18 ? GdColors.amber : GdColors.green;
     } else {
-      value = sLabel(_shown);
+      value = vpLabel(_shown);
       vc = sUnits(_shown) > 9 ? GdColors.amber : GdColors.green;
     }
-    final chip = mic ? 'MIC' : (widget.db ? 'dB' : 'S');
+    final chip = mic ? 'MIC' : (widget.db ? 'dB' : 'VP'); // 1.49.1: Voice-Pegel statt S-Meter
     return SizedBox(
       height: 19 * k,
       child: Row(
@@ -106,15 +106,15 @@ class _MiniMeterState extends State<MiniMeter> with SingleTickerProviderStateMix
             height: 10 * k,
             alignment: Alignment.center,
             margin: EdgeInsets.only(bottom: .5 * k),
-            decoration: BoxDecoration(color: mic ? GdColors.red : GdColors.badge, borderRadius: BorderRadius.circular(2 * k)),
+            decoration: BoxDecoration(color: mic ? GdColors.red : GdColors.blue, borderRadius: BorderRadius.circular(1.5 * k)),
             child: Text(
               chip,
               style: TextStyle(
                 fontFamily: n8Mono,
-                fontSize: (mic ? 6.5 : 8) * k,
+                fontSize: (mic || !widget.db ? 6.5 : 8) * k,
                 fontWeight: FontWeight.w900,
                 height: 1,
-                color: mic ? Colors.white : GdColors.blue,
+                color: mic ? Colors.white : const Color(0xFF06101E),
               ),
             ),
           ),
@@ -203,7 +203,7 @@ class _MeterPainter extends CustomPainter {
       c.drawRect(Rect.fromLTWH((f * w).clamp(0, w - .8 * k), scaleH - .2 * k, .8 * k, 1.4 * k), Paint()..color = GdColors.dim.withValues(alpha: .6));
     }
     // Segmente
-    final n = mic ? 20 : 26;
+    final n = mic ? 16 : 20;
     final gap = 1.0 * k;
     final sw = (w - gap * (n - 1)) / n;
     final on = _frac(v);

@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/mini_layout.dart';
 import '../../core/settings_schema.dart';
@@ -117,7 +118,7 @@ class CpsSchemaPage extends StatelessWidget {
 const miniCatalog = <String, (String label, String help, double h)>{
   'channel': ('Kanalzeile', 'Kanalnummer, Raum, RX/TX-Kennung', .14),
   'speaker': ('Sprecher', 'Rufzeichen groß, Name, QTH – beim Senden eigenes Rufzeichen und Restzeit', .34),
-  'meter': ('S-Meter / MIC-Pegel', 'Empfang: Audiopegel als S-Meter · Senden: Mikrofonpegel, mit Spitzenmarke', .14),
+  'meter': ('Voice-Pegel / MIC', 'Empfang: Audiopegel als Voice-Pegel (VP) · Senden: Mikrofonpegel, mit Spitzenmarke', .14),
   'lastHeard': ('Zuletzt gehört', 'zweites Feld wie Kanal B beim GD-88', .14),
   'today': ('Tageswerte', 'Durchgänge, Sprechzeit, eigene Sendezeit', .10),
   'hints': ('Tastenhinweise', 'Softtasten unten (Menü · Zurück)', .08),
@@ -255,9 +256,67 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
                       SizedBox(width: 180, child: N8Switch(label: t, value: opts[k] != false, onChanged: (v) => _put((y) => (y['options'] as Map)[k] = v))),
                   ]),
                   N8Seg<String>(
-                    items: const [('s', 'S-Meter (S1…S9+)'), ('db', 'dB-Skala')],
+                    items: const [('s', 'Voice-Pegel (1…9+)'), ('db', 'dB-Skala')],
                     value: '${opts['meterScale'] ?? 's'}',
                     onChanged: (v) => _put((y) => (y['options'] as Map)['meterScale'] = v),
+                  ),
+                  // 1.49.1: Bildschirmschoner – Wartezeit und Stil; die Vorschau rechts wechselt auf „Schoner“
+                  const SizedBox(height: 10),
+                  const SectionHeader('Bildschirmschoner', icon: Icons.bedtime_outlined),
+                  N8Seg<String>(
+                    items: [for (final t in miniSaverTimes) ('$t', miniSaverLabel(t))],
+                    value: '${opts['saver'] ?? 120}',
+                    onChanged: (v) => _put((y) => (y['options'] as Map)['saver'] = int.parse(v)),
+                  ),
+                  const SizedBox(height: 6),
+                  N8Seg<String>(
+                    items: [for (final e in miniSaverStyles.entries) (e.key, e.value)],
+                    value: '${opts['saverStyle'] ?? 'clock'}',
+                    onChanged: (v) {
+                      setState(() => demo = 'saver');
+                      _put((y) => (y['options'] as Map)['saverStyle'] = v);
+                    },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Nach der Wartezeit ohne Taste in Ruhe (kein Empfang, nicht senden). Jede Taste weckt, die erste Taste '
+                        'löst nichts aus. Am Gerät auch im Menü einstellbar.', style: TextStyle(fontSize: 11, color: l.textFaint)),
+                  ),
+                  // 1.50.0: Sperrbildschirm – sperrt mit dem Schoner und beim Ausschalten des Displays
+                  const SizedBox(height: 10),
+                  const SectionHeader('Sperrbildschirm', icon: Icons.lock_outline),
+                  N8Seg<String>(
+                    items: [for (final e in miniLockModes.entries) (e.key, e.key == 'off' ? 'Keine Sperre' : e.value)],
+                    value: '${opts['lock'] ?? 'off'}',
+                    onChanged: (v) {
+                      setState(() => demo = 'lock');
+                      _put((y) => (y['options'] as Map)['lock'] = v);
+                    },
+                  ),
+                  if (opts['lock'] == 'pin') ...[
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: 200,
+                      child: N8Field(
+                        label: 'PIN (4 Ziffern)',
+                        value: '${opts['lockPin'] ?? ''}',
+                        mono: true,
+                        password: true,
+                        keyboard: TextInputType.number,
+                        formatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+                        onChanged: (v) {
+                          if (miniPinValid(v)) _put((y) => (y['options'] as Map)['lockPin'] = v);
+                        },
+                      ),
+                    ),
+                    if (!miniPinValid('${opts['lockPin'] ?? ''}'))
+                      Text('Ohne gültige PIN entsperrt „OK lang“.', style: TextStyle(fontSize: 11, color: N8Colors.amber)),
+                  ],
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Sperrt, sobald der Schoner startet oder das Display ausgeht. Entsperren: OK 1,2 s halten bzw. PIN mit '
+                        'Drehknopf/▲▼ und OK. PTT und Empfang bleiben immer frei. Am Gerät auch im Menü (Sperre, PIN ändern, Jetzt sperren).',
+                        style: TextStyle(fontSize: 11, color: l.textFaint)),
                   ),
                 ],
               ]),
@@ -318,7 +377,7 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
       SizedBox(
         width: 336,
         child: N8Seg<String>(
-          items: const [('idle', 'Bereit'), ('rx', 'Empfang'), ('tx', 'Senden')],
+          items: const [('idle', 'Bereit'), ('rx', 'Empfang'), ('tx', 'Senden'), ('saver', 'Schoner'), ('lock', 'Sperre')],
           value: demo,
           onChanged: (v) => setState(() => demo = v),
         ),
@@ -339,7 +398,23 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
               width: 160,
               height: 128,
               // 1.48.0: Funk-Seite mit dem echten Code der Mini-Ansicht (N8-GD-88-Stil), Listen-Seiten nachgebaut
-              child: page['id'] == 'funk'
+              // 1.49.1: Bildschirmschoner mit dem echten Code der Mini-Ansicht
+              child: demo == 'lock'
+                  ? MiniLock(
+                      now: DateTime(2026, 12, 9, 14, 5),
+                      mode: '${opts['lock'] ?? 'key'}' == 'pin' ? 'pin' : 'key',
+                      digits: '${opts['lock']}' == 'pin' ? [4, 7, 0, 0] : null,
+                      pos: 1,
+                      hold: .4,
+                    )
+                  : demo == 'saver'
+                  ? MiniSaver(
+                      style: '${opts['saverStyle'] ?? 'clock'}',
+                      now: DateTime(2026, 12, 9, 14, 5),
+                      channel: 'Allgemein',
+                      battery: 78,
+                    )
+                  : page['id'] == 'funk'
                   ? MiniFunkPreview(layout: layout, state: MiniDemoState.values.firstWhere((v) => v.name == demo, orElse: () => MiniDemoState.rx))
                   : MiniPreview(page: page, options: opts, state: demo),
             ),

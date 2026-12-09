@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:n8_client/core/app_controller.dart';
+import 'package:n8_client/core/mini_layout.dart';
+import 'package:n8_client/core/updater.dart';
+import 'package:n8_client/ui/widgets/mini_funk.dart';
 import 'package:n8_client/theme/n8_theme.dart';
 import 'package:n8_client/ui/pages/mini_shell.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -151,8 +154,8 @@ void main() {
     final st = key.currentState!;
     st.key('menu');
     await t.pump();
-    for (var i = 0; i < 3; i++) {
-      st.key('up'); // Eintrag „WLAN“ steht unten im Menü, vor „Volle Ansicht“ und „Schließen“
+    for (var i = 0; i < 9; i++) {
+      st.key('up'); // Eintrag „WLAN“ steht unten im Menü, vor Berechtigungen, System, Vollbild, Schoner, Sperre, Volle Ansicht und Schließen
       await t.pump();
     }
     expect(find.text('WLAN'), findsOneWidget);
@@ -181,6 +184,170 @@ void main() {
     for (var i = 0; i < 30; i++) {
       await t.pump(const Duration(seconds: 1)); // Warten auf die Verbindung (bis 25 s) läuft ab
     }
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('1.49.0: Berechtigungen und System & Update im Mini-Menü, Update-Hinweis auf der Funk-Seite', (t) async {
+    for (final size in const [Size(160, 128), Size(128, 160)]) {
+      final (app, key) = await pump(t, size);
+      final st = key.currentState!;
+      app.talker = null; // Ruhe: Hinweise stehen nur in Ruhe
+      app.latest = const ReleaseInfo('99.0.0', 'v99.0.0', '', '', {});
+      st.key('right');
+      st.key('left');
+      await t.pump();
+      expect(find.textContaining('Update 99.0.0'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      st.key('menu');
+      await t.pump();
+      st.openPerm();
+      await t.pump();
+      expect(st.menu, 'perm');
+      expect(find.text('Mikrofon'), findsOneWidget);
+      expect(find.text('Alles beheben'), findsOneWidget);
+      for (var i = 0; i < 14; i++) {
+        st.key('down');
+        await t.pump();
+      }
+      expect(t.takeException(), isNull);
+      st.key('back');
+      await t.pump();
+      expect(st.menu, 'main');
+      st.openSystem();
+      await t.pump();
+      expect(st.menu, 'system');
+      expect(find.text('Update laden 99.0.0'), findsOneWidget);
+      expect(find.text('v99.0.0'), findsOneWidget);
+      for (var i = 0; i < 14; i++) {
+        st.key('down');
+        await t.pump();
+      }
+      expect(t.takeException(), isNull);
+      st.key('left');
+      await t.pump();
+      expect(st.menu, 'main');
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('1.49.1: Bildschirmschoner nach Wartezeit, Taste weckt ohne Wirkung, Stil im Menü', (t) async {
+    for (final size in const [Size(160, 128), Size(240, 320)]) {
+      final (app, key) = await pump(t, size);
+      final st = key.currentState!;
+      app.talker = null;
+      app.settings.miniLayout.options['saver'] = 30;
+      for (var i = 0; i < 32; i++) {
+        await t.pump(const Duration(seconds: 1));
+      }
+      expect(st.saver, isTrue);
+      expect(find.byType(MiniSaver), findsOneWidget);
+      expect(t.takeException(), isNull);
+      st.key('ok'); // weckt nur – öffnet kein Menü
+      await t.pump();
+      expect(st.saver, isFalse);
+      expect(st.menu, isNull);
+      for (final style in miniSaverStyles.keys) {
+        app.settings.miniLayout.options['saverStyle'] = style;
+        st.saver = true;
+        st.key('none');
+        st.saver = true;
+        await t.pump();
+        expect(t.takeException(), isNull, reason: '$size $style');
+      }
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('1.50.0: Sperrbildschirm – sperrt mit dem Schoner, OK lang bzw. PIN entsperrt', (t) async {
+    for (final size in const [Size(160, 128), Size(240, 320)]) {
+      final (app, key) = await pump(t, size);
+      final st = key.currentState!;
+      app.talker = null;
+      final o = app.settings.miniLayout.options;
+      o['saver'] = 30;
+      o['lock'] = 'key';
+      for (var i = 0; i < 32; i++) {
+        await t.pump(const Duration(seconds: 1));
+      }
+      expect(st.saver, isTrue);
+      expect(st.locked, isTrue);
+      st.key('ok'); // weckt: Sperrbildschirm statt Funk-Seite
+      await t.pump();
+      expect(st.saver, isFalse);
+      expect(find.byType(MiniLock), findsOneWidget);
+      expect(t.takeException(), isNull);
+      st.key('menu'); // gesperrt: kein Menü
+      await t.pump();
+      expect(st.menu, isNull);
+      expect(st.locked, isTrue);
+      // OK halten (Wiederholungen über 1,2 s)
+      st.key('ok');
+      for (var i = 0; i < 14; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+        st.key('ok', repeat: i + 1);
+      }
+      expect(st.locked, isFalse);
+      await t.pump();
+      expect(find.byType(MiniLock), findsNothing);
+
+      // PIN: Display aus sperrt, falsche PIN bleibt gesperrt, richtige entsperrt
+      o['lock'] = 'pin';
+      o['lockPin'] = '2709';
+      app.onScreen!(false);
+      await t.pump();
+      expect(st.locked, isTrue);
+      st.key('ok'); // weckt
+      st.key('ok'); // öffnet die PIN-Eingabe
+      await t.pump();
+      expect(st.pinDigits, isNotNull);
+      expect(t.takeException(), isNull);
+      for (final k in ['d1', 'd2', 'd3', 'd4']) {
+        st.key(k);
+      }
+      await t.pump();
+      expect(st.locked, isTrue);
+      expect(st.lockHint, 'Falsche PIN');
+      // Drehknopf/▲▼: 2 · 7 · 0 · 9 (nativer Weg über app.onLockedKey)
+      void enc(int n) {
+        for (var i = 0; i < n.abs(); i++) {
+          expect(app.onLockedKey!('enc', n > 0 ? 'enc:-1' : 'enc:+1', 0), isTrue);
+        }
+      }
+      enc(2);
+      st.key('ok');
+      enc(7);
+      st.key('ok');
+      st.key('ok');
+      enc(-1);
+      st.key('ok');
+      await t.pump();
+      expect(st.locked, isFalse);
+      expect(app.onLockedKey!('enc', 'enc:+1', 0), isFalse); // entsperrt: Drehknopf wieder normal
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('1.50.0: PIN im Mini-Menü festlegen schaltet die Sperre auf PIN', (t) async {
+    final (app, key) = await pump(t, const Size(160, 128));
+    final st = key.currentState!;
+    final o = app.settings.miniLayout.options;
+    o['lock'] = 'key';
+    st.key('menu');
+    await t.pump();
+    expect(st.menuLabels(), contains('Sperre: OK lang'));
+    st.sel = st.menuLabels().indexOf('Sperre: OK lang');
+    st.key('ok'); // nächste Art „PIN“ → erst PIN festlegen
+    await t.pump();
+    expect(st.pinSet, isNotNull);
+    expect(find.byType(MiniLock), findsOneWidget);
+    for (final k in ['d5', 'd5', 'd0', 'd1']) {
+      st.key(k);
+    }
+    await t.pump();
+    expect(st.pinSet, isNull);
+    expect(o['lock'], 'pin');
+    expect(o['lockPin'], '5501');
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
   });

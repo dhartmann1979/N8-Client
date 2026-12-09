@@ -34,7 +34,7 @@ class DeviceTools extends ChangeNotifier {
   final log = <(String, String, bool)>[]; // (Befehl, Ausgabe, ok)
   final done = <String>{};
 
-  // 1.49.0: Berechtigungs-Check (Fernwartung)
+  // 1.51.0: Berechtigungs-Check (Fernwartung)
   List<PermCheck>? perms;
   DateTime? permsAt;
   String permMsg = '';
@@ -332,7 +332,7 @@ class DeviceTools extends ChangeNotifier {
       'ops': 'SYSTEM_ALERT_WINDOW: ${after ? 'allow' : 'default'}\nRUN_IN_BACKGROUND: allow\n'
           'RUN_ANY_IN_BACKGROUND: ${after ? 'allow' : 'ignore'}\nREQUEST_INSTALL_PACKAGES: ${after ? 'allow' : 'default'}\n',
       'pid': after ? '4711\n' : '',
-      'n8': '    versionName=1.49.0\n    runtime permissions:\n      android.permission.RECORD_AUDIO: granted=${after ? 'true' : 'false'}\n'
+      'n8': '    versionName=1.51.0\n    runtime permissions:\n      android.permission.RECORD_AUDIO: granted=${after ? 'true' : 'false'}\n'
           '      android.permission.ACCESS_FINE_LOCATION: granted=${after ? 'true' : 'false'}\n'
           '    enabledComponents:\n      de.dien8schicht.n8_client.HomeAlias\n',
     };
@@ -802,7 +802,7 @@ class _RemoteViewState extends State<RemoteView> {
     );
   }
 
-  /// 1.49.0: Berechtigungs-Check – alle Rechte des Clients prüfen und fehlende per ADB korrigieren.
+  /// 1.51.0: Berechtigungs-Check – alle Rechte des Clients prüfen und fehlende per ADB korrigieren.
   Widget _perms(N8Look l) {
     final ps = t.perms;
     final bad = ps?.where((p) => p.fixable).toList() ?? const <PermCheck>[];

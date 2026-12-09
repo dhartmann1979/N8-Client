@@ -72,6 +72,20 @@ class MiniShellState extends State<MiniShell> {
   /// Kanalliste: eigene Kanäle aus „Gerät programmieren“ oder die Räume des Servers.
   List<Channel> get _chs => app.keys.channels;
   int _ticks = 0;
+  // 1.49.1: Bildschirmschoner – letzte Taste und ob er gerade läuft
+  int _idleSecs = 0; // Sekunden in Ruhe ohne Taste (Takt der Sekundenuhr)
+  bool saver = false;
+  // 1.50.0: Sperrbildschirm – gesperrt?, PIN-Eingabe (Ziffern, Stelle), OK-lang-Fortschritt, Fehlversuche
+  bool locked = false;
+  List<int>? pinDigits;
+  int pinPos = 0;
+  String lockHint = '';
+  DateTime? _okDownAt;
+  double lockHold = 0;
+  int _wrong = 0;
+  DateTime _blockedUntil = DateTime(0);
+  /// PIN festlegen (Mini-Menü): Ziffern der neuen PIN, null = keine Eingabe
+  List<int>? pinSet;
   String toast = '';
   DateTime _toastAt = DateTime(0);
   Timer? _tick;
@@ -86,11 +100,14 @@ class MiniShellState extends State<MiniShell> {
       if (!mounted) return;
       if (_ticks++ % 60 == 0) unawaited(app.readBattery());
       if (_ticks % 10 == 1 && (menu == 'wlan' || page == 4)) unawaited(_wifiRefresh());
+      _saverTick();
       // Vorwahl verfällt nach 6 s ohne Bestätigung (wie am Funkgerät)
       setState(() {});
     });
     app.onNavKey = _nav;
     app.onHomeKey = _home;
+    app.onLockedKey = _lockedNative;
+    app.onScreen = _onScreen;
     unawaited(app.setMiniKeys(true));
     unawaited(_wifiRefresh());
     // Vorführung/Screenshots: N8_MINI_MENU=main|apps, N8_MINI_PAGE=0–3
@@ -111,6 +128,16 @@ class MiniShellState extends State<MiniShell> {
         ];
       }
       page = int.tryParse(Platform.environment['N8_MINI_PAGE'] ?? '') ?? page;
+      if (Platform.environment['N8_MINI_SAVER'] == '1') saver = true;
+      // 1.50.0: Vorführung Sperrbildschirm – N8_MINI_LOCK=key|pin|pinentry
+      final lk = Platform.environment['N8_MINI_LOCK'] ?? '';
+      if (lk.isNotEmpty) {
+        locked = true;
+        if (lk == 'pinentry') {
+          pinDigits = [0, 0, 7, 0];
+          pinPos = 2;
+        }
+      }
       final ch = int.tryParse(Platform.environment['N8_MINI_CH'] ?? '');
       if (ch != null) {
         app.keys.preselect = ch;
@@ -120,6 +147,261 @@ class MiniShellState extends State<MiniShell> {
   }
 
   void _nav(String k, int repeat) => key(k, repeat: repeat);
+
+  // ------------------------------------------------------------ 1.49.1: Bildschirmschoner
+  int get _saverAfter => (app.settings.miniLayout.options['saver'] as int?) ?? 0;
+
+  /// Nichts los: kein Empfang, nicht senden, kein Menü, keine Eingabe, keine Kanal-Vorwahl.
+  bool get _quiet => !app.pttActive && app.talker == null && menu == null && edit == null && chPreview == null;
+
+  void _saverTick() {
+    if (!_quiet) {
+      _idleSecs = 0;
+      saver = false;
+      return;
+    }
+    _idleSecs++;
+    final after = _saverAfter;
+    if (!saver && after > 0 && _idleSecs >= after) {
+      saver = true;
+      _lockNow(); // 1.50.0: mit dem Schoner sperren
+    }
+    // 1.50.0: gesperrt und unbedient – Sperrbildschirm nach 10 s wieder in den Schoner (bzw. Sperre ohne Eingabe)
+    if (locked && !saver && _idleSecs >= 10) {
+      pinDigits = null;
+      lockHint = '';
+      lockHold = 0;
+      if (after > 0) saver = true;
+    }
+  }
+
+  // ------------------------------------------------------------ 1.50.0: Sperrbildschirm
+  String get _lockMode {
+    final o = app.settings.miniLayout.options;
+    final m = '${o['lock'] ?? 'off'}';
+    if (m == 'pin' && !miniPinValid('${o['lockPin']}')) return 'key'; // PIN fehlt → OK lang
+    return m;
+  }
+
+  /// Sperren, wenn eine Sperre eingestellt ist (Schoner startet, Display aus, Menü „Jetzt sperren“).
+  void _lockNow() {
+    if (_lockMode == 'off' || locked) return;
+    locked = true;
+    menu = null;
+    edit = null;
+    pinSet = null;
+    page = 0;
+    sel = 0;
+    top = 0;
+    pinDigits = null;
+    lockHint = '';
+    lockHold = 0;
+    app.keys.cancelPreselect();
+  }
+
+  void _unlock() {
+    locked = false;
+    saver = false;
+    pinDigits = null;
+    lockHint = '';
+    lockHold = 0;
+    _wrong = 0;
+    _okDownAt = null;
+    _say('Entsperrt');
+  }
+
+  void _onScreen(bool on) {
+    if (!mounted) return;
+    setState(() {
+      if (!on) {
+        _lockNow();
+        if (_saverAfter > 0) saver = true;
+      }
+      _idleSecs = 0;
+    });
+  }
+
+  /// Tasten vom Gerät (auch belegte und Drehknopf) – gesperrt verbraucht die Sperre alles.
+  bool _lockedNative(String k, String fn, int repeat) {
+    if (!mounted || !locked) return false;
+    final name = switch (fn) {
+      '' => k,
+      'enc:+1' => 'down',
+      'enc:-1' => 'up',
+      'lock' => 'unlockKey',
+      'menu' || 'back' => fn,
+      _ => 'wake',
+    };
+    lockKey(name, repeat: repeat);
+    return true;
+  }
+
+  /// Taste bei gesperrtem Gerät. Öffentlich für Tests.
+  void lockKey(String k, {int repeat = 0}) {
+    if (!mounted) return;
+    _idleSecs = 0;
+    setState(() {
+      final wasSaver = saver;
+      saver = false;
+      if (_lockMode == 'pin') {
+        _pinKey(k, repeat, fresh: wasSaver);
+        return;
+      }
+      // OK lang (≥ 1,2 s) oder die Tastenfunktion „Tastensperre“ entsperrt
+      if (k == 'unlockKey') {
+        _unlock();
+        return;
+      }
+      if (k == 'ok') {
+        final now = DateTime.now();
+        if (repeat == 0 || _okDownAt == null) {
+          _okDownAt = now;
+          lockHold = 0;
+        } else {
+          // Android wiederholt eine gehaltene Taste nach 0,5 s alle 50 ms → 14 Wiederholungen ≈ 1,2 s
+          final ms = now.difference(_okDownAt!).inMilliseconds;
+          lockHold = math.max(ms / 1200, repeat / 14);
+          if (lockHold >= 1) _unlock();
+        }
+        return;
+      }
+      _okDownAt = null;
+      lockHold = 0;
+    });
+  }
+
+  void _pinKey(String k, int repeat, {bool fresh = false}) {
+    final now = DateTime.now();
+    if (now.isBefore(_blockedUntil)) {
+      pinDigits = null;
+      lockHint = 'Gesperrt ${_blockedUntil.difference(now).inSeconds + 1} s';
+      return;
+    }
+    if (fresh) return; // die weckende Taste zeigt nur den Sperrbildschirm
+    final d = pinDigits;
+    if (d == null) {
+      // nächste Taste öffnet die Eingabe (eine Ziffer zählt schon)
+      pinDigits = [0, 0, 0, 0];
+      pinPos = 0;
+      lockHint = '';
+      if (k.length == 2 && k.startsWith('d')) _pinDigit(int.parse(k.substring(1)));
+      return;
+    }
+    if (repeat > 0 && k != 'up' && k != 'down') return;
+    switch (k) {
+      case 'up':
+        d[pinPos] = (d[pinPos] + 1) % 10;
+      case 'down':
+        d[pinPos] = (d[pinPos] + 9) % 10;
+      case 'ok' || 'right':
+        _pinNext();
+      case 'left' || 'back' || 'softRight' || 'end':
+        if (pinPos > 0) {
+          pinPos--;
+        } else {
+          pinDigits = null;
+          saver = _saverAfter > 0;
+        }
+      case 'unlockKey':
+        break; // Tastensperre-Taste entsperrt bei PIN nicht
+      default:
+        if (k.length == 2 && k.startsWith('d')) _pinDigit(int.parse(k.substring(1)));
+    }
+  }
+
+  void _pinDigit(int v) {
+    pinDigits![pinPos] = v;
+    _pinNext();
+  }
+
+  void _pinNext() {
+    final d = pinDigits!;
+    lockHint = '';
+    if (pinPos < d.length - 1) {
+      pinPos++;
+      return;
+    }
+    if (d.join() == '${app.settings.miniLayout.options['lockPin']}') {
+      _unlock();
+      return;
+    }
+    _wrong++;
+    pinDigits = [0, 0, 0, 0];
+    pinPos = 0;
+    lockHint = 'Falsche PIN';
+    if (_wrong >= 5) {
+      // nach 5 Fehlversuchen 30 s warten
+      _wrong = 0;
+      _blockedUntil = DateTime.now().add(const Duration(seconds: 30));
+      pinDigits = null;
+      lockHint = 'Gesperrt 30 s';
+    }
+  }
+
+  void _cycleLock() {
+    final o = app.settings.miniLayout.options;
+    final ks = miniLockModes.keys.toList();
+    final next = ks[(ks.indexOf('${o['lock']}') + 1) % ks.length];
+    if (next == 'pin' && !miniPinValid('${o['lockPin']}')) {
+      // erst eine PIN festlegen, dann umschalten
+      pinSet = [0, 0, 0, 0];
+      pinPos = 0;
+      return;
+    }
+    o['lock'] = next;
+    unawaited(app.settings.save());
+    _say('Sperre ${miniLockModes[next]}');
+  }
+
+  /// PIN festlegen im Menü: ▲▼/Drehknopf stellt die Ziffer, OK weiter, nach der 4. Stelle gespeichert.
+  void _pinSetKey(String k) {
+    final d = pinSet!;
+    switch (k) {
+      case 'up':
+        d[pinPos] = (d[pinPos] + 1) % 10;
+      case 'down':
+        d[pinPos] = (d[pinPos] + 9) % 10;
+      case 'ok' || 'right':
+        if (pinPos < 3) {
+          pinPos++;
+        } else {
+          final o = app.settings.miniLayout.options;
+          o['lockPin'] = d.join();
+          o['lock'] = 'pin';
+          unawaited(app.settings.save());
+          pinSet = null;
+          _say('PIN gespeichert · Sperre PIN');
+        }
+      case 'left' || 'back' || 'softRight' || 'end' || 'menu':
+        if (pinPos > 0 && k == 'left') {
+          pinPos--;
+        } else {
+          pinSet = null;
+        }
+      default:
+        if (k.length == 2 && k.startsWith('d')) {
+          d[pinPos] = int.parse(k.substring(1));
+          _pinSetKey('ok');
+        }
+    }
+  }
+
+
+  void _cycleSaver() {
+    final o = app.settings.miniLayout.options;
+    final i = miniSaverTimes.indexOf(_saverAfter);
+    o['saver'] = miniSaverTimes[(i + 1) % miniSaverTimes.length];
+    unawaited(app.settings.save());
+    _say('Schoner ${miniSaverLabel(o['saver'] as int)}');
+  }
+
+  void _cycleSaverStyle() {
+    final o = app.settings.miniLayout.options;
+    final ks = miniSaverStyles.keys.toList();
+    o['saverStyle'] = ks[(ks.indexOf('${o['saverStyle']}') + 1) % ks.length];
+    unawaited(app.settings.save());
+    _say('Schoner-Stil ${miniSaverStyles[o['saverStyle']]}');
+  }
 
   void _home() {
     if (!mounted) return;
@@ -138,6 +420,8 @@ class MiniShellState extends State<MiniShell> {
     if (app.onNavKey == _nav) {
       app.onNavKey = null;
       app.onHomeKey = null;
+      app.onLockedKey = null;
+      app.onScreen = null;
       unawaited(app.setMiniKeys(false));
     }
     _focus.dispose();
@@ -177,6 +461,19 @@ class MiniShellState extends State<MiniShell> {
       if (app.homeOffered && !app.homeDefault) _Item('Startbildschirm aus', Icons.home_work_outlined, () => app.setHomeApp(false)),
       if (app.settings.account.complete || app.demo) _Item('FRN-Konto', Icons.person_outline, _openKonto),
       if (app.wifi.available || app.demo) _Item('WLAN', Icons.wifi, openWifi),
+      // 1.49.0: Berechtigungen prüfen/beheben und Systeminfo mit Update-Prüfung direkt am Gerät
+      _Item(
+        app.permBanner.isEmpty ? 'Berechtigungen' : 'Berechtigungen (${app.permBanner.length}!)',
+        Icons.verified_user_outlined,
+        openPerm,
+        color: app.permBanner.isEmpty ? null : N8Colors.amber,
+      ),
+      _Item(
+        app.updateAvailable ? 'System · Update ${app.latest!.version}' : 'System & Update',
+        Icons.system_update_alt,
+        openSystem,
+        color: app.updateAvailable ? N8Colors.amber : null,
+      ),
       if (Platform.isAndroid || app.demo)
         _Item('Vollbild: ${const {'auto': 'Auto', 'on': 'Immer', 'off': 'Nie'}[app.settings.fullscreen]}', Icons.fullscreen, () {
           final s = app.settings;
@@ -185,10 +482,28 @@ class MiniShellState extends State<MiniShell> {
           unawaited(app.applyFullscreen(app.wantFullscreen(true)));
           _say('Vollbild ${const {'auto': 'automatisch', 'on': 'immer', 'off': 'aus'}[s.fullscreen]}');
         }),
+      _Item('Schoner: ${miniSaverLabel(_saverAfter)}', Icons.bedtime_outlined, _cycleSaver),
+      _Item('Schoner-Stil: ${miniSaverStyles[app.settings.miniLayout.options['saverStyle']] ?? 'Uhr'}', Icons.palette_outlined, _cycleSaverStyle),
+      // 1.50.0: Sperrbildschirm (sperrt mit dem Schoner und beim Ausschalten des Displays)
+      _Item('Sperre: ${miniLockModes[_lockMode]}', Icons.lock_outline, _cycleLock),
+      if (_lockMode == 'pin')
+        _Item('PIN ändern', Icons.pin_outlined, () {
+          pinSet = [0, 0, 0, 0];
+          pinPos = 0;
+        }),
+      if (_lockMode != 'off')
+        _Item('Jetzt sperren', Icons.lock, () {
+          _lockNow();
+          saver = _saverAfter > 0;
+        }),
       _Item('Volle Ansicht', Icons.open_in_full, () => widget.onFullView('settings')),
       _Item('Schließen', Icons.close, () => setState(() => menu = null)),
     ];
   }
+
+  /// Beschriftungen des Hauptmenüs (für Tests).
+  @visibleForTesting
+  List<String> menuLabels() => [for (final i in _menuItems()) i.label];
 
   // ------------------------------------------------------------ FRN-Konto (ohne Touch: Felder einzeln bearbeiten)
   static const _fields = [
@@ -273,6 +588,132 @@ class MiniShellState extends State<MiniShell> {
     top = 0;
     unawaited(_wifiRefresh());
     unawaited(_wifiScan());
+  }
+
+  /// Untermenüs, aus denen ◀ bzw. Zurück ins Hauptmenü führt.
+  bool get _sub => const {'apps', 'konto', 'wlan', 'perm', 'system'}.contains(menu);
+
+  // ------------------------------------------------------------ 1.49.0: Berechtigungen
+  void openPerm() {
+    setState(() {
+      menu = 'perm';
+      sel = 0;
+      top = 0;
+    });
+    if (!app.demo) unawaited(app.checkPermissions().then((_) => mounted ? setState(() {}) : null));
+  }
+
+  List<_Row> _permRows(N8Look l) {
+    final list = app.permissions;
+    final bad = list.where((p) => !p.ok && !p.info).length;
+    return [
+      _Row(
+        app.permBusy ? 'Prüfe …' : (bad == 0 ? 'Neu prüfen' : 'Alles beheben'),
+        list.isEmpty ? '' : (bad == 0 ? 'alles OK' : '$bad offen'),
+        icon: Icons.build_outlined,
+        color: bad == 0 ? _green : N8Colors.amber,
+      ),
+      for (final p in list)
+        _Row(
+          p.label,
+          p.ok ? 'OK' : (p.info ? 'Hinweis' : (p.need ? 'fehlt' : 'aus')),
+          mark: p.ok ? '✓' : (p.info ? 'i' : '!'),
+          markColor: p.ok ? _green : (p.info || !p.need ? N8Colors.amber : N8Colors.red),
+          dimLeft: p.ok,
+        ),
+    ];
+  }
+
+  void _permOk() {
+    if (app.permBusy) return;
+    if (sel == 0) {
+      final bad = app.permissions.any((p) => !p.ok && !p.info);
+      _say(bad ? 'Behebe …' : 'Prüfe …');
+      unawaited((bad ? app.fixPermissions() : app.checkPermissions()).then((_) {
+        if (!mounted) return;
+        setState(() => _say(app.permMessages.isNotEmpty ? app.permMessages.first : (app.permProblems.isEmpty ? 'Alles in Ordnung' : '${app.permProblems.length} offen')));
+      }));
+      return;
+    }
+    final i = sel - 1;
+    if (i >= app.permissions.length) return;
+    final p = app.permissions[i];
+    if (p.ok) {
+      _say('${p.label}: ${p.detail}');
+    } else if (p.fixable) {
+      _say('Behebe ${p.label} …');
+      unawaited(app.fixPermission(p.key).then((_) {
+        if (mounted) setState(() => _say(app.permMessages.isNotEmpty ? app.permMessages.first : p.label));
+      }));
+    } else {
+      _say(p.detail);
+    }
+  }
+
+  // ------------------------------------------------------------ 1.49.0: Systeminfo & Update
+  void openSystem() => setState(() {
+    menu = 'system';
+    sel = 0;
+    top = 0;
+  });
+
+  List<_Row> _systemRows(N8Look l) {
+    final r = app.latest;
+    final p = app.updateProgress;
+    final d = app.deviceInfo;
+    final dev = [d['manufacturer'], d['model']].where((x) => '${x ?? ''}'.isNotEmpty).join(' ');
+    final busy = app.updater.busy;
+    final String act;
+    if (busy) {
+      act = p == null ? 'Lade …' : p.text;
+    } else if (app.updateAvailable && app.updater.readyPath != null && app.updater.readyVersion == r!.version) {
+      act = 'Installieren ${r.version}';
+    } else if (app.updateAvailable) {
+      act = 'Update laden ${r!.version}';
+    } else {
+      act = 'Auf Update prüfen';
+    }
+    return [
+      _Row(act, '', icon: Icons.system_update_alt, color: app.updateAvailable ? N8Colors.amber : _green),
+      _Row('Version', 'v${app.version}', dimLeft: true),
+      _Row('Neueste', r == null ? '–' : 'v${r.version}', dimLeft: true, color: app.updateAvailable ? N8Colors.amber : null),
+      if (app.updateStatus.isNotEmpty) _Row('Status', app.updateStatus, dimLeft: true),
+      if (p != null && p.phase == 'fehler') _Row('Fehler', p.text, dimLeft: true, color: N8Colors.red),
+      _Row('Auto-Update', app.settings.autoUpdate ? 'an' : 'aus', dimLeft: true),
+      if (dev.isNotEmpty) _Row('Gerät', dev, dimLeft: true),
+      if ('${d['android'] ?? ''}'.isNotEmpty) _Row('Android', '${d['android']}', dimLeft: true),
+      if (d['firmware'] == true) const _Row('Firmware', 'N8-Mini-Android', dimLeft: true), // 1.50.0
+      if (app.display != null) _Row('Display', '${app.display!.widthPx}×${app.display!.heightPx} ${app.display!.densityDpi}dpi', dimLeft: true),
+      if (app.poc.isPoc) _Row('PoC', app.poc.label.isEmpty ? 'erkannt' : app.poc.label, dimLeft: true),
+      if (app.battery >= 0) _Row('Akku', '${app.battery} %${app.charging ? ' lädt' : ''}', dimLeft: true),
+      _Row('Berechtigungen', app.permBanner.isEmpty ? 'OK' : '${app.permBanner.length} offen', dimLeft: true, color: app.permBanner.isEmpty ? null : N8Colors.amber),
+    ];
+  }
+
+  void _systemOk() {
+    final rows = _systemRows(N8Scope.of(context));
+    if (sel < rows.length && rows[sel].left == 'Auto-Update') {
+      app.settings.autoUpdate = !app.settings.autoUpdate;
+      unawaited(app.settings.save());
+      _say('Auto-Update ${app.settings.autoUpdate ? 'an' : 'aus'}');
+      return;
+    }
+    if (sel != 0 || app.updater.busy || app.demo) return;
+    final r = app.latest;
+    if (app.updateAvailable && app.updater.readyPath != null && app.updater.readyVersion == r!.version) {
+      _say('Installiere ${r.version} …');
+      unawaited(app.installUpdate());
+    } else if (app.updateAvailable) {
+      _say('Lade ${r!.version} …');
+      unawaited(app.downloadUpdate(force: true).then((_) {
+        if (mounted) setState(() => _say(app.updater.readyPath != null ? 'Geladen – OK installiert' : app.updateStatus));
+      }));
+    } else {
+      _say('Prüfe …');
+      unawaited(app.checkUpdate(manual: true).then((_) {
+        if (mounted) setState(() => _say(app.updateStatus));
+      }));
+    }
   }
 
   Future<void> _wifiScan() async {
@@ -406,6 +847,8 @@ class MiniShellState extends State<MiniShell> {
     if (menu == 'apps') return apps.length;
     if (menu == 'konto') return _fields.length + 1;
     if (menu == 'wlan') return _wifiFixed + wifiNets.length;
+    if (menu == 'perm') return app.permissions.length + 1;
+    if (menu == 'system') return _systemRows(N8Scope.of(context)).length;
     return switch (page) {
       1 => _heard().length,
       2 => _chs.length,
@@ -420,6 +863,21 @@ class MiniShellState extends State<MiniShell> {
   /// Taste verarbeiten (Name wie im Ereignis „navkey“). Öffentlich für Tests.
   void key(String k, {int repeat = 0}) {
     if (!mounted) return;
+    if (locked) {
+      lockKey(k, repeat: repeat); // 1.50.0: gesperrt – nur Entsperren
+      return;
+    }
+    if (pinSet != null) {
+      _idleSecs = 0;
+      setState(() => _pinSetKey(k));
+      return;
+    }
+    _idleSecs = 0;
+    if (saver) {
+      // Schoner läuft: die Taste weckt nur, sie löst nichts aus
+      setState(() => saver = false);
+      return;
+    }
     final n = _count();
     setState(() {
       switch (k) {
@@ -434,7 +892,7 @@ class MiniShellState extends State<MiniShell> {
           }
         case 'left' || 'right':
           if (menu != null) {
-            if (k == 'left') menu = menu == 'apps' || menu == 'konto' || menu == 'wlan' ? 'main' : null;
+            if (k == 'left') menu = _sub ? 'main' : null;
           } else {
             _flip(k == 'left' ? -1 : 1);
           }
@@ -450,7 +908,7 @@ class MiniShellState extends State<MiniShell> {
           if (repeat > 0) return;
           if (chPreview != null && menu == null) {
             app.keys.cancelPreselect();
-          } else if (menu == 'apps' || menu == 'konto' || menu == 'wlan') {
+          } else if (_sub) {
             menu = 'main';
             sel = 0;
             top = 0;
@@ -482,6 +940,11 @@ class MiniShellState extends State<MiniShell> {
             it.label == 'Apps' ||
             it.label.contains('Konto') ||
             it.label == 'WLAN' ||
+            it.label.startsWith('Berechtigungen') ||
+            it.label.startsWith('System') ||
+            it.label.startsWith('Schoner') ||
+            it.label.startsWith('Sperre') ||
+            it.label.startsWith('PIN') ||
             it.label.startsWith('Betriebsart') ||
             it.label.startsWith('Lautstärke');
         if (!keep) menu = null;
@@ -505,6 +968,14 @@ class MiniShellState extends State<MiniShell> {
     }
     if (menu == 'wlan') {
       _wifiOk();
+      return;
+    }
+    if (menu == 'perm') {
+      _permOk();
+      return;
+    }
+    if (menu == 'system') {
+      _systemOk();
       return;
     }
     if (menu == 'apps') {
@@ -566,6 +1037,11 @@ class MiniShellState extends State<MiniShell> {
       LogicalKeyboardKey.digit3 || LogicalKeyboardKey.numpad3 => 'd3',
       LogicalKeyboardKey.digit4 || LogicalKeyboardKey.numpad4 => 'd4',
       LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 => 'd5',
+      LogicalKeyboardKey.digit6 || LogicalKeyboardKey.numpad6 => 'd6',
+      LogicalKeyboardKey.digit7 || LogicalKeyboardKey.numpad7 => 'd7',
+      LogicalKeyboardKey.digit8 || LogicalKeyboardKey.numpad8 => 'd8',
+      LogicalKeyboardKey.digit9 || LogicalKeyboardKey.numpad9 => 'd9',
+      LogicalKeyboardKey.digit0 || LogicalKeyboardKey.numpad0 => 'd0',
       LogicalKeyboardKey.asterisk || LogicalKeyboardKey.numpadMultiply => 'star',
       _ => '',
     };
@@ -581,7 +1057,7 @@ class MiniShellState extends State<MiniShell> {
     final l = N8Scope.of(context);
     final size = MediaQuery.sizeOf(context);
     // Maßstab: 160×128 = 1, größere Mini-Displays (z. B. 213×171 bei niedriger Pixeldichte) wachsen mit
-    final k = math.min(size.width / 160, size.height / 128).clamp(1.0, 1.7);
+    final k = math.min(size.width / 160, size.height / 128).clamp(1.0, 3.0);
     final tx = app.pttActive;
     final bg = l.light ? const Color(0xFFEFF2F8) : GdColors.bg;
     // Zurück ohne Tastenweiterleitung (Texteingabe) bzw. auf Geräten, die Zurück nicht als Taste melden
@@ -600,9 +1076,37 @@ class MiniShellState extends State<MiniShell> {
         autofocus: true,
         onKeyEvent: _onKey,
         child: Scaffold(
-          backgroundColor: bg,
-          body: DefaultTextStyle(
-            style: TextStyle(color: l.text, fontSize: 10 * k, height: 1.15),
+          backgroundColor: (saver || locked) && _quiet ? Colors.black : bg,
+          body: locked && !saver && _quiet
+              ? GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onLongPress: () => lockKey('unlockKey'),
+                  child: MiniLock(
+                    now: DateTime.now(),
+                    mode: _lockMode,
+                    digits: pinDigits,
+                    pos: pinPos,
+                    hint: lockHint,
+                    hold: lockHold,
+                    k: k,
+                  ),
+                )
+              : pinSet != null
+              ? MiniLock(now: DateTime.now(), mode: 'pin', digits: pinSet, pos: pinPos, title: 'NEUE PIN', reveal: true, k: k)
+              : saver && _quiet
+              ? GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => key('wake'),
+                  child: MiniSaver(
+                    style: '${app.settings.miniLayout.options['saverStyle'] ?? 'clock'}',
+                    now: DateTime.now(),
+                    channel: app.currentRoom,
+                    battery: app.battery,
+                    k: k,
+                  ),
+                )
+              : DefaultTextStyle(
+            style: TextStyle(color: l.text, fontFamily: l.family, fontSize: 10 * k, height: 1.15),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -620,6 +1124,8 @@ class MiniShellState extends State<MiniShell> {
                                     'apps' => 'Apps',
                                     'konto' => 'FRN-Konto',
                                     'wlan' => 'WLAN${wifi.band5 ? '' : ' · 2,4 GHz'}',
+                                    'perm' => 'Berechtigungen',
+                                    'system' => 'System & Update',
                                     _ => 'Menü',
                                   })
                                 : _page(l, k, tx)),
@@ -670,7 +1176,10 @@ class MiniShellState extends State<MiniShell> {
       (left, mid, right) = ('OK', 'Kanal wechseln?', 'Nein');
     } else {
       final o = _order;
-      (left, mid, right) = ('Menü', '${miniPages[page]} ${o.indexOf(page) + 1}/${o.length}', page == 0 ? (app.homeDefault ? '' : 'Zurück') : 'Funk');
+      // 1.49.0: Funk-Seite wie im Entwurf „OK Menü  * Status“, rechts die Seite
+      (left, mid, right) = page == 0
+          ? ('OK Menü', '* Status', '${o.indexOf(page) + 1}/${o.length}')
+          : ('Menü', '${miniPages[page]} ${o.indexOf(page) + 1}/${o.length}', 'Funk');
     }
     if (showToast) mid = toast;
     return MiniSoftkeys(left, mid, right, hot: showToast || (chPreview != null && menu == null), k: k);
@@ -802,6 +1311,12 @@ class MiniShellState extends State<MiniShell> {
       last: last == null ? '' : '${last.callsign}${last.name.isEmpty ? '' : ' ${last.name}'}',
       lastAgo: last == null ? '' : _ago(last.start),
       today: '${t.count}× · ${_mmss(t.airtime)} · TX ${_mmss(t.txTime)}',
+      // 1.49.0: Hinweis auf ein Update bzw. fehlende Berechtigungen (nur in Ruhe, Details im Menü)
+      notice: !idle
+          ? ''
+          : (app.updateAvailable
+                ? 'Update ${app.latest!.version} · Menü›System'
+                : (app.permBanner.isNotEmpty ? '! ${app.permBanner.first.label} · Menü' : '')),
     );
   }
 
@@ -875,6 +1390,10 @@ class MiniShellState extends State<MiniShell> {
       }
     } else if (menu == 'wlan') {
       rows.addAll(_wifiRows(l));
+    } else if (menu == 'perm') {
+      rows.addAll(_permRows(l));
+    } else if (menu == 'system') {
+      rows.addAll(_systemRows(l));
     } else if (menu == 'konto') {
       for (final f in _fields) {
         final v = _get(f.$1);

@@ -69,7 +69,7 @@ void main() {
     expect(r8.overlayOk, isTrue);
   });
 
-  test('Berechtigungs-Check (1.49.0)', () {
+  test('Berechtigungs-Check (1.51.0)', () {
     expect(parseAppops('SYSTEM_ALERT_WINDOW: allow; time=+1d\nRUN_ANY_IN_BACKGROUND: ignore\n'),
         {'SYSTEM_ALERT_WINDOW': 'allow', 'RUN_ANY_IN_BACKGROUND': 'ignore'});
     final r = buildReport(
