@@ -35,9 +35,8 @@ Kompakte Notizen für die Weiterarbeit. Stand: **v1.22.0 (Build 33), 29.11.2026*
 - **1.20.4**: VOX im Client-Betrieb unter PTT & Tasten (Standard aus).
 - **1.21.0**: Cache-Wartung automatisch (Start + alle 6 h: Aufräumen, auto_vacuum, Indizes, optimize, WAL kürzen, VACUUM bei Bedarf), Verschlüsselung optional (sqlite3mc, Assistent mit Salz, Standard aus).
 - **1.22.0**: Rollen (Owner/Raum-Owner/Admin) und N8-Abzeichen in Stationsliste und Stations-Fenster. Kennung ohne FRN-Änderung per `POST https://<server>/api/n8/hello` (`lib/frn/n8hello.dart`, Portal adn-frn-server ab 2.46; prüft Rufzeichen + Login-ID + Raum + Adresse). Einstellung `n8Hello` (Standard an). Vorführmodus `N8_STATION=<Rufzeichen>` (nur Desktop-Layout zuverlässig, Handy per Klick in `tool/screenshots.sh`).
+- **AUR**: `n8-client-bin` wird nach jedem Release automatisch ins AUR geladen, sobald das Secret `AUR_SSH_PRIVATE_KEY` gesetzt ist (siehe [aur.md](aur.md)).
 
 ## Offen / Ideen
-- **AUR-Paket** `n8-client-bin` (PKGBUILD, Selbst-Update im Paket abschalten, GitHub-Action mit AUR-SSH-Secret). Das
-  Secret muss der Nutzer setzen.
 - Zurücksetzen der Audiogeräte (Ein-/Ausgabe) ist bewusst nicht in „⟲ Standard“ enthalten. Auf Wunsch ergänzen.
 - Client-VOX ist mit echtem Mikrofon und Server noch nicht praktisch erprobt.
