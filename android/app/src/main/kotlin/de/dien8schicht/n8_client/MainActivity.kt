@@ -126,6 +126,7 @@ class MainActivity : FlutterActivity() {
                     "cm108Input" -> result.success(cm108Last)
                     "cm108Close" -> { cm108Close(); result.success(true) }
                     "pocInfo" -> result.success(pocInfo())
+                    "displayInfo" -> result.success(displayInfo())
                     "setPocKeys" -> {
                         pocKeys = (call.argument<List<Int>>("keys") ?: emptyList()).toSet()
                         result.success(true)
@@ -872,18 +873,58 @@ class MainActivity : FlutterActivity() {
                 answered = true
                 done(ok)
             }
+            // 1.44.0: Anfrage soll auch bei ausgeschaltetem/gesperrtem Display oder App im Hintergrund ankommen
+            wakeForCps()
+            runCatching {
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
             val d = android.app.AlertDialog.Builder(this)
                 .setTitle(title)
-                .setMessage(text)
+                .setMessage("$text\n\nOK/linke Softtaste = Erlauben · Zurück/rechte Softtaste = Ablehnen")
                 .setPositiveButton("Erlauben") { _, _ -> answer(true) }
                 .setNegativeButton("Ablehnen") { _, _ -> answer(false) }
                 .setOnDismissListener { answer(false) }
+                .setOnKeyListener { dlg, code, ev ->
+                    if (ev.action != android.view.KeyEvent.ACTION_UP) return@setOnKeyListener code == android.view.KeyEvent.KEYCODE_SOFT_LEFT || code == android.view.KeyEvent.KEYCODE_SOFT_RIGHT
+                    when (code) {
+                        android.view.KeyEvent.KEYCODE_SOFT_LEFT -> { answer(true); dlg.dismiss(); true }
+                        android.view.KeyEvent.KEYCODE_SOFT_RIGHT -> { answer(false); dlg.dismiss(); true }
+                        else -> false
+                    }
+                }
                 .create()
             cpsDialog = d
-            d.show()
+            runCatching { d.show() }.onFailure { answer(false); return@post }
             d.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
             main.postDelayed({ if (d.isShowing) d.dismiss() }, 60000)
         }
+    }
+
+    /** Display einschalten und über dem Sperrbildschirm zeigen, solange eine Programmier-Anfrage wartet. */
+    private fun wakeForCps() {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 27) {
+                setShowWhenLocked(true)
+                setTurnScreenOn(true)
+            } else {
+                @Suppress("DEPRECATION")
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+            }
+            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            if (!pm.isInteractive) {
+                @Suppress("DEPRECATION")
+                pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "n8:cps").acquire(15000)
+            }
+        }
+        main.postDelayed({
+            runCatching {
+                if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(false); setTurnScreenOn(false) }
+                else {
+                    @Suppress("DEPRECATION")
+                    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+                }
+            }
+        }, 65000)
     }
 
     private fun torch(on: Boolean): Boolean {
@@ -989,6 +1030,32 @@ class MainActivity : FlutterActivity() {
             pocDown = -1
         }
         super.onPause()
+    }
+
+    /** 1.44.0: Echte Displaygröße in Pixeln (ohne abgezogene System-/Navigationsleisten), Dichte und dpi. */
+    private fun displayInfo(): Map<String, Any> {
+        var w = 0
+        var h = 0
+        if (Build.VERSION.SDK_INT >= 30) {
+            runCatching {
+                val b = windowManager.maximumWindowMetrics.bounds
+                w = b.width(); h = b.height()
+            }
+        }
+        val dm = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        runCatching { windowManager.defaultDisplay.getRealMetrics(dm) }
+        if (w <= 0 || h <= 0) { w = dm.widthPixels; h = dm.heightPixels }
+        val r = resources.displayMetrics
+        if (w <= 0 || h <= 0) { w = r.widthPixels; h = r.heightPixels }
+        return mapOf(
+            "widthPx" to w,
+            "heightPx" to h,
+            "density" to r.density.toDouble(),
+            "densityDpi" to r.densityDpi,
+            "xdpi" to (if (dm.xdpi > 0) dm.xdpi else r.xdpi).toDouble(),
+            "ydpi" to (if (dm.ydpi > 0) dm.ydpi else r.ydpi).toDouble(),
+        )
     }
 
     /** Angaben für die PoC-Erkennung: Hersteller/Modell, PTT-Tasten der Eingabegeräte, Eingabegeräte, PoC-Apps. */

@@ -21,7 +21,7 @@ import '../widgets/perf_panel.dart';
 import '../widgets/layout_view.dart';
 import '../widgets/update_card.dart';
 import '../widgets/poc_panel.dart';
-import '../../core/poc_device.dart' show infoLevel, useMiniView;
+import '../../core/poc_device.dart' show infoLevel, isTinyScreen, useMiniView;
 import 'mini_shell.dart';
 import 'cps_page.dart';
 
@@ -78,9 +78,9 @@ class _HomeShellState extends State<HomeShell> {
     final medium = !wide && size.width >= 760 && size.height >= 600;
     final compact = size.width < 700 || size.height < 600;
     // PoC-Funkgeräte und kleine Displays (z. B. 240×320, 320×480, 480×640, Querformat mit wenig Höhe)
-    final tiny = size.width < 380 || size.height < 560;
+    final tiny = isTinyScreen(size.width, size.height, display: app.display);
     // 1.39.0: Mini-Display (z. B. ELINK YM-258, 160×128) – eigene Ansicht mit Tastenbedienung
-    final miniOk = useMiniView(size.width, size.height, app.settings.miniView, knownMini: app.poc.mini && app.settings.pocMode != 'off');
+    final miniOk = useMiniView(size.width, size.height, app.settings.miniView, knownMini: app.poc.mini && app.settings.pocMode != 'off', display: app.display);
     if (miniOk && !app.miniOff) {
       return MiniShell(
         app,
@@ -411,7 +411,7 @@ class _HomeShellState extends State<HomeShell> {
     }
     // PoC-Funkgerät mit eigener PTT-Taste: statt der Schaltfläche Infos – so viele, wie das Display hergibt
     final pocView = app.pocActive && app.hidePttButton && !app.blePttReady;
-    final level = infoLevel(size.width, size.height, app.settings.infoLevel);
+    final level = infoLevel(size.width, size.height, app.settings.infoLevel, display: app.display);
     if (landscape && pocView) {
       // quer: links Display und Zustand der PTT-Taste, rechts die letzten Durchgänge (ab Stufe „mittel“)
       final left = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

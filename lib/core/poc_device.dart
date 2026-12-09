@@ -7,6 +7,8 @@
 
 import 'dart:math' as math;
 
+import 'display_info.dart';
+
 /// Profil eines PoC-Herstellers: bekannte PTT-Nachrichten (Broadcasts) und Tastencodes.
 class PocProfile {
   final String vendor;
@@ -177,7 +179,13 @@ PocDetection detectPoc(Map<String, dynamic> m) {
 
 /// Informationsgrad der Funkansicht auf kleinen Displays: 0 = knapp (Raum, Sprecher, Zeit), 1 = mittel
 /// (+ Stationen im Raum, letzte Durchgänge), 2 = ausführlich (+ Pegel, Grafen). [pref] 'auto', 'low', 'mid', 'high'.
-int infoLevel(double w, double h, String pref) {
+/// 1.44.0: Ist die echte Displaygröße bekannt ([display], Android), zählen bei Mini-/PoC-Displays deren Pixel statt der
+/// logischen Punkte – sonst bekäme ein 240×320-Display mit hoher gemeldeter Dichte zu wenig Inhalt.
+int infoLevel(double w, double h, String pref, {DisplayInfo? display}) {
+  if (display != null && display.valid && pref == 'auto' &&
+      (display.screenClass == ScreenClass.poc || display.screenClass == ScreenClass.mini)) {
+    (w, h) = display.oriented(w, h);
+  }
   switch (pref) {
     case 'low':
       return 0;
@@ -197,8 +205,19 @@ int infoLevel(double w, double h, String pref) {
 bool isMiniScreen(double w, double h) => math.min(w, h) <= 200 && math.max(w, h) <= 280;
 
 /// Mini-Ansicht verwenden? [pref] 'auto' (Mini-Display oder bekanntes Mini-Gerät), 'on', 'off'.
-bool useMiniView(double w, double h, String pref, {bool knownMini = false}) => switch (pref) {
+/// 1.44.0: Mit bekannter echter Displaygröße ([display], Android) entscheiden die Pixel, nicht die logischen Punkte.
+bool useMiniView(double w, double h, String pref, {bool knownMini = false, DisplayInfo? display}) => switch (pref) {
       'on' => true,
       'off' => false,
-      _ => isMiniScreen(w, h) || knownMini,
+      _ => display != null && display.valid
+          // echte Pixel bekannt: Mini-Display – oder als Mini-Gerät erkanntes Modell, sofern das Display wirklich klein ist
+          ? display.screenClass == ScreenClass.mini || (knownMini && display.screenClass == ScreenClass.poc)
+          : isMiniScreen(w, h) || knownMini,
     };
+
+/// Kleines Display (PoC-Layout: knappe Kopfzeile, kleine Schaltflächen)? Logisch schmal/niedrig oder – mit bekannter
+/// echter Displaygröße – ein PoC-/Mini-Display, auch wenn die gemeldete Dichte mehr Punkte vorgaukelt.
+bool isTinyScreen(double w, double h, {DisplayInfo? display}) =>
+    w < 380 ||
+    h < 560 ||
+    (display != null && display.valid && (display.screenClass == ScreenClass.poc || display.screenClass == ScreenClass.mini));

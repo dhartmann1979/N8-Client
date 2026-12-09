@@ -2,6 +2,56 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.44.0] – 2026-12-09
+
+### 📐 Android: echte Displayauflösung entscheidet über die Ansicht · 🛠️ CPS: Gerät nimmt die Verbindung vom Rechner zuverlässig an
+
+**Der Wunsch (Daniel, 09.12.2026):** „Android Auflösung auslesen aus dem System und passendes Layout wählen. CPS: aus dem
+Desktop-Client Verbindung annehmen.“
+
+**Displayauflösung aus dem System (Android)**
+- Neu `lib/core/display_info.dart` (`DisplayInfo`, `ScreenClass` mini/poc/phone/tablet) und nativ `displayInfo` im
+  Systemkanal: echte Pixel ohne abgezogene Leisten (`WindowManager.maximumWindowMetrics` ab Android 11, sonst
+  `getRealMetrics`), Dichte, `densityDpi`, `xdpi`/`ydpi`. Gelesen beim Start, im Protokoll („Display: 240 × 320 px · 240 dpi ·
+  1,7″ → PoC-Display“).
+- Bisher entschied allein die Fenstergröße in **logischen Punkten** (Pixel ÷ Dichte). Billige PoC-Geräte melden oft eine
+  unpassende Dichte: 240×320 mit Dichte 1,5 = 160×213 Punkte → fälschlich **Mini-Ansicht**; 160×128 mit Dichte 0,5 =
+  320×256 Punkte → **keine** Mini-Ansicht. Jetzt gilt unter Android:
+  - bis 176×240 px → **Mini-Ansicht** (Tastenbedienung),
+  - bis 480×640 px oder bis 540×960 px unter 3,6″ → **PoC-Ansicht** (kompakte Kopfzeile),
+  - kürzere Seite ab 600 dp oder ab 7″ → **Tablet**, sonst **Handy**.
+- Der **Informationsgrad** (*Automatisch*) zählt auf PoC-/Mini-Displays die echten Pixel; ein als Mini-Gerät erkanntes
+  Modell (YM-258) bekommt die Mini-Ansicht nur, wenn das Display wirklich klein ist. *Immer/Nie* bzw. feste Stufen
+  übersteuern wie bisher. Desktop und iOS: unverändert nach Fenstergröße.
+- *Darstellung → Oberfläche* zeigt das erkannte Display und die gewählte Ansicht; die CPS am Rechner zeigt es auf der
+  Seite *Gerät* (`/cps/info` liefert `display`).
+- Vorführung/Prüfung: `N8_DISPLAY=240x320@240` (Pixel, dpi).
+
+**CPS: Verbindung vom Desktop-Client annehmen**
+- **Bestätigung am Gerät kommt immer an:** Die Anfrage schaltet das Display ein (Wakelock mit `ACQUIRE_CAUSES_WAKEUP`),
+  erscheint über dem Sperrbildschirm (`setShowWhenLocked`/`setTurnScreenOn`, nach 65 s zurückgesetzt) und holt den Client
+  nach vorn, wenn er im Hintergrund lief.
+- **Softtasten im Dialog:** linke Softtaste = Erlauben, rechte Softtaste/Zurück = Ablehnen; Hinweis steht im Dialog.
+  „Ablehnen“ bleibt vorausgewählt, nach 60 s wird abgelehnt.
+- **Schreiben bricht nicht mehr ab:** Bisher startete das Übernehmen den Programmier-Dienst sofort neu, wenn sich
+  „Programmieren über WLAN erlauben“ änderte – mitten in der Antwort; der Rechner meldete einen Fehler, obwohl alles
+  übernommen war. Jetzt startet der Dienst 1,5 s nach der Antwort neu (`restartSoon`), USB-Sitzungen bleiben erhalten
+  (nur WLAN-Sitzungen enden, wenn WLAN aus ist). Neues Anmelden am FRN-Server nach geändertem Konto läuft im Hintergrund,
+  die Antwort wartet nicht darauf.
+- **Port belegt** (z. B. kurz nach einem Neustart der App): Der Dienst versucht es alle 5 s erneut statt aufzugeben.
+- **Am Rechner:** Vor jeder USB-Sitzung holt der Client die App am Gerät nach vorn (`am start -n …/.MainActivity`, sonst
+  über den Starter) und weckt das Display (`KEYCODE_WAKEUP`); dann wartet er bis zu 25 s auf den Dienst (`waitInfo`) statt
+  einmal 5 s. Ältere ADB ohne `forward tcp:0` → fester Port 47811–47819. Geräte im Zustand „unauthorized“/„offline“ werden
+  mit verständlicher Meldung abgewiesen.
+- **Rückmeldung am Gerät:** „Gerät programmieren: … verbunden (USB/WLAN)“, „Einstellungen vom Rechner übernommen“,
+  „Vorheriger Stand wiederhergestellt“, „Verbindung beendet“.
+
+**Tests:** neu `test/display_test.dart` (Displayklassen, Diagonale mit unplausiblen dpi, Mini-/PoC-Wahl nach Pixeln,
+Informationsgrad, CPS-Warten auf den Dienst) – jetzt 105 Tests.
+
+**Doku:** Anleitung Kapitel 13 (Echte Displayauflösung, Bilder 13f/13g), 19.1 (Verbinden, Softtasten), Fehlerbehebung;
+Screenshots `poc-dichte-*`, `desktop-display-erkannt`, `desktop-cps-geraet`.
+
 ## [1.42.0] – 2026-12-09
 
 ### 📶 Updates nur über WLAN oder LAN – nicht über Mobilfunk

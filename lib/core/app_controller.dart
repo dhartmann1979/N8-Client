@@ -34,6 +34,7 @@ import 'cache_key.dart';
 import 'install_source.dart';
 import 'key_actions.dart';
 import 'codeplug.dart';
+import 'display_info.dart';
 import 'cps_service.dart';
 import 'mac_permissions.dart';
 import 'menu_shortcut.dart';
@@ -354,8 +355,36 @@ class AppController extends ChangeNotifier implements KeyHost {
   /// sonst nur selbst eingetragene.
   List<int> get activePocKeys => pocActive ? poc.keys(pocExtraKeys) : pocExtraKeys;
 
+  /// 1.44.0: Echte Displaygröße (Android: Pixel, Dichte, dpi) – entscheidet über Mini-/PoC-/Handy-/Tablet-Ansicht.
+  /// null = unbekannt (Desktop, iOS) → Entscheidung nach logischer Fenstergröße wie bisher.
+  DisplayInfo? display;
+
+  Future<void> readDisplay() async {
+    if (demo) {
+      // N8_DISPLAY=160x128@120 (Pixel, dpi; Dichte = dpi/160)
+      final m = RegExp(r'^(\d+)x(\d+)(?:@(\d+))?$').firstMatch(Platform.environment['N8_DISPLAY'] ?? '');
+      if (m != null) {
+        final dpi = int.tryParse(m[3] ?? '') ?? 160;
+        display = DisplayInfo(
+            widthPx: int.parse(m[1]!), heightPx: int.parse(m[2]!), density: dpi / 160, densityDpi: dpi, xdpi: dpi.toDouble(), ydpi: dpi.toDouble());
+      }
+      return;
+    }
+    if (!Platform.isAndroid) return;
+    try {
+      final d = DisplayInfo.fromMap(await n8System.invokeMethod<Map>('displayInfo') ?? {});
+      if (d.valid) {
+        display = d;
+        log.info('Display: ${d.label} → ${d.classLabel}');
+      }
+    } catch (e) {
+      log.warn('Displayauflösung: $e');
+    }
+  }
+
   /// Gerät erkennen (Android) und Tasten/Nachrichten des Herstellers einrichten.
   Future<void> detectPocDevice() async {
+    await readDisplay();
     if (demo) {
       final d = Platform.environment['N8_POC'] ?? '';
       if (d.isNotEmpty) {
@@ -516,14 +545,14 @@ class AppController extends ChangeNotifier implements KeyHost {
     await applyKeyMap();
     _applyWakelock();
     if (cp.homeApp != homeDefault && Platform.isAndroid && !demo) await setHomeApp(cp.homeApp);
-    unawaited(cps.start());
+    cps.restartSoon(); // erst nach der Antwort an den Rechner (z. B. WLAN-Freigabe geändert)
     final after = jsonEncode({'a': settings.toJson()['account'], 's': settings.toJson()['servers'], 'i': settings.serverIndex});
     log.info('Gerät programmieren: Codeplug übernommen');
+    // Neu anmelden im Hintergrund – die Antwort an den Rechner wartet nicht auf den FRN-Server
     if ((before != after || pwBefore != settings.account.password) && frn.state != FrnState.offline) {
-      await disconnect();
-      await connect(); // Konto/Server geändert → neu anmelden
+      unawaited(disconnect().then((_) => connect())); // Konto/Server geändert → neu anmelden
     } else if (settings.autoConnect && frn.state == FrnState.offline && settings.account.complete && !demo) {
-      await connect();
+      unawaited(connect());
     }
     notifyListeners();
   }

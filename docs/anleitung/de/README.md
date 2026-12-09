@@ -582,6 +582,27 @@ Der N8 Client passt sich an jede Bildschirmgröße an:
 | Mini-Displays bis ca. 200×280, z. B. 160×128 (ELINK YM-258) | eigene **Mini-Ansicht** im Funkgerät-Stil mit Seiten Funk, Gehört, Kanäle, Stationen, Info – ganz ohne Touch bedienbar (siehe 13.1) |
 | PoC-Funkgeräte, sehr kleine Displays (unter 380 px Breite oder 560 px Höhe, z. B. 240×320, 320×480) | einzeilige Kopfzeile, kompaktes Display mit LEDs, Raum, Uhr, Akku der BT-Taste, Sprecher, Pegel und Zeit – der Rest des Bildschirms ist die PTT-Taste; im Querformat nebeneinander. Auf erkannten PoC-Funkgeräten statt der Taste Infos nach Displaygröße (siehe unten) |
 
+**Echte Displayauflösung (ab 1.44.0, Android):** Welche Ansicht passt, entscheidet unter Android die **Auflösung, die das
+System meldet** – Pixel, Pixeldichte (dpi) und daraus die Diagonale –, nicht mehr nur die Fenstergröße in logischen Punkten.
+Viele preiswerte PoC-Geräte melden nämlich eine unpassende Dichte: Ein 240×320-Display mit Dichte 1,5 wäre nur 160×213
+Punkte groß und bekam bisher fälschlich die Mini-Ansicht; ein 160×128-Display mit sehr niedriger Dichte dagegen keine.
+
+![Gleiches Gerät: nach Dichte falsch Mini-Ansicht, nach Pixeln richtig PoC-Ansicht](bilder/13g-display-dichte.webp)
+
+| echte Auflösung | gewählte Ansicht |
+|---|---|
+| bis 176×240 Pixel (z. B. 160×128, 128×160, 176×220) | **Mini-Ansicht** mit Tastenbedienung (13.1) |
+| bis 480×640 Pixel (240×320, 320×480, 480×640) oder kleines Display unter 3,6″ bis 540×960 | **PoC-Ansicht** (kompakte Kopfzeile, Informationsgrad nach Pixeln) |
+| größer, unter 600 dp bzw. unter 7″ | **Handy** |
+| ab 600 dp kürzere Seite oder ab 7″ | **Tablet** |
+
+![Erkanntes Display in den Einstellungen](bilder/13f-display.webp)
+
+Unter *Darstellung → Oberfläche* steht, was das System meldet **①** (z. B. „Display: 240 × 320 px · 240 dpi · 1,7″ – Vom System
+gelesen → PoC-Display“). Der **Informationsgrad ②** und die **Mini-Ansicht ③** richten sich bei *Automatisch* danach;
+*Knapp/Mittel/Ausführlich* bzw. *Immer/Nie* übersteuern wie bisher. Auch die CPS am Rechner zeigt das Display des
+verbundenen Geräts (Kapitel 19, Seite *Gerät*). Am Desktop und unter iOS bleibt es bei der Fenstergröße.
+
 Auf kleinen Displays schaltet der Client die Glas-Unschärfe automatisch ab (*Darstellung → Oberfläche → Effekte reduzieren*, auch
 manuell für schwache Geräte). Mit Steuerkreuz bzw. Tastatur lässt sich die Oberfläche über den hervorgehobenen Fokus bedienen.
 
@@ -1017,13 +1038,18 @@ bearbeiten → aufs Gerät schreiben**. Fertige Einstellungen speicherst du als 
    bestätigen. Steht in der Liste „am Gerät USB-Debugging erlauben“, fehlt genau diese Bestätigung. **Neu suchen** ②.
 3. Für USB braucht der Rechner **ADB** aus den kostenlosen *Android SDK Platform-Tools* von Google. Der Client sucht es im
    Android-SDK, im PATH und an den üblichen Orten; fehlt es, bietet der Dialog den Download und ein Feld für den Pfad.
-4. Läuft der N8 Client auf dem Gerät nicht, startet der Rechner ihn selbst. Ist er nicht installiert, sagt der Client das.
+4. Der Rechner **holt den N8 Client am Gerät nach vorn** (startet ihn, falls er nicht läuft, auch wenn er Startbildschirm
+   ist) und schaltet das Display ein. Dann wartet er bis zu 25 Sekunden, bis der Programmier-Dienst antwortet. Ist der
+   Client nicht installiert oder älter als 1.41, sagt der Client das.
 
 **WLAN (③):** Gerät und Rechner im selben Netz. Vorher am Gerät **„Programmieren über WLAN erlauben“** einschalten (Seite
 *System* per USB, oder direkt am Gerät in der vollen Ansicht unter *PTT & Tasten → PoC-Funkgeräte*). IP-Adresse des Geräts eingeben → **Verbinden**.
 
 **Bestätigung am Gerät – immer:** Auf dem Gerät erscheint **„Gerät programmieren?“** mit dem Namen des Rechners.
-**Ablehnen** ist vorausgewählt; mit ◀ ▶ auf **Erlauben** gehen und OK drücken. Über WLAN zeigt der Dialog zusätzlich eine
+**Ablehnen** ist vorausgewählt; mit ◀ ▶ auf **Erlauben** gehen und OK drücken – oder ab 1.44.0 direkt die **linke
+Softtaste** (Erlauben) bzw. **rechte Softtaste**/Zurück (Ablehnen). Die Anfrage schaltet das Display ein, erscheint auch
+über dem Sperrbildschirm und holt den Client nach vorn, wenn er im Hintergrund lief. Danach meldet das Gerät kurz
+„Gerät programmieren: … verbunden“, nach dem Schreiben „Einstellungen vom Rechner übernommen“. Über WLAN zeigt der Dialog zusätzlich eine
 **6-stellige PIN**, die du am Rechner eingibst (3 Versuche). Ohne Bestätigung kommt niemand an die Einstellungen.
 Das **FRN-Kennwort** wird nur über USB gelesen und geschrieben – nie über WLAN. Eine Sitzung endet nach 10 Minuten ohne
 Zugriff oder mit **Trennen**.
@@ -1247,6 +1273,9 @@ Bluetooth-PTT-Taste verwenden.
 
 | Meldung / Problem | Lösung |
 |---|---|
+| Programmieren: „Der N8 Client auf dem Gerät antwortet nicht“ | Am Gerät N8 Client ab 1.41 installiert und einmal geöffnet? Display entsperren, Kabel neu stecken, *Neu suchen*. Ab 1.44.0 holt der Rechner den Client selbst nach vorn und wartet bis zu 25 s. Steht „am Gerät USB-Debugging erlauben“ in der Liste, am Gerät die USB-Debugging-Abfrage mit OK bestätigen. |
+| Programmieren: „Am Gerät abgelehnt“, obwohl niemand etwas gedrückt hat | Die Anfrage am Gerät wartet 60 Sekunden und lehnt dann ab. Am Gerät *Erlauben* wählen (◀ ▶ + OK oder linke Softtaste). |
+| Kleines PoC-Gerät zeigt die falsche Ansicht | *Darstellung → Oberfläche* zeigt, welche Auflösung das System meldet und welche Ansicht daraus folgt. Mit *Mini-Ansicht: Immer/Nie* bzw. *Informationsgrad* fest einstellen. |
 | „FRN-Anmeldung abgelehnt: E-Mail oder Passwort falsch“ | E-Mail und Passwort genau wie in der FRN-E-Mail eintragen; Rufzeichen und Name müssen zum Konto passen. |
 | „Konto ist auf dem Server gesperrt“ | Den Betreiber des Servers ansprechen. |
 | Verbindet und trennt ständig | Läuft das Konto schon auf einem anderen Gerät? FRN erlaubt jedes Konto nur einmal. |

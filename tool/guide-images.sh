@@ -68,3 +68,8 @@ convert $S/desktop-cps-profile.png -crop 640x520+400+190 +repage -quality 82 $B/
 convert $S/desktop-cps-uebernehmen.png -crop 640x420+400+240 +repage -quality 82 $B/19i-cps-uebernehmen.webp
 convert $S/desktop-cps-lernen.png -crop 640x520+400+190 +repage -quality 82 $B/19j-cps-lernen.webp
 echo "Anleitungsbilder erzeugt."
+# 1.44.0: Displayauflösung aus dem System
+convert $S/desktop-display-erkannt.png -crop 1130x460+290+280 +repage /tmp/n8-display-crop.png
+ann /tmp/n8-display-crop.png $B/13f-display.webp "16,178,1112,242,1" "16,256,1112,322,2" "16,358,1112,424,3"
+montage -label 'nach Dichte: Mini-Ansicht (falsch)' $S/poc-dichte-ohne-160x213.png -label 'nach Pixeln: PoC-Ansicht' $S/poc-dichte-mit-160x213.png \
+  -tile 2x1 -geometry +16+8 -background '#0c1230' -fill '#e8ecff' -font DejaVu-Sans -pointsize 11 -quality 82 $B/13g-display-dichte.webp
