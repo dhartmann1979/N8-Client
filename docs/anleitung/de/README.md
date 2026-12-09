@@ -565,7 +565,7 @@ Der N8 Client passt sich an jede Bildschirmgröße an:
 | ab ca. 1180 px Breite | drei gleich hohe Spalten: Räume & Stationen · Funkdisplay und PTT · Chat; Statistik als eigener Reiter |
 | Tablet (ab 760 px) | Funkgerät und PTT links, Chat rechts; Stationen als eigener Reiter |
 | Handy | Reiter Funk, Chat, Stationen, Statistik; große PTT-Taste füllt den Platz unter dem Display |
-| Mini-Displays bis ca. 200×280, z. B. 160×128 (ELINK YM-258) | eigene **Mini-Ansicht** mit Seiten Funk, Gehört, Räume, Stationen – ganz ohne Touch bedienbar (siehe unten) |
+| Mini-Displays bis ca. 200×280, z. B. 160×128 (ELINK YM-258) | eigene **Mini-Ansicht** im Funkgerät-Stil mit Seiten Funk, Gehört, Kanäle, Stationen, Info – ganz ohne Touch bedienbar (siehe 13.1) |
 | PoC-Funkgeräte, sehr kleine Displays (unter 380 px Breite oder 560 px Höhe, z. B. 240×320, 320×480) | einzeilige Kopfzeile, kompaktes Display mit LEDs, Raum, Uhr, Akku der BT-Taste, Sprecher, Pegel und Zeit – der Rest des Bildschirms ist die PTT-Taste; im Querformat nebeneinander. Auf erkannten PoC-Funkgeräten statt der Taste Infos nach Displaygröße (siehe unten) |
 
 Auf kleinen Displays schaltet der Client die Glas-Unschärfe automatisch ab (*Darstellung → Oberfläche → Effekte reduzieren*, auch
@@ -614,43 +614,104 @@ Hintergrund) oder als Tastencode **634** (seitliche PTT, z. B. P60). Das Hytera-
 **HyTalk** die Taste fest, in HyTalk die PTT-Taste für andere Apps freigeben bzw. HyTalk beenden. Meldet ein Gerät die Taste
 anders: mit *Taste anlernen* den Code übernehmen oder den angezeigten Namen der Nachricht eintragen.
 
-**Mini-Ansicht 160×128 – ELINK YM-258 (ab 1.39.0):** Für PoC-Funkgeräte mit Mini-Display ohne Touch hat der Client eine
-eigene Ansicht. Sie gilt automatisch auf dem ELINK YM-258 und auf jedem Display bis etwa 200×280 Punkte (auch hochkant 128×160);
-fest einstellbar unter *Darstellung → Oberfläche → Mini-Ansicht* (Automatisch / Immer / Nie).
+### 13.1 Mini-Ansicht 160×128 – ELINK YM-258 (ab 1.39.0, neu gestaltet in 1.40.0)
 
-![ELINK YM-258: Funk, Senden, Bereit, Gehört](bilder/13b-mini-ym258.webp)
+Für PoC-Funkgeräte mit Mini-Display ohne Touch hat der Client eine eigene Ansicht im Stil eines Funkgeräts. Sie gilt
+automatisch auf dem ELINK YM-258 und auf jedem Display bis etwa 200×280 Punkte (auch hochkant 128×160; größere Mini-Displays
+werden mitskaliert).
 
-Vier Seiten – **Funk** (Sprecher groß mit Name, Ort, Pegel und Dauer; beim Senden „SENDET“ in Magenta; sonst „Bereit“ mit dem
-zuletzt Gehörten), **Gehört** (letzte Durchgänge), **Räume** und **Stationen**. Oben stehen Verbindung, Raum und Uhr, unten ein
-Tastenhinweis und die Seitenpunkte.
+#### Das Display erklärt
+
+![Display der Mini-Ansicht mit Nummern](bilder/13e-mini-display.webp)
+
+| Nr. | Element | Bedeutung |
+|---|---|---|
+| ① | **Empfangsbalken** | Zustand der FRN-Verbindung: 4 grüne Balken = verbunden, 2 gelbe = verbindet bzw. meldet an, grau = getrennt, rot = abgelehnt (Konto prüfen). |
+| ② | **Kanal / RX / TX** | Nummer des aktuellen Kanals (Raum), z. B. **CH01**. Während eines Durchgangs steht hier stattdessen **RX** (blau, jemand spricht) bzw. **TX** (magenta, du sendest); getrennt **OFF**. |
+| – | **QRL / QRT** | erscheint links neben dem Akku, wenn die Betriebsart nicht QRV ist: gelb **QRL** (nur hören), rot **QRT** (stumm). |
+| ③ | **Akku** | Ladestand des Geräts; gelb ab 30 %, rot ab 15 %, grün beim Laden. |
+| ④ | **Uhr** | Uhrzeit des Geräts. |
+| ⑤ | **Zustandszeile der Anzeige** | links mit Farbbalken, was gerade gilt: **KANAL 01** (bereit), **EMPFANG**, **SENDEN**, **KANAL 03** in Gelb (Kanal-Vorwahl), **FRN** (getrennt) oder **EINRICHTEN** (kein Konto). Die Farbe des Rahmens folgt dem Zustand: grün bereit, blau Empfang, magenta Senden, gelb QRL bzw. Vorwahl, rot abgelehnt. |
+| ⑥ | **rechte Angabe** | bereit: Stationen im Kanal (**7 ●**); Empfang und Senden: Dauer des Durchgangs; Vorwahl: **▲▼**. |
+| ⑦ | **Hauptanzeige** | bereit: **Kanalname** groß; Empfang: **Rufzeichen** des Sprechers in Blau, darunter Name (fett) und Ort; Senden: **SENDET** in Magenta, darunter dein Rufzeichen und die **Restzeit bis zur Sendezeitbegrenzung** („noch 2:48“). |
+| ⑧ | **Zustand** | **Bereit · PTT drücken** (grün) bzw. **QRL · PTT gesperrt** (gelb); bei der Vorwahl Stationszahl des gewählten Kanals und „OK: wechseln“. |
+| ⑨ | **Fußzeile der Anzeige** | bereit: zuletzt gehörte Station mit „vor 2 min“; Empfang: **Pegel** des Sprechers; Senden: **Mikrofonpegel** (grün → gelb → rot bei Übersteuerung); Vorwahl: der Kanal, auf dem du gerade bist. |
+| ⑩ | **linker Softkey** | was die linke Softkey-/Menütaste gerade tut: **Menü**, **OK** (Kanal übernehmen) oder **Wählen**. |
+| ⑪ | **Seite** | aktuelle Seite mit Nummer („Funk 1/5“); kurze Rückmeldungen (z. B. „Kanal 03 · Plauderecke“) erscheinen hier für 3 s in Gelb. |
+| ⑫ | **rechter Softkey** | **Zurück**, **Funk** (zurück zur Funk-Seite) oder **Nein** (Vorwahl verwerfen). Ist der Client Startbildschirm, bleibt er auf der Funk-Seite leer. |
+
+![ELINK YM-258: Empfang, Senden, Bereit, Gehört](bilder/13b-mini-ym258.webp)
+
+#### Die fünf Seiten
+
+| Seite | Inhalt |
+|---|---|
+| **1 Funk** | die Anzeige oben – Sprecher, Senden oder Kanal |
+| **2 Gehört** | letzte Durchgänge: ▼ gehört (blau) / ▲ gesendet (magenta), Rufzeichen, Dauer, Uhrzeit |
+| **3 Kanäle** | alle Räume mit Kanalnummer **01, 02 …** und Stationszahl; der aktuelle Kanal ist grün und fett, **OK wechselt** |
+| **4 Stationen** | Stationen im Kanal mit QTH; ◉ blau = spricht gerade, × rot = stummgeschaltet |
+| **5 Info** | Rufzeichen, Server, Kanal, Durchgänge und Sprechzeit heute, eigene Sendezeit, Akku, Betriebsart, Version |
+
+Listen zeigen so viele Zeilen, wie Platz ist; die Auswahl ist ein heller Balken mit Farbkante, rechts zeigt eine schmale Leiste,
+wo in der Liste du bist, oben rechts steht die Position („3/7“).
+
+![ELINK YM-258: Kanäle, Stationen, Menü, FRN-Konto](bilder/13c-mini-ym258-menue.webp)
+
+#### Tasten
 
 | Taste | Wirkung |
 |---|---|
 | ◀ ▶ | Seite wechseln |
-| ▲ ▼ | Funk: Lautstärke · Listen und Menü: Auswahl |
-| OK | Funk: Menü · Räume: Raum wechseln · Menü: ausführen |
+| ▲ ▼ | Funk: **Kanal vorwählen** · Listen und Menü: Auswahl |
+| OK | Funk: vorgewählten Kanal übernehmen, sonst Menü · Kanäle: wechseln · Menü: ausführen |
 | Menü / linker Softkey / # | Menü öffnen oder schließen |
-| Zurück / rechter Softkey | Menü schließen bzw. zur Funk-Seite |
-| 1 – 4 · ✱ · Anruftaste | Seite direkt · Betriebsart QRV → QRL → QRT · Verbinden |
+| Zurück / rechter Softkey | Vorwahl verwerfen, Menü schließen bzw. zur Funk-Seite |
+| 1 – 5 | Seite direkt |
+| ✱ | Betriebsart QRV → QRL → QRT |
+| Anruftaste | Verbinden |
+| PTT (Seitentaste) | Senden |
+| Lautstärketasten | Lautstärke des Geräts (System) |
 
-Gesendet wird mit der PTT-Taste des Geräts. Reagiert sie nicht, unter *PTT & Tasten → Tastatur, Medientasten & PoC* mit
-*Taste anlernen* den Code übernehmen (das ELINK-Profil hört schon auf 228, 230, 301 und 381).
+**Kanalwechsel wie am Funkgerät:** Auf der Funk-Seite wählt ▲ ▼ den nächsten bzw. vorigen Kanal vor – die Anzeige wird
+gelb und zeigt Nummer, Namen und Stationszahl, unten „Kanal wechseln?“. **OK** übernimmt, **Nein**/Zurück verwirft; ohne
+Bestätigung verfällt die Vorwahl nach 6 s. So wechselt niemand versehentlich den Raum.
 
-![ELINK YM-258: Räume, Stationen, Menü, FRN-Konto](bilder/13c-mini-ym258-menue.webp)
+![ELINK YM-258: Kanal-Vorwahl, Info, QRL mit schwachem Akku, Apps](bilder/13d-mini-ym258-kanal.webp)
 
-**Erste Einrichtung ohne Touch:** Ohne Konto zeigt die Funk-Seite „Kein Konto“ – **OK** öffnet *FRN-Konto*. Mit ▲ ▼ ein Feld
-wählen (Rufzeichen, Name, E-Mail, Passwort, Ort - Locator, Land), **OK** öffnet die Texteingabe des Geräts, **OK** speichert und
-geht zum nächsten Feld, Zurück bricht ab. „Fertig › Verbinden“ verbindet. Später erreichbar über *Menü → FRN-Konto*. Für alle
-anderen Einstellungen gibt es *Menü → Volle Ansicht* (auf 160×128 sehr eng – am besten nur kurz nutzen; Zurück führt wieder in
-die Mini-Ansicht).
+#### Menü (Software-Optionen)
 
-**Als Startbildschirm (Home-App) einrichten:**
+| Eintrag | Wirkung |
+|---|---|
+| **Verbinden / Trennen** | FRN-Verbindung auf- bzw. abbauen (rot = Trennen, grün = Verbinden; ohne Konto „FRN-Konto einrichten“) |
+| **Kanal wechseln** | springt auf die Seite Kanäle |
+| **Betriebsart: QRV** | jedes OK schaltet QRV → QRL → QRT |
+| **Lautstärke 100 %** | jedes OK +10 % (bis 200 %, dann wieder ab 0 %) – Wiedergabe des Clients, unabhängig von der Systemlautstärke |
+| **Apps** | nur als Startbildschirm: alle anderen Apps und die Android-Einstellungen |
+| **Als Startbildschirm / Startbildschirm: aktiv** | Client als Home-App anbieten bzw. Auswahl der Home-App öffnen (siehe unten) |
+| **Startbildschirm aus** | Angebot zurückziehen (nur solange er nicht gewählt ist) |
+| **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort, QTH und Land am Gerät eintragen |
+| **Volle Ansicht** | normale Oberfläche mit allen Einstellungen (auf 160×128 sehr eng; Zurück führt in die Mini-Ansicht) |
+| **Schließen** | Menü zu |
+
+**Einstellungen in der vollen Ansicht**, die die Mini-Ansicht betreffen:
+- *Darstellung → Oberfläche → Mini-Ansicht*: **Automatisch** (Standard: YM-258 und Displays bis ca. 200×280), **Immer**, **Nie**.
+- *PTT & Tasten → Tastatur, Medientasten & PoC → PoC-Funkgeräte*: Erkennung (Chip „Mini-Display 160×128“), PoC-Modus,
+  PTT-Tastencodes und *Taste anlernen*, Schalter **Als Startbildschirm (Home-App) anbieten**.
+- *PTT & Tasten → PTT-Modus*: **Sendezeitbegrenzung** – die Restzeit steht beim Senden in der Anzeige.
+
+#### Erste Einrichtung ohne Touch
+
+Ohne Konto zeigt die Funk-Seite „Kein Konto“ – **OK** öffnet *FRN-Konto*. Mit ▲ ▼ ein Feld wählen, **OK** öffnet die
+Texteingabe des Geräts (Mehrfachtipp), **OK** speichert und geht zum nächsten Feld, Zurück bricht ab. „Fertig › Verbinden“
+verbindet. Pflichtfelder, die noch fehlen, sind gelb.
+
+#### Als Startbildschirm (Home-App) einrichten
+
 1. *Menü → Als Startbildschirm* wählen (oder in der vollen Ansicht *PTT & Tasten → PoC-Funkgeräte → Als Startbildschirm
    (Home-App) anbieten*).
 2. Android öffnet die Auswahl der Startbildschirm-App: **N8 Client** und **Immer** wählen. Bei manchen Geräten steht die
    Auswahl unter *Einstellungen → Apps → Standard-Apps → Startbildschirm-App*.
-3. Fertig: Nach dem Einschalten und mit der Home-Taste erscheint direkt die Funk-Seite. Andere Apps öffnet *Menü → Apps*
-   (dort auch die Android-Einstellungen).
+3. Fertig: Nach dem Einschalten und mit der Home-Taste erscheint direkt die Funk-Seite. Andere Apps öffnet *Menü → Apps*.
 
 Zurücknehmen: in den Android-Einstellungen eine andere Startbildschirm-App wählen und danach im Client *Startbildschirm aus*
 bzw. den Schalter ausschalten. Auf normalen Handys bietet sich der Client nie von selbst als Startbildschirm an.

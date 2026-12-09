@@ -28,7 +28,7 @@ void main() {
 
   testWidgets('160×128: alle Seiten und das Menü ohne Überlauf', (t) async {
     final (_, key) = await pump(t, const Size(160, 128));
-    expect(find.text('Nachtschicht'), findsOneWidget);
+    expect(find.text('RX'), findsOneWidget); // Statusleiste: Empfang läuft (Vorführung)
     for (var i = 0; i < miniPages.length; i++) {
       key.currentState!.key('right');
       await t.pump();
@@ -38,7 +38,7 @@ void main() {
     key.currentState!.key('ok'); // Funk-Seite: OK öffnet das Menü
     await t.pump();
     expect(key.currentState!.menu, 'main');
-    expect(find.text('Raum wechseln'), findsOneWidget);
+    expect(find.text('Kanal wechseln'), findsOneWidget);
     for (var i = 0; i < 12; i++) {
       key.currentState!.key('down');
       await t.pump();
@@ -104,6 +104,28 @@ void main() {
     expect(app.settings.account.callsign, 'DL1ABC');
     expect(st.sel, 1); // weiter zum Namen
     await t.pump(const Duration(seconds: 1));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Kanal wie am Funkgerät: ▲ wählt vor, OK übernimmt, Zurück verwirft', (t) async {
+    final (app, key) = await pump(t, const Size(160, 128));
+    final st = key.currentState!;
+    final start = app.currentRoom;
+    st.key('down');
+    await t.pump();
+    expect(st.chPreview, isNotNull);
+    expect(find.text('Kanal wechseln?'), findsOneWidget);
+    st.key('back');
+    await t.pump();
+    expect(st.chPreview, isNull);
+    expect(app.currentRoom, start);
+    st.key('down');
+    await t.pump();
+    final want = app.rooms[st.chPreview!];
+    st.key('ok');
+    await t.pump(const Duration(seconds: 2));
+    expect(app.currentRoom, want);
+    expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
   });
 }

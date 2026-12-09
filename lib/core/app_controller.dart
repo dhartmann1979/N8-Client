@@ -380,6 +380,23 @@ class AppController extends ChangeNotifier {
   bool homeOffered = false, homeDefault = false;
   bool _miniKeys = false;
 
+  /// Akku (Statusleiste der Mini-Ansicht): Prozent, -1 = unbekannt.
+  int battery = -1;
+  bool charging = false;
+
+  Future<void> readBattery() async {
+    if (demo) {
+      battery = int.tryParse(Platform.environment['N8_AKKU'] ?? '') ?? 78;
+      return;
+    }
+    if (!Platform.isAndroid) return;
+    try {
+      final m = await n8System.invokeMapMethod<String, dynamic>('battery') ?? {};
+      battery = m['level'] as int? ?? -1;
+      charging = m['charging'] == true;
+    } catch (_) {}
+  }
+
   /// Mini-Ansicht meldet sich an/ab: Tasten des Geräts (Steuerkreuz, OK, Softkeys) an die Oberfläche geben.
   Future<void> setMiniKeys(bool on) async {
     if (_miniKeys == on || !Platform.isAndroid || demo) return;
