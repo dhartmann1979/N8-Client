@@ -92,10 +92,10 @@ class _MiniMeterState extends State<MiniMeter> with SingleTickerProviderStateMix
       value = _shown <= -60 ? '—' : '${_shown.round()} dB';
       vc = _shown > -18 ? GdColors.amber : GdColors.green;
     } else {
-      value = sLabel(_shown);
+      value = vpLabel(_shown);
       vc = sUnits(_shown) > 9 ? GdColors.amber : GdColors.green;
     }
-    final chip = mic ? 'MIC' : (widget.db ? 'dB' : 'S');
+    final chip = mic ? 'MIC' : (widget.db ? 'dB' : 'VP'); // 1.49.1: Voice-Pegel statt S-Meter
     return SizedBox(
       height: 19 * k,
       child: Row(
@@ -111,7 +111,7 @@ class _MiniMeterState extends State<MiniMeter> with SingleTickerProviderStateMix
               chip,
               style: TextStyle(
                 fontFamily: n8Mono,
-                fontSize: (mic ? 6.5 : 8) * k,
+                fontSize: (mic || !widget.db ? 6.5 : 8) * k,
                 fontWeight: FontWeight.w900,
                 height: 1,
                 color: mic ? Colors.white : const Color(0xFF06101E),

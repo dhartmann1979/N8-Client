@@ -2,6 +2,32 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.49.1] – 2026-12-09
+
+### 💤 Mini-Ansicht: zZz, Bildschirmschoner, Voice-Pegel, PoC-Geräte ohne Touch
+
+**Die Wünsche (Daniel, 09.12.2026):** „Anstatt Ruhe könnte in gleicher Größe wie RX TX zZz stehen“, „Bildschirmschoner
+nach einstellbarer Zeit mit Optionen im Menü“, „und mit Vorschaubild auch ins PoC CPS Menü“, „simples touchloses
+Tastenmenü für Geräte ohne Touch und die Optik auf kleine PoC Geräte übernehmen, und statt S-Meter ist es Voice Pegel
+schön abkürzen“.
+
+- **zZz statt RUHE** in der Statuszeile; das Kästchen ist für zZz, RX, TX, AUS und ··· gleich breit.
+- **Bildschirmschoner:** nach *aus/30 s/1/2/5/10 min* (Standard 2 min) in Ruhe ohne Taste. Stile **Uhr** (groß, mit
+  Datum, Kanal und Akku), **zZz** oder **Schwarz**; wandert jede Minute (kein Einbrennen). Empfang, Senden und jede
+  Taste wecken, die weckende Taste löst nichts aus. Im Mini-Menü *Schoner* und *Schoner-Stil*, im Codeplug
+  (`miniLayout.options.saver`, `saverStyle`) und in der CPS unter *Mini-Ansicht → Bildschirmschoner* mit Vorschau
+  **Schoner**.
+- **Voice-Pegel (VP)** statt S-Meter: FRN hat keine Feldstärke, angezeigt wird der Sprachpegel – Kästchen **VP**,
+  Wert ohne „S“ („9+9“, unter Stufe 1 „--“). Benennung auch in CPS und Anordnung.
+- **PoC-Geräte ohne Touch:** Android meldet jetzt, ob ein Touchscreen da ist (`pocInfo.touch` aus Systemmerkmal und
+  Eingabegerät). Bei *Mini-Ansicht: Automatisch* bekommen PoC-Geräte mit kleinem Display (PoC-Klasse bis 480×640) ohne
+  Touch die Mini-Ansicht mit Tastenmenü; sie skaliert bis 3-fach (vorher 1,7-fach).
+- Die Mini-Ansicht nutzt jetzt die eingestellte Schrift auch in Listen und Menüs (vorher Systemschrift).
+- JetBrains Mono enthält jetzt → ● ▲ ▼ ◀ ▶ ✓ und Rahmenzeichen (kein Wechsel der Schrift mitten im Text).
+- **Anleitung 13.1:** Display-Erklärung ①–⑰ neu mit Bild, Voice-Pegel, Bildschirmschoner, PoC ohne Touch; Bilder 13b–13e
+  neu, 13j (Schoner) und 13k (240×320) neu.
+- Tests: Bildschirmschoner (160×128 und 240×320, alle Stile, Taste weckt ohne Wirkung).
+
 ## [1.49.0] – 2026-12-09
 
 ### 📟 Mini-Ansicht nach dem Display-Entwurf · Berechtigungen und System & Update im Mini-Menü · Update-Hinweis

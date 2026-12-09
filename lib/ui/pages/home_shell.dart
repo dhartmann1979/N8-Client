@@ -80,7 +80,10 @@ class _HomeShellState extends State<HomeShell> {
     // PoC-Funkgeräte und kleine Displays (z. B. 240×320, 320×480, 480×640, Querformat mit wenig Höhe)
     final tiny = isTinyScreen(size.width, size.height, display: app.display);
     // 1.39.0: Mini-Display (z. B. ELINK YM-258, 160×128) – eigene Ansicht mit Tastenbedienung
-    final miniOk = useMiniView(size.width, size.height, app.settings.miniView, knownMini: app.poc.mini && app.settings.pocMode != 'off', display: app.display);
+    final miniOk = useMiniView(size.width, size.height, app.settings.miniView,
+        knownMini: app.poc.mini && app.settings.pocMode != 'off',
+        touchlessPoc: app.poc.isPoc && !app.poc.touch && app.settings.pocMode != 'off',
+        display: app.display);
     // 1.46.0: PoC-Gerät mit kleinem Display: Vollbild ohne Android-Leisten (Einstellung Anzeige › Vollbild)
     final fs = app.wantFullscreen(tiny || miniOk);
     if (fs != app.fullscreenOn) WidgetsBinding.instance.addPostFrameCallback((_) => app.applyFullscreen(fs));

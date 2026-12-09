@@ -207,13 +207,15 @@ class MiniStatusBar extends StatelessWidget {
     final left = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        // 1.49.1: Ruhe als „zZz“; alle Zustände gleich breit wie RX/TX, damit nichts springt
         Container(
           height: 11 * k,
-          padding: EdgeInsets.symmetric(horizontal: 2.5 * k),
+          constraints: BoxConstraints(minWidth: 19 * k),
+          padding: EdgeInsets.symmetric(horizontal: 2 * k),
           alignment: Alignment.center,
           decoration: BoxDecoration(color: chipBg, borderRadius: BorderRadius.circular(3 * k)),
           child: Text(
-            d.hdrState,
+            d.hdrState == 'RUHE' ? 'zZz' : d.hdrState,
             style: mono.copyWith(color: chipFg, fontSize: 8.5 * k, fontWeight: FontWeight.w900),
           ),
         ),
@@ -581,6 +583,57 @@ class MiniFunkPreview extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 1.49.1: Bildschirmschoner der Mini-Ansicht – nach einstellbarer Zeit ohne Taste in Ruhe. Schwarzer Grund, damit
+/// das Display kaum leuchtet; Uhr und zZz wandern jede Minute ein Stück (kein Einbrennen). Jede Taste weckt.
+class MiniSaver extends StatelessWidget {
+  final String style; // clock, zzz, black
+  final DateTime now;
+  final String channel;
+  final int battery;
+  final double k;
+  const MiniSaver({super.key, required this.style, required this.now, this.channel = '', this.battery = -1, this.k = 1});
+
+  static const _days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+  @override
+  Widget build(BuildContext context) {
+    if (style == 'black') return const ColoredBox(color: Colors.black, child: SizedBox.expand());
+    final m = now.hour * 60 + now.minute;
+    // jede Minute eine andere Stelle (Raster 5 × 3), im Stil zZz deutlicher
+    final dx = ((m % 5) - 2) / (style == 'zzz' ? 2.6 : 6);
+    final dy = (((m ~/ 5) % 3) - 1) / (style == 'zzz' ? 1.6 : 4);
+    final Widget body;
+    if (style == 'zzz') {
+      body = Text('zZz', style: _gd(k, 22, color: GdColors.blue.withValues(alpha: .75), weight: FontWeight.w800, mono: true));
+    } else {
+      final dd = '${_days[now.weekday - 1]} ${now.day.toString().padLeft(2, '0')}.${now.month.toString().padLeft(2, '0')}.';
+      body = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(_hhmm(now), style: _gd(k, 30, color: GdColors.blue.withValues(alpha: .85), weight: FontWeight.w700, mono: true).copyWith(height: 1)),
+          SizedBox(height: 2 * k),
+          Text(dd, style: _gd(k, 9, color: GdColors.dim, mono: true)),
+          if (channel.isNotEmpty || battery >= 0) ...[
+            SizedBox(height: 2 * k),
+            Text(
+              ['zZz', if (channel.isNotEmpty) channel, if (battery >= 0) '$battery%'].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _gd(k, 7.5, color: GdColors.dim.withValues(alpha: .7), mono: true),
+            ),
+          ],
+        ],
+      );
+    }
+    return ColoredBox(
+      color: Colors.black,
+      child: SizedBox.expand(
+        child: Align(alignment: Alignment(dx, dy), child: Padding(padding: EdgeInsets.all(4 * k), child: body)),
       ),
     );
   }

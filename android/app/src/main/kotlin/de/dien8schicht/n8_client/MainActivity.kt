@@ -1282,10 +1282,14 @@ class MainActivity : FlutterActivity() {
     private fun pocInfo(): Map<String, Any> {
         val keys = mutableSetOf<Int>()
         val inputs = mutableListOf<String>()
+        // 1.49.1: Touchscreen vorhanden? Eingabegerät mit Touch-Quelle oder Systemmerkmal (manche Geräte melden nur eins)
+        val touch = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)
+        var touchInput = false
         for (id in android.view.InputDevice.getDeviceIds()) {
             val d = android.view.InputDevice.getDevice(id) ?: continue
             if (d.isVirtual) continue
             inputs.add(d.name)
+            if ((d.sources and android.view.InputDevice.SOURCE_TOUCHSCREEN) == android.view.InputDevice.SOURCE_TOUCHSCREEN) touchInput = true
             if (Build.VERSION.SDK_INT >= 29 && d.isExternal) continue // Tastaturen/Headsets zählen nicht
             val has = d.hasKeys(*pttKeyCandidates)
             pttKeyCandidates.forEachIndexed { n, k -> if (has[n]) keys.add(k) }
@@ -1304,6 +1308,9 @@ class MainActivity : FlutterActivity() {
             "pttKeys" to keys.sorted(),
             "inputs" to inputs.distinct(),
             "apps" to apps,
+            "touch" to (touch && touchInput),
+            "touchFeature" to touch,
+            "touchInput" to touchInput,
         )
     }
 

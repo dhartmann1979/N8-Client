@@ -72,6 +72,9 @@ class MiniShellState extends State<MiniShell> {
   /// Kanalliste: eigene Kanäle aus „Gerät programmieren“ oder die Räume des Servers.
   List<Channel> get _chs => app.keys.channels;
   int _ticks = 0;
+  // 1.49.1: Bildschirmschoner – letzte Taste und ob er gerade läuft
+  int _idleSecs = 0; // Sekunden in Ruhe ohne Taste (Takt der Sekundenuhr)
+  bool saver = false;
   String toast = '';
   DateTime _toastAt = DateTime(0);
   Timer? _tick;
@@ -86,6 +89,7 @@ class MiniShellState extends State<MiniShell> {
       if (!mounted) return;
       if (_ticks++ % 60 == 0) unawaited(app.readBattery());
       if (_ticks % 10 == 1 && (menu == 'wlan' || page == 4)) unawaited(_wifiRefresh());
+      _saverTick();
       // Vorwahl verfällt nach 6 s ohne Bestätigung (wie am Funkgerät)
       setState(() {});
     });
@@ -111,6 +115,7 @@ class MiniShellState extends State<MiniShell> {
         ];
       }
       page = int.tryParse(Platform.environment['N8_MINI_PAGE'] ?? '') ?? page;
+      if (Platform.environment['N8_MINI_SAVER'] == '1') saver = true;
       final ch = int.tryParse(Platform.environment['N8_MINI_CH'] ?? '');
       if (ch != null) {
         app.keys.preselect = ch;
@@ -120,6 +125,39 @@ class MiniShellState extends State<MiniShell> {
   }
 
   void _nav(String k, int repeat) => key(k, repeat: repeat);
+
+  // ------------------------------------------------------------ 1.49.1: Bildschirmschoner
+  int get _saverAfter => (app.settings.miniLayout.options['saver'] as int?) ?? 0;
+
+  /// Nichts los: kein Empfang, nicht senden, kein Menü, keine Eingabe, keine Kanal-Vorwahl.
+  bool get _quiet => !app.pttActive && app.talker == null && menu == null && edit == null && chPreview == null;
+
+  void _saverTick() {
+    if (!_quiet) {
+      _idleSecs = 0;
+      saver = false;
+      return;
+    }
+    _idleSecs++;
+    final after = _saverAfter;
+    if (!saver && after > 0 && _idleSecs >= after) saver = true;
+  }
+
+  void _cycleSaver() {
+    final o = app.settings.miniLayout.options;
+    final i = miniSaverTimes.indexOf(_saverAfter);
+    o['saver'] = miniSaverTimes[(i + 1) % miniSaverTimes.length];
+    unawaited(app.settings.save());
+    _say('Schoner ${miniSaverLabel(o['saver'] as int)}');
+  }
+
+  void _cycleSaverStyle() {
+    final o = app.settings.miniLayout.options;
+    final ks = miniSaverStyles.keys.toList();
+    o['saverStyle'] = ks[(ks.indexOf('${o['saverStyle']}') + 1) % ks.length];
+    unawaited(app.settings.save());
+    _say('Schoner-Stil ${miniSaverStyles[o['saverStyle']]}');
+  }
 
   void _home() {
     if (!mounted) return;
@@ -198,6 +236,8 @@ class MiniShellState extends State<MiniShell> {
           unawaited(app.applyFullscreen(app.wantFullscreen(true)));
           _say('Vollbild ${const {'auto': 'automatisch', 'on': 'immer', 'off': 'aus'}[s.fullscreen]}');
         }),
+      _Item('Schoner: ${miniSaverLabel(_saverAfter)}', Icons.bedtime_outlined, _cycleSaver),
+      _Item('Schoner-Stil: ${miniSaverStyles[app.settings.miniLayout.options['saverStyle']] ?? 'Uhr'}', Icons.palette_outlined, _cycleSaverStyle),
       _Item('Volle Ansicht', Icons.open_in_full, () => widget.onFullView('settings')),
       _Item('Schließen', Icons.close, () => setState(() => menu = null)),
     ];
@@ -560,6 +600,12 @@ class MiniShellState extends State<MiniShell> {
   /// Taste verarbeiten (Name wie im Ereignis „navkey“). Öffentlich für Tests.
   void key(String k, {int repeat = 0}) {
     if (!mounted) return;
+    _idleSecs = 0;
+    if (saver) {
+      // Schoner läuft: die Taste weckt nur, sie löst nichts aus
+      setState(() => saver = false);
+      return;
+    }
     final n = _count();
     setState(() {
       switch (k) {
@@ -624,6 +670,7 @@ class MiniShellState extends State<MiniShell> {
             it.label == 'WLAN' ||
             it.label.startsWith('Berechtigungen') ||
             it.label.startsWith('System') ||
+            it.label.startsWith('Schoner') ||
             it.label.startsWith('Betriebsart') ||
             it.label.startsWith('Lautstärke');
         if (!keep) menu = null;
@@ -731,7 +778,7 @@ class MiniShellState extends State<MiniShell> {
     final l = N8Scope.of(context);
     final size = MediaQuery.sizeOf(context);
     // Maßstab: 160×128 = 1, größere Mini-Displays (z. B. 213×171 bei niedriger Pixeldichte) wachsen mit
-    final k = math.min(size.width / 160, size.height / 128).clamp(1.0, 1.7);
+    final k = math.min(size.width / 160, size.height / 128).clamp(1.0, 3.0);
     final tx = app.pttActive;
     final bg = l.light ? const Color(0xFFEFF2F8) : GdColors.bg;
     // Zurück ohne Tastenweiterleitung (Texteingabe) bzw. auf Geräten, die Zurück nicht als Taste melden
@@ -750,9 +797,21 @@ class MiniShellState extends State<MiniShell> {
         autofocus: true,
         onKeyEvent: _onKey,
         child: Scaffold(
-          backgroundColor: bg,
-          body: DefaultTextStyle(
-            style: TextStyle(color: l.text, fontSize: 10 * k, height: 1.15),
+          backgroundColor: saver && _quiet ? Colors.black : bg,
+          body: saver && _quiet
+              ? GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => key('wake'),
+                  child: MiniSaver(
+                    style: '${app.settings.miniLayout.options['saverStyle'] ?? 'clock'}',
+                    now: DateTime.now(),
+                    channel: app.currentRoom,
+                    battery: app.battery,
+                    k: k,
+                  ),
+                )
+              : DefaultTextStyle(
+            style: TextStyle(color: l.text, fontFamily: l.family, fontSize: 10 * k, height: 1.15),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

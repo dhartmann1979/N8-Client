@@ -105,7 +105,9 @@ class PocDetection {
   final String model;
   final List<String> reasons; // woran erkannt (für die Einstellungen)
   final PocProfile? profile;
-  const PocDetection({required this.isPoc, this.mini = false, this.vendor = '', this.model = '', this.reasons = const [], this.profile});
+  /// 1.49.1: Android meldet einen benutzbaren Touchscreen (Merkmal und Eingabegerät); unbekannt = true.
+  final bool touch;
+  const PocDetection({required this.isPoc, this.mini = false, this.vendor = '', this.model = '', this.reasons = const [], this.profile, this.touch = true});
 
   static const none = PocDetection(isPoc: false);
 
@@ -174,7 +176,9 @@ PocDetection detectPoc(Map<String, dynamic> m) {
       profile = hyteraProfile;
     }
   }
-  return PocDetection(isPoc: poc, mini: mini, vendor: vendor, model: model, reasons: reasons, profile: profile);
+  final touch = m['touch'] is bool ? m['touch'] as bool : true;
+  if (poc && !touch) reasons.add('ohne Touch');
+  return PocDetection(isPoc: poc, mini: mini, vendor: vendor, model: model, reasons: reasons, profile: profile, touch: touch);
 }
 
 /// Informationsgrad der Funkansicht auf kleinen Displays: 0 = knapp (Raum, Sprecher, Zeit), 1 = mittel
@@ -206,12 +210,14 @@ bool isMiniScreen(double w, double h) => math.min(w, h) <= 200 && math.max(w, h)
 
 /// Mini-Ansicht verwenden? [pref] 'auto' (Mini-Display oder bekanntes Mini-Gerät), 'on', 'off'.
 /// 1.45.0: Mit bekannter echter Displaygröße ([display], Android) entscheiden die Pixel, nicht die logischen Punkte.
-bool useMiniView(double w, double h, String pref, {bool knownMini = false, DisplayInfo? display}) => switch (pref) {
+/// 1.49.1: [touchlessPoc] – PoC-Funkgerät ohne Touchscreen: dann bekommt auch ein kleines PoC-Display (z. B. 240×320)
+/// die Mini-Ansicht mit Tastenmenü, mitskaliert.
+bool useMiniView(double w, double h, String pref, {bool knownMini = false, DisplayInfo? display, bool touchlessPoc = false}) => switch (pref) {
       'on' => true,
       'off' => false,
       _ => display != null && display.valid
-          // echte Pixel bekannt: Mini-Display – oder als Mini-Gerät erkanntes Modell, sofern das Display wirklich klein ist
-          ? display.screenClass == ScreenClass.mini || (knownMini && display.screenClass == ScreenClass.poc)
+          // echte Pixel bekannt: Mini-Display – oder als Mini-Gerät erkanntes bzw. Touch-loses PoC-Gerät mit kleinem Display
+          ? display.screenClass == ScreenClass.mini || ((knownMini || touchlessPoc) && display.screenClass == ScreenClass.poc)
           : isMiniScreen(w, h) || knownMini,
     };
 

@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:n8_client/core/app_controller.dart';
+import 'package:n8_client/core/mini_layout.dart';
 import 'package:n8_client/core/updater.dart';
+import 'package:n8_client/ui/widgets/mini_funk.dart';
 import 'package:n8_client/theme/n8_theme.dart';
 import 'package:n8_client/ui/pages/mini_shell.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -152,8 +154,8 @@ void main() {
     final st = key.currentState!;
     st.key('menu');
     await t.pump();
-    for (var i = 0; i < 3; i++) {
-      st.key('up'); // Eintrag „WLAN“ steht unten im Menü, vor „Volle Ansicht“ und „Schließen“
+    for (var i = 0; i < 8; i++) {
+      st.key('up'); // Eintrag „WLAN“ steht unten im Menü, vor Berechtigungen, System, Vollbild, Schoner, Volle Ansicht und Schließen
       await t.pump();
     }
     expect(find.text('WLAN'), findsOneWidget);
@@ -225,6 +227,34 @@ void main() {
       st.key('left');
       await t.pump();
       expect(st.menu, 'main');
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('1.49.1: Bildschirmschoner nach Wartezeit, Taste weckt ohne Wirkung, Stil im Menü', (t) async {
+    for (final size in const [Size(160, 128), Size(240, 320)]) {
+      final (app, key) = await pump(t, size);
+      final st = key.currentState!;
+      app.talker = null;
+      app.settings.miniLayout.options['saver'] = 30;
+      for (var i = 0; i < 32; i++) {
+        await t.pump(const Duration(seconds: 1));
+      }
+      expect(st.saver, isTrue);
+      expect(find.byType(MiniSaver), findsOneWidget);
+      expect(t.takeException(), isNull);
+      st.key('ok'); // weckt nur – öffnet kein Menü
+      await t.pump();
+      expect(st.saver, isFalse);
+      expect(st.menu, isNull);
+      for (final style in miniSaverStyles.keys) {
+        app.settings.miniLayout.options['saverStyle'] = style;
+        st.saver = true;
+        st.key('none');
+        st.saver = true;
+        await t.pump();
+        expect(t.takeException(), isNull, reason: '$size $style');
+      }
       await t.pumpWidget(const SizedBox());
     }
   });
