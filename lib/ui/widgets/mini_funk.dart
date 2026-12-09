@@ -3,7 +3,7 @@
 // MiniShell füllt [MiniFunkData] aus dem laufenden Client; „Gerät programmieren“ (N8 CPS) zeigt mit
 // [MiniFunkPreview] dieselbe Darstellung als Vorschau der gewählten Anordnung (Bereit / Empfang / Senden).
 //
-//   ┌ zZz ▮▮▮ FRN QRV ──── ◠ 4G▟ ▭ 78% 14:05 ┐  Statuszeile (blau): rechts WLAN, Mobilfunk, Akku, Uhr
+//   ┌ zZz FRN QRV ──────── ◠ 4G▟ ▭ 78% 14:05 ┐  Statuszeile (blau): rechts WLAN, Mobilfunk, Akku, Uhr
 //   │ Server bzw. 3 Kanalname              3/12 │  Kanalzeile
 //   │ 3 DL1ABC                                  │  Sprecher groß
 //   │ Peter · Berlin                            │
@@ -58,7 +58,6 @@ class MiniSpeaker {
 class MiniFunkData {
   // Statuszeile
   final String hdrState; // RUHE, RX, TX, AUS, ···
-  final int bars; // 0–4 = Zustand der FRN-Verbindung
   final String qCode;
   final int status; // 0 QRV, 1 QRL, 2 QRT
   final bool locked;
@@ -86,7 +85,6 @@ class MiniFunkData {
   final String notice;
   const MiniFunkData({
     required this.hdrState,
-    this.bars = 4,
     this.qCode = 'QRV',
     this.status = 0,
     this.locked = false,
@@ -232,24 +230,7 @@ class MiniStatusBar extends StatelessWidget {
           ),
         ),
         SizedBox(width: 3 * k),
-        // Empfangsbalken = Zustand der FRN-Verbindung
-        SizedBox(
-          width: 10 * k,
-          height: 8 * k,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (var i = 0; i < 4; i++)
-                Container(
-                  width: 1.8 * k,
-                  height: (2.2 + i * 1.9) * k,
-                  margin: EdgeInsets.only(right: .7 * k),
-                  color: i < d.bars ? _ink : _ink.withValues(alpha: .25),
-                ),
-            ],
-          ),
-        ),
-        SizedBox(width: 2 * k),
+        // 1.60.0 (Daniel): Verbindungsbalken vor „FRN“ entfernt – Verbindungszustand zeigt der Zustandschip (AUS/···)
         Text('FRN', style: mono),
         if (layout.opt('qcode')) ...[
           SizedBox(width: 3 * k),

@@ -1294,7 +1294,6 @@ class MiniShellState extends State<MiniShell> {
     final zone = idle && bigFollows;
     return MiniFunkData(
       hdrState: tx ? 'TX' : (rx ? 'RX' : (online ? 'RUHE' : (busy ? '···' : 'AUS'))),
-      bars: online ? 4 : (busy ? 2 : 0),
       qCode: app.qCode,
       status: s.status,
       locked: app.keys.locked,

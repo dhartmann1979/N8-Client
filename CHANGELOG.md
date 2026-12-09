@@ -2,6 +2,19 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.60.0] – 2026-12-10
+
+### 📶 Mini-Ansicht: Verbindungsbalken vor „FRN“ entfernt
+
+**Der Wunsch (Daniel, 10.12.2026):** „Die Empfangsbalken vor dem FRN können weg.“
+
+- Die vier Balken links in der Statuszeile (Zustand der FRN-Verbindung) sind weg – sie waren leicht mit dem neuen
+  Mobilfunk-Empfang rechts zu verwechseln. Die Statuszeile lautet jetzt: **zZz/RX/TX · FRN · QRV** (Schloss bei
+  Tastensperre), Lücke, **WLAN · Mobilfunk · Akku · Uhrzeit**.
+- Ob der Client mit dem FRN-Server verbunden ist, zeigt weiter der Zustandschip ganz links (**AUS** getrennt, **···**
+  beim Verbinden) und die Funk-Seite (*OFFLINE*/*VERBINDE*).
+- Anleitung 13.1 (②) und Screenshots angepasst.
+
 ## [1.59.0] – 2026-12-09
 
 ### 📶 Mini-Ansicht: Statuszeile in Daniels Reihenfolge

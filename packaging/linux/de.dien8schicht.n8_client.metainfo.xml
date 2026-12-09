@@ -31,6 +31,7 @@
   </screenshots>
   <content_rating type="oars-1.1"><content_attribute id="social-chat">intense</content_attribute></content_rating>
   <releases>
+    <release version="1.60.0" date="2026-12-10"/>
     <release version="1.59.0" date="2026-12-09"/>
     <release version="1.58.0" date="2026-12-09"/>
     <release version="1.57.0" date="2026-12-09"/>
