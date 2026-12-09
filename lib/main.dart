@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/app_controller.dart';
 import 'core/layout.dart';
+import 'core/mini_layout.dart';
 import 'core/self_update.dart';
 import 'core/updater.dart';
 import 'core/net_type.dart';
@@ -98,6 +99,10 @@ void main() {
       }
       final mini = env['N8_MINI']; // Vorführung Mini-Ansicht: on/off/auto
       if (mini != null) app.settings.miniView = mini;
+      // Vorführung Anordnung der Mini-Ansicht (1.46.0): N8_MINI_WIDGETS=channel,speaker,…  N8_MINI_SCALE=db
+      final mw = env['N8_MINI_WIDGETS'];
+      if (mw != null) app.settings.miniLayout.pages.first.widgets = [for (final w in mw.split(',')) if (miniWidgets.containsKey(w)) w];
+      if (env['N8_MINI_SCALE'] == 'db') app.settings.miniLayout.options['meterScale'] = 'db';
       if (env['N8_VOX'] == '1') app.settings.vox = true; // Vorführung Client-VOX
       // Vorführung Gateway: N8_MODE=gateway|crosslink, N8_GW=serial|cm108|vox, N8_GW_STATE=cos|ptt
       final mode = env['N8_MODE'];
