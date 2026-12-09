@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import 'codeplug.dart';
 import 'cps_service.dart' show cpsPort;
+import 'wifi.dart';
 
 const n8Package = 'de.dien8schicht.n8_client';
 
@@ -175,6 +176,27 @@ class CpsLink {
       (j['n'] as num).toInt(),
       [for (final k in (j['keys'] as List)) ((k['code'] as num).toInt(), '${k['source']}')],
     );
+  }
+
+  /// WLAN des Geräts: Zustand und auf Wunsch die Netze in Reichweite (Suche dauert bis 10 s).
+  Future<(WifiState, List<WifiNet>?)> wifi({bool scan = false}) async {
+    final j = await _req('GET', '/cps/wifi${scan ? '?scan=1' : ''}', timeout: const Duration(seconds: 25));
+    return (
+      WifiState.fromJson(j['state'] as Map? ?? const {}),
+      j['nets'] is List ? [for (final n in j['nets'] as List) WifiNet.fromJson(n as Map)] : null,
+    );
+  }
+
+  /// WLAN am Gerät einrichten (nur über USB); wartet am Gerät bis 25 s auf die Verbindung.
+  Future<WifiResult> wifiConnect(String ssid, String password, {String security = 'wpa', bool hidden = false}) async {
+    if (!usb) throw CpsException('WLAN einrichten geht nur über USB');
+    return WifiResult.fromJson(await _req('POST', '/cps/wifi',
+        body: {'ssid': ssid, 'password': password, 'security': security, 'hidden': hidden}, timeout: const Duration(seconds: 45)));
+  }
+
+  Future<WifiState> wifiForget(String ssid) async {
+    final j = await _req('DELETE', '/cps/wifi?ssid=${Uri.encodeQueryComponent(ssid)}');
+    return WifiState.fromJson(j['state'] as Map? ?? const {});
   }
 
   Future<void> close() async {

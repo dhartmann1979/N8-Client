@@ -128,4 +128,60 @@ void main() {
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
   });
+
+  testWidgets('WLAN (1.43.0): Menü zeigt Zustand und Netze, offenes Netz wählen, Kennwort-Netz verweist auf den PC', (t) async {
+    final (app, key) = await pump(t, const Size(160, 128));
+    final calls = <String>[];
+    app.wifi.call = (m, a) async {
+      calls.add('$m ${a['ssid'] ?? ''}'.trim());
+      return switch (m) {
+        'wifiState' => {'enabled': true, 'ssid': 'Shack', 'ip': '192.168.1.9', 'freq': 2437, 'saved': ['Shack']},
+        'wifiScan' => {
+            'nets': [
+              {'ssid': 'Shack', 'freq': 2437, 'rssi': -50, 'level': 4, 'saved': true},
+              {'ssid': 'Nachbar', 'freq': 2412, 'rssi': -60, 'level': 3, 'security': 'wpa'},
+              {'ssid': 'Gast', 'freq': 2462, 'rssi': -70, 'level': 2, 'security': 'open'},
+              {'ssid': 'Nur5G', 'freq': 5180, 'rssi': -40, 'level': 4, 'security': 'wpa'},
+            ],
+          },
+        'wifiConnect' => {'ok': true, 'way': 'config'},
+        _ => null,
+      };
+    };
+    final st = key.currentState!;
+    st.key('menu');
+    await t.pump();
+    for (var i = 0; i < 3; i++) {
+      st.key('up'); // Eintrag „WLAN“ steht unten im Menü, vor „Volle Ansicht“ und „Schließen“
+      await t.pump();
+    }
+    expect(find.text('WLAN'), findsOneWidget);
+    st.openWifi();
+    await t.pump();
+    expect(st.menu, 'wlan');
+    await t.pump(const Duration(milliseconds: 50));
+    expect(t.takeException(), isNull);
+    // 2,4-GHz-Netze zuerst, gespeicherte vor fremden; 5 GHz zuletzt
+    expect(st.wifiNets.map((e) => e.ssid), ['Shack', 'Nachbar', 'Gast', 'Nur5G']);
+    expect(find.text('Shack'), findsWidgets);
+    // Kennwort-Netz: kein Verbindungsversuch
+    st.sel = 4;
+    st.key('ok');
+    await t.pump();
+    expect(calls.where((c) => c.startsWith('wifiConnect')), isEmpty);
+    // offenes Netz: verbinden ohne Kennwort
+    st.sel = 5;
+    st.key('ok');
+    await t.pump(const Duration(milliseconds: 50));
+    expect(calls, contains('wifiConnect Gast'));
+    // Zurück führt ins Hauptmenü
+    st.key('back');
+    await t.pump();
+    expect(st.menu, 'main');
+    for (var i = 0; i < 30; i++) {
+      await t.pump(const Duration(seconds: 1)); // Warten auf die Verbindung (bis 25 s) läuft ab
+    }
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
 }

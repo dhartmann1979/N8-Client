@@ -16,6 +16,7 @@ import '../../core/app_controller.dart';
 import '../../core/codeplug.dart';
 import '../../core/cps_client.dart';
 import '../../core/settings.dart';
+import '../../core/wifi.dart';
 import '../../frn/dashboard.dart';
 import '../../theme/n8_theme.dart';
 import '../widgets/n8_widgets.dart';
@@ -44,8 +45,17 @@ class _CpsPageState extends State<CpsPage> {
   late int selKey = int.tryParse(env['N8_CPS_KEY'] ?? '') ?? 0;
   final open = {'dev', 'frn', 'hw', 'sys'};
 
+  // 1.43.0: WLAN einrichten – direkt am Gerät, nicht Teil des Codeplugs
+  WifiState? wState;
+  List<WifiNet>? wNets;
+  String wSsid = '', wPass = '', wSec = 'wpa', wMsg = '';
+  bool wHidden = false, wBusy = false, wMsgBad = false;
+
   static const groups = [
-    TreeGroup('dev', 'Gerät', Icons.developer_board, [TreeLeaf('device', 'Gerät & Verbindung', Icons.developer_board)]),
+    TreeGroup('dev', 'Gerät', Icons.developer_board, [
+      TreeLeaf('device', 'Gerät & Verbindung', Icons.developer_board),
+      TreeLeaf('wifi', 'WLAN', Icons.wifi),
+    ]),
     TreeGroup('frn', 'FRN', Icons.cell_tower, [
       TreeLeaf('account', 'FRN-Konto', Icons.badge_outlined),
       TreeLeaf('servers', 'Server', Icons.dns_outlined),
@@ -71,6 +81,13 @@ class _CpsPageState extends State<CpsPage> {
       link = CpsLink('http://127.0.0.1:0', usb: true, label: 'ELINK YM-258')..info = cp.device;
       profileName = 'YM-258 Auto';
       dirty = true;
+      wState = const WifiState(enabled: true, ssid: 'Shack', ip: '192.168.178.57', freq: 2437, rssi: -58, level: 3, linkMbps: 65, sdk: 27, saved: ['Shack', 'Auto-Hotspot']);
+      wNets = const [
+        WifiNet(ssid: 'Shack', freq: 2437, rssi: -58, level: 3, saved: true),
+        WifiNet(ssid: 'Auto-Hotspot', freq: 2462, rssi: -67, level: 2, saved: true),
+        WifiNet(ssid: 'FRITZ!Box 7590 5G', freq: 5180, rssi: -61, level: 3),
+        WifiNet(ssid: 'Gast', freq: 2412, rssi: -74, level: 2, security: 'open'),
+      ];
       final d = env['N8_CPS_DIALOG'];
       if (d != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -144,7 +161,10 @@ class _CpsPageState extends State<CpsPage> {
                   open: open,
                   active: page,
                   onToggle: (k) => setState(() => open.contains(k) ? open.remove(k) : open.add(k)),
-                  onSelect: (k) => setState(() => page = k),
+                  onSelect: (k) {
+                    setState(() => page = k);
+                    if (k == 'wifi' && wNets == null && !wBusy) unawaited(_wifiLoad(scan: true));
+                  },
                 ),
               ),
             ),
@@ -199,6 +219,7 @@ class _CpsPageState extends State<CpsPage> {
         'encoder' => _encoder(l),
         'display' => _display(l),
         'system' => _system(l),
+        'wifi' => _wifi(l),
         _ => _device(l),
       };
 
@@ -722,6 +743,209 @@ class _CpsPageState extends State<CpsPage> {
     ]);
   }
 
+
+  // ---- WLAN (1.43.0): Zugangsdaten an das Gerät übergeben
+  Widget _wifi(N8Look l) {
+    final st = wState;
+    final band5 = st?.band5 ?? false;
+    final usb = link?.usb ?? false;
+    final nets = wNets ?? const <WifiNet>[];
+    Widget netRow(WifiNet n) {
+      final ok = n.usableWith(band5: band5);
+      final cur = st?.ssid == n.ssid && (st?.connected ?? false);
+      final c = ok ? l.text : l.textFaint;
+      return InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: !ok || wBusy
+            ? null
+            : () => setState(() {
+                  wSsid = n.ssid;
+                  wSec = n.security == 'eap' ? 'wpa' : n.security;
+                  wPass = '';
+                  wHidden = false;
+                }),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(children: [
+            Icon(n.level >= 3 ? Icons.wifi : (n.level >= 1 ? Icons.wifi_2_bar : Icons.wifi_1_bar), size: 18, color: ok ? l.accent : l.textFaint),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(n.ssid, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: cur ? FontWeight.w800 : FontWeight.w600, color: c)),
+            ),
+            SizedBox(width: 70, child: Text(wifiBandLabel(n.band), style: TextStyle(fontSize: 12, color: c))),
+            SizedBox(width: 44, child: Text(n.freq == 0 ? '' : 'K${wifiChannel(n.freq)}', style: TextStyle(fontSize: 12, color: c, fontFamily: n8Mono))),
+            SizedBox(width: 120, child: Text(wifiSecurityLabel(n.security), style: TextStyle(fontSize: 12, color: c))),
+            SizedBox(width: 70, child: Text('${n.rssi} dBm', style: TextStyle(fontSize: 12, color: c, fontFamily: n8Mono))),
+            SizedBox(
+              width: 150,
+              child: Text(
+                !ok ? 'nur 5/6 GHz – Gerät kann nur 2,4 GHz' : (cur ? 'verbunden' : (n.saved ? 'gespeichert' : '')),
+                style: TextStyle(fontSize: 11.5, color: ok ? l.accent : l.textFaint),
+              ),
+            ),
+          ]),
+        ),
+      );
+    }
+
+    return _scroll([
+      _title(l, 'WLAN', 'Zugangsdaten an das Gerät übergeben – wirkt sofort am Gerät, nicht über „Schreiben“.',
+          trailing: N8Button('Aktualisieren', icon: Icons.refresh, small: true, onPressed: link == null || wBusy ? null : () => _wifiLoad(scan: true))),
+      if (link == null)
+        _gap(Text('Erst unter „Gerät & Verbindung“ mit dem Gerät verbinden – am besten per USB.', style: TextStyle(color: l.textDim))),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Glass(
+            blur: false,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const SectionHeader('Am Gerät', icon: Icons.developer_board),
+              _info(l, 'WLAN', st == null ? '' : (!st.supported ? 'nicht verfügbar' : (st.enabled ? 'an' : 'aus'))),
+              _info(l, 'Verbunden mit', st?.ssid ?? ''),
+              _info(l, 'IP-Adresse', st?.ip ?? ''),
+              _info(l, 'Signal', st == null || st.ssid.isEmpty ? '' : '${st.rssi} dBm (${st.level}/4)'),
+              _info(l, 'Band / Kanal', st == null || st.freq == 0 ? '' : '${wifiBandLabel(wifiBand(st.freq))} · Kanal ${wifiChannel(st.freq)}'),
+              _info(l, 'Gerät kann', st == null ? '' : (st.band5 ? '2,4 und 5 GHz' : 'nur 2,4 GHz')),
+              if ((st?.saved ?? const []).isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('Gespeicherte Netze', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: l.textDim)),
+                const SizedBox(height: 4),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final n in st!.saved)
+                    InputChip(
+                      label: Text(n),
+                      onDeleted: usb && !wBusy ? () => _wifiForget(n) : null,
+                      deleteButtonTooltipMessage: 'Am Gerät vergessen',
+                    ),
+                ]),
+              ],
+            ]),
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Glass(
+            blur: false,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const SectionHeader('Netz einrichten', icon: Icons.wifi_password),
+              N8Field(label: 'SSID (Netzname)', value: wSsid, icon: Icons.wifi, onChanged: (v) => setState(() => wSsid = v)),
+              const SizedBox(height: 8),
+              N8Select<String>(
+                label: 'Sicherheit',
+                value: wSec,
+                items: const [('wpa', 'WPA/WPA2 (Kennwort)'), ('sae', 'WPA3 (ab Android 10)'), ('wep', 'WEP (veraltet)'), ('open', 'offen, ohne Kennwort')],
+                onChanged: (v) => setState(() => wSec = v ?? 'wpa'),
+              ),
+              if (wSec != 'open') ...[
+                const SizedBox(height: 8),
+                N8Field(label: 'WLAN-Kennwort', value: wPass, password: true, icon: Icons.key, onChanged: (v) => setState(() => wPass = v)),
+              ],
+              N8Switch(label: 'Verstecktes Netz (SSID wird nicht gesendet)', value: wHidden, onChanged: (v) => setState(() => wHidden = v)),
+              const SizedBox(height: 6),
+              Row(children: [
+                N8Button(wBusy ? 'Verbinde …' : 'Am Gerät verbinden', icon: Icons.wifi_tethering, small: true, kind: N8BtnKind.primary,
+                    onPressed: link == null || !usb || wBusy ? null : _wifiConnect),
+              ]),
+              const SizedBox(height: 8),
+              Text(
+                link != null && !usb
+                    ? 'Über WLAN verbunden: WLAN-Daten lassen sich nur per USB übertragen (das Kennwort geht nie über WLAN, und die Verbindung würde beim Netzwechsel abreißen).'
+                    : 'Das Kennwort geht nur über USB. ${band5 ? '' : 'Das Gerät kann nur 2,4 GHz – ein reines 5-GHz-Netz findet es nicht. '}Bei Dualband-Routern mit getrennten Namen den 2,4-GHz-Namen nehmen.',
+                style: TextStyle(fontSize: 12, color: l.textDim, height: 1.35),
+              ),
+              if (wMsg.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(wMsg, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: wMsgBad ? Colors.redAccent : l.accent)),
+              ],
+            ]),
+          ),
+        ),
+      ]),
+      const SizedBox(height: 16),
+      SectionHeader('Netze in Reichweite des Geräts', icon: Icons.radar, count: wNets == null ? null : '${nets.length}'),
+      if (wNets == null)
+        Text(link == null ? '' : '„Aktualisieren“ sucht Netze (dauert bis 10 s).', style: TextStyle(color: l.textDim))
+      else if (nets.isEmpty)
+        Text('Keine Netze gefunden. Ist am Gerät der Standort erlaubt? Android liefert ohne Standort-Berechtigung keine Suchergebnisse.',
+            style: TextStyle(color: l.textDim))
+      else ...[
+        _head(l, [('', 28), ('SSID', null), ('Band', 70), ('Kanal', 44), ('Sicherheit', 120), ('Signal', 70), ('', 150)]),
+        for (final n in nets) netRow(n),
+        const SizedBox(height: 6),
+        Text('Netz anklicken, um es oben einzutragen.', style: TextStyle(fontSize: 12, color: l.textDim)),
+      ],
+    ]);
+  }
+
+  void _wifiSay(String t, {bool bad = false}) {
+    if (!mounted) return;
+    setState(() {
+      wMsg = t;
+      wMsgBad = bad;
+    });
+    _say(t, warn: bad);
+  }
+
+  Future<void> _wifiLoad({bool scan = false}) async {
+    final k = link;
+    if (k == null || app.demo) return;
+    setState(() => wBusy = true);
+    try {
+      final (st, nets) = await k.wifi(scan: scan);
+      if (!mounted) return;
+      setState(() {
+        wState = st;
+        if (nets != null) wNets = nets;
+      });
+    } on CpsException catch (e) {
+      _wifiSay('WLAN: ${e.message}', bad: true);
+    } finally {
+      if (mounted) setState(() => wBusy = false);
+    }
+  }
+
+  Future<void> _wifiConnect() async {
+    final k = link;
+    if (k == null) return;
+    final bad = wifiCheck(wSsid, wPass, wSec);
+    if (bad != null) return _wifiSay(bad, bad: true);
+    final n = wNets?.where((e) => e.ssid == wSsid).firstOrNull;
+    if (n != null && !n.usableWith(band5: wState?.band5 ?? false)) {
+      return _wifiSay('„$wSsid“ sendet nur auf ${wifiBandLabel(n.band)} – das Gerät kann nur 2,4 GHz', bad: true);
+    }
+    setState(() {
+      wBusy = true;
+      wMsg = 'Verbinde „$wSsid“ am Gerät …';
+      wMsgBad = false;
+    });
+    try {
+      final r = await k.wifiConnect(wSsid.trim(), wPass, security: wSec, hidden: wHidden);
+      if (!mounted) return;
+      setState(() => wState = r.state);
+      _wifiSay(r.message, bad: !r.ok || (!r.connected && r.way != 'suggestion'));
+      if (r.connected) setState(() => wPass = '');
+    } on CpsException catch (e) {
+      _wifiSay('WLAN: ${e.message}', bad: true);
+    } finally {
+      if (mounted) setState(() => wBusy = false);
+    }
+  }
+
+  Future<void> _wifiForget(String ssid) async {
+    final k = link;
+    if (k == null) return;
+    setState(() => wBusy = true);
+    try {
+      final st = await k.wifiForget(ssid);
+      if (!mounted) return;
+      setState(() => wState = st);
+      _wifiSay(st.saved.contains(ssid) ? '„$ssid“ ließ sich nicht entfernen (von anderer App angelegt)' : '„$ssid“ am Gerät vergessen', bad: st.saved.contains(ssid));
+    } on CpsException catch (e) {
+      _wifiSay('WLAN: ${e.message}', bad: true);
+    } finally {
+      if (mounted) setState(() => wBusy = false);
+    }
+  }
+
   // ------------------------------------------------------------ Aktionen
   void _new() => setState(() {
         cp = _fresh();
@@ -1001,13 +1225,22 @@ class _CpsPageState extends State<CpsPage> {
       profileName = '';
       dirty = false;
       page = 'device';
+      wState = null;
+      wNets = null;
+      wMsg = '';
     });
     _say('Verbunden mit ${ln.label} – Codeplug gelesen');
+    unawaited(_wifiLoad());
   }
 
   Future<void> _disconnect() async {
     await link?.close();
-    setState(() => link = null);
+    setState(() {
+      link = null;
+      wState = null;
+      wNets = null;
+      wMsg = '';
+    });
     _say('Getrennt');
   }
 
