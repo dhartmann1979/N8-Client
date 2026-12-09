@@ -1055,7 +1055,7 @@ bearbeiten → aufs Gerät schreiben**. Fertige Einstellungen speicherst du als 
 |---|---|---|
 | ① | **Programmieren** | Reiter im Hauptmenü (nur am Rechner im breiten Fenster) |
 | ② | **Werkzeugleiste** | **Neu** (leerer Codeplug mit Standardwerten) · **Profile** (gespeicherte laden/löschen) · **Als Profil speichern** · **Aus diesem Client** (FRN-Daten dieses Rechners übernehmen) · **Vom Gerät lesen** · **Aufs Gerät schreiben** · **Tasten lernen** · **Verbinden / Trennen** |
-| ③ | **Seiten** | Gerät & Verbindung · FRN-Konto · Server · Kanäle · Tasten · Drehknopf & Kanalwechsel · Anzeige · System |
+| ③ | **Seiten** | Gerät & Verbindung · WLAN · FRN-Konto · Server · Kanäle · Tasten · Drehknopf & Kanalwechsel · Status-LED · Anzeige · Mini-Ansicht · System · **Alle Einstellungen** (19.11) |
 | ④ | **Einstellungen der Seite** | wie unten beschrieben |
 | ⑤ | **Statuszeile** | Verbindung (USB/WLAN, Gerät, Client-Version), geladenes Profil, gelb **Nicht geschrieben**, solange Änderungen noch nicht auf dem Gerät sind |
 
@@ -1259,6 +1259,47 @@ Die Seite *Info* zeigt zusätzlich das WLAN.
 - *WLAN: Netz lässt sich nicht vergessen:* Netze, die eine andere App oder die Einstellungen angelegt haben, darf der Client unter Android 8/9 meist nicht löschen.
 
 ---
+
+### 19.11 Alle Einstellungen (ab 1.47.0)
+
+![Alle Einstellungen in der CPS](bilder/19l-cps-alle.webp)
+
+Ein PoC-Gerät ohne Touch lässt sich am Gerät kaum durch die Einstellungen bedienen. Darum enthält die CPS **alle Einstellungen
+des Clients** – in derselben Ordnung wie im Client unter *Einstellungen*:
+
+| Seite ① | enthält |
+|---|---|
+| Verbindung | Beim Start verbinden, Ersatzserver, Stationszahlen, N8-Kennung und Portal-Adresse, Status nach dem Verbinden, Sysman |
+| Audio | Lautstärke, Freigabeton, Roger-Piep, Mikrofon-Verstärkung, Pegelregelung, Rauschsperre, robuster Aufnahmeweg, Bluetooth-Headset |
+| PTT & Senden | Halten/Umschalten, Sendezeit, VOX mit Schwelle und Zeiten, Bluetooth-Taste, PoC-Modus, PTT-Codes und -Nachrichten |
+| Betriebsart | Client, Crosslink, Gateway mit Frequenz und Ton, Gateway-VOX und -Zeiten |
+| Darstellung | Farbprofil, Schrift, Funkgerät-Design, Pegel-Anzeige, Inhalt des Funkgeräts, Größe, Effekte, Bildschirm, Informationsgrad, Mini-Ansicht, Gerätename |
+| System | Updates (auch „nur über WLAN“), Daten & Cache, Hintergrund, Programmieren über WLAN |
+
+Was vom zuletzt gelesenen Stand des Geräts **abweicht**, ist gelb markiert ③; oben steht, wie viele Werte das sind ②.
+„Nur Android“ steht bei Einstellungen, die nur auf Android wirken. Nicht in der CPS ist, was an einem einzelnen Rechner oder
+einer Kopplung hängt (Audiogeräte, Bluetooth-Kopplungen, COM-Port, Fenster). **Aufs Gerät schreiben** listet die geänderten
+Gruppen, bevor es schreibt. Profile (.n8cp) enthalten alle diese Einstellungen.
+
+### 19.12 Mini-Ansicht gestalten (ab 1.47.0)
+
+![Mini-Ansicht in der CPS](bilder/19m-cps-mini.webp)
+
+*Einstellungen → Mini-Ansicht* legt fest, was das Gerät mit Mini-Display (160×128, z. B. ELINK YM-258) zeigt:
+
+- **① Seiten:** Funk, Gehört, Kanäle, Stationen, Info – ein-/ausschalten und mit ▲ ▼ ordnen. Am Gerät blättert man mit ◀ ▶
+  durch die eingeschalteten Seiten. Die Funk-Seite bleibt immer an.
+- **② Bausteine der Funk-Seite:** *Kanalzeile* (Nummer, Raum, RX/TX), *Sprecher* (Rufzeichen groß, Name, QTH – beim Senden
+  eigenes Rufzeichen und Restzeit; immer dabei), *S-Meter/MIC-Pegel* (Empfang: Audiopegel als S-Meter, Senden:
+  Mikrofonpegel), *Zuletzt gehört* (zweites Feld wie Kanal B), *Tageswerte*, *Tastenhinweise*. Haken = angezeigt, ▲ ▼ =
+  Reihenfolge von oben nach unten. Darunter die **Statusleiste** (Uhr, Akku, QRV/QRL/QRT) und die Skala des Pegels
+  (S-Meter S1…S9+ oder dB).
+- **③ Vorschau:** das Display in 160×128 (doppelt groß), sofort mit jeder Änderung – umschaltbar zwischen **Bereit**,
+  **Empfang** und **Senden** (Vorführdaten).
+
+![Vorschau beim Senden](bilder/19n-cps-mini-senden.webp)
+
+Ältere Clients übergehen die Anordnung; unbekannte Bausteine (aus einer neueren CPS) lässt das Gerät einfach weg.
 
 ## Auf dem Handy
 

@@ -2,6 +2,40 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.47.0] – 2026-12-09
+
+### 🛠️ CPS: alle Einstellungen und die Mini-Ansicht am Rechner einstellen – mit Live-Vorschau
+
+**Der Wunsch (Daniel, 09.12.2026):** „Für Touch-lose PoC-Geräte alle Einstellungen über den CPS im Client lösen. Anzeige,
+Einstellungen, Module, Widgets, Anordnung wählen.“ und „Vorschau-Ansicht für die Layoutauswahl im CPS-Part.“
+
+**Alle Einstellungen** (*Programmieren → Alle Einstellungen*)
+- Neu `lib/core/settings_schema.dart`: jede Einstellung des Clients mit Bezeichnung, Art (Schalter, Zahl mit Bereich/Einheit,
+  Auswahl, Text), Hilfe und „nur Android“ – gruppiert wie die Einstellungsseiten: **Verbindung, Audio, PTT & Senden,
+  Betriebsart, Darstellung, System** (rund 80 Werte). Farbprofile, Schriften und Funkgerät-Designs kommen aus dem Theme.
+- Die CPS baut daraus die Seiten (`lib/ui/pages/cps_all_settings.dart`, `CpsSchemaPage`): Schieberegler, Auswahl, Schalter,
+  Felder; Werte, die vom gelesenen Stand des Geräts abweichen, sind **gelb markiert** und oben gezählt.
+- Der **Codeplug** trägt jetzt alle diese Einstellungen (`codeplugKeys` = Geräte-Schlüssel + Schema); *Aufs Gerät schreiben*
+  listet Änderungen je Gruppe. Werte werden passend zur Art übernommen (Bereich, ganze Zahl, Zahl-Auswahl wie Status 0/1/2).
+- Bewusst nicht enthalten: was an einem Rechner bzw. einer Kopplung hängt (Audiogeräte, Bluetooth-Kopplungen, COM-Port,
+  CM108, Fenster/Anordnung).
+
+**Mini-Ansicht gestalten** (*Programmieren → Einstellungen → Mini-Ansicht*)
+- Seiten (Funk, Gehört, Kanäle, Stationen, Info) ein-/ausschalten und ordnen; Bausteine der Funk-Seite wählen und ordnen:
+  Kanalzeile, Sprecher, S-Meter/MIC-Pegel, Zuletzt gehört, Tageswerte, Tastenhinweise; Statusleiste (Uhr, Akku,
+  QRV/QRL/QRT) und Pegel-Skala (S-Meter oder dB).
+- **Live-Vorschau 160×128** (doppelt groß) neben der Auswahl, umschaltbar **Bereit / Empfang / Senden** – Empfang mit
+  S-Meter, Senden mit MIC-Pegel, eigenem Rufzeichen und Restzeit.
+- Gespeichert als Einstellung `miniLayout` (`{v, pages:[{id,on,widgets}], options}`), Format abgestimmt mit der neuen
+  Mini-Ansicht im GD-88-Stil; unbekannte Bausteine übergeht das Gerät, fehlende Seiten werden ergänzt.
+- Vorführung: `N8_TAB=cps N8_CPS_PAGE=mini N8_CPS_MINI=idle|rx|tx`, `N8_CPS_PAGE=s_look` usw.
+
+**Tests:** neu `test/settings_schema_test.dart` (jede Schema-Einstellung existiert, Codeplug überträgt alle, Werte nach Art)
+und `test/cps_mini_preview_test.dart` (Vorschau ohne Überlauf in allen Seiten und Zuständen, Normalisieren).
+
+**Doku:** Anleitung 19.11 *Alle Einstellungen*, 19.12 *Mini-Ansicht gestalten* (Bilder 19l–19n); Screenshots
+`desktop-cps-alle-*`, `desktop-cps-mini*`.
+
 ## [1.45.0] – 2026-12-09
 
 ### 📐 Android: echte Displayauflösung entscheidet über die Ansicht · 🛠️ CPS: Gerät nimmt die Verbindung vom Rechner zuverlässig an
