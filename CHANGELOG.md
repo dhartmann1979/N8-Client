@@ -2,7 +2,7 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
-## [1.54.0] – 2026-12-09
+## [1.55.0] – 2026-12-09
 
 ### 🔄 PoC: Updates wirklich ohne Rückfrage · kein Hängen mehr nach dem Update
 

@@ -57,8 +57,8 @@ class DeviceReport {
   String n8Version = '';
   Set<String> n8Granted = {};
   bool homeAliasEnabled = false;
-  String n8SystemPath = ''; // 1.54.0: Kopie in /system (z. B. /system/priv-app/N8Client), leer = normale App
-  String root = ''; // 1.54.0: Root-Zugang über ADB: adbd (adb root), su0 („su 0 …“), su (-c), leer = keiner
+  String n8SystemPath = ''; // 1.55.0: Kopie in /system (z. B. /system/priv-app/N8Client), leer = normale App
+  String root = ''; // 1.55.0: Root-Zugang über ADB: adbd (adb root), su0 („su 0 …“), su (-c), leer = keiner
   List<String> errors = [];
 
   String get model => props['ro.product.model'] ?? '';
@@ -172,11 +172,11 @@ List<(String, String)> parsePttReceivers(String dump) {
   return (ver, granted, enabled);
 }
 
-/// 1.54.0: `dumpsys package <paket>`: Ordner der System-Kopie („Hidden system packages“ bzw. codePath unter /system).
+/// 1.55.0: `dumpsys package <paket>`: Ordner der System-Kopie („Hidden system packages“ bzw. codePath unter /system).
 String parseSystemPath(String out) =>
     RegExp(r'codePath=(/system(?:/product|/vendor)?/(?:priv-)?app/[^\s]+)').firstMatch(out)?.group(1) ?? '';
 
-/// 1.54.0: Root-Prüfung „A:uid B:uid C:uid“ (adb-Shell, su 0, su -c).
+/// 1.55.0: Root-Prüfung „A:uid B:uid C:uid“ (adb-Shell, su 0, su -c).
 String parseRoot(String out) {
   String v(String k) => RegExp('^$k:\\s*(\\d*)', multiLine: true).firstMatch(out)?.group(1) ?? '';
   if (v('A') == '0') return 'adbd';
@@ -193,7 +193,7 @@ String asRoot(String root, String cmd) => switch (root) {
       _ => cmd,
     };
 
-/// 1.54.0: System-Kopie des Clients durch die installierte (neuere) Version ersetzen – danach bekommt der Client
+/// 1.55.0: System-Kopie des Clients durch die installierte (neuere) Version ersetzen – danach bekommt der Client
 /// INSTALL_PACKAGES (Android 8/9 erteilt privilegierte Rechte nur, wenn die /system-Kopie sie anfordert) und
 /// installiert jedes weitere Update ohne Rückfrage. Die alte Kopie bleibt in /data/local/tmp/n8-system-vorher.
 String systemCopyRefresh(String dir) => [

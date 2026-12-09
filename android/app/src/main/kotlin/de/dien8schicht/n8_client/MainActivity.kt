@@ -764,7 +764,7 @@ class MainActivity : FlutterActivity() {
         checkSelfPermission("android.permission.INSTALL_PACKAGES") == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     /**
-     * 1.54.0: Ist der Client eine (aktualisierte) System-App, bekommt die Version in /data nur die privilegierten Rechte,
+     * 1.55.0: Ist der Client eine (aktualisierte) System-App, bekommt die Version in /data nur die privilegierten Rechte,
      * die auch die Kopie in /system/priv-app anfordert (Android 8/9). Liegt dort eine Version vor 1.51.0, fehlt
      * INSTALL_PACKAGES – jedes Update fragt dann nach. „Programmieren › Fernwartung › Rechte“ frischt die Kopie auf.
      */
@@ -822,7 +822,7 @@ class MainActivity : FlutterActivity() {
             installReceiver = r
         }
         val pi = packageManager.packageInstaller
-        // 1.54.0: Reste abgebrochener Installationen (vmdl*.tmp) aufräumen – sie belegen Speicher auf kleinen Geräten
+        // 1.55.0: Reste abgebrochener Installationen (vmdl*.tmp) aufräumen – sie belegen Speicher auf kleinen Geräten
         for (old in pi.mySessions) runCatching { pi.abandonSession(old.sessionId) }
         val params = android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(packageName)
@@ -830,7 +830,7 @@ class MainActivity : FlutterActivity() {
             if (Build.VERSION.SDK_INT >= 34) setRequestUpdateOwnership(true)
         }
         val id = pi.createSession(params)
-        // 1.54.0: APK nicht im Hauptthread kopieren – auf langsamen PoC-Geräten (YM-258) führte das zu „App reagiert
+        // 1.55.0: APK nicht im Hauptthread kopieren – auf langsamen PoC-Geräten (YM-258) führte das zu „App reagiert
         // nicht“ (ANR), abgebrochenen Installationen und zusätzlicher Last direkt vor dem Paketwechsel.
         Thread {
             try {
@@ -1392,7 +1392,7 @@ class MainActivity : FlutterActivity() {
             "touchInput" to touchInput,
             "firmware" to isN8Firmware(), // 1.50.0: läuft im N8-Mini-Android
             "silentInstall" to silentInstall(), // 1.51.0: Updates ohne Rückfrage
-            "systemCopy" to systemCopyState(), // 1.54.0: ok / outdated / nogrant / user
+            "systemCopy" to systemCopyState(), // 1.55.0: ok / outdated / nogrant / user
         )
     }
 

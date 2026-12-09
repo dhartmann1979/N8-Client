@@ -68,7 +68,7 @@ class DeviceTools extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    // 1.54.0: System-Kopie auffrischen startet das Gerät neu – immer als Letztes, danach nicht sofort neu prüfen
+    // 1.55.0: System-Kopie auffrischen startet das Gerät neu – immer als Letztes, danach nicht sofort neu prüfen
     todo.sort((a, b) => (a.id == 'silent' ? 1 : 0) - (b.id == 'silent' ? 1 : 0));
     await apply([for (final p in todo) SetupStep(p.id, p.title, p.help, p.fix)]);
     if (todo.any((p) => p.id == 'silent')) {
@@ -344,7 +344,7 @@ class DeviceTools extends ChangeNotifier {
           '      android.permission.ACCESS_FINE_LOCATION: granted=${after ? 'true' : 'false'}\n'
           '${after ? '      android.permission.INSTALL_PACKAGES: granted=true\n' : ''}'
           '    enabledComponents:\n      de.dien8schicht.n8_client.HomeAlias\n'
-          'Hidden system packages:\n  Package [$n8Package] (1a2b):\n    codePath=/system/priv-app/N8Client\n', // 1.54.0
+          'Hidden system packages:\n  Package [$n8Package] (1a2b):\n    codePath=/system/priv-app/N8Client\n', // 1.55.0
       'root': 'A:0\nB:\nC:\n',
     };
     const recv = '  Non-Data Actions:\n      com.zello.ptt.down:\n        8a1c2f0 $n8Package/.PttReceiver filter 4b1\n'

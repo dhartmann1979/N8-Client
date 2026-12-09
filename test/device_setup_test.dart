@@ -94,7 +94,7 @@ void main() {
     expect(permissionChecks(r8).firstWhere((p) => p.id == 'overlay').ok, isTrue);
   });
 
-  test('Updates ohne Rückfrage: veraltete System-Kopie (1.54.0)', () {
+  test('Updates ohne Rückfrage: veraltete System-Kopie (1.55.0)', () {
     const dump = '##props\n[ro.build.version.sdk]: [27]\n##n8\nPackages:\n  Package [$n8Package] (1):\n'
         '    codePath=/data/app/$n8Package-1\nHidden system packages:\n  Package [$n8Package] (2):\n'
         '    codePath=/system/priv-app/N8Client\n';

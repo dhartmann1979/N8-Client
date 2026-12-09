@@ -429,7 +429,7 @@ beendet hat. Mit dem N8-Portal ab 2.74 zeigt `/api/admin/moderation` dazu die Ze
   **Ab 1.51.0 ganz ohne Dialog:** Steckt der Client als privilegierte System-App im Gerät (`/system/priv-app` mit
   Freigabe für `INSTALL_PACKAGES`, z. B. auf dem ELINK YM-258 mit N8-Einrichtung), installiert Android Updates still im
   Hintergrund. *System & Update* im Mini-Menü zeigt dann *Updates: ohne Rückfrage*. Auf normalen Handys bleibt der Dialog.
-  **Kommt trotzdem der Dialog?** (ab 1.54.0) Dann ist die Kopie in `/system/priv-app` älter als 1.51.0 – Android 8/9
+  **Kommt trotzdem der Dialog?** (ab 1.55.0) Dann ist die Kopie in `/system/priv-app` älter als 1.51.0 – Android 8/9
   erteilt das Recht nur, wenn auch sie es anfordert. *System & Update* zeigt *Updates: mit Rückfrage – System-Kopie alt*.
   Abhilfe am Rechner: *Programmieren → Gerät & Wartung → Fernwartung → Rechte-Check → Updates ohne Rückfrage →
   korrigieren* (braucht Root über ADB). Der Client ersetzt die System-Kopie durch die installierte Version, sichert die
