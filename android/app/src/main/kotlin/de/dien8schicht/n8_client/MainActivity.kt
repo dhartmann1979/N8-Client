@@ -642,7 +642,8 @@ class MainActivity : FlutterActivity() {
             }
         }
         runCatching {
-            // Mikrofon-Schalter der Schnelleinstellungen (Android 12+): gesperrt = Aufnahme liefert nur Stille
+            // Globale Mikrofon-Stummschaltung (setMicrophoneMute); PoC-Funkgeräte setzen sie außerhalb des Sendens –
+            // darum wertet der Client sie nur als Hinweis aus
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
             out["micMuted"] = am.isMicrophoneMute
         }

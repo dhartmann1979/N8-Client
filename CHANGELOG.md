@@ -2,6 +2,20 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.53.0] – 2026-12-09
+
+### 🎙️ Keine falsche „! Mikrofon“-Meldung mehr auf PoC-Funkgeräten
+
+**Der Wunsch (Daniel, 09.12.2026):** „Behebe die Mikrofon-Meldung, da das Mikrofon funktioniert, kann es ja falsch-positiv
+sein.“
+
+- Auf dem YM-258 stand in Ruhe „! Mikrofon · Menü“ und unter *Berechtigungen* „Mikrofon fehlt“, obwohl die Freigabe
+  erteilt war und Senden funktionierte. Ursache: Der Check wertete die globale Mikrofon-Stummschaltung von Android
+  (`AudioManager.isMicrophoneMute`) als Fehler; PoC-Funkgeräte setzen sie außerhalb des Sendens dauerhaft.
+- Jetzt zählt nur die Freigabe. Ist die Stummschaltung gesetzt, steht das als Hinweis im Text („freigegeben (System
+  meldet Stummschaltung …)“), ohne Warnung, Banner oder Zähler im Mini-Menü.
+- Anleitung: neue Zeile unter *Probleme und Lösungen*.
+
 ## [1.52.0] – 2026-12-09
 
 ### 🛡️ Berechtigungs-Check in der Fernwartung – alle Rechte des N8 Clients am PoC-Gerät prüfen und per ADB korrigieren

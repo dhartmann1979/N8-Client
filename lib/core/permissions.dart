@@ -102,12 +102,14 @@ class PermissionChecker {
     out.add(PermissionInfo(
       'mic',
       'Mikrofon',
+      // 1.53.0: AudioManager.isMicrophoneMute ist auf PoC-Funkgeräten (z. B. YM-258) außerhalb des Sendens dauerhaft an,
+      // das Mikrofon funktioniert trotzdem → nur Hinweis, kein Fehler (vorher falsches „! Mikrofon“).
       mic.isGranted
-          ? (st['micMuted'] == true ? 'freigegeben, aber das System hat das Mikrofon stummgeschaltet' : 'freigegeben')
+          ? (st['micMuted'] == true ? 'freigegeben (System meldet Stummschaltung – bei PoC-Funkgeräten außerhalb des Sendens normal)' : 'freigegeben')
           : (mic.isPermanentlyDenied
               ? 'dauerhaft abgelehnt – in den App-Einstellungen unter Berechtigungen → Mikrofon „Zulassen“ wählen'
               : 'nicht freigegeben – zum Senden nötig'),
-      mic.isGranted && st['micMuted'] != true,
+      mic.isGranted,
       action: mic.isPermanentlyDenied ? 'App-Einstellungen' : 'Freigeben',
     ));
     // Bluetooth: Android 12+ „Geräte in der Nähe“, bis Android 11 Standort (BLE-Suche) und Standortdienst
