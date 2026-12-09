@@ -680,20 +680,19 @@ Fußzeile „OK Menü * Status“), ab **1.49.1** steht in Ruhe **zZz**, der Peg
 | ① | **Zustand** | **zZz** (blau auf schwarz, nichts los), **RX** (grün, jemand spricht), **TX** (rot, du sendest); getrennt **AUS**, beim Verbinden **···**. Alle gleich breit. |
 | ② | **Verbindung** | Balken = Zustand der FRN-Verbindung (4 = verbunden, 2 = verbindet, keiner = getrennt). |
 | ③ | **FRN und Betriebsart** | **QRV**, **QRL** (braun, nur hören) oder **QRT** (rot, stumm); ✱ schaltet um. Ein **Schloss** dahinter = Tastensperre an. |
-| ④ | **Akku** | Symbol und Prozent; rot ab 15 %, grün beim Laden. |
-| ⑤ | **Uhr** | Uhrzeit des Geräts (die Android-Statusleiste ist im Vollbild ausgeblendet). |
-| ⑥ | **Kanalzeile** | blaue Kanalnummer und Kanal (Raum). In Ruhe steht hier der **Server**, weil der Kanal groß darunter steht; bei der Kanalwahl gelb. |
-| ⑦ | **Hauptanzeige** | Empfang: **Rufzeichen** des Sprechers; Senden: **dein Rufzeichen**; Ruhe: **Nummer und Kanalname**; Kanalwahl: gewählter Kanal in Gelb. |
-| ⑧ | **Detailzeile** | Empfang: Name und QTH; Senden: „→ Kanal“; Ruhe: Stationen im Kanal; Kanalwahl: Server. |
-| ⑨ | **Kästchen** | Empfang: Gerät (z. B. *PC Only*, *Android*), Band, Land; Senden: Betriebsart, Stationen, Sendezeitbegrenzung (*TOT 3:00*); Ruhe: Betriebsart (grün = bereit, gelb = PTT gesperrt) und Lautstärke, ggf. *SPERRE*. |
-| ⑩ | **Zustand in Worten** | **Empfang** (grün), **SPRICHT** (rot), **PTT gesperrt** (gelb), **KANALWAHL** (gelb), **OFFLINE**/**VERBINDE**, **EINRICHTEN** (kein Konto). In Ruhe frei – dort steht ggf. der **Hinweis**: „Update 1.50.0 · Menü›System“ oder „! Mikrofon · Menü“ (gelb). |
-| ⑪ | **Zusatzzeile** | Empfang: wann die Station heute zuletzt zu hören war und wie oft; Senden: Restzeit („2:47 übrig von 3:00“); Kanalwahl: „wechselt gleich“ bzw. „OK wechseln · Zurück nein“. |
-| ⑫ | **Zuletzt** | die zuletzt gehörte andere Station mit Name und „vor 2 min“; noch niemand: „Noch keine Rufe gehört“. |
-| ⑬ | **Voice-Pegel / MIC** | Empfang: **VP** – Pegel der Sprache (Skala 1 3 5 7 9 +40, grün bis 9, darüber gelb/rot), weiße Marke = Spitzenwert der letzten Sekunde. Senden: **MIC** mit Skala −30 … 0 dB – **blau** gut, **gelb** laut, **rot** übersteuert. |
-| ⑭ | **Fußzeile** | Funk-Seite: **OK Menü  * Status**, rechts die Seite („1/5“). Andere Seiten: Menü · Seitenname · Funk. Menü: Wählen · Zurück. Kurze Rückmeldungen erscheinen in der Mitte 3 s lang in Gelb. |
-| ⑮ | **Kanalposition** | Kanal x von y („1/5“). |
-| ⑯ | **Dauer** | Dauer des laufenden Durchgangs (Empfang oder Senden). |
-| ⑰ | **Pegelwert** | Voice-Pegel als Stufe (z. B. **9+9**, unter Stufe 1 „--“), beim Senden **−12 dB**; mit Skala *dB* (am Rechner) auch beim Empfang in dBFS. |
+| ④ | **Uhr, Akku, Mobilfunk, WLAN** | rechts in dieser Reihenfolge (ab 1.56.0): **Uhrzeit** des Geräts (die Android-Statusleiste ist im Vollbild ausgeblendet), **Akku** mit Prozent (rot ab 15 %, grün beim Laden), **Mobilfunk** mit Netzart (2G–5G) und vier Balken – nur mit SIM-Karte –, **WLAN** als Fächer (0–4 Bögen) – nur wenn WLAN eingeschaltet ist, durchgestrichen = nicht verbunden. Jedes Element lässt sich unter *Programmieren › Mini-Ansicht* abschalten. |
+| ⑤ | **Kanalzeile** | blaue Kanalnummer und Kanal (Raum). In Ruhe steht hier der **Server**, weil der Kanal groß darunter steht; bei der Kanalwahl gelb. |
+| ⑥ | **Hauptanzeige** | Empfang: **Rufzeichen** des Sprechers; Senden: **dein Rufzeichen**; Ruhe: **Nummer und Kanalname**; Kanalwahl: gewählter Kanal in Gelb. |
+| ⑦ | **Detailzeile** | Empfang: Name und QTH; Senden: „→ Kanal“; Ruhe: Stationen im Kanal; Kanalwahl: Server. |
+| ⑧ | **Kästchen** | Empfang: Gerät (z. B. *PC Only*, *Android*), Band, Land; Senden: Stationen im Kanal und Sendezeitbegrenzung (*TOT 3:00*); Ruhe: nur *SPERRE*, wenn die Tastensperre an ist. Die Betriebsart (QRV/QRL/QRT) steht seit 1.56.0 nur noch oben in der Statuszeile, die Lautstärke nicht mehr im Display. |
+| ⑨ | **Zustand in Worten** | **Empfang** (grün), **SPRICHT** (rot), **PTT gesperrt** (gelb), **KANALWAHL** (gelb), **OFFLINE**/**VERBINDE**, **EINRICHTEN** (kein Konto). In Ruhe frei – dort steht ggf. der **Hinweis**: „Update 1.50.0 · Menü›System“ oder „! Mikrofon · Menü“ (gelb). |
+| ⑩ | **Zusatzzeile** | Empfang: wann die Station heute zuletzt zu hören war und wie oft; Senden: Restzeit („2:47 übrig von 3:00“); Kanalwahl: „wechselt gleich“ bzw. „OK wechseln · Zurück nein“. |
+| ⑪ | **Zuletzt** | die zuletzt gehörte andere Station mit Name und „vor 2 min“; noch niemand: „Noch keine Rufe gehört“. |
+| ⑫ | **Voice-Pegel / MIC** | Empfang: **VP** – Pegel der Sprache (Skala 1 3 5 7 9 +40, grün bis 9, darüber gelb/rot), weiße Marke = Spitzenwert der letzten Sekunde. Senden: **MIC** mit Skala −30 … 0 dB – **blau** gut, **gelb** laut, **rot** übersteuert. |
+| ⑬ | **Kanalposition** | Kanal x von y („1/5“). |
+| ⑭ | **Dauer** | Dauer des laufenden Durchgangs (Empfang oder Senden). |
+| ⑮ | **Pegelwert** | Voice-Pegel als Stufe (z. B. **9+9**, unter Stufe 1 „--“), beim Senden **−12 dB**; mit Skala *dB* (am Rechner) auch beim Empfang in dBFS. |
+| ⑯–⑱ | **Fußzeile** | Funk-Seite: **OK Menü  * Status**, rechts die Seite („1/5“). Andere Seiten: Menü · Seitenname · Funk. Menü: Wählen · Zurück. Kurze Rückmeldungen erscheinen in der Mitte 3 s lang in Gelb. |
 
 **Was ist der Voice-Pegel (VP)?** FRN überträgt keine Feldstärke, ein S-Meter gibt es also nicht. Wie beim N8-GD-88 zeigt
 der Client stattdessen den **Pegel der empfangenen Sprache** in S-Meter-ähnlichen Stufen: 1 = −66 dBFS, je Stufe 6 dB,
@@ -755,7 +754,7 @@ Einstellung **miniLayout** im Codeplug, die Vorschau dort zeigt genau die Darste
 
 - **Seiten:** Gehört, Kanäle, Stationen und Info lassen sich ausblenden und umsortieren; *Funk* ist immer die erste Seite.
   ◀ ▶ und die Zifferntasten 1–5 folgen der eingestellten Reihenfolge, ausgeblendete Seiten werden übersprungen.
-- **Optionen:** Uhr, Akku und Betriebsart in der Statuszeile, **Voice-Pegel** (Stufen) oder **dB** (dBFS), **Spitzenwert-Marke**, **Bildschirmschoner** (Wartezeit und Stil, siehe unten).
+- **Optionen:** Uhr, Akku, Mobilfunk, WLAN (ab 1.56.0) und Betriebsart in der Statuszeile, **Voice-Pegel** (Stufen) oder **dB** (dBFS), **Spitzenwert-Marke**, **Bildschirmschoner** (Wartezeit und Stil, siehe unten).
 - Passen zu viele Module nicht aufs Display, verkleinert die Ansicht den Inhalt, statt etwas abzuschneiden.
 
 ![Stand 1.48.0: Kanalwahl, QRL mit schwachem Akku, eigene Anordnung mit dB-Skala und Feld H, Info](bilder/13i-mini-gd88.webp)

@@ -2,6 +2,47 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.56.0] – 2026-12-09
+
+### 📶 Mini-Ansicht: Statuszeile mit Mobilfunk und WLAN, Funk-Seite aufgeräumt
+
+**Der Wunsch (Daniel, 09.12.2026):** „Im Funkdisplay das VOL 100 kann raus und das QRV-Badge daneben auch. WiFi- und
+Mobilfunkstärke in der Titelleiste anzeigen: Uhrzeit, dann Akku, dann Mobil, dann WiFi. Links bleibt der Rest.“
+
+**Statuszeile (oben, blau):**
+
+- **Rechts jetzt in fester Reihenfolge:** **Uhrzeit · Akku · Mobilfunk · WLAN**. Links bleibt alles wie gehabt
+  (zZz/RX/TX, FRN-Verbindungsbalken, „FRN“, Betriebsart QRV/QRL/QRT, Schloss bei Tastensperre).
+- **Mobilfunk:** vier ansteigende Balken (Stufe 0–4 wie in der Android-Statusleiste) mit kleiner Netzart **2G/3G/4G/5G**
+  davor. Erscheint nur, wenn eine SIM-Karte bereit ist – Geräte ohne SIM zeigen nichts.
+- **WLAN:** Fächer aus Punkt und drei Bögen (Stufe 0–4). Erscheint nur bei eingeschaltetem WLAN; ist das WLAN an, aber
+  nicht verbunden, ist der Fächer blass und durchgestrichen.
+- Beide Anzeigen sind gezeichnet statt als Icon, damit sie auch auf 160×128 bei 8 Pixel Höhe scharf bleiben. Wird die
+  Zeile zu voll (große Schrift, schmale Displays), verkleinert sie sich wie bisher, statt abzuschneiden.
+- **Abschaltbar:** *Programmieren › Mini-Ansicht › Statusleiste & Anzeige* hat zwei neue Schalter **Mobilfunk** und
+  **WLAN** (Standard an); sie werden wie alle Mini-Optionen im Codeplug mitgeschrieben.
+
+**Funk-Seite:**
+
+- Die Kästchen **QRV** und **VOL 100** unter dem Kanalnamen sind weg. Die Betriebsart steht ohnehin oben in der
+  Statuszeile, die Lautstärke stellt man am Gerät ein. In Ruhe bleibt nur noch **SPERRE**, wenn die Tastensperre an ist.
+- Auch beim Senden entfällt das QRV-Kästchen (senden geht ohnehin nur in QRV) – übrig bleiben Stationen im Kanal und
+  Sendezeitbegrenzung (TOT).
+
+**Technik:**
+
+- Android: neuer Systemaufruf `signal` (`MainActivity.signal()`): SIM-Zustand, `TelephonyManager.getSignalStrength()`
+  (ab Android 9, ohne zusätzliche Berechtigung; auf Android 7/8 merkt sich ein `PhoneStateListener` den letzten Wert),
+  Netzart aus `CellSignalStrength*` (ab Android 10), WLAN-Stufe aus `WifiManager.calculateSignalLevel`. **Keine neue
+  Berechtigung** im Manifest.
+- Dart: `SignalInfo` in `lib/core/net_type.dart` (Auswertung testbar), `AppController.readSignal()` alle 5 s, solange
+  die Mini-Ansicht offen ist; `SignalPainter` in `lib/ui/widgets/mini_funk.dart`; Optionen `cell`/`wifi` in
+  `miniOptionDefaults`.
+- Vorführmodus/Screenshots: `N8_MOBIL=<0–4>[:<Netzart>]` („-“ = keine SIM), `N8_WLAN=<0–4>` („-“ = aus,
+  „x“ = nicht verbunden).
+- Anleitung Kapitel 13.1 (Display erklärt, ④ jetzt Uhr/Akku/Mobilfunk/WLAN), Screenshots der Mini-Ansicht und der
+  CPS-Seite *Mini-Ansicht* erneuert. Neue Tests für Auswertung, Reihenfolge und Abschalten.
+
 ## [1.55.0] – 2026-12-09
 
 ### 🔄 PoC: Updates wirklich ohne Rückfrage · kein Hängen mehr nach dem Update
