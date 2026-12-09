@@ -1423,9 +1423,11 @@ Gruppen, bevor es schreibt. Profile (.n8cp) enthalten alle diese Einstellungen.
   eigenes Rufzeichen und Restzeit; immer dabei), *S-Meter/MIC-Pegel* (Empfang: Audiopegel als S-Meter, Senden:
   Mikrofonpegel), *Zuletzt gehört* (zweites Feld wie Kanal B), *Tageswerte*, *Tastenhinweise*. Haken = angezeigt, ▲ ▼ =
   Reihenfolge von oben nach unten. Darunter die **Statusleiste** (Uhr, Akku, QRV/QRL/QRT) und die Skala des Pegels
-  (S-Meter S1…S9+ oder dB).
+  (S-Meter S1…S9+ oder dB), ab 1.48.0 auch die **Spitzenwert-Marke** am Pegel.
 - **③ Vorschau:** das Display in 160×128 (doppelt groß), sofort mit jeder Änderung – umschaltbar zwischen **Bereit**,
-  **Empfang** und **Senden** (Vorführdaten).
+  **Empfang** und **Senden** (Vorführdaten). Ab 1.48.0 zeigt sie die Funk-Seite mit **demselben Code wie das Gerät**
+  (N8-GD-88-Stil, siehe 13.1) – was hier steht, steht genau so auf dem Display.
+- **Vollbild** (Android-Leisten ausblenden, ab 1.48.0) steht unter *Einstellungen → Anzeige*.
 
 ![Vorschau beim Senden](bilder/19q-cps-mini-senden.webp)
 
