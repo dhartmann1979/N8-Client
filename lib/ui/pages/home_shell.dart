@@ -349,8 +349,8 @@ class _HomeShellState extends State<HomeShell> {
           setState(() => this.tab = 'funk');
         } else if (miniOk) {
           setState(() => app.miniOff = false); // Mini-Display: zurück zur Mini-Ansicht
-        } else {
-          moveAppToBack();
+        } else if (!app.homeDefault) {
+          moveAppToBack(); // als Startbildschirm (Home-App) bleibt der Client stehen
         }
       },
       child: scaffold,
