@@ -76,3 +76,8 @@ ann $S/desktop-cps-einrichten.png $B/19l-cps-einrichten.webp "304,248,1398,320,1
 convert $S/desktop-cps-eingerichtet.png -crop 1130x520+290+330 +repage -quality 82 $B/19m-cps-eingerichtet.webp
 ann $S/desktop-cps-fernwartung.png $B/19n-cps-fernwartung.webp "318,352,520,386,1" "314,402,1074,828,2" "1104,338,1398,622,3" "1104,638,1398,786,4" "1104,800,1398,840,5"
 echo "Anleitungsbilder erzeugt."
+# 1.45.0: Displayauflösung aus dem System
+convert $S/desktop-display-erkannt.png -crop 1130x460+290+280 +repage /tmp/n8-display-crop.png
+ann /tmp/n8-display-crop.png $B/13f-display.webp "16,178,1112,242,1" "16,256,1112,322,2" "16,358,1112,424,3"
+montage -label 'nach Dichte: Mini-Ansicht (falsch)' $S/poc-dichte-ohne-160x213.png -label 'nach Pixeln: PoC-Ansicht' $S/poc-dichte-mit-160x213.png \
+  -tile 2x1 -geometry +16+8 -background '#0c1230' -fill '#e8ecff' -font DejaVu-Sans -pointsize 11 -quality 82 $B/13g-display-dichte.webp

@@ -324,6 +324,15 @@ class _CpsPageState extends State<CpsPage> {
               _info(l, 'N8 Client', '${i['version'] ?? ''}'),
               _info(l, 'PoC-Funkgerät', i['poc'] == true ? 'ja' : (i.isEmpty ? '' : 'nein')),
               _info(l, 'Mini-Display', i['mini'] == true ? 'ja (160 × 128, ohne Touch)' : (i.isEmpty ? '' : 'nein')),
+              if (i['display'] case final Map d) ...[
+                _info(l, 'Display', '${d['label'] ?? ''}'),
+                _info(l, 'Ansicht (automatisch)', switch ('${d['class']}') {
+                  'mini' => 'Mini-Ansicht',
+                  'poc' => 'PoC-Ansicht',
+                  'tablet' => 'Tablet',
+                  _ => 'Handy',
+                }),
+              ],
               const SizedBox(height: 8),
               N8Field(
                 label: 'Gerätename',
@@ -1358,18 +1367,20 @@ class _CpsPageState extends State<CpsPage> {
     });
     int? port;
     try {
+      if (!d.ready) throw CpsException('${d.model.isEmpty ? d.serial : d.model}: ${d.stateText}');
       if (!await adb.hasClient(d.serial)) throw CpsException('Auf dem Gerät ist der N8 Client nicht installiert.');
       port = await adb.forward(d.serial);
       final ln = CpsLink('http://127.0.0.1:$port', usb: true, label: d.model.isEmpty ? d.serial : d.model)
         ..adbPath = adbPath
         ..serial = d.serial;
+      // Client am Gerät nach vorn holen und Display einschalten – die Bestätigung muss man dort sehen
+      setState(() => status = 'Hole den N8 Client auf dem Gerät nach vorn …');
+      await adb.startClient(d.serial);
       try {
-        await ln.readInfo();
-      } catch (_) {
-        setState(() => status = 'Starte den N8 Client auf dem Gerät …');
-        await adb.startClient(d.serial);
-        await Future<void>.delayed(const Duration(seconds: 5));
-        await ln.readInfo();
+        await ln.waitInfo(max: const Duration(seconds: 25));
+      } on CpsException {
+        throw CpsException('Der N8 Client auf dem Gerät antwortet nicht. Ist dort Version 1.41 oder neuer installiert und '
+            'die App geöffnet?');
       }
       final p = port;
       ln.onClose = () => adb.unforward(d.serial, p);
@@ -1702,10 +1713,11 @@ Codeplug demoCodeplug() {
   st.servers = [ServerProfile(name: 'Auf der NachtSchicht'), ServerProfile(name: 'FRN Hessen', host: 'frn-hessen.example.net', backupHost: '')];
   return Codeplug.fromSettingsJson(st.toJson(), device: {
     'app': 'N8 Client',
-    'version': '1.41.0',
+    'version': '1.45.0',
     'vendor': 'ELINK',
     'model': 'YM-258',
     'android': '8.1',
+    'display': {'widthPx': 160, 'heightPx': 128, 'density': .75, 'densityDpi': 120, 'xdpi': 112.0, 'ydpi': 112.0, 'label': '160 × 128 px · 120 dpi · 1,8″', 'class': 'mini'},
     'poc': true,
     'mini': true,
     'alias': 'YM-258 Auto',

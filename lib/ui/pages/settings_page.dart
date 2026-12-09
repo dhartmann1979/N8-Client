@@ -4205,6 +4205,25 @@ class _DisplayPartState extends State<_DisplayPart> {
           }),
         ),
         const SizedBox(height: 8),
+        if (widget.app.display case final d?) ...[
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: l.glassBorder)),
+            child: Row(children: [
+              Icon(Icons.aspect_ratio_rounded, size: 20, color: l.accent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: 'Display: ${d.label}\n', style: TextStyle(fontWeight: FontWeight.w600, color: l.text)),
+                  TextSpan(
+                      text: 'Vom System gelesen → ${d.classLabel}. Danach wählt der Client die Ansicht (bei „Automatisch“).',
+                      style: TextStyle(fontSize: 12, color: l.textDim)),
+                ])),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+        ],
         Text('Informationsgrad kleiner Displays', style: TextStyle(fontWeight: FontWeight.w600, color: l.text)),
         const SizedBox(height: 6),
         N8Seg<String>(

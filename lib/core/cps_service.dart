@@ -53,25 +53,43 @@ class CpsService {
   bool get running => _srv != null;
   static const idle = Duration(minutes: 10);
 
+  Timer? _retry, _restart;
+
   /// Dienst (neu) starten – nach dem Start der App und wenn sich „über WLAN erlauben“ ändert.
+  /// 1.45.0: Ist der Port (noch) belegt – etwa kurz nach einem Neustart der App –, wird alle 5 s neu versucht.
+  /// Beim Umschalten USB ↔ WLAN bleiben USB-Sitzungen erhalten; nur WLAN-Sitzungen enden, wenn WLAN aus ist.
   Future<void> start() async {
     final serve = Platform.isAndroid || Platform.environment['N8_CPS_SERVE'] == '1';
     if (!serve || (app.demo && Platform.environment['N8_CPS_SERVE'] != '1')) return;
     if (app.demo && Platform.environment['N8_CPS_AUTOCONFIRM'] == '1') confirm = (_, _) async => true; // Prüfung am Rechner
     final wlan = app.settings.cpsWlan;
     if (_srv != null && wlan == _wlan) return;
-    await stop();
+    _retry?.cancel();
+    final old = _srv;
+    _srv = null;
+    await old?.close(force: true);
+    if (!wlan) _sessions.removeWhere((_, v) => v.remote);
     try {
       _srv = await HttpServer.bind(wlan ? InternetAddress.anyIPv4 : InternetAddress.loopbackIPv4, cpsPort, shared: true);
       _wlan = wlan;
       _srv!.listen(_handle, onError: (_) {});
       app.log.info('Gerät programmieren: bereit auf Port $cpsPort (${wlan ? 'USB und WLAN' : 'nur USB'})');
     } catch (e) {
-      app.log.warn('Gerät programmieren: Port $cpsPort belegt ($e)');
+      app.log.warn('Gerät programmieren: Port $cpsPort belegt ($e) – neuer Versuch in 5 s');
+      _retry = Timer(const Duration(seconds: 5), () => unawaited(start()));
     }
   }
 
+  /// Nach dem Schreiben: Neustart erst, wenn die Antwort beim Rechner ist (sonst bricht die Verbindung mitten im
+  /// Schreiben ab und der Rechner meldet einen Fehler, obwohl alles übernommen wurde).
+  void restartSoon() {
+    _restart?.cancel();
+    _restart = Timer(const Duration(milliseconds: 1500), () => unawaited(start()));
+  }
+
   Future<void> stop() async {
+    _retry?.cancel();
+    _restart?.cancel();
     await _srv?.close(force: true);
     _srv = null;
     _sessions.clear();
@@ -92,6 +110,7 @@ class CpsService {
       'mini': app.poc.mini,
       'alias': app.settings.deviceAlias,
       'wlan': app.settings.cpsWlan,
+      if (app.display case final d?) 'display': {...d.toJson(), 'label': d.label, 'class': d.screenClass.name},
     };
   }
 
@@ -169,6 +188,7 @@ class CpsService {
         final t = _token(24);
         _sessions[t] = _Session(false);
         app.log.info('Gerät programmieren: Sitzung über USB erlaubt');
+        app.notice('Gerät programmieren: ${who.isEmpty ? 'Rechner' : who} verbunden (USB)');
         return send(200, {'token': t});
       }
 
@@ -189,6 +209,7 @@ class CpsService {
         final t = _token(24);
         _sessions[t] = _Session(true);
         app.log.info('Gerät programmieren: Sitzung über WLAN erlaubt');
+        app.notice('Gerät programmieren: Rechner verbunden (WLAN)');
         return send(200, {'token': t});
       }
 
@@ -207,11 +228,13 @@ class CpsService {
           _backup = readCodeplug(withPassword: true);
           unawaited(_saveBackup(_backup!));
           await app.applyCodeplug(cp, password: s.remote ? null : cp.password);
+          app.notice('Einstellungen vom Rechner übernommen');
           return send(200, {'ok': true, 'password': !s.remote && (cp.password ?? '').isNotEmpty});
         case ('POST', '/cps/undo'):
           final b = _backup ?? await _loadBackup();
           if (b == null) return send(404, {'error': 'Kein gesicherter Stand'});
           await app.applyCodeplug(b, password: b.password);
+          app.notice('Vorheriger Stand wiederhergestellt');
           return send(200, {'ok': true});
         case ('POST', '/cps/learn'):
           final b = await body();
@@ -271,6 +294,7 @@ class CpsService {
         case ('POST', '/cps/end'):
           await _learn(false);
           _sessions.removeWhere((_, v) => v == s);
+          app.notice('Gerät programmieren: Verbindung beendet');
           return send(200, {'ok': true});
       }
       send(404, {'error': 'unbekannt'});

@@ -90,14 +90,29 @@ class Adb {
     return '${r.stdout}'.contains('package:$n8Package');
   }
 
-  Future<void> startClient(String serial) => run(['-s', serial, 'shell', 'monkey', '-p', n8Package, '-c', 'android.intent.category.LAUNCHER', '1']);
+  /// N8 Client auf dem Gerät starten (bzw. nach vorn holen) und das Display einschalten. 1.45.0: direkt per
+  /// `am start` (geht auch, wenn der Client Startbildschirm ist), sonst über den Starter (monkey).
+  Future<void> startClient(String serial) async {
+    try {
+      await run(['-s', serial, 'shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'], timeout: const Duration(seconds: 5));
+    } catch (_) {}
+    final r = await run(['-s', serial, 'shell', 'am', 'start', '-n', '$n8Package/.MainActivity']);
+    final out = '${r.stdout}${r.stderr}';
+    if (r.exitCode != 0 || out.contains('Error')) {
+      await run(['-s', serial, 'shell', 'monkey', '-p', n8Package, '-c', 'android.intent.category.LAUNCHER', '1']);
+    }
+  }
 
-  /// Freien Port am Rechner auf den Programmier-Dienst des Geräts weiterleiten.
+  /// Freien Port am Rechner auf den Programmier-Dienst des Geräts weiterleiten (ältere ADB ohne „tcp:0“ → fester Port).
   Future<int> forward(String serial) async {
     final r = await run(['-s', serial, 'forward', 'tcp:0', 'tcp:$cpsPort']);
     final p = int.tryParse('${r.stdout}'.trim());
-    if (r.exitCode != 0 || p == null) throw CpsException('USB-Weiterleitung fehlgeschlagen: ${'${r.stderr}'.trim()}');
-    return p;
+    if (r.exitCode == 0 && p != null && p > 0) return p;
+    for (var q = cpsPort + 11; q < cpsPort + 20; q++) {
+      final f = await run(['-s', serial, 'forward', 'tcp:$q', 'tcp:$cpsPort']);
+      if (f.exitCode == 0) return q;
+    }
+    throw CpsException('USB-Weiterleitung fehlgeschlagen: ${'${r.stderr}'.trim()}');
   }
 
   Future<void> unforward(String serial, int port) async {
@@ -145,6 +160,19 @@ class CpsLink {
   }
 
   Future<Map<String, dynamic>> readInfo() async => info = await _req('GET', '/cps/info', timeout: const Duration(seconds: 5));
+
+  /// 1.45.0: Auf den Programmier-Dienst warten (z. B. während der Client am Gerät startet) – bis [max].
+  Future<Map<String, dynamic>> waitInfo({Duration max = const Duration(seconds: 25), Duration every = const Duration(seconds: 1)}) async {
+    final end = DateTime.now().add(max);
+    while (true) {
+      try {
+        return await readInfo();
+      } on CpsException {
+        if (DateTime.now().isAfter(end)) rethrow;
+        await Future<void>.delayed(every);
+      }
+    }
+  }
 
   /// Sitzung anfragen – am Gerät muss jemand „Erlauben“ wählen. true = fertig, false = PIN nötig (WLAN).
   Future<bool> open(String name) async {
