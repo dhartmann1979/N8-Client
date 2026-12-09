@@ -1,0 +1,145 @@
+// Anordnung der Mini-Ansicht (1.46.0): welche Seiten sichtbar sind, welche Module („Widgets“) die Funk-Seite in
+// welcher Reihenfolge zeigt und einige Anzeige-Optionen. Für Geräte ohne Touch wird das am Rechner in
+// „Gerät programmieren“ (N8 CPS) eingestellt; gespeichert als AppSettings.miniLayout (JSON, Teil des Codeplugs).
+//
+// Unbekannte Seiten/Module werden still ignoriert, fehlende Seiten hinten angehängt (aus), so bleibt das Format
+// zwischen Client-Versionen austauschbar.
+
+import 'dart:math' as math;
+
+/// Seiten der Mini-Ansicht (ID → Bezeichnung).
+const miniPageIds = <String, String>{'funk': 'Funk', 'heard': 'Gehört', 'channels': 'Kanäle', 'stations': 'Stationen', 'info': 'Info'};
+
+/// Module der Mini-Ansicht: ID → (Bezeichnung, Erklärung, Seiten, auf denen es stehen darf).
+const miniWidgets = <String, (String, String, Set<String>)>{
+  'channel': ('Kanalzeile', 'Kanalnummer und -name, rechts RUHE/RX/TX', {'funk'}),
+  'speaker': ('Sprecher', 'Großes Rufzeichen, Name, QTH, Gerät und Sprechdauer – beim Senden die eigene Station', {'funk'}),
+  'meter': ('S-Meter / MIC', 'Empfangspegel als S-Meter, beim Senden Mikrofonpegel in dB', {'funk'}),
+  'lastHeard': ('Zuletzt gehört', 'Feld „B“: letzte Station mit Uhrzeit', {'funk'}),
+  'today': ('Heute', 'Durchgänge, Sendezeit und Stationen im Kanal', {'funk'}),
+  'hints': ('Tastenhinweise', 'Kurzhilfe ▲▼ Kanal · OK · PTT', {'funk'}),
+  'heard': ('Liste „Gehört“', 'Letzte Durchgänge', {'heard'}),
+  'channels': ('Kanalliste', 'Kanäle bzw. Räume des Servers', {'channels'}),
+  'stations': ('Stationsliste', 'Stationen im aktuellen Kanal', {'stations'}),
+  'info': ('Info', 'Station, Server, WLAN, Akku, Version', {'info'}),
+};
+
+/// Standardreihenfolge der Funk-Seite.
+const miniFunkDefault = ['channel', 'speaker', 'meter', 'lastHeard'];
+
+/// Optionen (Schlüssel → Standardwert).
+const miniOptionDefaults = <String, Object>{
+  'clock': true, // Uhr in der Statuszeile
+  'battery': true, // Akku in der Statuszeile
+  'qcode': true, // Betriebsart (QRV/QRL/QRT) in der Statuszeile
+  'meterScale': 's', // 's' = S1…S9+40, 'db' = dBFS
+  'peak': true, // Spitzenwert-Marke am Pegel
+};
+
+class MiniPage {
+  final String id;
+  bool on;
+  List<String> widgets;
+  MiniPage(this.id, {this.on = true, List<String>? widgets}) : widgets = widgets ?? [id];
+
+  String get label => miniPageIds[id] ?? id;
+
+  Map<String, dynamic> toJson() => {'id': id, 'on': on, 'widgets': widgets};
+}
+
+class MiniLayout {
+  static const version = 1;
+  List<MiniPage> pages;
+  Map<String, Object> options;
+  MiniLayout(this.pages, this.options);
+
+  static MiniLayout defaults() => MiniLayout([
+    for (final id in miniPageIds.keys) MiniPage(id, widgets: id == 'funk' ? [...miniFunkDefault] : [id]),
+  ], Map.of(miniOptionDefaults));
+
+  factory MiniLayout.fromJson(Map<String, dynamic>? j) {
+    final d = defaults();
+    if (j == null) return d;
+    final pages = <MiniPage>[];
+    final seen = <String>{};
+    for (final p in (j['pages'] is List ? j['pages'] as List : const [])) {
+      if (p is! Map) continue;
+      final id = '${p['id']}';
+      if (!miniPageIds.containsKey(id) || !seen.add(id)) continue;
+      final w = <String>[];
+      for (final x in (p['widgets'] is List ? p['widgets'] as List : const [])) {
+        final s = '$x';
+        if (miniWidgets[s]?.$3.contains(id) == true && !w.contains(s)) w.add(s);
+      }
+      // Listen-Seiten haben genau ihr eine Modul
+      pages.add(MiniPage(id, on: p['on'] != false, widgets: id == 'funk' ? (p['widgets'] is List ? w : [...miniFunkDefault]) : [id]));
+    }
+    final none = pages.isEmpty; // ohne gültige Seitenliste: Standard
+    for (final p in d.pages) {
+      if (!seen.contains(p.id)) pages.add(MiniPage(p.id, on: none, widgets: p.widgets));
+    }
+    // Funk-Seite ist immer da (PTT-Anzeige) und steht vorn
+    final f = pages.firstWhere((p) => p.id == 'funk');
+    f.on = true;
+    pages
+      ..remove(f)
+      ..insert(0, f);
+    final o = Map<String, Object>.of(miniOptionDefaults);
+    final jo = j['options'];
+    if (jo is Map) {
+      for (final e in miniOptionDefaults.entries) {
+        final v = jo[e.key];
+        if (v != null && v.runtimeType == e.value.runtimeType) o[e.key] = v as Object;
+      }
+      if (o['meterScale'] != 's' && o['meterScale'] != 'db') o['meterScale'] = 's';
+    }
+    return MiniLayout(pages, o);
+  }
+
+  Map<String, dynamic> toJson() => {
+    'v': version,
+    'pages': [for (final p in pages) p.toJson()],
+    'options': options,
+  };
+
+  /// Sichtbare Seiten in Reihenfolge.
+  List<MiniPage> get visible => [
+    for (final p in pages)
+      if (p.on) p,
+  ];
+
+  List<String> get funk => pages.first.widgets;
+
+  bool opt(String k) => options[k] == true;
+}
+
+// ------------------------------------------------------------ S-Meter aus dem Audiopegel (FRN hat kein HF-Signal)
+//
+// Wie im N8-GD-88 ersetzt der Empfangs-Audiopegel das S-Meter: S1 = −66 dBFS, 6 dB je S-Stufe, S9 = −18 dBFS,
+// darüber +10 … +40 dB (+18 dB = 0 dBFS, Rest wird bei Übersteuerung geklemmt).
+
+/// S-Meter-Wert 0…13 (0 = unter S1, 1…9 = S1…S9, 9…13 = S9 bis S9+40) aus dBFS.
+double sUnits(double dbfs) {
+  if (dbfs.isNaN || dbfs <= -72) return 0;
+  if (dbfs <= -18) return ((dbfs + 72) / 6).clamp(0.0, 9.0);
+  // über S9: 10 dB je Teilstrich (S9+10 … +40), 0 dBFS = S9+18
+  return math.min(13.0, 9 + (dbfs + 18) / 10);
+}
+
+/// Anzeige wie am Funkgerät: „S0“, „S5“, „S9“, „S9+12“.
+String sLabel(double dbfs) {
+  final s = sUnits(dbfs);
+  if (s <= 9) return 'S${s.floor()}';
+  final over = ((s - 9) * 10).round();
+  return over <= 0 ? 'S9' : 'S9+$over';
+}
+
+/// MIC-Pegel wie beim N8-GD-88: Skala −30…0 dB, blau = gut, gelb = laut, rot = übersteuert.
+enum MicZone { low, good, loud, clip }
+
+MicZone micZone(double dbfs) {
+  if (dbfs < -24) return MicZone.low;
+  if (dbfs < -9) return MicZone.good;
+  if (dbfs < -3) return MicZone.loud;
+  return MicZone.clip;
+}

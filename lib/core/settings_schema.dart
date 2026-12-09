@@ -147,6 +147,7 @@ final List<SGroup> settingsSchema = [
       const SField.toggle('chatNotify', 'Hinweis bei neuen Chat-Nachrichten'),
       SField('infoLevel', 'Informationsgrad kleiner Displays', SKind.choice, options: _opts('auto=Automatisch|low=Knapp|mid=Mittel|high=Ausführlich')),
       SField('miniView', 'Mini-Ansicht', SKind.choice, options: _opts('auto=Automatisch|on=Immer|off=Nie')),
+      SField('fullscreen', 'Vollbild (Android-Leisten ausblenden)', SKind.choice, options: _opts('auto=Automatisch|on=Immer|off=Nie'), help: 'Automatisch: auf PoC-Geräten mit kleinem Display und in der Mini-Ansicht.'),
       const SField('deviceAlias', 'Gerätename', SKind.text),
     ]),
   ]),

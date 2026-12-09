@@ -4,12 +4,15 @@
 // abweichen, sind markiert. Die Mini-Ansicht (Seiten, Widgets, Reihenfolge, Statusleiste) wird als `miniLayout`
 // geschrieben – Format siehe lib/core/mini_layout.dart.
 
+import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/mini_layout.dart';
 import '../../core/settings_schema.dart';
 import '../../theme/n8_theme.dart';
+import '../widgets/mini_funk.dart';
 import '../widgets/n8_widgets.dart';
 
 /// Eine Seite „Alle Einstellungen“ (eine Gruppe des Schemas).
@@ -127,16 +130,8 @@ const miniPages = <String, String>{
   'info': 'Info',
 };
 
-/// Standard, falls das Gerät noch keinen Aufbau mitliefert.
-Map<String, dynamic> miniDefaults() => {
-      'v': 1,
-      'pages': [
-        {'id': 'funk', 'on': true, 'widgets': ['channel', 'speaker', 'meter', 'lastHeard', 'today', 'hints']},
-        for (final p in ['heard', 'channels', 'stations', 'info'])
-          {'id': p, 'on': true, 'widgets': [p]},
-      ],
-      'options': {'clock': true, 'battery': true, 'qcode': true, 'meterScale': 's'},
-    };
+/// Standard, falls das Gerät noch keinen Aufbau mitliefert – derselbe wie am Gerät (lib/core/mini_layout.dart).
+Map<String, dynamic> miniDefaults() => jsonDecode(jsonEncode(MiniLayout.defaults().toJson())) as Map<String, dynamic>;
 
 /// Aufbau lesen und um fehlende Seiten ergänzen (unbekannte IDs bleiben erhalten, die Ansicht übergeht sie).
 Map<String, dynamic> miniNormalize(Object? raw) {
@@ -256,7 +251,7 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
                   const SizedBox(height: 10),
                   const SectionHeader('Statusleiste & Anzeige', icon: Icons.linear_scale),
                   Wrap(spacing: 18, children: [
-                    for (final (k, t) in const [('clock', 'Uhr'), ('battery', 'Akku'), ('qcode', 'QRV/QRL/QRT')])
+                    for (final (k, t) in const [('clock', 'Uhr'), ('battery', 'Akku'), ('qcode', 'QRV/QRL/QRT'), ('peak', 'Spitzenwert am Pegel')])
                       SizedBox(width: 180, child: N8Switch(label: t, value: opts[k] != false, onChanged: (v) => _put((y) => (y['options'] as Map)[k] = v))),
                   ]),
                   N8Seg<String>(
@@ -269,7 +264,7 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
             ),
           ),
           const SizedBox(width: 14),
-          _preview(l, page, opts),
+          _preview(l, page, opts, x),
         ]),
       ]),
     );
@@ -316,7 +311,7 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
   }
 
   /// Vorschau 160×128 (doppelt groß) mit Vorführdaten – Bereit, Empfang oder Senden.
-  Widget _preview(N8Look l, Map<String, dynamic> page, Map<String, dynamic> opts) {
+  Widget _preview(N8Look l, Map<String, dynamic> page, Map<String, dynamic> opts, Map<String, dynamic> layout) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Vorschau 160 × 128', style: TextStyle(fontSize: 12, color: l.textDim)),
       const SizedBox(height: 6),
@@ -339,7 +334,16 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
         child: SizedBox(
           width: 320,
           height: 256,
-          child: FittedBox(child: SizedBox(width: 160, height: 128, child: MiniPreview(page: page, options: opts, state: demo))),
+          child: FittedBox(
+            child: SizedBox(
+              width: 160,
+              height: 128,
+              // 1.48.0: Funk-Seite mit dem echten Code der Mini-Ansicht (N8-GD-88-Stil), Listen-Seiten nachgebaut
+              child: page['id'] == 'funk'
+                  ? MiniFunkPreview(layout: layout, state: MiniDemoState.values.firstWhere((v) => v.name == demo, orElse: () => MiniDemoState.rx))
+                  : MiniPreview(page: page, options: opts, state: demo),
+            ),
+          ),
         ),
       ),
       const SizedBox(height: 6),

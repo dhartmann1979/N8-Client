@@ -281,6 +281,7 @@ class AppController extends ChangeNotifier implements KeyHost {
       _foreground = st == AppLifecycleState.resumed;
       if (_foreground) _maybeInstall();
       if (back) unawaited(refreshHome()); // z. B. nach der Auswahl der Home-App in den Android-Einstellungen
+      if (back) _reFullscreen(); // 1.46.0: nach Home/anderen Apps Leisten wieder ausblenden
       if (back && Platform.isAndroid && !demo) unawaited(refreshPttState()); // z. B. nach den Bedienungshilfen
       // zurück aus den Systemeinstellungen: Freigaben neu prüfen, ggf. Mikrofon neu öffnen
       if (back && !demo && BackgroundService.supported) {
@@ -438,6 +439,45 @@ class AppController extends ChangeNotifier implements KeyHost {
 
   /// In dieser Sitzung die volle Ansicht statt der Mini-Ansicht zeigen (Menü „Volle Ansicht“).
   bool miniOff = false;
+
+  // 1.46.0: Vollbild auf PoC-Geräten ohne Touch – Android-Status- und Navigationsleiste ausgeblendet
+  bool fullscreenOn = false;
+  Timer? _fsTimer;
+
+  /// Soll Vollbild an sein? [small] = kleines Display bzw. Mini-Ansicht.
+  bool wantFullscreen(bool small) => switch (settings.fullscreen) {
+    'on' => true,
+    'off' => false,
+    _ => pocActive && small,
+  };
+
+  /// Vollbild ein/aus (nur Android). Kommen die Leisten wieder (Dialog, Wischgeste, Home), blendet der Client sie
+  /// nach 2 s erneut aus; beim Zurückkehren in den Vordergrund ebenso.
+  Future<void> applyFullscreen(bool on) async {
+    if (!Platform.isAndroid || on == fullscreenOn) return;
+    fullscreenOn = on;
+    _fsTimer?.cancel();
+    try {
+      if (on) {
+        await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+        await SystemChrome.setSystemUIChangeCallback((visible) async {
+          if (!visible || !fullscreenOn) return;
+          _fsTimer?.cancel();
+          _fsTimer = Timer(const Duration(seconds: 2), _reFullscreen);
+        });
+      } else {
+        await SystemChrome.setSystemUIChangeCallback(null);
+        await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
+      }
+      log.info(on ? 'Vollbild an (Status- und Navigationsleiste ausgeblendet)' : 'Vollbild aus');
+    } catch (e) {
+      log.warn('Vollbild: $e');
+    }
+  }
+
+  void _reFullscreen() {
+    if (fullscreenOn) unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky).catchError((_) {}));
+  }
 
   /// Startbildschirm: als Home-App angeboten (Alias an) bzw. tatsächlich als Standard gewählt.
   bool homeOffered = false, homeDefault = false;

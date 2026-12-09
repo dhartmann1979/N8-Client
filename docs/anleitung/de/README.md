@@ -649,11 +649,13 @@ Hintergrund) oder als Tastencode **634** (seitliche PTT, z. B. P60). Das Hytera-
 **HyTalk** die Taste fest, in HyTalk die PTT-Taste für andere Apps freigeben bzw. HyTalk beenden. Meldet ein Gerät die Taste
 anders: mit *Taste anlernen* den Code übernehmen oder den angezeigten Namen der Nachricht eintragen.
 
-### 13.1 Mini-Ansicht 160×128 – ELINK YM-258 (ab 1.39.0, neu gestaltet in 1.40.0)
+### 13.1 Mini-Ansicht 160×128 – ELINK YM-258 (ab 1.39.0, im N8-GD-88-Stil ab 1.48.0)
 
-Für PoC-Funkgeräte mit Mini-Display ohne Touch hat der Client eine eigene Ansicht im Stil eines Funkgeräts. Sie gilt
-automatisch auf dem ELINK YM-258 und auf jedem Display bis etwa 200×280 Punkte (auch hochkant 128×160; größere Mini-Displays
-werden mitskaliert).
+Für PoC-Funkgeräte mit Mini-Display ohne Touch hat der Client eine eigene Ansicht im Stil eines Funkgeräts. Seit 1.48.0
+sieht sie aus wie das Display des **N8-GD-88**: blaue Statuszeile, großer Sprecher, Kennzeichen-Kästchen und ein
+**S-Meter**, das beim Senden zum **MIC-Pegel** wird. Sie gilt automatisch auf dem ELINK YM-258 und auf jedem Display bis
+etwa 200×280 Punkte (auch hochkant 128×160; größere Mini-Displays werden mitskaliert). Welche Module die Funk-Seite in
+welcher Reihenfolge zeigt, stellst du am Rechner unter *Programmieren* ein (siehe unten, *Anordnung*).
 
 #### Das Display erklärt
 
@@ -661,19 +663,28 @@ werden mitskaliert).
 
 | Nr. | Element | Bedeutung |
 |---|---|---|
-| ① | **Empfangsbalken** | Zustand der FRN-Verbindung: 4 grüne Balken = verbunden, 2 gelbe = verbindet bzw. meldet an, grau = getrennt, rot = abgelehnt (Konto prüfen). |
-| ② | **Kanal / RX / TX** | Nummer des aktuellen Kanals (Raum), z. B. **CH01**. Während eines Durchgangs steht hier stattdessen **RX** (blau, jemand spricht) bzw. **TX** (magenta, du sendest); getrennt **OFF**. |
-| – | **QRL / QRT** | erscheint links neben dem Akku, wenn die Betriebsart nicht QRV ist: gelb **QRL** (nur hören), rot **QRT** (stumm). |
-| ③ | **Akku** | Ladestand des Geräts; gelb ab 30 %, rot ab 15 %, grün beim Laden. |
+| ① | **Zustand** | **RUHE** (schwarz, nichts los), **RX** (grün, jemand spricht), **TX** (rot, du sendest); getrennt **AUS**, beim Verbinden **···**. |
+| ② | **Verbindung und Betriebsart** | Balken = Zustand der FRN-Verbindung (4 = verbunden, 2 = verbindet, keiner = getrennt), dahinter **FRN** und die Betriebsart **QRV**, **QRL** (braun, nur hören) oder **QRT** (rot, stumm). Ein **Schloss** erscheint, wenn die Tastensperre an ist. |
+| ③ | **Akku** | Ladestand in Prozent; rot ab 15 %, grün beim Laden. |
 | ④ | **Uhr** | Uhrzeit des Geräts. |
-| ⑤ | **Zustandszeile der Anzeige** | links mit Farbbalken, was gerade gilt: **KANAL 01** (bereit), **EMPFANG**, **SENDEN**, **KANAL 03** in Gelb (Kanal-Vorwahl), **FRN** (getrennt) oder **EINRICHTEN** (kein Konto). Die Farbe des Rahmens folgt dem Zustand: grün bereit, blau Empfang, magenta Senden, gelb QRL bzw. Vorwahl, rot abgelehnt. |
-| ⑥ | **rechte Angabe** | bereit: Stationen im Kanal (**7 ●**); Empfang und Senden: Dauer des Durchgangs; Vorwahl: **▲▼**. |
-| ⑦ | **Hauptanzeige** | bereit: **Kanalname** groß; Empfang: **Rufzeichen** des Sprechers in Blau, darunter Name (fett) und Ort; Senden: **SENDET** in Magenta, darunter dein Rufzeichen und die **Restzeit bis zur Sendezeitbegrenzung** („noch 2:48“). |
-| ⑧ | **Zustand** | **Bereit · PTT drücken** (grün) bzw. **QRL · PTT gesperrt** (gelb); bei der Vorwahl Stationszahl des gewählten Kanals und „OK: wechseln“. |
-| ⑨ | **Fußzeile der Anzeige** | bereit: zuletzt gehörte Station mit „vor 2 min“; Empfang: **Pegel** des Sprechers; Senden: **Mikrofonpegel** (grün → gelb → rot bei Übersteuerung); Vorwahl: der Kanal, auf dem du gerade bist. |
-| ⑩ | **linker Softkey** | was die linke Softkey-/Menütaste gerade tut: **Menü**, **OK** (Kanal übernehmen) oder **Wählen**. |
-| ⑪ | **Seite** | aktuelle Seite mit Nummer („Funk 1/5“); kurze Rückmeldungen (z. B. „Kanal 03 · Plauderecke“) erscheinen hier für 3 s in Gelb. |
-| ⑫ | **rechter Softkey** | **Zurück**, **Funk** (zurück zur Funk-Seite) oder **Nein** (Vorwahl verwerfen). Ist der Client Startbildschirm, bleibt er auf der Funk-Seite leer. |
+| ⑤ | **Kanalzeile** | blaue Kanalnummer und Kanalname (Raum). In Ruhe steht hier der **Server**, weil der Kanal groß darunter steht; bei der Kanalwahl gelb. |
+| ⑥ | **Hauptanzeige** | Empfang: **Rufzeichen** des Sprechers; Senden: **dein Rufzeichen**; Ruhe: **Kanalname**; Kanalwahl: gewählter Kanal in Gelb. |
+| ⑦ | **Detailzeile** | Empfang: Name und QTH; Senden: „→ Kanal“; Ruhe: Stationen im Kanal; Kanalwahl: Server. |
+| ⑧ | **Kennzeichen** | Empfang: Gerät (z. B. *PC Only*, *Android*), Band, Land; Senden: Betriebsart, Stationen, Sendezeitbegrenzung (*TOT 3:00*); Ruhe: Betriebsart und Lautstärke (*VOL 100*), ggf. *SPERRE*. |
+| ⑨ | **Zustand in Worten** | **Empfang** (grün), **SPRICHT** (rot), **Bereit** (grün), **PTT gesperrt** (gelb, QRL/QRT), **KANALWAHL** (gelb), **OFFLINE**/**VERBINDE**, **EINRICHTEN** (kein Konto). |
+| ⑩ | **Zusatzzeile** | Empfang: wann die Station heute zuletzt zu hören war und wie oft; Senden: Restzeit („2:47 übrig von 3:00“); Kanalwahl: „OK wechseln · Zurück nein“. |
+| ⑪ | **S-Meter / MIC** | Empfang: **Audiopegel als S-Meter** (Skala 1 3 5 7 9 +40, grün bis S9, darüber gelb/rot), weiße Marke = Spitzenwert der letzten Sekunde. Senden: **MIC** mit Skala −30 … 0 dB – **blau** gut, **gelb** laut, **rot** übersteuert. |
+| ⑫ | **B – zuletzt gehört** | die zuletzt gehörte andere Station mit Name. |
+| ⑬ | **Kanalposition** | Kanal x von y („1/5“). |
+| ⑭ | **Dauer** | Dauer des laufenden Durchgangs (Empfang oder Senden). |
+| ⑮ | **Pegelwert** | S-Stufe (z. B. **S9+9**), beim Senden **−12 dB**; mit Skala *dB* am Rechner auch beim Empfang in dBFS. |
+| ⑯ | **linker Softkey** | **Menü**, **OK** (Kanal übernehmen) oder **Wählen**. |
+| ⑰ | **Seite** | aktuelle Seite („Funk 1/5“); kurze Rückmeldungen erscheinen hier 3 s lang in Gelb. |
+| ⑱ | **rechter Softkey** | **Zurück**, **Funk** (zurück zur Funk-Seite) oder **Nein** (Kanalwahl verwerfen). |
+
+**Woher kommt das S-Meter?** FRN überträgt keine Feldstärke. Wie beim N8-GD-88 zeigt der Client deshalb den **Pegel des
+empfangenen Tons**: S1 = −66 dBFS, je S-Stufe 6 dB, S9 = −18 dBFS, darüber S9+10 … S9+18 (0 dBFS). Leise Stationen stehen
+also niedrig, laute oder übersteuernde hoch – genau das, was man zum Einstellen braucht.
 
 ![ELINK YM-258: Empfang, Senden, Bereit, Gehört](bilder/13b-mini-ym258.webp)
 
@@ -709,10 +720,46 @@ wo in der Liste du bist, oben rechts steht die Position („3/7“).
 | Lautstärketasten | Lautstärke des Geräts (System) |
 
 **Kanalwechsel wie am Funkgerät:** Auf der Funk-Seite wählt ▲ ▼ den nächsten bzw. vorigen Kanal vor – die Anzeige wird
-gelb und zeigt Nummer, Namen und Stationszahl, unten „Kanal wechseln?“. **OK** übernimmt, **Nein**/Zurück verwirft; ohne
+gelb und zeigt Nummer, Namen, Server und Stationszahl, darunter **KANALWAHL**, unten „Kanal wechseln?“. **OK** übernimmt, **Nein**/Zurück verwirft; ohne
 Bestätigung verfällt die Vorwahl nach 6 s. So wechselt niemand versehentlich den Raum.
 
 ![ELINK YM-258: Kanal-Vorwahl, Info, QRL mit schwachem Akku, Apps](bilder/13d-mini-ym258-kanal.webp)
+
+#### Anordnung: Module, Seiten und Optionen (ab 1.48.0)
+
+Geräte ohne Touch stellst du am Rechner ein: *Programmieren → Mini-Ansicht* (Kapitel 19). Gespeichert wird das als
+Einstellung **miniLayout** im Codeplug, die Vorschau dort zeigt genau die Darstellung des Geräts (Bereit, Empfang, Senden).
+
+| Modul der Funk-Seite | Inhalt | Standard |
+|---|---|---|
+| **Kanalzeile** | Kanalnummer, Name, Position | an, 1. |
+| **Sprecher** | großes Rufzeichen, Detailzeile, Kennzeichen, Zustand und Zeit | an, 2. |
+| **S-Meter / MIC** | Empfangspegel als S-Meter, beim Senden MIC | an, 3. |
+| **Zuletzt gehört** | Feld **B** | an, 4. |
+| **Heute** | Feld **H**: Durchgänge, Sprechzeit, eigene Sendezeit | aus |
+| **Tastenhinweise** | „▲▼ Kanal OK Menü ◀▶ Seite“ | aus |
+
+- **Seiten:** Gehört, Kanäle, Stationen und Info lassen sich ausblenden und umsortieren; *Funk* ist immer die erste Seite.
+  ◀ ▶ und die Zifferntasten 1–5 folgen der eingestellten Reihenfolge, ausgeblendete Seiten werden übersprungen.
+- **Optionen:** Uhr, Akku und Betriebsart in der Statuszeile, **Skala S** (S-Stufen) oder **dB** (dBFS), **Spitzenwert-Marke**.
+- Passen zu viele Module nicht aufs Display, verkleinert die Ansicht den Inhalt, statt etwas abzuschneiden.
+
+![Kanalwahl, QRL mit schwachem Akku, eigene Anordnung mit dB-Skala und Feld H, Info](bilder/13i-mini-gd88.webp)
+
+#### Vollbild (ab 1.48.0)
+
+Auf PoC-Geräten mit kleinem Display blendet der Client die **Android-Statusleiste und Navigationsleiste aus**, damit das
+ganze Display für die Anzeige da ist. Holt eine Wischgeste, ein Dialog oder die Home-Taste die Leisten zurück, verschwinden
+sie nach 2 Sekunden wieder; ebenso, wenn der Client wieder in den Vordergrund kommt.
+
+| Einstellung | Wirkung |
+|---|---|
+| **Automatisch** (Standard) | Vollbild auf erkannten PoC-Geräten mit kleinem Display und in der Mini-Ansicht |
+| **Immer** | Vollbild auf jedem Android-Gerät |
+| **Nie** | Leisten bleiben sichtbar |
+
+Einstellen: am Gerät *Menü → Vollbild* (jedes OK schaltet Auto → Immer → Nie), in der vollen Ansicht *Darstellung →
+Oberfläche → Vollbild* oder am Rechner im Codeplug (*Programmieren*).
 
 #### Menü (Software-Optionen)
 
@@ -726,11 +773,13 @@ Bestätigung verfällt die Vorwahl nach 6 s. So wechselt niemand versehentlich d
 | **Als Startbildschirm / Startbildschirm: aktiv** | Client als Home-App anbieten bzw. Auswahl der Home-App öffnen (siehe unten) |
 | **Startbildschirm aus** | Angebot zurückziehen (nur solange er nicht gewählt ist) |
 | **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort, QTH und Land am Gerät eintragen |
+| **Vollbild: Auto** | jedes OK schaltet Auto → Immer → Nie (Android-Leisten ausblenden, siehe *Vollbild*) |
 | **Volle Ansicht** | normale Oberfläche mit allen Einstellungen (auf 160×128 sehr eng; Zurück führt in die Mini-Ansicht) |
 | **Schließen** | Menü zu |
 
 **Einstellungen in der vollen Ansicht**, die die Mini-Ansicht betreffen:
 - *Darstellung → Oberfläche → Mini-Ansicht*: **Automatisch** (Standard: YM-258 und Displays bis ca. 200×280), **Immer**, **Nie**.
+- *Darstellung → Oberfläche → Vollbild*: **Automatisch**, **Immer**, **Nie**.
 - *PTT & Tasten → Tastatur, Medientasten & PoC → PoC-Funkgeräte*: Erkennung (Chip „Mini-Display 160×128“), PoC-Modus,
   PTT-Tastencodes und *Taste anlernen*, Schalter **Als Startbildschirm (Home-App) anbieten**.
 - *PTT & Tasten → PTT-Modus*: **Sendezeitbegrenzung** – die Restzeit steht beim Senden in der Anzeige.
@@ -1203,6 +1252,8 @@ wird, ändert der Drehknopf nichts.
 |---|---|---|
 | Gerät | Gerätename | eigener Name, erscheint in der Geräteliste |
 | Anzeige | Mini-Ansicht | automatisch (YM-258 und kleine Displays) · immer · nie |
+| Anzeige | Anordnung der Mini-Ansicht | Module der Funk-Seite, Seiten, Optionen (siehe 13.1) |
+| Anzeige | Vollbild | automatisch (PoC mit kleinem Display) · immer · nie |
 | Anzeige | Informationsgrad | wie viel kleine Displays zeigen: nach Größe · knapp · mittel · ausführlich |
 | Anzeige | Display bleibt an | aus: Display geht nach der Zeit des Geräts aus, der Client funkt weiter |
 | Anzeige | Effekte reduzieren | ohne Glas-Unschärfe, schont schwache Geräte |
@@ -1239,7 +1290,7 @@ noch einmal.
 
 ### 19.9 Was das Display am Gerät zeigt
 
-Die Anzeige der Mini-Ansicht ist in [13.1](#131-mini-ansicht-160128--elink-ym-258-ab-1390-neu-gestaltet-in-1400) mit
+Die Anzeige der Mini-Ansicht ist in [13.1](#131-mini-ansicht-160128--elink-ym-258-ab-1390-im-n8-gd-88-stil-ab-1480) mit
 ①–⑫ erklärt. Durch die Programmierung kommt hinzu:
 - **CH01 …** in der Statusleiste und **KANAL 01** auf der Funk-Seite sind die Nummern aus deiner Kanalliste; die Seite
   *Kanäle* zeigt die Kanalnamen.
@@ -1400,9 +1451,11 @@ Gruppen, bevor es schreibt. Profile (.n8cp) enthalten alle diese Einstellungen.
   eigenes Rufzeichen und Restzeit; immer dabei), *S-Meter/MIC-Pegel* (Empfang: Audiopegel als S-Meter, Senden:
   Mikrofonpegel), *Zuletzt gehört* (zweites Feld wie Kanal B), *Tageswerte*, *Tastenhinweise*. Haken = angezeigt, ▲ ▼ =
   Reihenfolge von oben nach unten. Darunter die **Statusleiste** (Uhr, Akku, QRV/QRL/QRT) und die Skala des Pegels
-  (S-Meter S1…S9+ oder dB).
+  (S-Meter S1…S9+ oder dB), ab 1.48.0 auch die **Spitzenwert-Marke** am Pegel.
 - **③ Vorschau:** das Display in 160×128 (doppelt groß), sofort mit jeder Änderung – umschaltbar zwischen **Bereit**,
-  **Empfang** und **Senden** (Vorführdaten).
+  **Empfang** und **Senden** (Vorführdaten). Ab 1.48.0 zeigt sie die Funk-Seite mit **demselben Code wie das Gerät**
+  (N8-GD-88-Stil, siehe 13.1) – was hier steht, steht genau so auf dem Display.
+- **Vollbild** (Android-Leisten ausblenden, ab 1.48.0) steht unter *Einstellungen → Anzeige*.
 
 ![Vorschau beim Senden](bilder/19q-cps-mini-senden.webp)
 

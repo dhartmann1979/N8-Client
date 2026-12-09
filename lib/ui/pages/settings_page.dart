@@ -4259,6 +4259,24 @@ class _DisplayPartState extends State<_DisplayPart> {
           style: TextStyle(fontSize: 12, color: l.textDim),
         ),
         const SizedBox(height: 8),
+        Text('Vollbild (Android-Leisten ausblenden)', style: TextStyle(fontWeight: FontWeight.w600, color: l.text)),
+        const SizedBox(height: 6),
+        N8Seg<String>(
+          items: const [('auto', 'Automatisch'), ('on', 'Immer'), ('off', 'Nie')],
+          value: s.fullscreen,
+          onChanged: (v) => setState(() {
+            s.fullscreen = v;
+            _save();
+          }),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Blendet die Status- und Navigationsleiste von Android aus, damit das ganze Display für den Client da ist. '
+          'Automatisch: auf PoC-Funkgeräten mit kleinem Display und in der Mini-Ansicht. Kommen die Leisten durch eine '
+          'Wischgeste oder einen Dialog zurück, verschwinden sie nach 2 Sekunden wieder.',
+          style: TextStyle(fontSize: 12, color: l.textDim),
+        ),
+        const SizedBox(height: 8),
         N8Switch(
           label: 'Bildschirm anlassen, solange verbunden',
           help: 'Nur Android/iOS. Aus (Standard): der Bildschirm darf ausgehen – der Client bleibt im Hintergrund aktiv.',

@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'codeplug.dart';
+import 'mini_layout.dart';
 
 /// Ein FRN-Server (Netz, Ports & Domains).
 class ServerProfile {
@@ -203,6 +204,8 @@ class AppSettings {
   String pocKeys = ''; // zusätzliche PTT-Tastencodes (Android), durch Komma getrennt
   String infoLevel = 'auto'; // Informationsgrad kleiner Displays: auto, low, mid, high
   String miniView = 'auto'; // Mini-Ansicht mit Tastenbedienung (160×128, ELINK YM-258): auto, on, off
+  String fullscreen = 'auto'; // 1.46.0: Vollbild ohne Android-Status-/Navigationsleiste: auto (PoC mit kleinem Display), on, off
+  MiniLayout miniLayout = MiniLayout.defaults(); // 1.46.0: Seiten, Module und Optionen der Mini-Ansicht (N8 CPS)
 
   // Status-LED des Geräts (PoC, 1.44.0) – siehe core/device_led.dart
   String ledMode = 'auto'; // auto, sysfs, input, notify, broadcast, off
@@ -430,6 +433,8 @@ class AppSettings {
         'pocKeys': pocKeys,
         'infoLevel': infoLevel,
         'miniView': miniView,
+        'miniLayout': miniLayout.toJson(),
+        'fullscreen': fullscreen,
         'ledMode': ledMode,
         'ledOnlyPoc': ledOnlyPoc,
         'ledTx': ledTx,
@@ -610,6 +615,9 @@ class AppSettings {
     pocKeys = v('pocKeys', '');
     infoLevel = v('infoLevel', 'auto');
     miniView = v('miniView', 'auto');
+    fullscreen = v('fullscreen', 'auto');
+    if (!const ['auto', 'on', 'off'].contains(fullscreen)) fullscreen = 'auto';
+    miniLayout = MiniLayout.fromJson(j['miniLayout'] is Map ? (j['miniLayout'] as Map).cast<String, dynamic>() : null);
     ledMode = v('ledMode', 'auto');
     ledOnlyPoc = v('ledOnlyPoc', true);
     ledTx = v('ledTx', 'red:on');
