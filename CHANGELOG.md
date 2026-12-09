@@ -36,6 +36,70 @@ und `test/cps_mini_preview_test.dart` (Vorschau ohne Überlauf in allen Seiten u
 **Doku:** Anleitung 19.13 *Alle Einstellungen*, 19.14 *Mini-Ansicht gestalten* (Bilder 19o–19q); Screenshots
 `desktop-cps-alle-*`, `desktop-cps-mini*`.
 
+## [1.46.0] – 2026-12-09
+
+### 📻 PoC-Funkgerät ohne Zello – PTT, Startbildschirm und Autostart zeigen auf den N8 Client, Gerät einrichten und Fernwartung am Rechner
+
+**Der Wunsch (Daniel, 09.12.2026):** Auf den PoC-Geräten war Zello drauf und ist jetzt weg – alles soll jetzt auf den N8 Client
+verweisen, **vor allem, was beim Drücken der PTT-Taste passiert**. Dazu das Gerät auslesen und Optionen anbieten (PTT,
+Start-/Home-App), ein **Fernwartungsbild mit Steuerung**, und die Home-App muss sicher funktionieren.
+
+#### PTT-Taste: sendet über den N8 Client – auch im Hintergrund und wenn er geschlossen ist
+- **Neue Zentrale `PttHub`** (Android): Nachrichten der Firmware, Tastencodes und der Lern-Modus laufen an einer Stelle
+  zusammen. Läuft die Oberfläche, sendet der Client sofort (auch im Hintergrund); läuft sie nicht, merkt sich der Hub den
+  Druck, **startet den Client** und meldet beim Start, ob die Taste noch gedrückt ist.
+- **Bedienungshilfe „N8 Client – PTT-Taste“** (`PttAccessibilityService`): Android gibt Tastendrücke nur an die App im
+  Vordergrund. Die Bedienungshilfe fängt die **PTT-Tastencodes systemweit** ab (PoC-Profil, angelernte Taste und alle in der
+  CPS auf „PTT“ gelegten Tasten) – egal welche App vorne ist. Sie liest **keine Bildschirminhalte**, hält den Prozess am Leben
+  und darf den Client nach vorne holen. Ist der Client vorne, wertet er die Taste wie bisher selbst aus (kurz/lang, Lernen).
+- **Zello-kompatible Nachrichten im Manifest** (`PttReceiver`): `com.zello.ptt.down/up` (so dokumentiert Zello die
+  Anbindung von Hardware-Tasten) und 36 weitere PTT-Nachrichten kommen auch an, wenn der Client nicht läuft (Android 7 immer,
+  ab Android 8 wenn die Firmware sie gezielt oder für Hintergrund-Apps schickt). Neu dazu: `com.elink.ptt.down/up`,
+  `android.intent.action.PTT_PRESS/RELEASE`, `com.android.intent.action.PTT_DOWN/UP`. Doppelte Zustellung über mehrere
+  Wege wird herausgefiltert.
+- **PTT vor dem Verbinden geht nicht mehr verloren:** Wird die Taste gedrückt, während der Client noch verbindet (oder
+  gerade erst gestartet wurde), sendet er, **sobald die Verbindung steht** – solange die Taste gehalten wird (bis 30 s).
+- **Einstellungen → PTT & Tasten → PoC-Funkgeräte:** Zustand (Bedienungshilfe an?, darf nach vorne kommen?), Knöpfe
+  *Bedienungshilfe öffnen* / *Über anderen Apps erlauben*, neue Schalter **Bei PTT nach vorne holen** (Standard an),
+  **Geschlossenen Client mit PTT starten** (Standard an), **Nach dem Einschalten starten (Autostart)** (Standard aus) – auch
+  im Codeplug (CPS → System) und unter „⟲ Standard“.
+- **Autostart** (`BootReceiver`): nach dem Einschalten und nach einem Update, wenn eingestellt.
+
+#### Startbildschirm (Home-App) robuster
+- Als Startbildschirm schickt „Zurück“ den Client nicht mehr in den Hintergrund (vorher konnte die Vollansicht „verschwinden“).
+- Home-Eintrag zusätzlich mit `LAUNCHER_APP`; am Rechner setzt *Gerät einrichten* ihn **fest als Standard**, ohne dass am
+  Gerät jemand „Immer“ wählen muss.
+
+#### Programmieren → Gerät & Wartung → Gerät einrichten (neu)
+- Direkt per **ADB** (USB oder **ADB über WLAN** – auf Knopfdruck einschaltbar), ohne Programmier-Sitzung.
+- **Gerät auslesen:** Modell, Hersteller, Android/API, Firmware, Displayauflösung und -dichte (auch angepasste), N8-Version,
+  aktueller **Startbildschirm**, Apps, ob **Zello** noch installiert ist, Rechte des Clients, Bedienungshilfen,
+  Akku-Ausnahmen, „Über anderen Apps“, **wer PTT-/Tasten-Nachrichten empfängt** (`dumpsys package r`), Systemeinstellungen mit
+  **Zello-Verweis** (`com.loudtalks`) und PTT-Bezug, passende Systemwerte (`getprop`).
+- **Prüfliste „Zeigt alles auf den N8 Client?“** und **Alles umstellen** mit einem Klick – oder Schritt für Schritt:
+  Startbildschirm setzen (`pm enable …/.HomeAlias`, `cmd package set-home-activity`, ab Android 10 `cmd role
+  add-role-holder android.app.role.HOME`), PTT-Bedienungshilfe einschalten (andere bleiben an), „Über anderen Apps
+  einblenden“ erlauben, Akku-Optimierung aus, Rechte erteilen (Mikrofon, Bluetooth, Benachrichtigungen), **Zello-Verweise in
+  den Einstellungen auf den N8 Client umschreiben**, Client starten. Jeder Befehl steht sichtbar dabei, das Protokoll zeigt
+  Erfolg/Fehler, danach wird neu ausgelesen. Noch installiertes Zello lässt sich (mit Rückfrage) entfernen.
+
+#### Programmieren → Gerät & Wartung → Fernwartung (neu)
+- **Live-Bild** des Gerätebildschirms (`screencap`, ca. 2–3 Bilder/s) mit Auflösung und Bildrate.
+- **Steuerung:** Klick = Tippen, Ziehen = Wischen; Pfeiltasten, Enter, Esc, Pos1, F1/F2 gehen ans Gerät; Tastenfeld mit
+  Steuerkreuz, OK, Softkeys, Zurück, Home, Menü, Lautstärke, Wecken, Apps, Ein/Aus, Ziffern; **Texteingabe**.
+- **PTT am Gerät** gedrückt halten – der Client am Gerät sendet über dessen Mikrofon (Test der Funkstrecke aus der Ferne).
+
+**Annahmen (kein Gerät lag beim Bau vor):** Welche Nachricht bzw. welchen Tastencode die Firmware des YM-258 für PTT nutzt
+und ob sie nach Zello-Einstellungen sucht, ist nicht bestätigt – deshalb mehrere Wege parallel und die Auswertung in
+„Gerät einrichten“. `cmd package set-home-activity` gibt es erst ab Android 7; ab Android 8 kommen Nachrichten nur an einen
+geschlossenen Client, wenn die Firmware sie dafür freigibt – die Bedienungshilfe deckt diesen Fall über Tastencodes ab.
+
+**Technik:** `android/…/PttHub.kt` (PttHub, PttReceiver, BootReceiver), `PttAccessibilityService.kt`,
+`res/xml/n8_ptt_service.xml`, `res/values/strings.xml`, Manifest (Dienst, Empfänger, `RECEIVE_BOOT_COMPLETED`,
+`SYSTEM_ALERT_WINDOW`); MainActivity nutzt PttHub (`takePendingPtt`, `pttBehaviour`, `pttState`, `openAccessibility`,
+`openOverlay`). `lib/core/device_setup.dart` (Auswertung und Befehle, rein), `lib/ui/pages/cps_device_tools.dart`.
+Einstellungen `pttFront`, `pttWake`, `bootStart`. Vorführung: `N8_CPS_PAGE=setup|remote`, `N8_SETUP_DONE=1`,
+`N8_REMOTE_IMG=<png>`, `N8_REMOTE_LIVE=1`. Neue Tests `test/device_setup_test.dart` (6).
 ## [1.45.0] – 2026-12-09
 
 ### 📐 Android: echte Displayauflösung entscheidet über die Ansicht · 🛠️ CPS: Gerät nimmt die Verbindung vom Rechner zuverlässig an

@@ -22,6 +22,7 @@ import '../../core/wifi.dart';
 import '../../frn/dashboard.dart';
 import '../../theme/n8_theme.dart';
 import '../widgets/led_editor.dart';
+import 'cps_device_tools.dart';
 import '../widgets/n8_widgets.dart';
 import 'cps_all_settings.dart';
 
@@ -47,7 +48,8 @@ class _CpsPageState extends State<CpsPage> {
   bool dirty = false;
   late String page = env['N8_CPS_PAGE'] ?? 'device';
   late int selKey = int.tryParse(env['N8_CPS_KEY'] ?? '') ?? 0;
-  final open = {'dev', 'frn', 'hw', 'sys', 'all'};
+  final open = {'dev', 'frn', 'hw', 'tools', 'sys', 'all'};
+  late final tools = DeviceTools(app);
 
   // 1.43.0: WLAN einrichten – direkt am Gerät, nicht Teil des Codeplugs
   WifiState? wState;
@@ -70,12 +72,17 @@ class _CpsPageState extends State<CpsPage> {
       TreeLeaf('encoder', 'Drehknopf & Kanalwechsel', Icons.settings_input_component_outlined),
       TreeLeaf('led', 'Status-LED', Icons.emoji_objects_outlined),
     ]),
+    // 1.46.0: direkt per ADB – auch ohne Programmier-Sitzung
+    TreeGroup('tools', 'Gerät & Wartung', Icons.build_circle_outlined, [
+      TreeLeaf('setup', 'Gerät einrichten', Icons.swap_horiz),
+      TreeLeaf('remote', 'Fernwartung', Icons.cast_connected),
+    ]),
     TreeGroup('sys', 'Einstellungen', Icons.tune, [
       TreeLeaf('display', 'Anzeige', Icons.crop_landscape),
       TreeLeaf('mini', 'Mini-Ansicht', Icons.view_quilt_outlined),
       TreeLeaf('system', 'System', Icons.settings_outlined),
     ]),
-    // 1.46.0: alles, was der Client kennt – für PoC-Geräte ohne Touch
+    // 1.47.0: alles, was der Client kennt – für PoC-Geräte ohne Touch
     TreeGroup('all', 'Alle Einstellungen', Icons.settings_suggest_outlined, [
       TreeLeaf('s_server', 'Verbindung', Icons.cell_tower),
       TreeLeaf('s_audio', 'Audio', Icons.graphic_eq),
@@ -90,6 +97,7 @@ class _CpsPageState extends State<CpsPage> {
   void initState() {
     super.initState();
     if (app.demo) {
+      if (page.startsWith('s_')) open.removeWhere((g) => g != 'all'); // Vorführung: Gruppe sichtbar
       cp = demoCodeplug();
       onDevice = Codeplug.decode(cp.encode());
       onDevice!.settings['encoder'] = EncoderCfg(enabled: true, cw: 131, ccw: 132, confirm: 'instant').toJson();
@@ -144,6 +152,7 @@ class _CpsPageState extends State<CpsPage> {
 
   @override
   void dispose() {
+    tools.dispose();
     unawaited(link?.close());
     super.dispose();
   }
@@ -196,6 +205,7 @@ class _CpsPageState extends State<CpsPage> {
                   onSelect: (k) {
                     setState(() => page = k);
                     if (k == 'wifi' && wNets == null && !wBusy) unawaited(_wifiLoad(scan: true));
+                    if (k == 'setup' || k == 'remote') _toolsOpen(k);
                   },
                 ),
               ),
@@ -260,8 +270,26 @@ class _CpsPageState extends State<CpsPage> {
             device: onDevice?.settings,
             onSet: s,
           ),
+        'setup' => DeviceSetupView(tools),
+        'remote' => RemoteView(tools),
         _ => _device(l),
       };
+
+  /// Gerät einrichten / Fernwartung: ADB und Gerät von der Programmier-Verbindung übernehmen, sonst suchen.
+  void _toolsOpen(String k) {
+    if (app.demo || tools.busy) return;
+    if (link?.adbPath != null && link?.serial != null) {
+      tools.adbPath = link!.adbPath!;
+      if (tools.serial.isEmpty) tools.serial = link!.serial!;
+    } else if (tools.adbPath.isEmpty && adbPath.isNotEmpty) {
+      tools.adbPath = adbPath;
+    }
+    if (k == 'setup' && tools.report == null) {
+      unawaited(tools.scan());
+    } else if (tools.devices.isEmpty) {
+      unawaited(tools.findDevices());
+    }
+  }
 
   Widget _title(N8Look l, String t, String sub, {Widget? trailing}) => Padding(
         padding: const EdgeInsets.only(bottom: 14),
@@ -939,6 +967,10 @@ class _CpsPageState extends State<CpsPage> {
         N8Field(label: 'Zusätzliche PTT-Codes', hint: 'z. B. 634, 228', value: g('pocKeys', ''), mono: true, onChanged: (v) => s('pocKeys', v)),
       ),
       N8Switch(label: 'PTT-Schaltfläche auf PoC-Geräten ausblenden', value: g('hidePttOnPoc', true), onChanged: (v) => s('hidePttOnPoc', v)),
+      // 1.46.0: PTT-Taste, wenn der Client nicht vorne ist / Autostart
+      N8Switch(label: 'Bei PTT nach vorne holen', value: g('pttFront', true), onChanged: (v) => s('pttFront', v)),
+      N8Switch(label: 'Geschlossenen Client mit PTT starten', value: g('pttWake', true), onChanged: (v) => s('pttWake', v)),
+      N8Switch(label: 'Nach dem Einschalten starten (Autostart)', value: g('bootStart', false), onChanged: (v) => s('bootStart', v)),
       N8Switch(label: 'Als N8 Client am Portal melden (Rollen)', value: g('n8Hello', true), onChanged: (v) => s('n8Hello', v)),
       N8Switch(
         label: 'Programmieren über WLAN erlauben',

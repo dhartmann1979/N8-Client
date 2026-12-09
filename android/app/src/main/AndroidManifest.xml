@@ -21,6 +21,10 @@
     <!-- 1.43.0: WLAN einrichten (SSID/Kennwort vom Rechner über „Programmieren“, Netze suchen) -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 1.46.0: PoC-Geräte ohne Zello – Autostart nach dem Einschalten, bei PTT nach vorne kommen (Erlaubnis
+         „Über anderen Apps einblenden“ setzt „Programmieren › Gerät einrichten“ per USB, sonst der Nutzer) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- nur Android 7–9: APK zusätzlich unter „Downloads“ ablegen (Neuinstallation bei anderem Signierschlüssel) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
@@ -65,6 +69,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.HOME"/>
                 <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.LAUNCHER_APP"/>
             </intent-filter>
         </activity-alias>
         <!-- Don't delete the meta-data below.
@@ -82,6 +87,70 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/n8_file_paths" />
         </provider>
+        <!-- 1.46.0: PTT-Taste systemweit (Bedienungshilfe, nur Tastenfilter) – ersetzt Zello als PTT-App -->
+        <service
+            android:name=".PttAccessibilityService"
+            android:label="@string/n8_ptt_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/n8_ptt_service" />
+        </service>
+        <!-- 1.46.0: PTT-Nachrichten der Firmware, auch wenn der Client nicht läuft (Zello-kompatibel) -->
+        <receiver android:name=".PttReceiver" android:exported="true">
+            <intent-filter android:priority="999">
+                <action android:name="com.zello.ptt.down"/>
+                <action android:name="com.zello.ptt.up"/>
+                <action android:name="android.intent.action.PTT.down"/>
+                <action android:name="android.intent.action.PTT.up"/>
+                <action android:name="android.intent.action.PTT_DOWN"/>
+                <action android:name="android.intent.action.PTT_UP"/>
+                <action android:name="android.intent.action.PTT_KEY_DOWN"/>
+                <action android:name="android.intent.action.PTT_KEY_UP"/>
+                <action android:name="android.intent.action.ptt.down"/>
+                <action android:name="android.intent.action.ptt.up"/>
+                <action android:name="android.intent.action.pttkey.down"/>
+                <action android:name="android.intent.action.pttkey.up"/>
+                <action android:name="android.intent.action.PTT_BUTTON_DOWN"/>
+                <action android:name="android.intent.action.PTT_BUTTON_UP"/>
+                <action android:name="android.intent.action.side_key.keydown.PTT"/>
+                <action android:name="android.intent.action.side_key.keyup.PTT"/>
+                <action android:name="android.intent.action.DOWN_PTT_KEY"/>
+                <action android:name="android.intent.action.UP_PTT_KEY"/>
+                <action android:name="android.intent.action.PTT_PRESS"/>
+                <action android:name="android.intent.action.PTT_RELEASE"/>
+                <action android:name="com.android.action.ptt.down"/>
+                <action android:name="com.android.action.ptt.up"/>
+                <action android:name="com.android.intent.action.PTT_DOWN"/>
+                <action android:name="com.android.intent.action.PTT_UP"/>
+                <action android:name="com.ptt.key.down"/>
+                <action android:name="com.ptt.key.up"/>
+                <action android:name="com.elink.ptt.down"/>
+                <action android:name="com.elink.ptt.up"/>
+                <action android:name="com.sonim.intent.action.PTT_KEY_DOWN"/>
+                <action android:name="com.sonim.intent.action.PTT_KEY_UP"/>
+                <action android:name="com.runbo.ptt.key.down"/>
+                <action android:name="com.runbo.ptt.key.up"/>
+                <action android:name="com.hytera.ptt.down"/>
+                <action android:name="com.hytera.ptt.up"/>
+                <action android:name="com.caltta.ptt.down"/>
+                <action android:name="com.caltta.ptt.up"/>
+                <action android:name="android.intent.action.PTT"/>
+                <action android:name="com.hytera.ptt"/>
+                <action android:name="com.meigsmart.meigkeyaccessibility.onkeyevent"/>
+            </intent-filter>
+        </receiver>
+        <!-- 1.46.0: Autostart nach dem Einschalten bzw. nach einem Update (nur wenn eingestellt) -->
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <!-- Hintergrundbetrieb: Vordergrunddienst hält die FRN-Verbindung (Name nicht ändern) -->
         <service
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"

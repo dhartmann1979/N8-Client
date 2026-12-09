@@ -1,4 +1,4 @@
-// Alle Einstellungen des N8-Clients als Beschreibung (1.46.0): Bezeichnung, Art, Wertebereich, Hilfe.
+// Alle Einstellungen des N8-Clients als Beschreibung (1.47.0): Bezeichnung, Art, Wertebereich, Hilfe.
 //
 // Daraus baut „Gerät programmieren“ (CPS) die Seiten „Alle Einstellungen“ – damit lässt sich ein PoC-Gerät ohne Touch
 // vollständig am Rechner einstellen. Die Gruppen folgen den Einstellungsseiten des Clients. Was nur zu einem Rechner bzw.
@@ -100,6 +100,9 @@ final List<SGroup> settingsSchema = [
       const SField('pocKeys', 'Zusätzliche PTT-Tastencodes', SKind.text, help: 'Durch Komma getrennt, z. B. 228, 634.', android: true),
       const SField('pocDown', 'PTT-Nachrichten „gedrückt“', SKind.text, help: 'Android-Broadcasts, durch Komma getrennt.', android: true),
       const SField('pocUp', 'PTT-Nachrichten „losgelassen“', SKind.text, android: true),
+      const SField.toggle('pttFront', 'Bei PTT nach vorne holen', help: 'Gesendet wird so oder so – an: der N8 Client erscheint dabei auf dem Display.', android: true),
+      const SField.toggle('pttWake', 'Geschlossenen Client mit PTT starten',
+          help: 'Läuft der Client gar nicht, startet ihn die PTT-Taste. Bleibt sie gedrückt, sendet er, sobald er verbunden ist.', android: true),
     ]),
   ]),
   SGroup('s_mode', 'Betriebsart', 'Client, Crosslink oder Gateway mit Funkgerät.', [
@@ -162,6 +165,8 @@ final List<SGroup> settingsSchema = [
     ]),
     SSection('background', 'Hintergrund', [
       const SField.toggle('backgroundMode', 'Im Hintergrund weiterlaufen', android: true),
+      const SField.toggle('bootStart', 'Nach dem Einschalten starten (Autostart)',
+          help: 'Startet den Client, sobald das Gerät hochgefahren ist (als Startbildschirm ohnehin).', android: true),
       const SField.toggle('cpsWlan', 'Programmieren über WLAN erlauben', android: true),
     ]),
   ]),

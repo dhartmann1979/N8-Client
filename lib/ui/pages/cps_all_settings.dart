@@ -1,4 +1,4 @@
-// N8 CPS (1.46.0): „Alle Einstellungen“ und „Mini-Ansicht“ – PoC-Geräte ohne Touch vollständig am Rechner einstellen.
+// N8 CPS (1.47.0): „Alle Einstellungen“ und „Mini-Ansicht“ – PoC-Geräte ohne Touch vollständig am Rechner einstellen.
 //
 // Die Seiten entstehen aus lib/core/settings_schema.dart (eine Gruppe = eine Seite). Werte, die vom Stand auf dem Gerät
 // abweichen, sind markiert. Die Mini-Ansicht (Seiten, Widgets, Reihenfolge, Statusleiste) wird als `miniLayout`

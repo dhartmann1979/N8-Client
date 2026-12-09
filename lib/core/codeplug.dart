@@ -99,12 +99,12 @@ const _baseKeys = [
   'account', 'servers', 'serverIndex', 'channels', 'homeChannel', 'keyMap', 'encoder', //
   'autoConnect', 'useBackup', 'n8Hello', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep',
   'pocMode', 'hidePttOnPoc', 'pocKeys', 'miniView', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias', 'cpsWlan',
-  'updateWifiOnly',
+  'updateWifiOnly', 'pttFront', 'pttWake', 'bootStart',
   'ledMode', 'ledOnlyPoc', 'ledTx', 'ledRx', 'ledIdle', 'ledConnect', 'ledOffline', 'ledIntents',
-  'miniLayout', // 1.46.0: Seiten und Widgets der Mini-Ansicht (lib/core/mini_layout.dart)
+  'miniLayout', // 1.47.0: Seiten und Widgets der Mini-Ansicht (lib/core/mini_layout.dart)
 ];
 
-/// Was ein Codeplug enthält: die Geräte-Einstellungen oben plus (1.46.0) alle Einstellungen aus [settingsSchema].
+/// Was ein Codeplug enthält: die Geräte-Einstellungen oben plus (1.47.0) alle Einstellungen aus [settingsSchema].
 final List<String> codeplugKeys = {..._baseKeys, ...schemaKeys}.toList();
 
 /// Codeplug-Datei / Übertragung. [settings] = Teilmenge von AppSettings.toJson, [password] nur, wenn mitgegeben.
@@ -183,11 +183,11 @@ class Codeplug {
     cmp('Tasten', ['keyMap', 'pocKeys']);
     cmp('Drehknopf', ['encoder']);
     cmp('Anzeige', ['miniView', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias']);
-    cmp('System', ['autoConnect', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep', 'pocMode', 'hidePttOnPoc', 'cpsWlan', 'updateWifiOnly']);
+    cmp('System', ['autoConnect', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep', 'pocMode', 'hidePttOnPoc', 'pttFront', 'pttWake', 'bootStart', 'cpsWlan', 'updateWifiOnly']);
     cmp('Mini-Ansicht', ['miniLayout']);
-    // 1.46.0: übrige Einstellungen nach Gruppen der Seiten „Alle Einstellungen“
+    // 1.47.0: übrige Einstellungen nach Gruppen der Seiten „Alle Einstellungen“
     const shown = {'useBackup', 'n8Hello', 'pocKeys', 'miniView', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias', //
-      'autoConnect', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep', 'pocMode', 'hidePttOnPoc', 'cpsWlan', 'updateWifiOnly'};
+      'autoConnect', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep', 'pocMode', 'hidePttOnPoc', 'pttFront', 'pttWake', 'bootStart', 'cpsWlan', 'updateWifiOnly'};
     for (final g in settingsSchema) {
       cmp(g.title, [for (final s in g.sections) for (final f in s.fields) if (!shown.contains(f.key)) f.key]);
     }

@@ -788,6 +788,29 @@ des Treibers (✓ schaltbar, ✗ gesperrt) und die letzte Rückmeldung von Andro
 Leuchtet beim Test nichts, am Rechner unter *Programmieren → Status-LED* per USB **LED-Schnittstellen suchen**. Die
 Benachrichtigungs-LED kann in der Benachrichtigungsleiste den Eintrag „Status-LED“ zeigen – das ist gewollt.
 
+### 13.3 PTT-Taste, wenn der Client nicht vorne ist (ab 1.46.0)
+
+Früher war auf vielen PoC-Geräten Zello die PTT-App. Jetzt **übernimmt der N8 Client** die Seitentaste – auch wenn eine andere
+App vorne ist oder der Client geschlossen wurde:
+
+- **Nachrichten der Firmware** (z. B. `com.zello.ptt.down`/`up`, `android.intent.action.PTT_DOWN` und weitere) empfängt der
+  Client immer – im laufenden Client direkt, sonst über einen fest eingetragenen Empfänger (Android 7 immer; ab Android 8,
+  wenn die Firmware die Nachricht dafür freigibt).
+- **Tastencodes** gibt Android nur an die App im Vordergrund. Damit die Taste im Hintergrund sendet, gibt es die
+  Bedienungshilfe **„N8 Client – PTT-Taste“** (Einstellungen → Bedienungshilfen). Sie wertet nur die PTT-Tasten aus und liest
+  keine Bildschirminhalte. Am Rechner schaltet *Programmieren → Gerät einrichten* sie per USB ein.
+- **Client geschlossen?** Die Taste startet ihn. Bleibt sie gedrückt, sendet er, **sobald die Verbindung steht** (höchstens
+  30 s). Auch sonst gilt: PTT vor dem Verbinden wird nicht verworfen, sondern gesendet, sobald der Client verbunden ist.
+
+![PTT im Hintergrund](bilder/13h-ptt-hintergrund.webp)
+
+**Einstellungen → PTT & Tasten → PoC-Funkgeräte:** ① Zustand – Bedienungshilfe an/aus, ob der Client von selbst nach vorne
+kommen darf; ② *Bedienungshilfe öffnen*, *Über anderen Apps erlauben*; ③ **Bei PTT nach vorne holen** (gesendet wird so oder
+so), **Geschlossenen Client mit PTT starten**, **Nach dem Einschalten starten (Autostart)**.
+
+**Startbildschirm (Home-App):** Ist der Client Startbildschirm, schickt „Zurück“ ihn nicht mehr in den Hintergrund – er bleibt
+stehen. Nach einem Update startet er wieder von selbst, wenn Autostart an ist.
+
 ## 14. Statistik
 
 ![Statistik](bilder/14-statistik.webp)
@@ -1248,11 +1271,67 @@ Tastatur wie das ELINK YM-258. Das wirkt **sofort am Gerät** und gehört nicht 
 lässt sich auf 160 × 128 ohne Tastatur nicht sinnvoll tippen. **5G** steht bei Netzen, die das Gerät nicht nutzen kann.
 Die Seite *Info* zeigt zusätzlich das WLAN.
 
+### 19.11 Gerät einrichten – Zello ersetzen (ab 1.46.0)
+
+Viele PoC-Funkgeräte (z. B. ELINK YM-258) kamen mit **Zello** als PTT-App: Die Firmware schickte die Seitentaste an Zello,
+Zello war Startbildschirm oder startete mit dem Gerät. Ist Zello entfernt, geht die PTT-Taste **ins Leere**.
+**Gerät & Wartung → Gerät einrichten** legt alles auf den N8 Client – per USB, ohne Programmier-Sitzung am Gerät
+(der N8 Client muss nur installiert sein).
+
+![Gerät einrichten](bilder/19l-cps-einrichten.webp)
+
+① **Gerät wählen:** USB-Geräte erscheinen automatisch; *Verbinden* nimmt ein Gerät mit **ADB über WLAN** (IP eintragen),
+*ADB über WLAN einschalten* stellt ein per USB verbundenes Gerät dafür um (danach geht es ohne Kabel).
+② **Gerät auslesen:** Modell, Android-Version, Firmware, Displayauflösung und -dichte, N8-Client-Version, wer
+**Startbildschirm** ist, Anzahl der Apps und ob **Zello** noch installiert ist.
+③ **Zeigt alles auf den N8 Client?** – die Prüfliste: Startbildschirm, PTT-Taste systemweit (Bedienungshilfe),
+PTT-Nachrichten der Firmware, darf bei PTT nach vorne kommen, Akku-Optimierung, Mikrofon, keine Zello-Verweise mehr.
+④ **Auf den N8 Client umstellen:** *Alles umstellen* erledigt alle offenen Punkte in einem Rutsch; jeder Schritt lässt sich
+auch einzeln *Ausführen*. Unter jedem Schritt steht der genaue ADB-Befehl:
+
+| Schritt | Was am Gerät passiert |
+|---|---|
+| Startbildschirm = N8 Client | Home-Eintrag des Clients einschalten und als Standard setzen (`pm enable …/.HomeAlias`, `cmd package set-home-activity`, ab Android 10 zusätzlich `cmd role add-role-holder android.app.role.HOME`) – Home-Taste und Einschalten führen in den Client |
+| PTT-Taste systemweit | Bedienungshilfe **„N8 Client – PTT-Taste“** einschalten – vorhandene Bedienungshilfen bleiben an |
+| Bei PTT nach vorne kommen | „Über anderen Apps einblenden“ erlauben (`appops … SYSTEM_ALERT_WINDOW allow`) |
+| Akku-Optimierung aus | Android beendet den Client im Hintergrund nicht (`dumpsys deviceidle whitelist +…`) |
+| Rechte erteilen | Mikrofon, ab Android 12/13 Bluetooth und Benachrichtigungen – ohne Rückfrage am Gerät |
+| Zello-Verweise umstellen | Systemeinstellungen der Firmware, die noch `com.loudtalks` nennen, zeigen danach auf den N8 Client |
+| N8 Client starten | Öffnet den Client am Gerät |
+
+Ist Zello **noch installiert**, bietet die Seite *Entfernen* an (mit Rückfrage; System-Apps werden nur deaktiviert).
+
+**Weiter unten – Was die Firmware mit der PTT-Taste macht:** alle Empfänger von PTT-/Tasten-Nachrichten (aus `dumpsys package r`),
+Einstellungen mit Zello-Verweis (alt → neu), weitere PTT-/Tasten-Einstellungen und passende Systemwerte (`getprop`).
+Systemwerte `persist.*` lassen sich ohne Root nicht ändern – die Bedienungshilfe fängt die Taste trotzdem ab.
+
+![Nach dem Umstellen](bilder/19m-cps-eingerichtet.webp)
+
+**Autostart:** Als Startbildschirm startet der Client ohnehin mit dem Gerät. Sonst **System → Nach dem Einschalten
+starten** im Codeplug einschalten und aufs Gerät schreiben.
+
+### 19.12 Fernwartung (ab 1.46.0)
+
+**Gerät & Wartung → Fernwartung** zeigt den Bildschirm des Geräts **live** am Rechner und steuert es – per USB oder ADB über
+WLAN, ohne App am Gerät dafür.
+
+![Fernwartung](bilder/19n-cps-fernwartung.webp)
+
+① **Live** holt etwa 2–3 Bilder pro Sekunde (`screencap`), *Bild holen* ein einzelnes. Rechts oben Auflösung und Bildrate.
+② **Ins Bild klicken** = am Gerät tippen, **ziehen** = wischen. Mit dem Bild im Fokus gehen **Pfeiltasten, Enter (OK),
+Esc/Rücktaste (Zurück), Pos1 (Home), F1/F2 (Softkeys)** ans Gerät – so bedienst du auch ein Gerät ohne Touch wie das YM-258.
+③ **Tasten:** Steuerkreuz mit OK, Softkeys, Zurück, Home, Menü, Lautstärke, Wecken, Apps, Ein/Aus, Ziffern, * und #.
+④ **PTT am Gerät:** gedrückt halten = der N8 Client am Gerät sendet über dessen Mikrofon (wie die Seitentaste) – zum Testen
+der Funkstrecke aus der Ferne.
+⑤ **Text eingeben:** schickt Text ans Gerät, z. B. in ein Eingabefeld.
+
 **Fehlerhilfe**
 - *Kein Gerät am USB:* anderes Kabel (manche laden nur), USB-Debugging an? Am Gerät „USB-Debugging zulassen“ bestätigt?
 - *ADB nicht gefunden:* Platform-Tools laden, entpacken und den Pfad zu `adb` (`adb.exe`) eintragen.
 - *Gerät nicht erreichbar über WLAN:* „Programmieren über WLAN erlauben“ am Gerät an? Gleiches Netz? Gast-WLANs trennen Geräte oft voneinander.
 - *Am Gerät abgelehnt:* im Dialog war „Ablehnen“ gewählt oder 60 s vergangen – neu verbinden.
+- *PTT geht ins Leere (früher Zello):* „Gerät einrichten“ → *Alles umstellen*; in der Prüfliste müssen „PTT-Taste systemweit“ und „Empfängt PTT-Nachrichten“ grün sein.
+- *Fernwartung zeigt kein Bild:* Manche Geräte liefern bei ausgeschaltetem Display ein schwarzes Bild – *Wecken* drücken.
 - *Taste tut nichts:* Code mit „Tasten lernen“ prüfen; manche Geräte melden die seitliche PTT nur als Systemnachricht (dann *PoC-Funkgeräte* nutzen).
 - *WLAN: keine Netze gefunden:* Android liefert Suchergebnisse nur mit Standort-Berechtigung für den Client (und bei manchen Geräten nur mit eingeschaltetem Standort).
 - *WLAN: gespeichert, aber keine Verbindung:* Kennwort und Sicherheit prüfen; sendet das Netz nur auf 5 GHz? Das YM-258 kann nur 2,4 GHz.
