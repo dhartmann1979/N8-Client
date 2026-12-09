@@ -99,7 +99,9 @@ Audio läuft über miniaudio (flutter_soloud / flutter_recorder), Bluetooth übe
 | <img src="docs/screenshots/poc-hytera-240x320.png" width="150" alt="Hytera 240×320"> | <img src="docs/screenshots/poc-hytera-320x480.png" width="170" alt="Hytera 320×480"> | <img src="docs/screenshots/poc-hytera-360x640.png" width="170" alt="Hytera 360×640"> | <img src="docs/screenshots/poc-hytera-quer-480x320.png" width="250" alt="Hytera quer"> |
 | Hytera erkannt: knapp | mittel | ausführlich | quer |
 | <img src="docs/screenshots/mini-ym258-funk.png" width="240" alt="YM-258 Funk"> | <img src="docs/screenshots/mini-ym258-senden.png" width="240" alt="YM-258 Senden"> | <img src="docs/screenshots/mini-ym258-raeume.png" width="240" alt="YM-258 Räume"> | <img src="docs/screenshots/mini-ym258-menue.png" width="240" alt="YM-258 Menü"> |
-| ELINK YM-258 (160×128): Funk | Senden | Räume (OK wechselt) | Menü (Startbildschirm, Apps, Konto) |
+| ELINK YM-258 (160×128): Empfang | Senden | Kanäle (OK wechselt) | Menü (Startbildschirm, Apps, Konto) |
+| <img src="docs/screenshots/mini-ym258-bereit.png" width="240" alt="YM-258 Bereit"> | <img src="docs/screenshots/mini-ym258-kanal.png" width="240" alt="YM-258 Kanal-Vorwahl"> | <img src="docs/screenshots/mini-ym258-info.png" width="240" alt="YM-258 Info"> | <img src="docs/screenshots/mini-ym258-qrl.png" width="240" alt="YM-258 QRL"> |
+| Bereit mit Kanalnummer | Kanal-Vorwahl ▲▼ + OK | Info-Seite | QRL, schwacher Akku |
 
 | Reiter Statistik – Audio, Netzwerk, Qualität | Tablet (1024×768) |
 |---|---|

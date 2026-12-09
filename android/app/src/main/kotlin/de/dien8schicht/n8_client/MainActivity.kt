@@ -156,6 +156,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "cpsConfirm" -> cpsConfirm(call.argument<String>("title") ?: "", call.argument<String>("text") ?: "") { result.success(it) }
                     "torch" -> result.success(torch(call.argument<Boolean>("on") ?: false))
+                    "battery" -> result.success(battery())
                     "homeState" -> result.success(homeState())
                     "setHomeApp" -> result.success(setHomeApp(call.argument<Boolean>("on") ?: false))
                     "openHomeSettings" -> result.success(openHomeSettings())
@@ -897,6 +898,14 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) emit(mapOf("type" to "home"))
+    }
+
+    /** Akkustand für die Statusleiste der Mini-Ansicht (Prozent, lädt). */
+    private fun battery(): Map<String, Any> {
+        val bm = getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+        val level = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val charging = if (Build.VERSION.SDK_INT >= 23) bm.isCharging else false
+        return mapOf("level" to level, "charging" to charging)
     }
 
     private fun homeComponent() = android.content.ComponentName(this, homeAlias)

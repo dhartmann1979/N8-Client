@@ -2,6 +2,42 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.40.0] – 2026-12-09
+
+### 📟 Mini-Ansicht im Funkgerät-Stil – professioneller, informativer, Kanalwechsel wie am Funkgerät
+
+**Der Wunsch (Daniel, 09.12.2026):** Das PoC-Mini-Display professioneller, hübscher, funktioneller und informativer gestalten;
+Anleitung, Handbuch und Screenshots dazu, jedes Element der Anzeige und die Software-Optionen erklärt.
+
+**Statusleiste wie am Funkgerät** (oben, 14 Punkte hoch): Empfangsbalken = Zustand der FRN-Verbindung (4 grün verbunden,
+2 gelb verbindet, grau getrennt, rot abgelehnt), **Kanalnummer CH01** bzw. während eines Durchgangs **RX** (blau) / **TX**
+(magenta), QRL/QRT-Kennung, **Akku** (neu, Android `BatteryManager`; gelb ≤ 30 %, rot ≤ 15 %, grün beim Laden) und Uhr. Die
+Leiste färbt sich bei Empfang blau, beim Senden magenta.
+
+**Funk-Seite neu aufgebaut:** gerahmte Anzeige mit Zustandszeile (KANAL 01 · EMPFANG · SENDEN · EINRICHTEN · FRN) und Farbe
+je Zustand; rechts Stationszahl bzw. Dauer. Bereit: Kanalname groß, „Bereit · PTT drücken“, zuletzt gehörte Station mit
+„vor 2 min“. Empfang: Rufzeichen groß, Name fett, Ort, Pegel. Senden: SENDET, Rufzeichen und **Restzeit bis zur
+Sendezeitbegrenzung**, Mikrofonpegel.
+
+**Kanalwechsel wie am Funkgerät:** Räume heißen in der Mini-Ansicht **Kanäle** mit Nummer (01, 02 …). ▲ ▼ auf der Funk-Seite
+wählt vor (gelbe Anzeige mit Name und Stationszahl, „Kanal wechseln?“), **OK** übernimmt, **Nein**/Zurück verwirft, nach 6 s
+verfällt die Vorwahl. Kein versehentlicher Raumwechsel mehr.
+
+**Softkey-Leiste** unten wie bei Tastentelefonen: links Menü/OK/Wählen, Mitte Seite („Funk 1/5“) bzw. Rückmeldung, rechts
+Zurück/Funk/Nein.
+
+**Neue Seite Info:** Rufzeichen, Server, Kanal, Durchgänge und Sprechzeit heute, eigene Sendezeit, Akku, Betriebsart, Version.
+
+**Listen:** Kanalnummern, ▼/▲ in Blau/Magenta, ◉ für den Sprecher, × für stummgeschaltete Stationen, abwechselnd getönte Zeilen,
+Auswahlbalken mit Farbkante, Bildlaufleiste rechts, Feldnamen im Konto in fester Spalte.
+
+**Menü:** „Kanal wechseln“; Lautstärke läuft nach 200 % wieder bei 0 % an.
+
+**Anleitung (Kapitel 13.1):** Display mit Nummern ①–⑫ erklärt (neues Bild `13e-mini-display`), alle fünf Seiten, alle Tasten,
+alle Menüeinträge und die zugehörigen Einstellungen. Neue Screenshots `mini-ym258-kanal`, `-info`, `-qrl`, `-gross`.
+
+**Tests:** 1 neuer (Kanal-Vorwahl ▲ / OK / Zurück), alle Mini-Tests an die neuen Seiten angepasst. Insgesamt 87.
+
 ## [1.39.0] – 2026-12-09
 
 ### 📟 Mini-Ansicht 160×128 für das ELINK YM-258 – ohne Touch bedienbar, als Startbildschirm (Home-App) einrichtbar

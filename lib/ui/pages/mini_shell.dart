@@ -1,11 +1,11 @@
 // Mini-Ansicht (1.39.0) für PoC-Funkgeräte mit sehr kleinem Display ohne Touch – Vorbild ELINK YM-258 mit
 // 1,77″-Display 160×128 (quer). Alles ist mit den Gerätetasten bedienbar und passt ohne Blättern auf das Display:
 //
-//   ◀ ▶        Seite wechseln: Funk · Gehört · Räume · Stationen
-//   ▲ ▼        Funk: Lautstärke · Listen: Auswahl
-//   OK         Funk: Menü · Räume: Raum wechseln · Menü: ausführen
+//   ◀ ▶        Seite wechseln: Funk · Gehört · Kanäle · Stationen · Info
+//   ▲ ▼        Funk: Kanal (Raum) vorwählen wie am Funkgerät · Listen: Auswahl
+//   OK         Funk: vorgewählten Kanal übernehmen bzw. Menü · Kanäle: wechseln · Menü: ausführen
 //   Menü/Soft-L Menü öffnen/schließen        Zurück/Soft-R  Menü schließen bzw. zur Funk-Seite
-//   1–4        Seite direkt                   *              Betriebsart QRV → QRL → QRT
+//   1–5        Seite direkt                   *              Betriebsart QRV → QRL → QRT
 //   Anruf      Verbinden
 //
 // Auf Android meldet MainActivity die Tasten als Ereignis „navkey“ (nur solange diese Ansicht offen ist); am
@@ -27,7 +27,7 @@ import '../../theme/n8_theme.dart';
 import '../widgets/n8_widgets.dart';
 
 /// Seiten der Mini-Ansicht.
-const miniPages = ['Funk', 'Gehört', 'Räume', 'Stationen'];
+const miniPages = ['Funk', 'Gehört', 'Kanäle', 'Stationen', 'Info'];
 
 class MiniShell extends StatefulWidget {
   final AppController app;
@@ -57,6 +57,9 @@ class MiniShellState extends State<MiniShell> {
   String? edit; // Konto-Feld, das gerade bearbeitet wird
   final TextEditingController _text = TextEditingController();
   List<(String, String)> apps = const [];
+  int? chPreview; // Kanal (Index in app.rooms), der mit ▲▼ vorgewählt ist – OK übernimmt
+  DateTime _chAt = DateTime(0);
+  int _ticks = 0;
   String toast = '';
   DateTime _toastAt = DateTime(0);
   Timer? _tick;
@@ -68,7 +71,11 @@ class MiniShellState extends State<MiniShell> {
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      if (_ticks++ % 60 == 0) unawaited(app.readBattery());
+      // Vorwahl verfällt nach 6 s ohne Bestätigung (wie am Funkgerät)
+      if (chPreview != null && DateTime.now().difference(_chAt).inSeconds >= 6) chPreview = null;
+      setState(() {});
     });
     app.onNavKey = _nav;
     app.onHomeKey = _home;
@@ -81,6 +88,11 @@ class MiniShellState extends State<MiniShell> {
       if (m == 'konto') _openKonto();
       if (m == 'edit') _startEdit('callsign');
       page = int.tryParse(Platform.environment['N8_MINI_PAGE'] ?? '') ?? page;
+      final ch = int.tryParse(Platform.environment['N8_MINI_CH'] ?? '');
+      if (ch != null) {
+        chPreview = ch;
+        _chAt = DateTime.now().add(const Duration(days: 1));
+      }
       sel = int.tryParse(Platform.environment['N8_MINI_SEL'] ?? '') ?? (page == 2 ? math.max(0, app.rooms.indexOf(app.currentRoom)) : 0);
     }
   }
@@ -127,9 +139,9 @@ class MiniShellState extends State<MiniShell> {
         _Item(busy ? 'Abbrechen' : 'Trennen', Icons.power_settings_new, app.disconnect, color: N8Colors.red)
       else
         _Item('Verbinden', Icons.power_settings_new, () => app.connect(), color: N8Colors.green),
-      _Item('Raum wechseln', Icons.meeting_room_outlined, () => _goto(2)),
+      _Item('Kanal wechseln', Icons.swap_vert, () => _goto(2)),
       _Item('Betriebsart: ${app.qCode}', Icons.tune, _cycleStatus),
-      _Item('Lautstärke ${(app.settings.rxVolume * 100).round()} %', Icons.volume_up_outlined, () => _volume(.1)),
+      _Item('Lautstärke ${(app.settings.rxVolume * 100).round()} %', Icons.volume_up_outlined, () => _volume(app.settings.rxVolume >= 1.95 ? -app.settings.rxVolume : .1)),
       if (app.homeDefault || app.demo) _Item('Apps', Icons.apps, _openApps),
       _Item(
         app.homeDefault ? 'Startbildschirm: aktiv' : 'Als Startbildschirm',
@@ -149,7 +161,7 @@ class MiniShellState extends State<MiniShell> {
     ('opName', 'Name'),
     ('email', 'E-Mail'),
     ('password', 'Passwort'),
-    ('city', 'Ort - Locator'),
+    ('city', 'QTH (Ort)'),
     ('country', 'Land'),
   ];
 
@@ -249,6 +261,7 @@ class MiniShellState extends State<MiniShell> {
       1 => _heard().length,
       2 => app.rooms.length,
       3 => app.stations.length,
+      4 => _infoRows().length,
       _ => 0,
     };
   }
@@ -264,7 +277,12 @@ class MiniShellState extends State<MiniShell> {
         case 'up' || 'down':
           final d = k == 'up' ? -1 : 1;
           if (menu == null && page == 0) {
-            _volume(d * .1);
+            if (app.rooms.isNotEmpty) {
+              final cur = chPreview ?? math.max(0, app.rooms.indexOf(app.currentRoom));
+              chPreview = (cur + d + app.rooms.length) % app.rooms.length;
+              _chAt = DateTime.now();
+              if (app.rooms[chPreview!] == app.currentRoom) chPreview = null;
+            }
           } else if (n > 0) {
             sel = (sel + d) % n;
             if (sel < 0) sel += n;
@@ -285,7 +303,9 @@ class MiniShellState extends State<MiniShell> {
           top = 0;
         case 'back' || 'softRight' || 'end':
           if (repeat > 0) return;
-          if (menu == 'apps' || menu == 'konto') {
+          if (chPreview != null && menu == null) {
+            chPreview = null;
+          } else if (menu == 'apps' || menu == 'konto') {
             menu = 'main';
             sel = 0;
             top = 0;
@@ -300,7 +320,7 @@ class MiniShellState extends State<MiniShell> {
           if (repeat == 0) _cycleStatus();
         case 'call':
           if (repeat == 0 && !app.frn.online && !app.demo) unawaited(app.connect());
-        case 'd1' || 'd2' || 'd3' || 'd4':
+        case 'd1' || 'd2' || 'd3' || 'd4' || 'd5':
           if (repeat == 0 && menu == null) _goto(int.parse(k.substring(1)) - 1);
       }
     });
@@ -347,7 +367,12 @@ class MiniShellState extends State<MiniShell> {
     }
     switch (page) {
       case 0:
-        if (!app.settings.account.complete && !app.demo) {
+        if (chPreview != null && chPreview! < app.rooms.length) {
+          final r = app.rooms[chPreview!];
+          chPreview = null;
+          unawaited(app.switchRoom(r));
+          _say('Kanal ${_ch(app.rooms.indexOf(r))} · $r');
+        } else if (!app.settings.account.complete && !app.demo) {
           _openKonto();
         } else {
           menu = 'main';
@@ -359,7 +384,7 @@ class MiniShellState extends State<MiniShell> {
           final r = app.rooms[sel];
           if (r != app.currentRoom) {
             unawaited(app.switchRoom(r));
-            _say('Raum $r');
+            _say('Kanal ${_ch(sel)} · $r');
           }
           _goto(0);
         }
@@ -390,6 +415,7 @@ class MiniShellState extends State<MiniShell> {
       LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 => 'd2',
       LogicalKeyboardKey.digit3 || LogicalKeyboardKey.numpad3 => 'd3',
       LogicalKeyboardKey.digit4 || LogicalKeyboardKey.numpad4 => 'd4',
+      LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 => 'd5',
       LogicalKeyboardKey.asterisk || LogicalKeyboardKey.numpadMultiply => 'star',
       _ => '',
     };
@@ -436,14 +462,14 @@ class MiniShellState extends State<MiniShell> {
                     behavior: HitTestBehavior.opaque,
                     onHorizontalDragEnd: (d) => key((d.primaryVelocity ?? 0) < 0 ? 'right' : 'left'),
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(4 * k, 2 * k, 4 * k, 1 * k),
+                      padding: EdgeInsets.fromLTRB(3 * k, 2 * k, 3 * k, 2 * k),
                       child: edit != null
                           ? _editor(l, k)
                           : (menu != null
                                 ? _list(l, k, switch (menu) {
-                                    'apps' => 'APPS',
-                                    'konto' => 'FRN-KONTO',
-                                    _ => 'MENÜ',
+                                    'apps' => 'Apps',
+                                    'konto' => 'FRN-Konto',
+                                    _ => 'Menü',
                                   })
                                 : _page(l, k, tx)),
                     ),
@@ -458,208 +484,334 @@ class MiniShellState extends State<MiniShell> {
     );
   }
 
-  Widget _header(N8Look l, double k, bool tx) {
-    final frn = app.frn;
-    final online = frn.online || app.demo;
-    final dot = online
-        ? N8Colors.green
-        : (frn.state == FrnState.connecting || frn.state == FrnState.loggingIn ? N8Colors.amber : (frn.state == FrnState.error ? N8Colors.red : N8Colors.grey));
-    final now = DateTime.now();
-    final clock = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-    return Container(
-      height: 15 * k,
-      padding: EdgeInsets.symmetric(horizontal: 4 * k),
-      color: tx ? const Color(0xFFFF2DD1).withValues(alpha: .35) : (l.light ? Colors.black.withValues(alpha: .06) : Colors.white.withValues(alpha: .07)),
-      child: Row(
-        children: [
-          Container(
-            width: 6 * k,
-            height: 6 * k,
-            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-          ),
-          SizedBox(width: 3 * k),
-          Expanded(
-            child: Text(
-              app.currentRoom.isEmpty ? 'N8 Client' : app.currentRoom,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10 * k, fontWeight: FontWeight.w700),
-            ),
-          ),
-          if (app.settings.status != 0) ...[
-            Text(
-              app.qCode,
-              style: TextStyle(fontSize: 9 * k, fontWeight: FontWeight.w800, color: app.qrt ? N8Colors.red : N8Colors.amber),
-            ),
-            SizedBox(width: 3 * k),
-          ],
-          Text(
-            clock,
-            style: TextStyle(fontFamily: n8Mono, fontSize: 9.5 * k, color: l.textDim),
-          ),
-        ],
-      ),
-    );
-  }
 
-  Widget _footer(N8Look l, double k) {
-    final showToast = toast.isNotEmpty && DateTime.now().difference(_toastAt).inSeconds < 3;
-    final String left;
-    if (showToast) {
-      left = toast;
-    } else if (menu != null) {
-      left = 'OK wählen · ◀ zurück';
-    } else {
-      left = switch (page) {
-        0 => app.frn.online || app.demo ? '${app.stations.length} Stat. · OK Menü' : 'OK Menü',
-        2 => 'OK = Raum wechseln',
-        _ => '▲▼ blättern',
-      };
-    }
-    return Container(
-      height: 13 * k,
-      padding: EdgeInsets.symmetric(horizontal: 4 * k),
-      color: l.light ? Colors.black.withValues(alpha: .05) : Colors.white.withValues(alpha: .05),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              left,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 8.5 * k, color: showToast ? N8Colors.amber : l.textDim, fontWeight: showToast ? FontWeight.w700 : FontWeight.w400),
-            ),
-          ),
-          if (menu == null)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < miniPages.length; i++)
-                  Container(
-                    width: (i == page ? 9 : 4) * k,
-                    height: 4 * k,
-                    margin: EdgeInsets.only(left: 2 * k),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(2 * k), color: i == page ? l.accent : l.textFaint),
-                  ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
+  // ------------------------------------------------------------ Darstellung (1.40.0: Funkgerät-Stil)
+  static const _rx = Color(0xFF6CB8FF);
+  static const _tx = Color(0xFFFF4FD8);
+  static const _green = Color(0xFF3DDC84);
+
+  static String _ch(int i) => (i + 1).toString().padLeft(2, '0');
 
   static String _mmss(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
   static String _hhmm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
+  static String _ago(DateTime t) {
+    final d = DateTime.now().difference(t);
+    if (d.inSeconds < 60) return 'jetzt';
+    if (d.inMinutes < 60) return 'vor ${d.inMinutes} min';
+    return _hhmm(t);
+  }
+
+  int get _chIndex => app.rooms.indexOf(app.currentRoom);
+
+  /// Statusleiste wie am Funkgerät: Empfang (Verbindung), Kanalnummer, Betriebsart, Akku, Uhr.
+  Widget _header(N8Look l, double k, bool tx) {
+    final frn = app.frn;
+    final online = frn.online || app.demo;
+    final busy = frn.state == FrnState.connecting || frn.state == FrnState.loggingIn;
+    final sig = online ? _green : (busy ? N8Colors.amber : (frn.state == FrnState.error ? N8Colors.red : N8Colors.grey));
+    final bars = online ? 4 : (busy ? 2 : 0);
+    final now = DateTime.now();
+    final mono = TextStyle(fontFamily: n8Mono, fontSize: 9 * k, fontWeight: FontWeight.w700, color: l.text);
+    final rxOn = app.talker != null && !tx;
+    return Container(
+      height: 14 * k,
+      padding: EdgeInsets.symmetric(horizontal: 3 * k),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: tx
+              ? [_tx.withValues(alpha: .55), _tx.withValues(alpha: .25)]
+              : rxOn
+              ? [_rx.withValues(alpha: .35), _rx.withValues(alpha: .12)]
+              : [Colors.white.withValues(alpha: .10), Colors.white.withValues(alpha: .04)],
+        ),
+        border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: .08))),
+      ),
+      child: Row(
+        children: [
+          // Empfangsbalken = Zustand der FRN-Verbindung
+          SizedBox(
+            width: 12 * k,
+            height: 8 * k,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < 4; i++)
+                  Container(
+                    width: 2 * k,
+                    height: (2.5 + i * 1.8) * k,
+                    margin: EdgeInsets.only(right: .8 * k),
+                    color: i < bars ? sig : Colors.white.withValues(alpha: .18),
+                  ),
+              ],
+            ),
+          ),
+          SizedBox(width: 3 * k),
+          if (tx || rxOn)
+            _chip(tx ? 'TX' : 'RX', tx ? _tx : _rx, k)
+          else
+            Text(online && _chIndex >= 0 ? 'CH${_ch(_chIndex)}' : (busy ? '···' : 'OFF'), style: mono.copyWith(color: online ? l.text : l.textDim)),
+          const Spacer(),
+          if (app.settings.status != 0) ...[_chip(app.qCode, app.qrt ? N8Colors.red : N8Colors.amber, k), SizedBox(width: 3 * k)],
+          if (app.battery >= 0) ...[_battery(k), SizedBox(width: 3 * k)],
+          Text(_hhmm(now), style: mono),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(String t, Color c, double k) => Container(
+    padding: EdgeInsets.symmetric(horizontal: 3 * k),
+    height: 9.5 * k,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2 * k)),
+    child: Text(
+      t,
+      style: TextStyle(fontFamily: n8Mono, fontSize: 7.5 * k, fontWeight: FontWeight.w900, color: const Color(0xFF0A0F1E), height: 1),
+    ),
+  );
+
+  Widget _battery(double k) {
+    final p = app.battery.clamp(0, 100);
+    final c = app.charging ? _green : (p <= 15 ? N8Colors.red : (p <= 30 ? N8Colors.amber : Colors.white));
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 13 * k,
+          height: 7 * k,
+          padding: EdgeInsets.all(1 * k),
+          decoration: BoxDecoration(
+            border: Border.all(color: Colors.white.withValues(alpha: .7), width: .8 * k),
+            borderRadius: BorderRadius.circular(1.5 * k),
+          ),
+          alignment: Alignment.centerLeft,
+          child: FractionallySizedBox(widthFactor: math.max(.08, p / 100), child: Container(color: c)),
+        ),
+        Container(width: 1.2 * k, height: 3 * k, color: Colors.white.withValues(alpha: .7)),
+      ],
+    );
+  }
+
+  /// Softkey-Leiste wie bei Tastentelefonen: links Menü, Mitte Seite bzw. Hinweis, rechts Zurück/Aktion.
+  Widget _footer(N8Look l, double k) {
+    final showToast = toast.isNotEmpty && DateTime.now().difference(_toastAt).inSeconds < 3;
+    final String left, right;
+    String mid;
+    if (edit != null) {
+      (left, mid, right) = ('', '', 'Zurück');
+    } else if (menu != null) {
+      (left, mid, right) = ('Wählen', '', 'Zurück');
+    } else if (page == 0 && chPreview != null) {
+      (left, mid, right) = ('OK', 'Kanal wechseln?', 'Nein');
+    } else {
+      (left, mid, right) = ('Menü', '${miniPages[page]} ${page + 1}/${miniPages.length}', page == 0 ? (app.homeDefault ? '' : 'Zurück') : 'Funk');
+    }
+    if (showToast) mid = toast;
+    final soft = TextStyle(fontSize: 8.5 * k, fontWeight: FontWeight.w800, color: l.text);
+    return Container(
+      height: 13 * k,
+      padding: EdgeInsets.symmetric(horizontal: 3 * k),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: .35),
+        border: Border(top: BorderSide(color: Colors.white.withValues(alpha: .08))),
+      ),
+      child: Row(
+        children: [
+          SizedBox(width: 36 * k, child: Text(left, maxLines: 1, style: soft)),
+          Expanded(
+            child: Text(
+              mid,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 8 * k,
+                fontWeight: showToast || chPreview != null ? FontWeight.w800 : FontWeight.w500,
+                color: showToast || (chPreview != null && menu == null) ? N8Colors.amber : l.textDim,
+              ),
+            ),
+          ),
+          SizedBox(width: 36 * k, child: Text(right, maxLines: 1, textAlign: TextAlign.right, style: soft)),
+        ],
+      ),
+    );
+  }
+
   Widget _page(N8Look l, double k, bool tx) => switch (page) {
-    1 => _list(l, k, 'ZULETZT GEHÖRT'),
-    2 => _list(l, k, 'RÄUME'),
-    3 => _list(l, k, 'IM RAUM · ${app.stations.length}'),
+    1 => _list(l, k, 'Zuletzt gehört'),
+    2 => _list(l, k, 'Kanäle · ${app.rooms.length}'),
+    3 => _list(l, k, 'Im Kanal · ${app.stations.length}'),
+    4 => _info(l, k),
     _ => _funk(l, k, tx),
   };
 
+  Widget _meter(bool tx, double k) => app.demo
+      ? LevelMeter(onLcd: false, fixed: tx ? -12 : -16, height: 5 * k, segments: 16)
+      : LevelMeter(onLcd: false, read: tx ? app.audio.mic.current : app.audio.rx.current, height: 5 * k, segments: 16);
+
+  /// Funk-Seite: oben Kanal und Zustand, Mitte groß die Hauptsache (Sprecher / SENDET / Kanalname), unten Detailzeile.
   Widget _funk(N8Look l, double k, bool tx) {
     final frn = app.frn;
     final online = frn.online || app.demo;
-    const txCol = Color(0xFFFF2DD1);
-    final big = TextStyle(fontFamily: n8Mono, fontSize: 19 * k, fontWeight: FontWeight.w800, height: 1.05);
-    final small = TextStyle(fontSize: 9.5 * k, color: l.textDim);
-    Widget meter(bool tx) => app.demo
-        ? LevelMeter(onLcd: false, fixed: tx ? -12 : -16, height: 6 * k, segments: 14)
-        : LevelMeter(onLcd: false, read: tx ? app.audio.mic.current : app.audio.rx.current, height: 6 * k, segments: 14);
+    final cap = TextStyle(fontSize: 7.5 * k, fontWeight: FontWeight.w800, letterSpacing: .8 * k, color: l.textDim);
+    final big = TextStyle(fontFamily: n8Mono, fontSize: 19 * k, fontWeight: FontWeight.w800, height: 1.0, letterSpacing: -.3 * k);
+    final sub = TextStyle(fontSize: 9 * k, color: l.text, height: 1.1);
+    final dim = TextStyle(fontSize: 8.5 * k, color: l.textDim, height: 1.1);
+    final monoDim = TextStyle(fontFamily: n8Mono, fontSize: 8.5 * k, color: l.textDim, fontWeight: FontWeight.w600);
 
-    final List<Widget> lines;
-    Color? frame;
-    if (tx) {
+    String capLeft, capRight = '';
+    Color accent;
+    final List<Widget> body;
+    Widget? bottom;
+
+    if (chPreview != null && chPreview! < app.rooms.length) {
+      // Kanal-Vorwahl (▲▼): wie am Funkgerät – OK übernimmt
+      final r = app.rooms[chPreview!];
+      final n = app.roomInfo[r]?.clients;
+      accent = N8Colors.amber;
+      capLeft = 'KANAL ${_ch(chPreview!)}';
+      capRight = '▲▼';
+      body = [
+        Text(r, maxLines: 1, overflow: TextOverflow.ellipsis, style: big.copyWith(fontFamily: null, fontSize: 16 * k, color: N8Colors.amber)),
+        SizedBox(height: 2 * k),
+        Text(n == null ? 'OK: wechseln' : '$n ${n == 1 ? 'Station' : 'Stationen'} · OK: wechseln', style: dim),
+      ];
+      bottom = Text('jetzt CH${_ch(math.max(0, _chIndex))} ${app.currentRoom}', maxLines: 1, overflow: TextOverflow.ellipsis, style: dim);
+    } else if (tx) {
       final dur = app.txStart == null ? Duration.zero : DateTime.now().difference(app.txStart!);
-      frame = txCol;
-      lines = [
-        Text('SENDET', style: big.copyWith(color: const Color(0xFFFF7AE4), letterSpacing: 1.5)),
+      final limit = app.settings.txTimeoutSec;
+      accent = _tx;
+      capLeft = 'SENDEN';
+      capRight = _mmss(dur);
+      body = [
+        Text('SENDET', style: big.copyWith(color: _tx, letterSpacing: 2 * k)),
+        SizedBox(height: 2 * k),
         Text(
-          '${app.settings.account.callsign} · ${_mmss(dur)}',
+          '${app.settings.account.callsign}${limit > 0 ? ' · noch ${_mmss(Duration(seconds: math.max(0, limit - dur.inSeconds)))}' : ''}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: small.copyWith(color: l.text),
+          style: sub,
         ),
-        SizedBox(height: 4 * k),
-        meter(true),
       ];
+      bottom = _meter(true, k);
     } else if (!app.settings.account.complete && !app.demo) {
-      lines = [Text('Kein Konto', style: big.copyWith(fontSize: 15 * k)), Text('OK: FRN-Konto einrichten', style: small)];
+      accent = N8Colors.amber;
+      capLeft = 'EINRICHTEN';
+      body = [
+        Text('Kein Konto', style: big.copyWith(fontFamily: null, fontSize: 15 * k)),
+        SizedBox(height: 2 * k),
+        Text('OK: FRN-Konto eintragen', style: dim),
+      ];
     } else if (!online) {
       final busy = frn.state == FrnState.connecting || frn.state == FrnState.loggingIn;
-      lines = [
+      accent = frn.state == FrnState.error ? N8Colors.red : (busy ? N8Colors.amber : N8Colors.grey);
+      capLeft = 'FRN';
+      body = [
         Text(
           busy ? (frn.state == FrnState.loggingIn ? 'Anmeldung' : 'Verbinde …') : (frn.state == FrnState.error ? 'Abgelehnt' : 'Getrennt'),
-          style: big.copyWith(fontSize: 15 * k, color: frn.state == FrnState.error ? N8Colors.red : null),
+          style: big.copyWith(fontFamily: null, fontSize: 15 * k, color: accent == N8Colors.grey ? l.text : accent),
         ),
-        Text(busy ? app.settings.server.label : 'OK › Verbinden', maxLines: 2, overflow: TextOverflow.ellipsis, style: small),
+        SizedBox(height: 2 * k),
+        Text(busy ? app.settings.server.label : 'Menü › Verbinden', maxLines: 1, overflow: TextOverflow.ellipsis, style: dim),
       ];
     } else if (app.talker != null) {
       final t = app.talker!;
       final st = t.station;
-      final dur = DateTime.now().difference(t.start);
-      frame = const Color(0xFF8CC4FF);
-      lines = [
-        Text(
-          t.callsign,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: big.copyWith(color: const Color(0xFF8CC4FF)),
-        ),
-        Text(
-          [if (t.name.isNotEmpty) t.name, if ((st?.city ?? '').isNotEmpty) st!.city].join(' · '),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: small.copyWith(color: l.text),
-        ),
-        SizedBox(height: 3 * k),
-        Row(
-          children: [
-            Expanded(child: meter(false)),
-            SizedBox(width: 4 * k),
-            Text(
-              _mmss(dur),
-              style: TextStyle(fontFamily: n8Mono, fontSize: 9 * k, color: l.textDim),
-            ),
-          ],
-        ),
+      accent = _rx;
+      capLeft = 'EMPFANG';
+      capRight = _mmss(DateTime.now().difference(t.start));
+      body = [
+        Text(t.callsign, maxLines: 1, overflow: TextOverflow.ellipsis, style: big.copyWith(color: _rx)),
+        SizedBox(height: 2 * k),
+        Text(t.name.isEmpty ? '–' : t.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: sub.copyWith(fontWeight: FontWeight.w700)),
+        if ((st?.city ?? '').isNotEmpty) Text(st!.city, maxLines: 1, overflow: TextOverflow.ellipsis, style: dim),
       ];
+      bottom = _meter(false, k);
     } else {
       final last = _heard().where((r) => !r.tx).firstOrNull;
-      lines = [
+      accent = app.pttLocked ? N8Colors.amber : _green;
+      capLeft = 'KANAL ${_ch(math.max(0, _chIndex))}';
+      capRight = '${app.stations.length} ●';
+      body = [
+        Text(app.currentRoom, maxLines: 1, overflow: TextOverflow.ellipsis, style: big.copyWith(fontFamily: null, fontSize: 16 * k)),
+        SizedBox(height: 2 * k),
         Text(
-          app.pttLocked ? app.qCode : 'Bereit',
-          style: big.copyWith(color: app.pttLocked ? N8Colors.amber : N8Colors.green, fontSize: 17 * k),
+          app.pttLocked ? '${app.qCode} · PTT gesperrt' : 'Bereit · PTT drücken',
+          style: dim.copyWith(color: accent, fontWeight: FontWeight.w700),
         ),
-        Text(app.pttLocked ? 'PTT gesperrt · * ändern' : 'PTT-Taste drücken', style: small),
-        if (last != null) ...[
-          SizedBox(height: 3 * k),
-          Text('Zuletzt ${last.callsign} ${_hhmm(last.start)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
-        ],
       ];
+      if (last != null) {
+        bottom = Row(
+          children: [
+            Text('▼ ', style: monoDim.copyWith(color: _rx)),
+            Expanded(
+              child: Text(last.callsign, maxLines: 1, overflow: TextOverflow.ellipsis, style: monoDim.copyWith(color: l.text)),
+            ),
+            Text(_ago(last.start), style: monoDim),
+          ],
+        );
+      }
     }
+
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 5 * k, vertical: 3 * k),
+      padding: EdgeInsets.fromLTRB(5 * k, 3 * k, 5 * k, 4 * k),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6 * k),
-        color: frame?.withValues(alpha: tx ? .20 : .10),
-        border: frame == null ? null : Border.all(color: frame.withValues(alpha: .7), width: 1),
-      ),
-      child: LayoutBuilder(
-        builder: (_, c) => FittedBox(
-          // falls die Schrift größer eingestellt ist: verkleinern statt überlaufen
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: SizedBox(
-            width: c.maxWidth,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: lines),
-          ),
+        borderRadius: BorderRadius.circular(5 * k),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [accent.withValues(alpha: .16), accent.withValues(alpha: .04)],
         ),
+        border: Border.all(color: accent.withValues(alpha: .55), width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(width: 3 * k, height: 7 * k, color: accent),
+              SizedBox(width: 3 * k),
+              Expanded(child: Text(capLeft, maxLines: 1, style: cap)),
+              Text(capRight, style: cap.copyWith(fontFamily: n8Mono, letterSpacing: 0)),
+            ],
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (_, c) => FittedBox(
+                // falls die Schrift größer eingestellt ist: verkleinern statt überlaufen
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                  width: c.maxWidth,
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: body),
+                ),
+              ),
+            ),
+          ),
+          ?bottom,
+        ],
       ),
     );
   }
+
+  /// Info-Seite: eigene Station, Server, Kanal, Tageswerte, Akku, Version.
+  List<_Row> _infoRows() {
+    final t = app.today;
+    return [
+      _Row('Station', app.settings.account.callsign.isEmpty ? '–' : app.settings.account.callsign, dimLeft: true),
+      _Row('Server', app.frn.connectedHost.isNotEmpty ? app.frn.connectedHost : app.settings.server.label, dimLeft: true),
+      _Row('Kanal', _chIndex >= 0 ? 'CH${_ch(_chIndex)} ${app.currentRoom}' : app.currentRoom, dimLeft: true),
+      _Row('Heute', '${t.count}× · ${_mmss(t.airtime)}', dimLeft: true),
+      _Row('Eigene TX', _mmss(t.txTime), dimLeft: true),
+      if (app.battery >= 0) _Row('Akku', '${app.battery} %${app.charging ? ' lädt' : ''}', dimLeft: true),
+      _Row('Betrieb', app.qCode, dimLeft: true),
+      _Row('Version', 'v${app.version}', dimLeft: true),
+    ];
+  }
+
+  Widget _info(N8Look l, double k) => _rowsView(l, k, 'Info', _infoRows());
 
   Widget _editor(N8Look l, double k) {
     final f = _fields.firstWhere((e) => e.$1 == edit);
@@ -697,133 +849,116 @@ class MiniShellState extends State<MiniShell> {
   }
 
   Widget _list(N8Look l, double k, String title) {
-    final rowH = 14.0 * k;
-    final rows = <(String, String, Color?, bool)>[]; // links, rechts, Farbe, aktiv
-    final List<_Item> items = menu == 'main' ? _menuItems() : const [];
+    final rows = <_Row>[];
+    final items = menu == 'main' ? _menuItems() : const <_Item>[];
     if (menu == 'main') {
       for (final it in items) {
-        rows.add((it.label, '', it.color, false));
+        rows.add(_Row(it.label, '', color: it.color, icon: it.icon));
       }
     } else if (menu == 'apps') {
       for (final a in apps) {
-        rows.add((a.$1, '', null, false));
+        rows.add(_Row(a.$1, '', icon: a.$2 == 'settings' ? Icons.settings_outlined : Icons.apps));
       }
     } else if (menu == 'konto') {
       for (final f in _fields) {
         final v = _get(f.$1);
-        rows.add((
-          f.$2,
-          f.$1 == 'password' ? (v.isEmpty ? '–' : '••••') : (v.isEmpty ? '–' : v),
-          v.isEmpty && f.$1 != 'city' && f.$1 != 'country' ? N8Colors.amber : null,
-          false,
-        ));
+        final need = v.isEmpty && f.$1 != 'city' && f.$1 != 'country';
+        rows.add(_Row(f.$2, f.$1 == 'password' ? (v.isEmpty ? '–' : '••••') : (v.isEmpty ? '–' : v), color: need ? N8Colors.amber : null, dimLeft: true));
       }
-      rows.add((app.settings.account.complete ? 'Fertig › Verbinden' : 'Fertig', '', app.settings.account.complete ? N8Colors.green : null, false));
+      rows.add(_Row(app.settings.account.complete ? 'Fertig › Verbinden' : 'Fertig', '', color: app.settings.account.complete ? _green : null, icon: Icons.check));
     } else if (page == 1) {
       for (final r in _heard()) {
-        rows.add(('${r.tx ? '▲' : '▼'} ${r.callsign}', '${_mmss(r.duration)} ${_hhmm(r.start)}', r.tx ? const Color(0xFFFF7AE4) : null, false));
+        rows.add(_Row(r.callsign, '${_mmss(r.duration)} ${_hhmm(r.start)}', mark: r.tx ? '▲' : '▼', markColor: r.tx ? _tx : _rx, mono: true));
       }
     } else if (page == 2) {
-      for (final r in app.rooms) {
+      for (var i = 0; i < app.rooms.length; i++) {
+        final r = app.rooms[i];
         final n = app.roomInfo[r]?.clients;
-        rows.add((r, n == null ? '' : '$n', null, r == app.currentRoom));
+        rows.add(_Row(r, n == null ? '' : '$n', mark: _ch(i), markColor: r == app.currentRoom ? _green : l.textDim, active: r == app.currentRoom));
       }
     } else if (page == 3) {
       for (final s in app.stations) {
-        rows.add((s.callsign, s.city, null, app.talker?.station?.id == s.id));
+        final talking = app.talker?.station?.id == s.id;
+        rows.add(
+          _Row(
+            s.callsign,
+            s.city,
+            mark: talking ? '◉' : (s.muted ? '×' : '·'),
+            markColor: talking ? _rx : (s.muted ? N8Colors.red : l.textFaint),
+            active: talking,
+            mono: true,
+          ),
+        );
       }
     }
-    final selectable = menu != null || page == 2 || page == 3 || page == 1;
+    final empty = switch (menu ?? '') {
+      '' when page == 1 => 'Noch kein Durchgang',
+      '' when page == 3 => 'Niemand im Kanal',
+      _ => 'Keine Einträge',
+    };
+    return _rowsView(l, k, title, rows, empty: empty);
+  }
+
+  /// Liste mit Titelzeile, Auswahlbalken und Bildlaufanzeige – zeigt so viele Zeilen, wie in die Höhe passen.
+  Widget _rowsView(N8Look l, double k, String title, List<_Row> rows, {bool selectable = true, String empty = 'Keine Einträge'}) {
+    final rowH = 13.5 * k;
     return LayoutBuilder(
       builder: (_, c) {
         final capH = 11.0 * k;
         final visible = math.max(1, ((c.maxHeight - capH) / rowH).floor());
-        if (sel >= rows.length) sel = math.max(0, rows.length - 1);
-        if (sel < top) top = sel;
-        if (sel >= top + visible) top = sel - visible + 1;
-        top = top.clamp(0, math.max(0, rows.length - visible));
+        if (selectable) {
+          if (sel >= rows.length) sel = math.max(0, rows.length - 1);
+          if (sel < top) top = sel;
+          if (sel >= top + visible) top = sel - visible + 1;
+          top = top.clamp(0, math.max(0, rows.length - visible));
+        } else {
+          top = 0;
+        }
         final more = rows.length > visible;
-        return Column(
+        final cap = TextStyle(fontSize: 7.5 * k, fontWeight: FontWeight.w800, letterSpacing: .8 * k, color: l.textDim);
+        return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: capH,
-              child: Row(
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      style: TextStyle(fontSize: 8 * k, fontWeight: FontWeight.w700, letterSpacing: .6, color: l.textDim),
+                  SizedBox(
+                    height: capH,
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(title.toUpperCase(), maxLines: 1, overflow: TextOverflow.clip, style: cap)),
+                        if (more && selectable) Text('${sel + 1}/${rows.length}', style: cap.copyWith(fontFamily: n8Mono, letterSpacing: 0)),
+                      ],
                     ),
                   ),
-                  if (more)
-                    Text(
-                      '${sel + 1}/${rows.length}',
-                      style: TextStyle(fontFamily: n8Mono, fontSize: 8 * k, color: l.textFaint),
-                    ),
+                  if (rows.isEmpty) SizedBox(height: rowH, child: Text(empty, style: TextStyle(fontSize: 9 * k, color: l.textDim))),
+                  for (var i = top; i < math.min(rows.length, top + visible); i++) _rowView(l, k, rows[i], i, rowH, selectable && i == sel),
                 ],
               ),
             ),
-            if (rows.isEmpty)
-              SizedBox(
-                height: rowH,
-                child: Text(
-                  page == 1 ? 'Noch kein Durchgang' : 'Keine Einträge',
-                  style: TextStyle(fontSize: 9.5 * k, color: l.textDim),
-                ),
-              ),
-            for (var i = top; i < math.min(rows.length, top + visible); i++)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() {
-                  sel = i;
-                  if (menu != null || page == 2) _ok();
-                }),
-                child: Container(
-                  height: rowH,
-                  padding: EdgeInsets.symmetric(horizontal: 3 * k),
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(3 * k), color: selectable && i == sel ? l.accent.withValues(alpha: .32) : null),
-                  child: Row(
-                    children: [
-                      if (menu == 'main' && i < items.length) ...[
-                        Icon(items[i].icon, size: 10 * k, color: items[i].color ?? l.textDim),
-                        SizedBox(width: 3 * k),
+            if (more)
+              // Bildlaufanzeige rechts
+              Container(
+                width: 2 * k,
+                margin: EdgeInsets.only(left: 2 * k, top: capH),
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: .08), borderRadius: BorderRadius.circular(1 * k)),
+                child: LayoutBuilder(
+                  builder: (_, b) {
+                    final h = b.maxHeight * visible / rows.length;
+                    final y = (b.maxHeight - h) * (top / math.max(1, rows.length - visible));
+                    return Stack(
+                      children: [
+                        Positioned(
+                          top: y,
+                          left: 0,
+                          right: 0,
+                          height: h,
+                          child: Container(decoration: BoxDecoration(color: l.accent, borderRadius: BorderRadius.circular(1 * k))),
+                        ),
                       ],
-                      if (rows[i].$4) ...[Icon(Icons.circle, size: 5 * k, color: N8Colors.green), SizedBox(width: 2 * k)],
-                      Expanded(
-                        child: Text(
-                          rows[i].$1,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: menu == null && page != 2 ? n8Mono : null,
-                            fontSize: 9.5 * k,
-                            fontWeight: i == sel || rows[i].$4 ? FontWeight.w700 : FontWeight.w500,
-                            color: rows[i].$3 ?? l.text,
-                          ),
-                        ),
-                      ),
-                      if (rows[i].$2.isNotEmpty && rows[i].$2.length <= 4)
-                        Text(
-                          rows[i].$2,
-                          style: TextStyle(fontFamily: n8Mono, fontSize: 8.5 * k, color: l.textDim),
-                        )
-                      else if (rows[i].$2.isNotEmpty)
-                        Flexible(
-                          child: Padding(
-                            padding: EdgeInsets.only(left: 3 * k),
-                            child: Text(
-                              rows[i].$2,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontFamily: n8Mono, fontSize: 8.5 * k, color: l.textDim),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ),
           ],
@@ -831,4 +966,82 @@ class MiniShellState extends State<MiniShell> {
       },
     );
   }
+
+  Widget _rowView(N8Look l, double k, _Row r, int i, double rowH, bool selected) {
+    final left = TextStyle(
+      fontFamily: r.mono ? n8Mono : null,
+      fontSize: 9.5 * k,
+      fontWeight: r.dimLeft ? (selected ? FontWeight.w700 : FontWeight.w500) : (selected || r.active ? FontWeight.w800 : FontWeight.w500),
+      color: r.color ?? (r.dimLeft ? l.textDim : l.text),
+    );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() {
+        sel = i;
+        if (menu != null || page == 2) _ok();
+      }),
+      child: Container(
+        height: rowH,
+        padding: EdgeInsets.only(left: 2 * k, right: 3 * k),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(2.5 * k),
+          color: selected ? l.accent.withValues(alpha: .30) : (i.isOdd ? Colors.white.withValues(alpha: .025) : null),
+          border: selected ? Border(left: BorderSide(color: l.accent, width: 2 * k)) : null,
+        ),
+        child: Row(
+          children: [
+            if (r.icon != null) ...[Icon(r.icon, size: 10 * k, color: r.color ?? l.textDim), SizedBox(width: 3 * k)],
+            if (r.mark.isNotEmpty) ...[
+              SizedBox(
+                width: (r.mark.length > 1 ? 12 : 8) * k,
+                child: Text(
+                  r.mark,
+                  style: TextStyle(fontFamily: n8Mono, fontSize: 8.5 * k, fontWeight: FontWeight.w800, color: r.markColor ?? l.textDim),
+                ),
+              ),
+              SizedBox(width: 2 * k),
+            ],
+            if (r.dimLeft)
+              SizedBox(width: 60 * k, child: Text(r.left, maxLines: 1, overflow: TextOverflow.ellipsis, style: left))
+            else
+              Expanded(child: Text(r.left, maxLines: 1, overflow: TextOverflow.ellipsis, style: left)),
+            if (r.dimLeft)
+              Expanded(
+                child: Text(
+                  r.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontFamily: n8Mono, fontSize: 8.5 * k, color: r.color ?? l.text, fontWeight: FontWeight.w600),
+                ),
+              )
+            else if (r.right.isNotEmpty && r.right.length <= 5)
+              Text(r.right, style: TextStyle(fontFamily: n8Mono, fontSize: 8.5 * k, color: l.textDim))
+            else if (r.right.isNotEmpty)
+              Flexible(
+                child: Padding(
+                  padding: EdgeInsets.only(left: 3 * k),
+                  child: Text(
+                    r.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontFamily: n8Mono, fontSize: 8.5 * k, color: l.textDim),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Zeile einer Liste der Mini-Ansicht.
+class _Row {
+  final String left, right, mark;
+  final Color? color, markColor;
+  final IconData? icon;
+  final bool active, mono, dimLeft;
+  const _Row(this.left, this.right, {this.mark = '', this.color, this.markColor, this.icon, this.active = false, this.mono = false, this.dimLeft = false});
 }
