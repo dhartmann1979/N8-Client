@@ -36,7 +36,16 @@ const miniOptionDefaults = <String, Object>{
   'peak': true, // Spitzenwert-Marke am Pegel
   'saver': 120, // 1.49.1: Bildschirmschoner nach so vielen Sekunden Ruhe ohne Taste, 0 = aus
   'saverStyle': 'clock', // 'clock' = große Uhr, 'zzz' = wanderndes zZz, 'black' = schwarz
+  // 1.50.0: Sperrbildschirm – sperrt, sobald der Schoner startet oder das Display ausgeht
+  'lock': 'off', // 'off' = keine Sperre, 'key' = OK lang drücken, 'pin' = PIN (4 Ziffern)
+  'lockPin': '', // PIN für 'pin' (genau 4 Ziffern); leer = wie 'key'
 };
+
+/// 1.50.0: Arten der Sperre – Reihenfolge fürs Durchschalten im Menü.
+const miniLockModes = <String, String>{'off': 'aus', 'key': 'OK lang', 'pin': 'PIN'};
+
+/// Gültige PIN der Sperre: genau 4 Ziffern.
+bool miniPinValid(String p) => RegExp(r'^\d{4}$').hasMatch(p);
 
 /// Wartezeiten des Bildschirmschoners (Sekunden, 0 = aus) und Stile – Reihenfolge fürs Durchschalten im Menü.
 const miniSaverTimes = [0, 30, 60, 120, 300, 600];
@@ -102,6 +111,8 @@ class MiniLayout {
       if (o['meterScale'] != 's' && o['meterScale'] != 'db') o['meterScale'] = 's';
       if (!miniSaverStyles.containsKey(o['saverStyle'])) o['saverStyle'] = 'clock';
       if ((o['saver'] as int) < 0) o['saver'] = 0;
+      if (!miniLockModes.containsKey(o['lock'])) o['lock'] = 'off';
+      if (!miniPinValid('${o['lockPin']}')) o['lockPin'] = '';
     }
     return MiniLayout(pages, o);
   }

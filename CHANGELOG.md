@@ -2,6 +2,32 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.50.0] – 2026-12-09
+
+### 🔒 Sperrbildschirm über den Bildschirmschoner · Startbildschirm im N8-Mini-Android
+
+**Der Wunsch (Daniel, 09.12.2026):** „Ich würde auch begrüßen ein mini android dafür zu bauen aus dem backup wo schon mal
+der n8-client eingebettet ist und als Home und mit Sperrbildschirmfunktion der Screensaver dann wird die App für PoCs rund.“
+
+**Sperrbildschirm (Mini-Ansicht)**
+- Der Bildschirmschoner sperrt auf Wunsch zugleich: sobald er startet, wenn das **Display ausgeht** oder über
+  *Menü → Jetzt sperren*. **PTT und Empfang bleiben frei**, gesperrt sind Menü, Kanalwahl, Drehknopf und belegte Tasten.
+- Arten: **aus** (Standard), **OK lang** (OK 1,2 s halten, Balken läuft voll; oder Taste mit Funktion *Tastensperre*),
+  **PIN** (4 Ziffern mit Drehknopf bzw. ▲▼ und OK oder Zifferntasten; nach 5 Fehlversuchen 30 s Pause).
+- Sperrbildschirm mit Uhr, Datum und **GESPERRT**; nach 10 s ohne Taste zurück in den Schoner.
+- Mini-Menü: *Sperre: aus/OK lang/PIN* (beim ersten Umschalten auf PIN wird sie festgelegt), *PIN ändern*, *Jetzt sperren*.
+- CPS: *Mini-Ansicht → Sperrbildschirm* mit PIN-Feld, Vorschau **Sperre**; Codeplug `miniLayout.options.lock`
+  (`off`/`key`/`pin`) und `lockPin`.
+
+**N8-Mini-Android (eigene Firmware für das ELINK YM-258)**
+- Meldet die Firmware `ro.n8.firmware=1` und steckt der Client als System-App darin, bietet er sich beim Start selbst als
+  **Startbildschirm** an (Home-Alias an); *System & Update* zeigt *Firmware: N8-Mini-Android*.
+- Android meldet Display aus/an an den Client (Ereignis `screen`).
+
+- **Anleitung 13.1:** neuer Abschnitt *Sperrbildschirm* mit Bildern 13l (160×128) und 13m (240×320), Menütabelle,
+  Startbildschirm im N8-Mini-Android.
+- Tests: Sperre mit dem Schoner, OK lang, PIN über Drehknopf und Zifferntasten, falsche PIN, PIN im Menü festlegen.
+
 ## [1.49.1] – 2026-12-09
 
 ### 💤 Mini-Ansicht: zZz, Bildschirmschoner, Voice-Pegel, PoC-Geräte ohne Touch

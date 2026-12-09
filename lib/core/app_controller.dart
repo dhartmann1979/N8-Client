@@ -246,13 +246,17 @@ class AppController extends ChangeNotifier implements KeyHost {
       }
       if (e is Map && e['type'] == 'navkey') {
         final fn = e['fn'];
-        if (fn is String && fn.isNotEmpty) {
+        // 1.50.0: Sperrbildschirm – solange gesperrt, gehen alle Tasten (auch belegte und Drehknopf) an die Sperre
+        if (onLockedKey?.call('${e['key']}', fn is String ? fn : '', e['repeat'] as int? ?? 0) == true) {
+          // verbraucht
+        } else if (fn is String && fn.isNotEmpty) {
           keys.run(fn); // 1.40.0: belegte Taste / Drehknopf
         } else if (!keys.blocksNav()) {
           onNavKey?.call('${e['key']}', e['repeat'] as int? ?? 0);
         }
       }
       if (e is Map && e['type'] == 'rawkey') cps.onRawKey(e['code'] as int? ?? -1, '${e['source'] ?? 'key'}');
+      if (e is Map && e['type'] == 'screen') onScreen?.call(e['on'] == true); // 1.50.0: Display aus → sperren
       if (e is Map && e['type'] == 'home') {
         onHomeKey?.call();
         unawaited(refreshHome());
@@ -436,6 +440,13 @@ class AppController extends ChangeNotifier implements KeyHost {
 
   /// Home-Taste gedrückt, während der Client Startbildschirm ist.
   void Function()? onHomeKey;
+
+  /// 1.50.0: Sperrbildschirm der Mini-Ansicht – bekommt jede Taste zuerst (Name, Funktion, Wiederholung);
+  /// true = verbraucht (gesperrt). PTT läuft nativ und ist nie gesperrt.
+  bool Function(String key, String fn, int repeat)? onLockedKey;
+
+  /// 1.50.0: Display aus (false) / an (true).
+  void Function(bool on)? onScreen;
 
   /// In dieser Sitzung die volle Ansicht statt der Mini-Ansicht zeigen (Menü „Volle Ansicht“).
   bool miniOff = false;

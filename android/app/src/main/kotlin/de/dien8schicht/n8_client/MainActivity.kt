@@ -207,6 +207,51 @@ class MainActivity : FlutterActivity() {
         PttHub.sink = { m -> emit(m) }
         registerPtt()
         registerBt()
+        registerScreen()
+        firmwareHome()
+    }
+
+    // ------------------------------------------------------------ 1.50.0: Sperrbildschirm und N8-Firmware
+    private var screenReceiver: BroadcastReceiver? = null
+
+    /** Display aus/an an die Oberfläche melden – die Sperre greift beim Ausschalten (wie am Telefon). */
+    private fun registerScreen() {
+        screenReceiver?.let { runCatching { unregisterReceiver(it) } }
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: Intent?) {
+                when (i?.action) {
+                    Intent.ACTION_SCREEN_OFF -> emit(mapOf("type" to "screen", "on" to false))
+                    Intent.ACTION_SCREEN_ON -> emit(mapOf("type" to "screen", "on" to true))
+                }
+            }
+        }
+        val f = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        // Systemnachrichten (nur dynamisch empfangbar) kommen auch bei „nicht exportiert“ an
+        androidx.core.content.ContextCompat.registerReceiver(this, r, f, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        screenReceiver = r
+    }
+
+    /** Systemeigenschaft lesen (ohne Rechte; versteckte API per Reflexion). */
+    private fun sysProp(key: String): String = runCatching {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, key) as String
+    }.getOrDefault("")
+
+    /** N8-Firmware (Mini-Android, ro.n8.firmware=1) und als System-App eingebaut: Startbildschirm immer anbieten. */
+    private fun isN8Firmware(): Boolean =
+        sysProp("ro.n8.firmware") == "1" && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+
+    private fun firmwareHome() {
+        if (!isN8Firmware()) return
+        runCatching {
+            if (packageManager.getComponentEnabledSetting(homeComponent()) != android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                packageManager.setComponentEnabledSetting(
+                    homeComponent(), android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP
+                )
+            }
+        }
     }
 
     override fun onResume() {
@@ -1311,6 +1356,7 @@ class MainActivity : FlutterActivity() {
             "touch" to (touch && touchInput),
             "touchFeature" to touch,
             "touchInput" to touchInput,
+            "firmware" to isN8Firmware(), // 1.50.0: läuft im N8-Mini-Android
         )
     }
 
@@ -1326,6 +1372,7 @@ class MainActivity : FlutterActivity() {
         pttReceiver?.let { runCatching { unregisterReceiver(it) } }
         btReceiver?.let { runCatching { unregisterReceiver(it) } }
         installReceiver?.let { runCatching { unregisterReceiver(it) } }
+        screenReceiver?.let { runCatching { unregisterReceiver(it) } }
         audioCallback?.let { runCatching { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).unregisterAudioDeviceCallback(it) } }
         super.onDestroy()
     }

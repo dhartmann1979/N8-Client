@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/mini_layout.dart';
 import '../../core/settings_schema.dart';
@@ -281,6 +282,42 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
                     child: Text('Nach der Wartezeit ohne Taste in Ruhe (kein Empfang, nicht senden). Jede Taste weckt, die erste Taste '
                         'löst nichts aus. Am Gerät auch im Menü einstellbar.', style: TextStyle(fontSize: 11, color: l.textFaint)),
                   ),
+                  // 1.50.0: Sperrbildschirm – sperrt mit dem Schoner und beim Ausschalten des Displays
+                  const SizedBox(height: 10),
+                  const SectionHeader('Sperrbildschirm', icon: Icons.lock_outline),
+                  N8Seg<String>(
+                    items: [for (final e in miniLockModes.entries) (e.key, e.key == 'off' ? 'Keine Sperre' : e.value)],
+                    value: '${opts['lock'] ?? 'off'}',
+                    onChanged: (v) {
+                      setState(() => demo = 'lock');
+                      _put((y) => (y['options'] as Map)['lock'] = v);
+                    },
+                  ),
+                  if (opts['lock'] == 'pin') ...[
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: 200,
+                      child: N8Field(
+                        label: 'PIN (4 Ziffern)',
+                        value: '${opts['lockPin'] ?? ''}',
+                        mono: true,
+                        password: true,
+                        keyboard: TextInputType.number,
+                        formatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+                        onChanged: (v) {
+                          if (miniPinValid(v)) _put((y) => (y['options'] as Map)['lockPin'] = v);
+                        },
+                      ),
+                    ),
+                    if (!miniPinValid('${opts['lockPin'] ?? ''}'))
+                      Text('Ohne gültige PIN entsperrt „OK lang“.', style: TextStyle(fontSize: 11, color: N8Colors.amber)),
+                  ],
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Sperrt, sobald der Schoner startet oder das Display ausgeht. Entsperren: OK 1,2 s halten bzw. PIN mit '
+                        'Drehknopf/▲▼ und OK. PTT und Empfang bleiben immer frei. Am Gerät auch im Menü (Sperre, PIN ändern, Jetzt sperren).',
+                        style: TextStyle(fontSize: 11, color: l.textFaint)),
+                  ),
                 ],
               ]),
             ),
@@ -340,7 +377,7 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
       SizedBox(
         width: 336,
         child: N8Seg<String>(
-          items: const [('idle', 'Bereit'), ('rx', 'Empfang'), ('tx', 'Senden'), ('saver', 'Schoner')],
+          items: const [('idle', 'Bereit'), ('rx', 'Empfang'), ('tx', 'Senden'), ('saver', 'Schoner'), ('lock', 'Sperre')],
           value: demo,
           onChanged: (v) => setState(() => demo = v),
         ),
@@ -362,7 +399,15 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
               height: 128,
               // 1.48.0: Funk-Seite mit dem echten Code der Mini-Ansicht (N8-GD-88-Stil), Listen-Seiten nachgebaut
               // 1.49.1: Bildschirmschoner mit dem echten Code der Mini-Ansicht
-              child: demo == 'saver'
+              child: demo == 'lock'
+                  ? MiniLock(
+                      now: DateTime(2026, 12, 9, 14, 5),
+                      mode: '${opts['lock'] ?? 'key'}' == 'pin' ? 'pin' : 'key',
+                      digits: '${opts['lock']}' == 'pin' ? [4, 7, 0, 0] : null,
+                      pos: 1,
+                      hold: .4,
+                    )
+                  : demo == 'saver'
                   ? MiniSaver(
                       style: '${opts['saverStyle'] ?? 'clock'}',
                       now: DateTime(2026, 12, 9, 14, 5),

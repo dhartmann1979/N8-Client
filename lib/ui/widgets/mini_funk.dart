@@ -638,3 +638,139 @@ class MiniSaver extends StatelessWidget {
     );
   }
 }
+
+/// 1.50.0: Sperrbildschirm der Mini-Ansicht – erscheint beim Wecken, solange gesperrt. Oben Uhr und Datum, darunter
+/// „GESPERRT“ und je nach Art der Sperre der Hinweis „OK lang drücken“ oder die PIN-Eingabe (4 Stellen, Drehknopf
+/// bzw. ▲▼ stellt die Ziffer, OK geht weiter). PTT bleibt immer frei.
+class MiniLock extends StatelessWidget {
+  final DateTime now;
+  final String mode; // key, pin
+  final List<int>? digits; // PIN-Eingabe läuft (sonst null)
+  final int pos; // aktuelle Stelle der PIN-Eingabe
+  final String hint; // z. B. „Falsche PIN“
+  final double hold; // 0…1 Fortschritt „OK lang“
+  final double k;
+  final String title;
+  final bool reveal; // PIN festlegen: eingegebene Ziffern offen zeigen
+  const MiniLock({
+    super.key,
+    this.reveal = false,
+    this.title = 'GESPERRT',
+    required this.now,
+    this.mode = 'key',
+    this.digits,
+    this.pos = 0,
+    this.hint = '',
+    this.hold = 0,
+    this.k = 1,
+  });
+
+  static const _days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+  @override
+  Widget build(BuildContext context) {
+    final dd =
+        '${_days[now.weekday - 1]} ${now.day.toString().padLeft(2, '0')}.${now.month.toString().padLeft(2, '0')}.';
+    final ds = digits;
+    final Widget bottom;
+    if (ds != null) {
+      bottom = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < ds.length; i++)
+                Container(
+                  width: 18 * k,
+                  height: 20 * k,
+                  margin: EdgeInsets.symmetric(horizontal: 2 * k),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i == pos ? GdColors.blue.withValues(alpha: .25) : Colors.transparent,
+                    border: Border.all(color: i == pos ? GdColors.blue : GdColors.dim, width: k),
+                    borderRadius: BorderRadius.circular(2 * k),
+                  ),
+                  // eingegebene Stellen verdeckt, nur die aktuelle sichtbar
+                  child: Text(
+                    i < pos ? (reveal ? '${ds[i]}' : '●') : (i == pos ? '${ds[i]}' : '·'),
+                    style: _gd(
+                      k,
+                      i == pos ? 13 : 10,
+                      color: i == pos ? Colors.white : GdColors.dim,
+                      weight: FontWeight.w700,
+                      mono: true,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          SizedBox(height: 3 * k),
+          Text(
+            hint.isNotEmpty ? hint : '▲▼ Ziffer · OK weiter',
+            style: _gd(k, 7.5, color: hint.isNotEmpty ? GdColors.amber : GdColors.dim, mono: true),
+          ),
+        ],
+      );
+    } else {
+      bottom = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            hint.isNotEmpty ? hint : (mode == 'pin' ? 'Taste: PIN eingeben' : 'OK lang drücken'),
+            style: _gd(k, 8.5, color: hint.isNotEmpty ? GdColors.amber : Colors.white, mono: true),
+          ),
+          if (mode != 'pin') ...[
+            SizedBox(height: 3 * k),
+            Container(
+              width: 90 * k,
+              height: 4 * k,
+              alignment: Alignment.centerLeft,
+              decoration: BoxDecoration(
+                border: Border.all(color: GdColors.dim, width: .6 * k),
+              ),
+              child: FractionallySizedBox(
+                widthFactor: hold.clamp(0.0, 1.0),
+                child: Container(color: GdColors.blue),
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+    return ColoredBox(
+      color: Colors.black,
+      child: SizedBox.expand(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              _hhmm(now),
+              style: _gd(
+                k,
+                24,
+                color: GdColors.blue.withValues(alpha: .85),
+                weight: FontWeight.w700,
+                mono: true,
+              ).copyWith(height: 1),
+            ),
+            Text(dd, style: _gd(k, 8, color: GdColors.dim, mono: true)),
+            SizedBox(height: 4 * k),
+            Text(
+              title,
+              style: _gd(
+                k,
+                8,
+                color: GdColors.amber,
+                weight: FontWeight.w700,
+                mono: true,
+              ).copyWith(letterSpacing: 1.5 * k),
+            ),
+            SizedBox(height: 4 * k),
+            bottom,
+          ],
+        ),
+      ),
+    );
+  }
+}

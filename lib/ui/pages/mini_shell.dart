@@ -75,6 +75,17 @@ class MiniShellState extends State<MiniShell> {
   // 1.49.1: Bildschirmschoner – letzte Taste und ob er gerade läuft
   int _idleSecs = 0; // Sekunden in Ruhe ohne Taste (Takt der Sekundenuhr)
   bool saver = false;
+  // 1.50.0: Sperrbildschirm – gesperrt?, PIN-Eingabe (Ziffern, Stelle), OK-lang-Fortschritt, Fehlversuche
+  bool locked = false;
+  List<int>? pinDigits;
+  int pinPos = 0;
+  String lockHint = '';
+  DateTime? _okDownAt;
+  double lockHold = 0;
+  int _wrong = 0;
+  DateTime _blockedUntil = DateTime(0);
+  /// PIN festlegen (Mini-Menü): Ziffern der neuen PIN, null = keine Eingabe
+  List<int>? pinSet;
   String toast = '';
   DateTime _toastAt = DateTime(0);
   Timer? _tick;
@@ -95,6 +106,8 @@ class MiniShellState extends State<MiniShell> {
     });
     app.onNavKey = _nav;
     app.onHomeKey = _home;
+    app.onLockedKey = _lockedNative;
+    app.onScreen = _onScreen;
     unawaited(app.setMiniKeys(true));
     unawaited(_wifiRefresh());
     // Vorführung/Screenshots: N8_MINI_MENU=main|apps, N8_MINI_PAGE=0–3
@@ -116,6 +129,15 @@ class MiniShellState extends State<MiniShell> {
       }
       page = int.tryParse(Platform.environment['N8_MINI_PAGE'] ?? '') ?? page;
       if (Platform.environment['N8_MINI_SAVER'] == '1') saver = true;
+      // 1.50.0: Vorführung Sperrbildschirm – N8_MINI_LOCK=key|pin|pinentry
+      final lk = Platform.environment['N8_MINI_LOCK'] ?? '';
+      if (lk.isNotEmpty) {
+        locked = true;
+        if (lk == 'pinentry') {
+          pinDigits = [0, 0, 7, 0];
+          pinPos = 2;
+        }
+      }
       final ch = int.tryParse(Platform.environment['N8_MINI_CH'] ?? '');
       if (ch != null) {
         app.keys.preselect = ch;
@@ -140,8 +162,230 @@ class MiniShellState extends State<MiniShell> {
     }
     _idleSecs++;
     final after = _saverAfter;
-    if (!saver && after > 0 && _idleSecs >= after) saver = true;
+    if (!saver && after > 0 && _idleSecs >= after) {
+      saver = true;
+      _lockNow(); // 1.50.0: mit dem Schoner sperren
+    }
+    // 1.50.0: gesperrt und unbedient – Sperrbildschirm nach 10 s wieder in den Schoner (bzw. Sperre ohne Eingabe)
+    if (locked && !saver && _idleSecs >= 10) {
+      pinDigits = null;
+      lockHint = '';
+      lockHold = 0;
+      if (after > 0) saver = true;
+    }
   }
+
+  // ------------------------------------------------------------ 1.50.0: Sperrbildschirm
+  String get _lockMode {
+    final o = app.settings.miniLayout.options;
+    final m = '${o['lock'] ?? 'off'}';
+    if (m == 'pin' && !miniPinValid('${o['lockPin']}')) return 'key'; // PIN fehlt → OK lang
+    return m;
+  }
+
+  /// Sperren, wenn eine Sperre eingestellt ist (Schoner startet, Display aus, Menü „Jetzt sperren“).
+  void _lockNow() {
+    if (_lockMode == 'off' || locked) return;
+    locked = true;
+    menu = null;
+    edit = null;
+    pinSet = null;
+    page = 0;
+    sel = 0;
+    top = 0;
+    pinDigits = null;
+    lockHint = '';
+    lockHold = 0;
+    app.keys.cancelPreselect();
+  }
+
+  void _unlock() {
+    locked = false;
+    saver = false;
+    pinDigits = null;
+    lockHint = '';
+    lockHold = 0;
+    _wrong = 0;
+    _okDownAt = null;
+    _say('Entsperrt');
+  }
+
+  void _onScreen(bool on) {
+    if (!mounted) return;
+    setState(() {
+      if (!on) {
+        _lockNow();
+        if (_saverAfter > 0) saver = true;
+      }
+      _idleSecs = 0;
+    });
+  }
+
+  /// Tasten vom Gerät (auch belegte und Drehknopf) – gesperrt verbraucht die Sperre alles.
+  bool _lockedNative(String k, String fn, int repeat) {
+    if (!mounted || !locked) return false;
+    final name = switch (fn) {
+      '' => k,
+      'enc:+1' => 'down',
+      'enc:-1' => 'up',
+      'lock' => 'unlockKey',
+      'menu' || 'back' => fn,
+      _ => 'wake',
+    };
+    lockKey(name, repeat: repeat);
+    return true;
+  }
+
+  /// Taste bei gesperrtem Gerät. Öffentlich für Tests.
+  void lockKey(String k, {int repeat = 0}) {
+    if (!mounted) return;
+    _idleSecs = 0;
+    setState(() {
+      final wasSaver = saver;
+      saver = false;
+      if (_lockMode == 'pin') {
+        _pinKey(k, repeat, fresh: wasSaver);
+        return;
+      }
+      // OK lang (≥ 1,2 s) oder die Tastenfunktion „Tastensperre“ entsperrt
+      if (k == 'unlockKey') {
+        _unlock();
+        return;
+      }
+      if (k == 'ok') {
+        final now = DateTime.now();
+        if (repeat == 0 || _okDownAt == null) {
+          _okDownAt = now;
+          lockHold = 0;
+        } else {
+          // Android wiederholt eine gehaltene Taste nach 0,5 s alle 50 ms → 14 Wiederholungen ≈ 1,2 s
+          final ms = now.difference(_okDownAt!).inMilliseconds;
+          lockHold = math.max(ms / 1200, repeat / 14);
+          if (lockHold >= 1) _unlock();
+        }
+        return;
+      }
+      _okDownAt = null;
+      lockHold = 0;
+    });
+  }
+
+  void _pinKey(String k, int repeat, {bool fresh = false}) {
+    final now = DateTime.now();
+    if (now.isBefore(_blockedUntil)) {
+      pinDigits = null;
+      lockHint = 'Gesperrt ${_blockedUntil.difference(now).inSeconds + 1} s';
+      return;
+    }
+    if (fresh) return; // die weckende Taste zeigt nur den Sperrbildschirm
+    final d = pinDigits;
+    if (d == null) {
+      // nächste Taste öffnet die Eingabe (eine Ziffer zählt schon)
+      pinDigits = [0, 0, 0, 0];
+      pinPos = 0;
+      lockHint = '';
+      if (k.length == 2 && k.startsWith('d')) _pinDigit(int.parse(k.substring(1)));
+      return;
+    }
+    if (repeat > 0 && k != 'up' && k != 'down') return;
+    switch (k) {
+      case 'up':
+        d[pinPos] = (d[pinPos] + 1) % 10;
+      case 'down':
+        d[pinPos] = (d[pinPos] + 9) % 10;
+      case 'ok' || 'right':
+        _pinNext();
+      case 'left' || 'back' || 'softRight' || 'end':
+        if (pinPos > 0) {
+          pinPos--;
+        } else {
+          pinDigits = null;
+          saver = _saverAfter > 0;
+        }
+      case 'unlockKey':
+        break; // Tastensperre-Taste entsperrt bei PIN nicht
+      default:
+        if (k.length == 2 && k.startsWith('d')) _pinDigit(int.parse(k.substring(1)));
+    }
+  }
+
+  void _pinDigit(int v) {
+    pinDigits![pinPos] = v;
+    _pinNext();
+  }
+
+  void _pinNext() {
+    final d = pinDigits!;
+    lockHint = '';
+    if (pinPos < d.length - 1) {
+      pinPos++;
+      return;
+    }
+    if (d.join() == '${app.settings.miniLayout.options['lockPin']}') {
+      _unlock();
+      return;
+    }
+    _wrong++;
+    pinDigits = [0, 0, 0, 0];
+    pinPos = 0;
+    lockHint = 'Falsche PIN';
+    if (_wrong >= 5) {
+      // nach 5 Fehlversuchen 30 s warten
+      _wrong = 0;
+      _blockedUntil = DateTime.now().add(const Duration(seconds: 30));
+      pinDigits = null;
+      lockHint = 'Gesperrt 30 s';
+    }
+  }
+
+  void _cycleLock() {
+    final o = app.settings.miniLayout.options;
+    final ks = miniLockModes.keys.toList();
+    final next = ks[(ks.indexOf('${o['lock']}') + 1) % ks.length];
+    if (next == 'pin' && !miniPinValid('${o['lockPin']}')) {
+      // erst eine PIN festlegen, dann umschalten
+      pinSet = [0, 0, 0, 0];
+      pinPos = 0;
+      return;
+    }
+    o['lock'] = next;
+    unawaited(app.settings.save());
+    _say('Sperre ${miniLockModes[next]}');
+  }
+
+  /// PIN festlegen im Menü: ▲▼/Drehknopf stellt die Ziffer, OK weiter, nach der 4. Stelle gespeichert.
+  void _pinSetKey(String k) {
+    final d = pinSet!;
+    switch (k) {
+      case 'up':
+        d[pinPos] = (d[pinPos] + 1) % 10;
+      case 'down':
+        d[pinPos] = (d[pinPos] + 9) % 10;
+      case 'ok' || 'right':
+        if (pinPos < 3) {
+          pinPos++;
+        } else {
+          final o = app.settings.miniLayout.options;
+          o['lockPin'] = d.join();
+          o['lock'] = 'pin';
+          unawaited(app.settings.save());
+          pinSet = null;
+          _say('PIN gespeichert · Sperre PIN');
+        }
+      case 'left' || 'back' || 'softRight' || 'end' || 'menu':
+        if (pinPos > 0 && k == 'left') {
+          pinPos--;
+        } else {
+          pinSet = null;
+        }
+      default:
+        if (k.length == 2 && k.startsWith('d')) {
+          d[pinPos] = int.parse(k.substring(1));
+          _pinSetKey('ok');
+        }
+    }
+  }
+
 
   void _cycleSaver() {
     final o = app.settings.miniLayout.options;
@@ -176,6 +420,8 @@ class MiniShellState extends State<MiniShell> {
     if (app.onNavKey == _nav) {
       app.onNavKey = null;
       app.onHomeKey = null;
+      app.onLockedKey = null;
+      app.onScreen = null;
       unawaited(app.setMiniKeys(false));
     }
     _focus.dispose();
@@ -238,10 +484,26 @@ class MiniShellState extends State<MiniShell> {
         }),
       _Item('Schoner: ${miniSaverLabel(_saverAfter)}', Icons.bedtime_outlined, _cycleSaver),
       _Item('Schoner-Stil: ${miniSaverStyles[app.settings.miniLayout.options['saverStyle']] ?? 'Uhr'}', Icons.palette_outlined, _cycleSaverStyle),
+      // 1.50.0: Sperrbildschirm (sperrt mit dem Schoner und beim Ausschalten des Displays)
+      _Item('Sperre: ${miniLockModes[_lockMode]}', Icons.lock_outline, _cycleLock),
+      if (_lockMode == 'pin')
+        _Item('PIN ändern', Icons.pin_outlined, () {
+          pinSet = [0, 0, 0, 0];
+          pinPos = 0;
+        }),
+      if (_lockMode != 'off')
+        _Item('Jetzt sperren', Icons.lock, () {
+          _lockNow();
+          saver = _saverAfter > 0;
+        }),
       _Item('Volle Ansicht', Icons.open_in_full, () => widget.onFullView('settings')),
       _Item('Schließen', Icons.close, () => setState(() => menu = null)),
     ];
   }
+
+  /// Beschriftungen des Hauptmenüs (für Tests).
+  @visibleForTesting
+  List<String> menuLabels() => [for (final i in _menuItems()) i.label];
 
   // ------------------------------------------------------------ FRN-Konto (ohne Touch: Felder einzeln bearbeiten)
   static const _fields = [
@@ -420,6 +682,7 @@ class MiniShellState extends State<MiniShell> {
       _Row('Auto-Update', app.settings.autoUpdate ? 'an' : 'aus', dimLeft: true),
       if (dev.isNotEmpty) _Row('Gerät', dev, dimLeft: true),
       if ('${d['android'] ?? ''}'.isNotEmpty) _Row('Android', '${d['android']}', dimLeft: true),
+      if (d['firmware'] == true) const _Row('Firmware', 'N8-Mini-Android', dimLeft: true), // 1.50.0
       if (app.display != null) _Row('Display', '${app.display!.widthPx}×${app.display!.heightPx} ${app.display!.densityDpi}dpi', dimLeft: true),
       if (app.poc.isPoc) _Row('PoC', app.poc.label.isEmpty ? 'erkannt' : app.poc.label, dimLeft: true),
       if (app.battery >= 0) _Row('Akku', '${app.battery} %${app.charging ? ' lädt' : ''}', dimLeft: true),
@@ -600,6 +863,15 @@ class MiniShellState extends State<MiniShell> {
   /// Taste verarbeiten (Name wie im Ereignis „navkey“). Öffentlich für Tests.
   void key(String k, {int repeat = 0}) {
     if (!mounted) return;
+    if (locked) {
+      lockKey(k, repeat: repeat); // 1.50.0: gesperrt – nur Entsperren
+      return;
+    }
+    if (pinSet != null) {
+      _idleSecs = 0;
+      setState(() => _pinSetKey(k));
+      return;
+    }
     _idleSecs = 0;
     if (saver) {
       // Schoner läuft: die Taste weckt nur, sie löst nichts aus
@@ -671,6 +943,8 @@ class MiniShellState extends State<MiniShell> {
             it.label.startsWith('Berechtigungen') ||
             it.label.startsWith('System') ||
             it.label.startsWith('Schoner') ||
+            it.label.startsWith('Sperre') ||
+            it.label.startsWith('PIN') ||
             it.label.startsWith('Betriebsart') ||
             it.label.startsWith('Lautstärke');
         if (!keep) menu = null;
@@ -763,6 +1037,11 @@ class MiniShellState extends State<MiniShell> {
       LogicalKeyboardKey.digit3 || LogicalKeyboardKey.numpad3 => 'd3',
       LogicalKeyboardKey.digit4 || LogicalKeyboardKey.numpad4 => 'd4',
       LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 => 'd5',
+      LogicalKeyboardKey.digit6 || LogicalKeyboardKey.numpad6 => 'd6',
+      LogicalKeyboardKey.digit7 || LogicalKeyboardKey.numpad7 => 'd7',
+      LogicalKeyboardKey.digit8 || LogicalKeyboardKey.numpad8 => 'd8',
+      LogicalKeyboardKey.digit9 || LogicalKeyboardKey.numpad9 => 'd9',
+      LogicalKeyboardKey.digit0 || LogicalKeyboardKey.numpad0 => 'd0',
       LogicalKeyboardKey.asterisk || LogicalKeyboardKey.numpadMultiply => 'star',
       _ => '',
     };
@@ -797,8 +1076,24 @@ class MiniShellState extends State<MiniShell> {
         autofocus: true,
         onKeyEvent: _onKey,
         child: Scaffold(
-          backgroundColor: saver && _quiet ? Colors.black : bg,
-          body: saver && _quiet
+          backgroundColor: (saver || locked) && _quiet ? Colors.black : bg,
+          body: locked && !saver && _quiet
+              ? GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onLongPress: () => lockKey('unlockKey'),
+                  child: MiniLock(
+                    now: DateTime.now(),
+                    mode: _lockMode,
+                    digits: pinDigits,
+                    pos: pinPos,
+                    hint: lockHint,
+                    hold: lockHold,
+                    k: k,
+                  ),
+                )
+              : pinSet != null
+              ? MiniLock(now: DateTime.now(), mode: 'pin', digits: pinSet, pos: pinPos, title: 'NEUE PIN', reveal: true, k: k)
+              : saver && _quiet
               ? GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => key('wake'),

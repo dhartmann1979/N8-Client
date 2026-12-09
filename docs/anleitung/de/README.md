@@ -768,6 +768,36 @@ Vorschau rechts mit **Schoner** genau das Bild des Geräts.
 
 ![Bildschirmschoner: Uhr und zZz](bilder/13j-mini-schoner.webp)
 
+#### Sperrbildschirm (ab 1.50.0)
+
+Der Bildschirmschoner kann das Gerät zugleich **sperren** – wie der Sperrbildschirm eines Handys, nur mit Tasten. Gesperrt
+wird, sobald der **Schoner startet** oder das **Display ausgeht** (Ein/Aus-Taste), außerdem über *Menü → Jetzt sperren*.
+**PTT und Empfang bleiben immer frei:** Wer gesperrt ist, hört weiter mit und kann jederzeit senden; nur Menü, Kanalwahl,
+Drehknopf und belegte Tasten sind gesperrt.
+
+| Sperre | Entsperren |
+|---|---|
+| **aus** (Standard) | keine Sperre – der Schoner verhält sich wie bisher |
+| **OK lang** | **OK 1,2 s halten** – der blaue Balken läuft voll. Alternativ eine Taste mit der Funktion *Tastensperre*. |
+| **PIN** | 4-stellige PIN: Taste drücken, dann je Stelle mit **Drehknopf oder ▲ ▼** die Ziffer wählen und **OK** (Zifferntasten gehen auch). ◀ bzw. Zurück geht eine Stelle zurück. Nach **5 falschen PINs** 30 s Pause. |
+
+Die erste Taste weckt nur (zeigt den Sperrbildschirm mit Uhr, Datum und **GESPERRT**); nach 10 s ohne Taste geht es zurück
+in den Schoner. Eingegebene Stellen erscheinen als ●, nur die aktuelle Ziffer ist zu sehen.
+
+**Einstellen am Gerät:** *Menü → Sperre: aus* – jedes OK schaltet *aus → OK lang → PIN*. Ist noch keine PIN festgelegt,
+fragt der Client sie beim Umschalten auf PIN ab (**NEUE PIN**, Ziffern mit ▲ ▼ bzw. Drehknopf, OK weiter; nach der
+4. Stelle gespeichert). *PIN ändern* legt eine neue fest, *Jetzt sperren* sperrt sofort.
+**Am Rechner:** *Programmieren → Mini-Ansicht → Sperrbildschirm* (keine Sperre / OK lang / PIN und das PIN-Feld); die
+Vorschau rechts zeigt mit **Sperre** das Bild des Geräts. Im Codeplug: `miniLayout.options.lock` (`off`, `key`, `pin`) und
+`lockPin`.
+
+> **Tipp:** Mit dem N8-Mini-Android (eigene Firmware für das YM-258, siehe N8-PoC) ist die Android-eigene Bildschirmsperre
+> ausgeschaltet – die Sperre des Clients ist dann die einzige.
+
+![Sperre: OK lang, PIN-Eingabe, falsche PIN, Menü, neue PIN festlegen](bilder/13l-mini-sperre.webp)
+
+![Sperrbildschirm auf 240×320](bilder/13m-sperre-240x320.webp)
+
 #### Kleine PoC-Geräte ohne Touch (ab 1.49.1)
 
 Die Mini-Ansicht mit Tastenmenü gilt bei *Mini-Ansicht: Automatisch* jetzt auch für **PoC-Funkgeräte mit kleinem Display
@@ -809,6 +839,9 @@ Oberfläche → Vollbild* oder am Rechner im Codeplug (*Programmieren*).
 | **Vollbild: Auto** | jedes OK schaltet Auto → Immer → Nie (Android-Leisten ausblenden, siehe *Vollbild*) |
 | **Schoner: 2 min** | ab 1.49.1: jedes OK die nächste Wartezeit (aus, 30 s … 10 min), siehe *Bildschirmschoner* |
 | **Schoner-Stil: Uhr** | ab 1.49.1: Uhr → zZz → Schwarz |
+| **Sperre: aus** | ab 1.50.0: jedes OK aus → OK lang → PIN (beim ersten Mal PIN festlegen), siehe *Sperrbildschirm* |
+| **PIN ändern** | ab 1.50.0, nur bei Sperre PIN: neue 4-stellige PIN festlegen |
+| **Jetzt sperren** | ab 1.50.0, nur mit Sperre: sofort sperren |
 | **Volle Ansicht** | normale Oberfläche mit allen Einstellungen (auf 160×128 sehr eng; Zurück führt in die Mini-Ansicht) |
 | **Schließen** | Menü zu |
 
@@ -835,6 +868,10 @@ verbindet. Pflichtfelder, die noch fehlen, sind gelb.
 
 Zurücknehmen: in den Android-Einstellungen eine andere Startbildschirm-App wählen und danach im Client *Startbildschirm aus*
 bzw. den Schalter ausschalten. Auf normalen Handys bietet sich der Client nie von selbst als Startbildschirm an.
+
+**N8-Mini-Android (ab 1.50.0):** In der eigenen Firmware für das YM-258 steckt der Client als System-App, und die Firmware
+meldet sich mit `ro.n8.firmware=1`. Dann bietet sich der Client beim Start **selbst** als Startbildschirm an, die Firmware
+setzt ihn beim ersten Einschalten als Standard – Schritte 1 und 2 entfallen. Unter *System & Update* steht dann *Firmware: N8-Mini-Android*.
 
 **Andere PoC-Geräte:** Inrico, Sonim, Runbo, Caltta, RugGear, Zello-kompatible … melden die seitliche PTT-Taste meist als
 Systemnachricht; die üblichen Namen kennt der Client. Geräte, deren PTT-Taste als normale Taste meldet, funktionieren auch mit
@@ -1459,9 +1496,10 @@ Gruppen, bevor es schreibt. Profile (.n8cp) enthalten alle diese Einstellungen.
   Mikrofonpegel; steht ab 1.49.0 immer unten), *Zuletzt gehört* (zweites Feld wie Kanal B), *Tageswerte*, *Tastenhinweise*. Haken = angezeigt, ▲ ▼ =
   Reihenfolge von oben nach unten. Darunter die **Statusleiste** (Uhr, Akku, QRV/QRL/QRT) und die Skala des Pegels
   (Voice-Pegel 1…9+ oder dB), ab 1.48.0 auch die **Spitzenwert-Marke** am Pegel, ab 1.49.1 der
-  **Bildschirmschoner** (Wartezeit aus/30 s/1/2/5/10 min, Stil Uhr/zZz/Schwarz).
+  **Bildschirmschoner** (Wartezeit aus/30 s/1/2/5/10 min, Stil Uhr/zZz/Schwarz), ab 1.50.0 der **Sperrbildschirm**
+  (keine Sperre / OK lang / PIN mit PIN-Feld).
 - **③ Vorschau:** das Display in 160×128 (doppelt groß), sofort mit jeder Änderung – umschaltbar zwischen **Bereit**,
-  **Empfang**, **Senden** und ab 1.49.1 **Schoner** (Vorführdaten; die Wahl eines Schoner-Stils schaltet die Vorschau
+  **Empfang**, **Senden**, ab 1.49.1 **Schoner** und ab 1.50.0 **Sperre** (Vorführdaten; die Wahl eines Schoner-Stils schaltet die Vorschau
   dorthin). Ab 1.48.0 zeigt sie die Funk-Seite mit **demselben Code wie das Gerät**
   (N8-GD-88-Stil, siehe 13.1) – was hier steht, steht genau so auf dem Display.
 - **Vollbild** (Android-Leisten ausblenden, ab 1.48.0) steht unter *Einstellungen → Anzeige*.
