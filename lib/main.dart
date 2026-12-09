@@ -12,6 +12,7 @@ import 'core/app_controller.dart';
 import 'core/layout.dart';
 import 'core/mini_layout.dart';
 import 'core/self_update.dart';
+import 'core/start_log.dart';
 import 'core/updater.dart';
 import 'core/net_type.dart';
 import 'theme/radio_skins.dart';
@@ -19,9 +20,21 @@ import 'core/log.dart';
 import 'theme/n8_theme.dart';
 import 'ui/pages/home_shell.dart';
 
+/// 1.54.0: Läuft schon eine Oberfläche? Sonst zeigt ein Fehler vor runApp() die Fehlerseite statt eines
+/// unsichtbaren Prozesses (das Windows-Fenster erscheint erst mit dem ersten Bild).
+bool _uiStarted = false;
+
+void _showStartError(Object e, StackTrace? s) {
+  if (_uiStarted) return;
+  _uiStarted = true;
+  unawaited(StartLog.step('FEHLER beim Start: $e'));
+  runApp(StartErrorApp(StartLog.report(e, s)));
+}
+
 void main() {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    await StartLog.step('main() läuft');
     FlutterError.onError = (d) {
       FlutterError.presentError(d);
       AppLog.instance.crash(d.exception, d.stack);
@@ -37,7 +50,15 @@ void main() {
       }
     });
     final app = AppController();
-    await app.init();
+    try {
+      // Hängt ein Teil der Initialisierung (Schlüsselbund, Datenbank, Audio), soll man das sehen.
+      await app.init().timeout(const Duration(seconds: 60));
+    } catch (e, s) {
+      AppLog.instance.crash(e, s);
+      _showStartError(e is TimeoutException ? 'Initialisierung hängt seit 60 s ($e)' : e, s);
+      return;
+    }
+    await StartLog.step('Initialisierung fertig');
     // Vorführmodus ohne Server (für Screenshots und Schulungen): N8_DEMO=1
     final env = Platform.environment;
     if (env['N8_DEMO'] == '1') {
@@ -139,8 +160,13 @@ void main() {
       });
     }
     app.onNotice = showN8Notice;
+    _uiStarted = true;
     runApp(N8ClientApp(app, initialTab: env['N8_TAB'] ?? 'funk', initialSettings: env['N8_SETTINGS'] ?? 'account'));
-  }, (e, s) => AppLog.instance.crash(e, s));
+    unawaited(StartLog.step('Oberfläche gestartet'));
+  }, (e, s) {
+    AppLog.instance.crash(e, s);
+    _showStartError(e, s);
+  });
 }
 
 /// 1.34.0: Snackbars aus dem AppController (z. B. Bestätigung der Admin-Vergabe).
