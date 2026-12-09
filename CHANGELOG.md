@@ -2,6 +2,47 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.48.0] – 2026-12-09
+
+### 📟 Mini-Ansicht im N8-GD-88-Stil · S-Meter aus dem Audiopegel, MIC beim Senden · Anordnung per CPS · Vollbild auf PoC-Geräten
+
+**Der Wunsch (Daniel, 09.12.2026):** „Für Touch-lose PoC Geräte alle Einstellungen über den CPS im Client lösen. Anzeige
+Einstellungen Module Widgets Anordnung wählen. Das Mini Layout optisch schicker gestalten wie beim N8-GD-88 … der Audio
+Pegel als S-Meter Ersatz … beim Senden der Mic Pegel … Viele Infos zum Sprecher.“ und „Auf PoC Geräten mit kleinem Display
+und kein Touch möglichst Vollbild, so dass die Android Statusleiste ausgeblendet ist.“
+
+**Neue Funk-Seite (160×128 und größer)**
+- **Statuszeile wie am N8-GD-88:** blau, links **RUHE / RX / TX** als Kästchen (schwarz/grün/rot), Verbindungsbalken, **FRN**
+  und Betriebsart (QRV/QRL/QRT), rechts Tastensperre-Schloss, **Akku mit Prozent** und Uhr.
+- **Kanalzeile** mit blauer Kanalnummer und Position („1/5“); in Ruhe steht dort der Server, der Kanal groß darunter.
+- **Sprecher groß:** Rufzeichen, darunter Name · QTH, **Kennzeichen-Kästchen** (Gerät, Band, Land), Trennlinie,
+  **Empfang** + Dauer und „zuletzt 13:42 · 3× heute“. Beim Senden: eigenes Rufzeichen, „→ Kanal“, QRV/Stationen/TOT,
+  **SPRICHT** in Rot mit Dauer und „2:47 übrig von 3:00“.
+- **S-Meter aus dem Audiopegel** (FRN hat keine Feldstärke): S1 = −66 dBFS, 6 dB je Stufe, S9 = −18 dBFS, darüber bis
+  +40; Segmente grün bis S9, dann gelb/rot, Wert groß rechts („S9+9“), Spitzenwert-Marke 1 s.
+- **MIC-Pegel beim Senden** wie am GD-88: Skala −30 … 0 dB, blau gut, gelb laut, rot übersteuert, Wert „−12 dB“.
+- **Feld B** (zuletzt gehört) und optional **Feld H** (Durchgänge und Sendezeit heute) sowie Tastenhinweise.
+- Neue Dateien: `lib/ui/widgets/mini_funk.dart` (Statuszeile, Funk-Seite, Softkeys, **MiniFunkPreview** ohne
+  AppController – die CPS zeigt damit die echte Darstellung), `lib/ui/widgets/mini_meter.dart`.
+
+**Anordnung für Geräte ohne Touch (CPS)**
+- Neue Einstellung **miniLayout** (`lib/core/mini_layout.dart`): Seiten (ein/aus, Reihenfolge; Funk immer vorn), Module der
+  Funk-Seite (Kanalzeile, Sprecher, S-Meter/MIC, Zuletzt gehört, Heute, Tastenhinweise) und Optionen (Uhr, Akku,
+  Betriebsart, Skala S oder dB, Spitzenwert). Teil des Codeplugs, einstellbar am Rechner unter *Programmieren →
+  Mini-Ansicht* mit Live-Vorschau Bereit/Empfang/Senden. Unbekannte Einträge werden ignoriert.
+- ◀ ▶ und Zifferntasten folgen der eingestellten Seitenreihenfolge, ausgeblendete Seiten werden übersprungen.
+
+**Vollbild auf PoC-Geräten (Android)**
+- Neue Einstellung **Vollbild**: *Automatisch* (Standard – PoC-Gerät mit kleinem Display bzw. Mini-Ansicht), *Immer*, *Nie*.
+  Status- und Navigationsleiste sind ausgeblendet (immersive); kommen sie durch Wischgeste, Dialog oder Home zurück,
+  blendet der Client sie nach 2 s wieder aus, ebenso beim Zurückkehren in den Vordergrund.
+- Einstellbar unter *Darstellung → Oberfläche*, im Mini-Menü (*Vollbild: Auto/Immer/Nie*) und im Codeplug.
+
+**Doku & Tests**
+- Anleitung 13.1 neu: Display-Erklärung ①–⑱, S-Meter-Umrechnung, Anordnung, Vollbild; Bilder 13b–13e, 13i neu.
+- Vorführung: `N8_MINI_WIDGETS=channel,speaker,meter,today`, `N8_MINI_SCALE=db`.
+- Neue Tests `test/mini_layout_test.dart` (Format, Fehlertoleranz, S-Meter, CPS-Vorschau ohne Überlauf, Seitenreihenfolge).
+
 ## [1.45.0] – 2026-12-09
 
 ### 📐 Android: echte Displayauflösung entscheidet über die Ansicht · 🛠️ CPS: Gerät nimmt die Verbindung vom Rechner zuverlässig an

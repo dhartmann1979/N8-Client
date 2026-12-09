@@ -120,6 +120,7 @@ shot mini-ym258-stationen 160 128 N8_POC=YM-258 N8_MINI_PAGE=3
 shot mini-ym258-menue     160 128 N8_POC=YM-258 N8_MINI_MENU=main
 shot mini-ym258-konto     160 128 N8_POC=YM-258 N8_MINI_MENU=konto
 shot mini-ym258-apps      160 128 N8_POC=YM-258 N8_MINI_MENU=apps
+shot mini-ym258-module    160 128 N8_POC=YM-258 N8_MINI_WIDGETS=channel,speaker,meter,today N8_MINI_SCALE=db
 shot mini-128x160         128 160
 shot mini-ym258-gross     480 384 N8_POC=YM-258 N8_DEMO_IDLE=1
 shot desktop-poc-ym258    1440 900 N8_POC=YM-258 N8_MINI=off N8_TAB=settings N8_SETTINGS=keys
