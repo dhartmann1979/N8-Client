@@ -4552,6 +4552,12 @@ class _PocDeviceBox extends StatelessWidget {
               unawaited(app.cps.start());
             },
           ),
+          if (app.cps.pinShown.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('PIN für den Rechner: ${app.cps.pinShown}',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, fontFamily: n8Mono)),
+            ),
         ],
       ],
     );
