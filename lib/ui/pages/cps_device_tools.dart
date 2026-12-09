@@ -68,7 +68,15 @@ class DeviceTools extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    // 1.54.0: System-Kopie auffrischen startet das Gerät neu – immer als Letztes, danach nicht sofort neu prüfen
+    todo.sort((a, b) => (a.id == 'silent' ? 1 : 0) - (b.id == 'silent' ? 1 : 0));
     await apply([for (final p in todo) SetupStep(p.id, p.title, p.help, p.fix)]);
+    if (todo.any((p) => p.id == 'silent')) {
+      permMsg = 'Korrigiert: ${todo.map((p) => p.title).join(', ')} – das Gerät startet neu. Danach „Neu prüfen“.';
+      app.log.info('Berechtigungs-Check: System-Kopie des Clients aufgefrischt, Gerät startet neu');
+      notifyListeners();
+      return;
+    }
     final before = {for (final p in todo) p.id};
     await permCheck();
     final still = perms?.where((p) => before.contains(p.id) && !p.ok).toList() ?? [];
@@ -823,7 +831,7 @@ class _RemoteViewState extends State<RemoteView> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text('Prüft Mikrofon, Benachrichtigungen, Bluetooth, Standort, Bedienungshilfe, Über anderen Apps, Akku, '
-                'Hintergrund, Updates, Startbildschirm und ob der Client läuft.', style: TextStyle(fontSize: 11.5, color: l.textFaint)),
+                'Hintergrund, Updates (auch ohne Rückfrage), Startbildschirm und ob der Client läuft.', style: TextStyle(fontSize: 11.5, color: l.textFaint)),
           )
         else ...[
           const SizedBox(height: 6),

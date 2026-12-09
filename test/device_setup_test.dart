@@ -93,4 +93,29 @@ void main() {
     expect(ids, isNot(contains('bt')));
     expect(permissionChecks(r8).firstWhere((p) => p.id == 'overlay').ok, isTrue);
   });
+
+  test('Updates ohne Rückfrage: veraltete System-Kopie (1.54.0)', () {
+    const dump = '##props\n[ro.build.version.sdk]: [27]\n##n8\nPackages:\n  Package [$n8Package] (1):\n'
+        '    codePath=/data/app/$n8Package-1\nHidden system packages:\n  Package [$n8Package] (2):\n'
+        '    codePath=/system/priv-app/N8Client\n';
+    expect(parseRoot('A:2000\nB:0\nC:\n'), 'su0');
+    expect(parseRoot('A:0\nB:\nC:\n'), 'adbd');
+    expect(parseRoot('A:2000\nB:\nC:\n'), '');
+    final r = buildReport(splitSections('$dump##root\nA:0\nB:\nC:\n'), '');
+    expect(r.n8SystemPath, '/system/priv-app/N8Client');
+    final c = permissionChecks(r).firstWhere((p) => p.id == 'silent');
+    expect(c.ok, isFalse);
+    expect(c.fixable, isTrue);
+    expect(c.fix.single, contains("D='/system/priv-app/N8Client'"));
+    expect(c.fix.single, contains('reboot'));
+    // ohne Root: nur Hinweis
+    final nr = buildReport(splitSections('$dump##root\nA:2000\n'), '');
+    expect(permissionChecks(nr).firstWhere((p) => p.id == 'silent').fixable, isFalse);
+    // mit su: in su verpackt
+    final su = buildReport(splitSections('$dump##root\nA:2000\nB:\nC:0\n'), '');
+    expect(permissionChecks(su).firstWhere((p) => p.id == 'silent').fix.single, startsWith("su -c '"));
+    // Recht erteilt → ok
+    final ok = buildReport(splitSections('$dump      android.permission.INSTALL_PACKAGES: granted=true\n'), '');
+    expect(permissionChecks(ok).firstWhere((p) => p.id == 'silent').ok, isTrue);
+  });
 }

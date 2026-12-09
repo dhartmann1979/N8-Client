@@ -429,6 +429,11 @@ beendet hat. Mit dem N8-Portal ab 2.74 zeigt `/api/admin/moderation` dazu die Ze
   **Ab 1.51.0 ganz ohne Dialog:** Steckt der Client als privilegierte System-App im Gerät (`/system/priv-app` mit
   Freigabe für `INSTALL_PACKAGES`, z. B. auf dem ELINK YM-258 mit N8-Einrichtung), installiert Android Updates still im
   Hintergrund. *System & Update* im Mini-Menü zeigt dann *Updates: ohne Rückfrage*. Auf normalen Handys bleibt der Dialog.
+  **Kommt trotzdem der Dialog?** (ab 1.54.0) Dann ist die Kopie in `/system/priv-app` älter als 1.51.0 – Android 8/9
+  erteilt das Recht nur, wenn auch sie es anfordert. *System & Update* zeigt *Updates: mit Rückfrage – System-Kopie alt*.
+  Abhilfe am Rechner: *Programmieren → Gerät & Wartung → Fernwartung → Rechte-Check → Updates ohne Rückfrage →
+  korrigieren* (braucht Root über ADB). Der Client ersetzt die System-Kopie durch die installierte Version, sichert die
+  alte nach `/data/local/tmp/n8-system-vorher` und startet das Gerät neu. Einmal nötig – danach laufen Updates still.
   iOS erlaubt keine Selbst-Updates – dort bleibt der Link. **Jetzt installieren** erzwingt das Update sofort.
 
   **Über eine Paketquelle installiert?** Dann aktualisiert sich der Client **nicht selbst** – das übernimmt der
@@ -1635,6 +1640,8 @@ Bluetooth-PTT-Taste verwenden.
 | Abzeichen passt nicht zum Raum | Ab 1.35.0 gilt die Admin-Liste des FRN-Servers. Ohne eigene Admin-Rechte kommen die Rollen vom N8-Portal (ab 2.77, liest dieselbe Liste) – *Konto & Server* → N8-Kennung muss „Erkannt“ zeigen. Im Portal zeigt `/api/admin/moderation` unter `roles`, welche Admin-Listen und Rollen es sieht. |
 | „Admin“ angetippt, aber die Station wird kein Admin | Ab 1.34.0 meldet der Client nach 15 s, wenn keine Bestätigung kam. Dann hat der FRN-Server den Befehl nicht angenommen (Zugang prüfen – manche Server erlauben das nur dem Server-Owner) oder das N8-Portal ist nicht erreichbar (*Konto & Server* → N8-Kennung). Details: Ereignisprotokoll, N8-Portal `/api/admin/moderation`. |
 | Der Client fehlt im Startmenü oder hat kein Icon | Ab 1.33.0 repariert der Client das beim nächsten Start selbst (System → Update & Version: *Startmenü-Verknüpfung mit Icon reparieren*). Sofort: System → Berechtigungen → *Startmenü & Icon* → **Reparieren**, unter Linux auch `n8-client --menue`. KDE zeigt neue Einträge manchmal erst nach dem Ab- und Anmelden. |
+| PoC (YM-258) fragt bei jedem Update „Installieren?“ | Die System-Kopie in `/system/priv-app` ist älter als 1.51.0. *Programmieren → Fernwartung → Rechte-Check → Updates ohne Rückfrage → korrigieren* frischt sie auf (Root über ADB, Neustart). |
+| PoC hängt nach einem Update beim Hochfahren (Bootanimation läuft immer wieder) | Firmware-Fehler des YM-258: Watchdog-Neustart der Oberfläche, danach startete das WLAN zu früh. Die N8-Firmware schaltet das WLAN seit 09.12.2026 auch bei jedem Neustart der Oberfläche erst nach dem Hochfahren ein. Akuthilfe per ADB (Root): `settings put global wifi_on 0` bzw. in `/data/system/users/0/settings_global.xml`, dann `setprop ctl.restart zygote`. |
 | PoC-Funkgerät zeigt „! Mikrofon · Menü“, obwohl Senden geht | Bis 1.52.0 wertete der Client die globale Mikrofon-Stummschaltung von Android als Fehler. PoC-Geräte wie das YM-258 setzen sie außerhalb des Sendens immer. Ab 1.53.0 gilt nur noch die Freigabe; die Stummschaltung steht als Hinweis unter *Berechtigungen → Mikrofon*. |
 | PoC-Gerät: Status-LED bleibt dunkel | *PTT & Tasten → Status-LED des Geräts → Gerät neu prüfen*: Steht bei allen LEDs ✗ und „keine Benachrichtigungs-LED“, sperrt die Firmware die LED für Apps. Dann am Rechner *Programmieren → Status-LED → LED-Schnittstellen suchen (USB)* und eine gefundene Nachricht übernehmen. Die Benachrichtigungs-LED leuchtet bei vielen Geräten nur bei dunklem Display. |
 | Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |

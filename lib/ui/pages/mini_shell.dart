@@ -684,6 +684,8 @@ class MiniShellState extends State<MiniShell> {
       if ('${d['android'] ?? ''}'.isNotEmpty) _Row('Android', '${d['android']}', dimLeft: true),
       if (d['firmware'] == true) const _Row('Firmware', 'N8-Mini-Android', dimLeft: true), // 1.50.0
       if (d['silentInstall'] == true) const _Row('Updates', 'ohne Rückfrage', dimLeft: true), // 1.51.0
+      if (d['systemCopy'] == 'outdated') // 1.54.0: System-Kopie vor 1.51.0 → Android fragt bei jedem Update
+        const _Row('Updates', 'mit Rückfrage – System-Kopie alt (CPS › Rechte)', dimLeft: true, color: N8Colors.amber),
       if (app.display != null) _Row('Display', '${app.display!.widthPx}×${app.display!.heightPx} ${app.display!.densityDpi}dpi', dimLeft: true),
       if (app.poc.isPoc) _Row('PoC', app.poc.label.isEmpty ? 'erkannt' : app.poc.label, dimLeft: true),
       if (app.battery >= 0) _Row('Akku', '${app.battery} %${app.charging ? ' lädt' : ''}', dimLeft: true),

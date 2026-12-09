@@ -763,6 +763,23 @@ class MainActivity : FlutterActivity() {
     private fun silentInstall(): Boolean =
         checkSelfPermission("android.permission.INSTALL_PACKAGES") == android.content.pm.PackageManager.PERMISSION_GRANTED
 
+    /**
+     * 1.54.0: Ist der Client eine (aktualisierte) System-App, bekommt die Version in /data nur die privilegierten Rechte,
+     * die auch die Kopie in /system/priv-app anfordert (Android 8/9). Liegt dort eine Version vor 1.51.0, fehlt
+     * INSTALL_PACKAGES – jedes Update fragt dann nach. „Programmieren › Fernwartung › Rechte“ frischt die Kopie auf.
+     */
+    private fun systemCopyState(): String = try {
+        val ai = packageManager.getApplicationInfo(packageName, 0)
+        val sys = (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+        val upd = (ai.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+        when {
+            silentInstall() -> "ok"
+            sys && upd -> "outdated" // System-Kopie zu alt (fordert INSTALL_PACKAGES nicht an)
+            sys -> "nogrant" // in /system, aber ohne privapp-Freigabe
+            else -> "user" // normale App – Android fragt bei jedem Update nach
+        }
+    } catch (_: Throwable) { "unknown" }
+
     private fun installApk(path: String): Boolean {
         val f = java.io.File(path)
         if (!f.exists()) return false
@@ -805,23 +822,34 @@ class MainActivity : FlutterActivity() {
             installReceiver = r
         }
         val pi = packageManager.packageInstaller
+        // 1.54.0: Reste abgebrochener Installationen (vmdl*.tmp) aufräumen – sie belegen Speicher auf kleinen Geräten
+        for (old in pi.mySessions) runCatching { pi.abandonSession(old.sessionId) }
         val params = android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(packageName)
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(android.content.pm.PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             if (Build.VERSION.SDK_INT >= 34) setRequestUpdateOwnership(true)
         }
         val id = pi.createSession(params)
-        pi.openSession(id).use { session ->
-            session.openWrite("n8-client.apk", 0, f.length()).use { out ->
-                f.inputStream().use { it.copyTo(out) }
-                session.fsync(out)
+        // 1.54.0: APK nicht im Hauptthread kopieren – auf langsamen PoC-Geräten (YM-258) führte das zu „App reagiert
+        // nicht“ (ANR), abgebrochenen Installationen und zusätzlicher Last direkt vor dem Paketwechsel.
+        Thread {
+            try {
+                pi.openSession(id).use { session ->
+                    session.openWrite("n8-client.apk", 0, f.length()).use { out ->
+                        f.inputStream().use { it.copyTo(out, 256 * 1024) }
+                        session.fsync(out)
+                    }
+                    val intent = Intent(action).setPackage(packageName)
+                    val flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                        (if (Build.VERSION.SDK_INT >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0)
+                    val sender = android.app.PendingIntent.getBroadcast(this, id, intent, flags)
+                    session.commit(sender.intentSender)
+                }
+            } catch (e: Throwable) {
+                runCatching { pi.abandonSession(id) }
+                main.post { emit(mapOf("type" to "install", "status" to "failure", "message" to (e.message ?: e.javaClass.simpleName))) }
             }
-            val intent = Intent(action).setPackage(packageName)
-            val flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or
-                (if (Build.VERSION.SDK_INT >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0)
-            val sender = android.app.PendingIntent.getBroadcast(this, id, intent, flags)
-            session.commit(sender.intentSender)
-        }
+        }.apply { name = "n8-install"; start() }
         return true
     }
 
@@ -1364,6 +1392,7 @@ class MainActivity : FlutterActivity() {
             "touchInput" to touchInput,
             "firmware" to isN8Firmware(), // 1.50.0: läuft im N8-Mini-Android
             "silentInstall" to silentInstall(), // 1.51.0: Updates ohne Rückfrage
+            "systemCopy" to systemCopyState(), // 1.54.0: ok / outdated / nogrant / user
         )
     }
 

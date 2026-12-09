@@ -57,6 +57,8 @@ class DeviceReport {
   String n8Version = '';
   Set<String> n8Granted = {};
   bool homeAliasEnabled = false;
+  String n8SystemPath = ''; // 1.54.0: Kopie in /system (z. B. /system/priv-app/N8Client), leer = normale App
+  String root = ''; // 1.54.0: Root-Zugang über ADB: adbd (adb root), su0 („su 0 …“), su (-c), leer = keiner
   List<String> errors = [];
 
   String get model => props['ro.product.model'] ?? '';
@@ -82,6 +84,7 @@ class DeviceReport {
   /// Empfänger der PTT-Nachrichten, die nicht der N8 Client sind (z. B. Reste der Firmware).
   List<(String, String)> get otherPttReceivers => [for (final r in pttReceivers) if (!r.$2.startsWith('$n8Package/')) r];
 
+  bool get silentInstall => n8Granted.contains('android.permission.INSTALL_PACKAGES');
   bool get micGranted => n8Granted.contains('android.permission.RECORD_AUDIO');
 
   /// Was noch fehlt, damit PTT und Startbildschirm auf den N8 Client zeigen.
@@ -169,6 +172,44 @@ List<(String, String)> parsePttReceivers(String dump) {
   return (ver, granted, enabled);
 }
 
+/// 1.54.0: `dumpsys package <paket>`: Ordner der System-Kopie („Hidden system packages“ bzw. codePath unter /system).
+String parseSystemPath(String out) =>
+    RegExp(r'codePath=(/system(?:/product|/vendor)?/(?:priv-)?app/[^\s]+)').firstMatch(out)?.group(1) ?? '';
+
+/// 1.54.0: Root-Prüfung „A:uid B:uid C:uid“ (adb-Shell, su 0, su -c).
+String parseRoot(String out) {
+  String v(String k) => RegExp('^$k:\\s*(\\d*)', multiLine: true).firstMatch(out)?.group(1) ?? '';
+  if (v('A') == '0') return 'adbd';
+  if (v('B') == '0') return 'su0';
+  if (v('C') == '0') return 'su';
+  return '';
+}
+
+/// Befehl mit Root-Rechten ausführen (je nach Gerät).
+String asRoot(String root, String cmd) => switch (root) {
+      'adbd' => cmd,
+      'su0' => 'su 0 sh -c ${shq(cmd)}',
+      'su' => 'su -c ${shq(cmd)}',
+      _ => cmd,
+    };
+
+/// 1.54.0: System-Kopie des Clients durch die installierte (neuere) Version ersetzen – danach bekommt der Client
+/// INSTALL_PACKAGES (Android 8/9 erteilt privilegierte Rechte nur, wenn die /system-Kopie sie anfordert) und
+/// installiert jedes weitere Update ohne Rückfrage. Die alte Kopie bleibt in /data/local/tmp/n8-system-vorher.
+String systemCopyRefresh(String dir) => [
+      'P=$n8Package; D=${shq(dir)}',
+      'A=\$(pm path \$P | grep -m1 base.apk | cut -d: -f2); [ -n "\$A" ] || A=\$(pm path \$P | grep -m1 -v /system | cut -d: -f2)',
+      'case "\$A" in /data/*) ;; *) echo "keine neuere Version in /data"; exit 1;; esac',
+      'F=\$(ls "\$D"/*.apk 2>/dev/null | head -1); [ -n "\$F" ] || { echo "keine APK in \$D"; exit 1; }',
+      '(mount -o rw,remount /system || mount -o rw,remount /) 2>/dev/null',
+      '[ -d /data/local/tmp/n8-system-vorher ] || cp -a "\$D" /data/local/tmp/n8-system-vorher',
+      'cp "\$A" "\$F.neu" && mv "\$F.neu" "\$F" && chmod 644 "\$F" && chown 0:0 "\$F" || { echo "Kopieren fehlgeschlagen"; exit 1; }',
+      'L=\$(dirname "\$A")/lib; if [ -d "\$L" ]; then rm -rf "\$D/lib.neu"; cp -r "\$L" "\$D/lib.neu" && rm -rf "\$D/lib" && mv "\$D/lib.neu" "\$D/lib"; chmod -R a+rX "\$D/lib"; fi',
+      'rm -rf /data/system/package_cache/* 2>/dev/null; restorecon -R "\$D" 2>/dev/null; sync',
+      '(mount -o ro,remount /system || mount -o ro,remount /) 2>/dev/null',
+      'echo "System-Kopie aktualisiert – Gerät startet neu"; sleep 1; reboot',
+    ].join('; ');
+
 /// Ausgabe eines Sammelbefehls in Abschnitte („##name“) zerlegen.
 Map<String, String> splitSections(String out) {
   final m = <String, String>{};
@@ -214,6 +255,8 @@ DeviceReport buildReport(Map<String, String> sec, String receivers) {
   r.n8Version = pk.$1;
   r.n8Granted = pk.$2;
   r.homeAliasEnabled = pk.$3;
+  r.n8SystemPath = parseSystemPath(sec['n8'] ?? '');
+  r.root = parseRoot(sec['root'] ?? '');
   r.pttReceivers = parsePttReceivers(receivers);
   return r;
 }
@@ -274,6 +317,21 @@ List<PermCheck> permissionChecks(DeviceReport r) {
     ]),
     PermCheck('install', 'Updates installieren', 'Selbst-Update: APK an den Installer übergeben dürfen.',
         r.sdk < 26 || op('REQUEST_INSTALL_PACKAGES'), ['appops set $n8Package REQUEST_INSTALL_PACKAGES allow'],
+        required: false),
+    PermCheck(
+        'silent',
+        'Updates ohne Rückfrage',
+        r.silentInstall
+            ? 'Der Client installiert Updates selbst, ohne Bestätigung am Gerät.'
+            : r.n8SystemPath.isEmpty
+                ? 'Nur als System-App im Gerät (/system/priv-app, z. B. N8-Firmware) möglich – sonst fragt Android bei jedem Update.'
+                : r.root.isEmpty
+                    ? 'Die Kopie in ${r.n8SystemPath} ist älter als 1.51.0 und fordert das Recht nicht an. Zum Auffrischen wird Root über ADB gebraucht.'
+                    : 'Die Kopie in ${r.n8SystemPath} ist älter als 1.51.0 und fordert das Recht nicht an. „Korrigieren“ ersetzt sie (Sicherung in /data/local/tmp/n8-system-vorher) und startet das Gerät neu.',
+        r.silentInstall,
+        r.silentInstall || r.n8SystemPath.isEmpty || r.root.isEmpty
+            ? const []
+            : [asRoot(r.root, systemCopyRefresh(r.n8SystemPath))],
         required: false),
     PermCheck('home', 'Startbildschirm (Home-App)', 'Home-Taste und Einschalten führen in den Client.', r.homeIsN8,
         steps['home'] ?? const [], required: false),
@@ -352,6 +410,7 @@ class DeviceAdb {
       'echo "##ops"; appops get $n8Package 2>&1',
       'echo "##pid"; pidof $n8Package 2>/dev/null',
       'echo "##n8"; dumpsys package $n8Package',
+      'echo "##root"; echo "A:\$(id -u)"; echo "B:\$(su 0 id -u 2>/dev/null)"; echo "C:\$(su -c "id -u" 2>/dev/null)"',
     ].join('; ');
     final all = await sh(script, timeout: const Duration(seconds: 40));
     String recv = '';
@@ -363,7 +422,7 @@ class DeviceAdb {
 
   /// Einen Schritt ausführen – liefert (Befehl, Ausgabe) je Befehl.
   Future<List<(String, String)>> run(SetupStep s) async => [
-        for (final c in s.commands) (c, (await sh(c)).trim()),
+        for (final c in s.commands) (c, (await sh(c, timeout: Duration(seconds: s.id == 'silent' ? 120 : 20))).trim()),
       ];
 
   Future<String> uninstallZello(String pkg) => sh('pm uninstall --user 0 $pkg || pm disable-user --user 0 $pkg');

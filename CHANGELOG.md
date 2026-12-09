@@ -2,6 +2,37 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.54.0] – 2026-12-09
+
+### 🔄 PoC: Updates wirklich ohne Rückfrage · kein Hängen mehr nach dem Update
+
+**Der Wunsch (Daniel, 09.12.2026):** „Auf dem PoC geht die Berechtigung zum Autoupdate immer noch nicht richtig, ich muss
+immer noch bestätigen … Und das PoC hängt schon wieder beim Booten – ist immer nach dem Update.“
+
+**Was am ELINK YM-258 (Android 8.1) wirklich los war** (per ADB/logcat am Gerät ausgelesen):
+
+- **Update-Dialog:** Der Client steckt als System-App in `/system/priv-app/N8Client` – dort lag aber noch Version 1.50
+  (versionCode 65). Android 8/9 gibt einem *Update* einer System-App nur die privilegierten Rechte, die auch die Kopie in
+  `/system` anfordert. 1.50 forderte `INSTALL_PACKAGES` noch nicht an → das Recht fehlte → jedes Update zeigte den Dialog.
+- **Hängen nach dem Update:** Ein Fehler der ELINK-Firmware (Akku-LED im Systemdienst sperrt sich gegenseitig mit
+  Aktivitäts- und Energieverwaltung) löst einen Watchdog-Neustart der Android-Oberfläche aus – nach einem Update
+  besonders wahrscheinlich (viel Last, Speicherdruck, Akku-/Ladewechsel). Bei diesem Soft-Neustart griff der WLAN-Schutz
+  der N8-Firmware nicht; das WLAN startete zu früh und brachte das System alle ~9 s erneut zum Absturz. Behoben direkt in
+  der Firmware des Geräts (WLAN-Schutz auch bei jedem Neustart der Oberfläche).
+
+**Im Client:**
+
+- **Rechte-Check (Programmieren → Fernwartung):** neue Zeile **Updates ohne Rückfrage**. Erkennt eine veraltete
+  System-Kopie (Ordner aus `dumpsys package`) und – wenn das Gerät Root über ADB erlaubt (`adb root`, `su 0` oder `su -c`) –
+  frischt sie mit **korrigieren** auf: installierte APK + Bibliotheken nach `/system/priv-app/…`, Sicherung der alten Kopie
+  in `/data/local/tmp/n8-system-vorher`, Paket-Cache leeren, Neustart. Danach laufen alle Updates still. Der Schritt läuft
+  bei *Korrigieren (alle)* immer als Letztes.
+- **Installation ohne „App reagiert nicht“:** Die APK wird nicht mehr im Hauptthread in die Installer-Sitzung kopiert
+  (auf dem YM-258 gab es dabei ANRs und abgebrochene Installationen). Reste abgebrochener Sitzungen (`vmdl*.tmp`) räumt
+  der Client vor jedem Update auf.
+- **Mini-Menü → System & Update** zeigt *Updates: mit Rückfrage – System-Kopie alt*, wenn genau das der Fall ist; der
+  Bestätigungs-Hinweis beim Update nennt dann den Weg über den Rechte-Check.
+
 ## [1.53.0] – 2026-12-09
 
 ### 🎙️ Keine falsche „! Mikrofon“-Meldung mehr auf PoC-Funkgeräten

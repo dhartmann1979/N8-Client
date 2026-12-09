@@ -2754,7 +2754,9 @@ class AppController extends ChangeNotifier implements KeyHost {
   /// Rückmeldung des Android-Installers.
   void _onInstallStatus(String status, String msg) {
     final text = switch (status) {
-      'confirm' => 'Bitte die Installation im Android-Dialog bestätigen …',
+      'confirm' => deviceInfo['systemCopy'] == 'outdated'
+          ? 'Bitte die Installation bestätigen … (ohne Rückfrage geht es nach „Programmieren › Fernwartung › Rechte-Check › Updates ohne Rückfrage“)'
+          : 'Bitte die Installation im Android-Dialog bestätigen …',
       'success' => 'Update installiert.',
       'aborted' => 'Installation abgebrochen – über „Jetzt installieren“ erneut starten.',
       'conflict' => 'Android lehnt das Update ab: anderer Signierschlüssel als die installierte App (siehe unten).',
