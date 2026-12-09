@@ -97,6 +97,7 @@ const codeplugKeys = [
   'account', 'servers', 'serverIndex', 'channels', 'homeChannel', 'keyMap', 'encoder', //
   'autoConnect', 'useBackup', 'n8Hello', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep',
   'pocMode', 'hidePttOnPoc', 'pocKeys', 'miniView', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias', 'cpsWlan',
+  'updateWifiOnly',
 ];
 
 /// Codeplug-Datei / Übertragung. [settings] = Teilmenge von AppSettings.toJson, [password] nur, wenn mitgegeben.
@@ -175,7 +176,7 @@ class Codeplug {
     cmp('Tasten', ['keyMap', 'pocKeys']);
     cmp('Drehknopf', ['encoder']);
     cmp('Anzeige', ['miniView', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias']);
-    cmp('System', ['autoConnect', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep', 'pocMode', 'hidePttOnPoc', 'cpsWlan']);
+    cmp('System', ['autoConnect', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep', 'pocMode', 'hidePttOnPoc', 'cpsWlan', 'updateWifiOnly']);
     if (homeApp != other.homeApp) out['Startbildschirm'] = homeApp ? 'N8 Client als Home-App' : 'Home-App aus';
     return out;
   }

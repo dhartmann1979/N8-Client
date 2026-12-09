@@ -183,6 +183,7 @@ class AppSettings {
   bool preventSleep = true; // Rechner: kein Ruhezustand, solange verbunden
   bool batteryAsked = false;
   bool autoUpdate = true; // Updates selbst laden und installieren
+  bool updateWifiOnly = true; // Updates nur über WLAN oder LAN laden, nicht über Mobilfunk/getaktete Verbindungen
   bool autoShortcut = true; // Startmenü-Verknüpfung mit Icon beim Start prüfen und reparieren
   bool radioStats = false; // Instrumente der Funkgerät-Anzeige aufgeklappt
   bool resumeAfterUpdate = false;
@@ -376,6 +377,7 @@ class AppSettings {
         'preventSleep': preventSleep,
         'batteryAsked': batteryAsked,
         'autoUpdate': autoUpdate,
+        'updateWifiOnly': updateWifiOnly,
         'autoShortcut': autoShortcut,
         'radioStats': radioStats,
         'resumeAfterUpdate': resumeAfterUpdate,
@@ -544,6 +546,7 @@ class AppSettings {
     preventSleep = v('preventSleep', true);
     batteryAsked = v('batteryAsked', false);
     autoUpdate = v('autoUpdate', true);
+    updateWifiOnly = v('updateWifiOnly', true);
     autoShortcut = v('autoShortcut', true);
     radioStats = v('radioStats', false);
     resumeAfterUpdate = v('resumeAfterUpdate', false);

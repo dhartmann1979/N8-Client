@@ -34,7 +34,7 @@ const Map<String, List<String>> resetSections = {
 /// Seiten ohne eigene Blöcke → Einstellungen.
 const Map<String, List<String>> _resetPagesOnly = {
   'mode': ['opMode', 'gwFreq', 'gwMod', 'gwTone', 'gwToneVal'],
-  'update': ['updateCheck', 'autoUpdate', 'autoShortcut', 'resumeAfterUpdate'],
+  'update': ['updateCheck', 'autoUpdate', 'updateWifiOnly', 'autoShortcut', 'resumeAfterUpdate'],
   'cache': ['cacheDays', 'cacheChat', 'fridLookup', 'fridAvatars'],
   'background': ['backgroundMode', 'preventSleep'],
 };

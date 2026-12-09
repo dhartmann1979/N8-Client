@@ -713,6 +713,12 @@ class _CpsPageState extends State<CpsPage> {
         value: g('cpsWlan', false),
         onChanged: (v) => s('cpsWlan', v),
       ),
+      N8Switch(
+        label: 'Updates nur über WLAN oder LAN laden',
+        help: 'Über Mobilfunk und getaktete Verbindungen (z. B. Handy-Hotspot) wartet das Gerät mit dem Update, bis wieder WLAN da ist.',
+        value: g('updateWifiOnly', true),
+        onChanged: (v) => s('updateWifiOnly', v),
+      ),
     ]);
   }
 

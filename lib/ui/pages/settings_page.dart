@@ -19,6 +19,7 @@ import '../../core/install_source.dart';
 import '../../core/menu_shortcut.dart';
 import '../../core/self_update.dart';
 import '../../core/updater.dart';
+import '../../core/net_type.dart';
 import '../../core/legal.dart';
 import '../../ptt/ble_ptt.dart';
 import '../../theme/n8_theme.dart';
@@ -2093,8 +2094,23 @@ class _UpdateSettings extends StatelessWidget {
             N8Chip(
               app.updateStatus.isEmpty ? 'noch nicht geprüft' : app.updateStatus,
               tone: app.updateAvailable ? N8Tone.warn : N8Tone.ok,
-              icon: app.updateAvailable ? Icons.new_releases_outlined : Icons.check_circle_outline,
+              icon: app.updateWaitsForWlan
+                  ? Icons.signal_cellular_alt
+                  : app.updateAvailable
+                      ? Icons.new_releases_outlined
+                      : Icons.check_circle_outline,
             ),
+            if (app.settings.updateWifiOnly && app.net.kind != NetKind.unknown)
+              N8Chip(
+                'Verbindung: ${app.net.label}',
+                tone: app.net.freeForUpdates ? N8Tone.ok : N8Tone.warn,
+                icon: switch (app.net.kind) {
+                  NetKind.wifi => Icons.wifi,
+                  NetKind.ethernet => Icons.settings_ethernet,
+                  NetKind.cellular => Icons.signal_cellular_alt,
+                  _ => Icons.portable_wifi_off,
+                },
+              ),
           ],
         ),
         const SizedBox(height: 12),
@@ -2121,6 +2137,14 @@ class _UpdateSettings extends StatelessWidget {
                   app.settings.autoUpdate = v;
                   unawaited(app.saveSettings());
                 },
+        ),
+        N8Switch(
+          label: 'Updates nur über WLAN oder LAN laden',
+          help: 'Über Mobilfunk und getaktete Verbindungen (z. B. Handy-Hotspot, als „getaktet“ markiertes Netz) lädt der '
+              'Client keine Updates, sondern wartet, bis wieder WLAN oder LAN da ist. Die Suche nach neuen Versionen braucht '
+              'nur wenige Kilobyte und läuft weiter. „Jetzt aktualisieren“ fragt über Mobilfunk vorher nach.',
+          value: app.settings.updateWifiOnly,
+          onChanged: pkg != null ? null : (v) => unawaited(app.setUpdateWifiOnly(v)),
         ),
         if (MenuShortcut.supported)
           N8Switch(
@@ -2207,7 +2231,13 @@ class _UpdateSettings extends StatelessWidget {
                 onPressed: app.updater.busy
                     ? null
                     : () async {
-                        await app.downloadUpdate();
+                        var force = false;
+                        if (await app.updateBlockedByNet()) {
+                          if (!context.mounted) return;
+                          force = await _confirmMobileUpdate(context, app) == true;
+                          if (!force) return;
+                        }
+                        await app.downloadUpdate(force: force);
                         await app.installUpdate();
                       },
               )
@@ -2448,6 +2478,25 @@ class _About extends StatelessWidget {
 }
 
 /// ⚖️ Impressum bzw. Datenschutzerklärung der App als Fenster (Texte: lib/core/legal.dart).
+/// Rückfrage vor einem Update über Mobilfunk bzw. eine getaktete Verbindung.
+Future<bool?> _confirmMobileUpdate(BuildContext context, AppController app) {
+  final mb = app.updateSize > 0 ? ' (etwa ${(app.updateSize / 1e6).round()} MB)' : '';
+  return showN8Dialog<bool>(
+    context,
+    title: 'Update über ${app.net.kind == NetKind.cellular ? 'Mobilfunk' : 'getaktete Verbindung'}?',
+    subtitle: 'Gerade verbunden über: ${app.net.label}',
+    body: (ctx) => Text(
+      'Eingestellt ist „Updates nur über WLAN oder LAN“. Version ${app.latest?.version ?? ''}$mb trotzdem jetzt '
+      'über diese Verbindung laden? Ohne Bestätigung lädt der Client das Update automatisch, sobald wieder WLAN oder LAN da ist.',
+      style: TextStyle(color: N8Scope.of(context).textDim, height: 1.45),
+    ),
+    actions: (ctx) => [
+      N8Button('Auf WLAN warten', onPressed: () => Navigator.pop(ctx, false)),
+      N8Button('Trotzdem laden', icon: Icons.download, kind: N8BtnKind.primary, onPressed: () => Navigator.pop(ctx, true)),
+    ],
+  );
+}
+
 Future<void> showLegal(BuildContext context, bool privacy) => showN8Dialog<void>(
       context,
       title: privacy ? 'Datenschutz' : 'Impressum',

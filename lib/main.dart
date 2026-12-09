@@ -12,6 +12,7 @@ import 'core/app_controller.dart';
 import 'core/layout.dart';
 import 'core/self_update.dart';
 import 'core/updater.dart';
+import 'core/net_type.dart';
 import 'theme/radio_skins.dart';
 import 'core/log.dart';
 import 'theme/n8_theme.dart';
@@ -74,6 +75,26 @@ void main() {
       if (pkg != null) {
         app.latest = const ReleaseInfo('1.29.0', 'N8 Client 1.29.0', '', '$repoUrl/releases', {});
         app.updateStatus = 'Version 1.29.0 verfügbar – Update über ${pkg.hint.name}: ${pkg.hint.command}';
+      }
+      // Vorführung „Updates nur über WLAN oder LAN“ (N8_NET=mobil, hotspot, wlan, lan): Update wartet auf WLAN
+      final demoNet = NetCheck.parseDemo(env['N8_NET']);
+      if (demoNet != null) {
+        NetCheck.debug = demoNet;
+        app.net = demoNet;
+        if (!demoNet.freeForUpdates) {
+          const u = '$repoUrl/releases/download/v1.43.0/n8-client-1.43.0';
+          app.latest = const ReleaseInfo('1.43.0', 'N8 Client 1.43.0', '', '$repoUrl/releases', {
+            'n8-client-1.43.0-linux-x64.tar.gz': '$u-linux-x64.tar.gz',
+            'n8-client-1.43.0-windows-x64.zip': '$u-windows-x64.zip',
+            'n8-client-1.43.0.apk': '$u.apk',
+          }, {}, {
+            '$u-linux-x64.tar.gz': 41800000,
+            '$u-windows-x64.zip': 38900000,
+            '$u.apk': 52400000,
+          });
+          app.updateWaitsForWlan = true;
+          app.updateStatus = 'Version 1.43.0 verfügbar – wartet auf WLAN oder LAN (gerade ${demoNet.label})';
+        }
       }
       final mini = env['N8_MINI']; // Vorführung Mini-Ansicht: on/off/auto
       if (mini != null) app.settings.miniView = mini;

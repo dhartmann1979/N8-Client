@@ -73,6 +73,8 @@ shot desktop-gateway-funk 1440 900 N8_MODE=gateway N8_GW_STATE=ptt
 shot handy-gateway        412 892 N8_TAB=settings N8_SETTINGS=gateway N8_MODE=gateway N8_GW=cm108
 shot gateway-vox          720 1500 N8_TAB=settings N8_SETTINGS=gateway N8_MODE=gateway N8_GW=vox
 shot desktop-version     1440 900 N8_TAB=settings N8_SETTINGS=update
+shot desktop-update-wlan 1440 900 N8_TAB=settings N8_SETTINGS=update N8_NET=mobil
+shot handy-update-wlan    412 892 N8_TAB=settings N8_SETTINGS=update N8_NET=mobil
 shot desktop-update-paket 1440 900 N8_TAB=settings N8_SETTINGS=update N8_PAKET=deb:Paketdatenbank:n8-client
 shot handy-update-paket   412 892 N8_TAB=settings N8_SETTINGS=update N8_PAKET=flatpak:Laufzeitumgebung:de.dien8schicht.n8_client
 shot desktop-cache       1440 900 N8_TAB=settings N8_SETTINGS=cache

@@ -14,7 +14,8 @@ class ReleaseInfo {
   final String version, name, body, htmlUrl;
   final Map<String, String> assets; // Dateiname -> Download-URL
   final Map<String, String> digests; // Download-URL -> SHA-256 (hex), soweit GitHub sie liefert
-  const ReleaseInfo(this.version, this.name, this.body, this.htmlUrl, this.assets, [this.digests = const {}]);
+  final Map<String, int> sizes; // Download-URL -> Größe in Bytes (für die Rückfrage über Mobilfunk)
+  const ReleaseInfo(this.version, this.name, this.body, this.htmlUrl, this.assets, [this.digests = const {}, this.sizes = const {}]);
 
   /// Passendes Paket für das laufende System und seine Prozessor-Architektur ([arch]: `x64` oder `arm64`,
   /// Standard: die des laufenden Programms). Linux und Windows gibt es seit 1.30.0 für x64 und ARM64 –
@@ -79,6 +80,7 @@ Future<ReleaseInfo?> fetchLatestRelease() async {
   final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
   final assets = <String, String>{};
   final digests = <String, String>{};
+  final sizes = <String, int>{};
   for (final a in (j['assets'] as List? ?? const [])) {
     if (a is! Map) continue;
     final url = a['browser_download_url'].toString();
@@ -87,6 +89,8 @@ Future<ReleaseInfo?> fetchLatestRelease() async {
     assets[a['name'].toString()] = url;
     final d = '${a['digest'] ?? ''}';
     if (d.startsWith('sha256:')) digests[url] = d.substring(7).toLowerCase();
+    final n = a['size'];
+    if (n is num && n > 0) sizes[url] = n.toInt();
   }
   return ReleaseInfo(
     (j['tag_name'] ?? '').toString().replaceFirst(RegExp(r'^v'), ''),
@@ -95,6 +99,7 @@ Future<ReleaseInfo?> fetchLatestRelease() async {
     (j['html_url'] ?? '$repoUrl/releases').toString(),
     assets,
     digests,
+    sizes,
   );
 }
 

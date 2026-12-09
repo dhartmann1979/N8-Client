@@ -157,6 +157,7 @@ class MainActivity : FlutterActivity() {
                     "cpsConfirm" -> cpsConfirm(call.argument<String>("title") ?: "", call.argument<String>("text") ?: "") { result.success(it) }
                     "torch" -> result.success(torch(call.argument<Boolean>("on") ?: false))
                     "battery" -> result.success(battery())
+                    "netInfo" -> result.success(netInfo())
                     "homeState" -> result.success(homeState())
                     "setHomeApp" -> result.success(setHomeApp(call.argument<Boolean>("on") ?: false))
                     "openHomeSettings" -> result.success(openHomeSettings())
@@ -906,6 +907,22 @@ class MainActivity : FlutterActivity() {
         val level = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
         val charging = if (Build.VERSION.SDK_INT >= 23) bm.isCharging else false
         return mapOf("level" to level, "charging" to charging)
+    }
+
+    /** Art der Internetverbindung für „Updates nur über WLAN oder LAN“: type wifi/ethernet/cellular/bluetooth/vpn/none, metered. */
+    private fun netInfo(): Map<String, Any> {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val net = cm.activeNetwork ?: return mapOf("type" to "none", "metered" to false)
+        val nc = cm.getNetworkCapabilities(net) ?: return mapOf("type" to "none", "metered" to false)
+        val type = when {
+            nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+            nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+            nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+            nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_BLUETOOTH) -> "bluetooth"
+            nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
+            else -> "other"
+        }
+        return mapOf("type" to type, "metered" to cm.isActiveNetworkMetered)
     }
 
     private fun homeComponent() = android.content.ComponentName(this, homeAlias)

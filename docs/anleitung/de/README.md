@@ -368,6 +368,20 @@ beendet hat. Mit dem N8-Portal ab 2.74 zeigt `/api/admin/moderation` dazu die Ze
   Fehlermeldungen. Darunter: Der Client prüft stündlich zur vollen Stunde, ob es eine neue Version gibt. Mit **„Updates automatisch laden und
   installieren“** (Standard: an) lädt der Client die neue Version selbst und installiert sie in einem ruhigen Moment – niemand
   spricht, zwei Minuten Pause. Danach startet er neu und verbindet sich wieder; man muss nichts tun.
+  **③ „Updates nur über WLAN oder LAN laden“** (Standard: an, ab 1.42.0) schont das Datenvolumen: Über **Mobilfunk**,
+  Bluetooth-Tethering oder eine **getaktete Verbindung** (Handy-Hotspot, im System als „getaktet“ markiertes Netz,
+  LTE-Stick) lädt der Client kein Update. Der Status zeigt dann *„Version … verfügbar – wartet auf WLAN oder LAN“*, ein Chip
+  nennt die erkannte Verbindung. Sobald wieder WLAN oder LAN da ist (geprüft jede Minute), lädt und installiert er das Update
+  von selbst. Die Suche nach neuen Versionen läuft weiter – sie braucht nur wenige Kilobyte. **Jetzt aktualisieren** fragt
+  über Mobilfunk nach (mit Paketgröße): *Auf WLAN warten* oder *Trotzdem laden*. Erkannt wird die Verbindung unter Android
+  (WLAN/LAN/Mobilfunk/getaktet), Linux (NetworkManager) und Windows (Verbindungsprofil, „getaktete Verbindung“); auf macOS
+  und bei unbekannter Verbindung lädt der Client wie bisher. Der Schalter lässt sich auch in der CPS
+  (*Programmieren → System*) für PoC-Geräte setzen.
+
+  ![Update wartet auf WLAN](bilder/10-update-wlan.webp)
+
+  ① Status: neue Version gefunden, Download wartet · ② erkannte Verbindung · ③ der Schalter · ④ **Jetzt aktualisieren**
+  fragt vor dem Laden über Mobilfunk nach.
   **② „Startmenü-Verknüpfung mit Icon reparieren“** (Standard: an, ab 1.33.0) prüft bei jedem Start, ob der Client im Menü
   steht und sein Icon hat, und legt fehlende Teile selbst neu an:
   - **Linux:** Menü-Eintrag für GNOME, KDE Plasma, XFCE & Co., Programm im Eintrag startbar (zeigt er ins Leere, blendet

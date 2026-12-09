@@ -45,6 +45,7 @@ import 'layout.dart';
 import 'settings.dart';
 import 'stats.dart';
 import 'updater.dart';
+import 'net_type.dart';
 
 class PermissionInfo {
   final String key, label, detail;
@@ -159,6 +160,11 @@ class AppController extends ChangeNotifier implements KeyHost {
   Map<String, StationExtra> extrasById = {}, extrasByCall = {};
   Timer? _txTimeout;
   Timer? _updateTimer;
+  /// Zuletzt erkannte Internetverbindung (WLAN, LAN, Mobilfunk …) – für „Updates nur über WLAN oder LAN“.
+  NetInfo net = NetInfo.unknown;
+  /// Neue Version gefunden, aber gerade nur Mobilfunk/getaktete Verbindung: Laden wartet auf WLAN oder LAN.
+  bool updateWaitsForWlan = false;
+  Timer? _netWait;
   Timer? _cacheTimer;
   Timer? _tick;
 
@@ -2216,6 +2222,7 @@ class AppController extends ChangeNotifier implements KeyHost {
     if (demo) return;
     updateStatus = 'prüfe …';
     notifyListeners();
+    if (manual && settings.updateWifiOnly) net = await NetCheck.current();
     try {
       final r = await fetchLatestRelease();
       if (demo) return; // inzwischen Vorführmodus (Screenshots): dessen Anzeige nicht überschreiben
@@ -2236,8 +2243,56 @@ class AppController extends ChangeNotifier implements KeyHost {
     notifyListeners();
   }
 
+  /// „Updates nur über WLAN oder LAN“ an und gerade Mobilfunk bzw. eine getaktete Verbindung (Handy-Hotspot)?
+  /// Fragt die Verbindung neu ab. „Jetzt aktualisieren“ fragt dann nach, bevor es über Mobilfunk lädt.
+  Future<bool> updateBlockedByNet() async {
+    if (!settings.updateWifiOnly) return false;
+    net = await NetCheck.current();
+    return !net.freeForUpdates;
+  }
+
+  /// Größe des Update-Pakets für dieses System in Bytes (0 = unbekannt).
+  int get updateSize {
+    final r = latest;
+    final url = r?.assetForPlatform();
+    return url == null ? 0 : (r!.sizes[url] ?? 0);
+  }
+
+  /// Wartet das Update auf WLAN/LAN, jede Minute die Verbindung prüfen und dann laden.
+  void _waitForWlan() {
+    if (_netWait != null) return;
+    _netWait = Timer.periodic(const Duration(minutes: 1), (_) async {
+      if (updater.busy) return;
+      if (!settings.updateWifiOnly || !(await updateBlockedByNet())) {
+        _stopNetWait();
+        log.info('${net.label} verfügbar – lade Update');
+        unawaited(downloadUpdate(auto: settings.autoUpdate));
+      }
+    });
+  }
+
+  void _stopNetWait() {
+    _netWait?.cancel();
+    _netWait = null;
+    updateWaitsForWlan = false;
+  }
+
+  /// „Updates nur über WLAN oder LAN“ umschalten; aus → ein wartendes Update sofort laden.
+  Future<void> setUpdateWifiOnly(bool v) async {
+    settings.updateWifiOnly = v;
+    await saveSettings();
+    if (!v && updateWaitsForWlan) {
+      _stopNetWait();
+      unawaited(downloadUpdate(auto: settings.autoUpdate));
+    } else if (v) {
+      net = await NetCheck.current();
+    }
+    notifyListeners();
+  }
+
   /// Update laden (und bei auto=true in einem ruhigen Moment selbst installieren).
-  Future<void> downloadUpdate({bool auto = false}) async {
+  /// [force]: auch über Mobilfunk/getaktete Verbindung (nach Rückfrage bei „Jetzt aktualisieren“).
+  Future<void> downloadUpdate({bool auto = false, bool force = false}) async {
     final r = latest;
     if (r == null || updater.busy) return;
     final pm = await SelfUpdater.detectSource();
@@ -2261,6 +2316,16 @@ class AppController extends ChangeNotifier implements KeyHost {
       notifyListeners();
       return;
     }
+    if (!force && await updateBlockedByNet()) {
+      // Mobilfunk oder getaktete Verbindung: nichts laden, warten bis WLAN/LAN da ist
+      if (!updateWaitsForWlan) log.info('Update ${r.version} wartet auf WLAN oder LAN (gerade ${net.label})');
+      updateWaitsForWlan = true;
+      updateStatus = 'Version ${r.version} verfügbar – wartet auf WLAN oder LAN (gerade ${net.label})';
+      _waitForWlan();
+      notifyListeners();
+      return;
+    }
+    _stopNetWait();
     try {
       await updater.download(url, r.version, (p) {
         updateProgress = p;
@@ -2596,6 +2661,7 @@ class AppController extends ChangeNotifier implements KeyHost {
     _helloTimer?.cancel();
     _txTimeout?.cancel();
     _updateTimer?.cancel();
+    _netWait?.cancel();
     _cacheTimer?.cancel();
     _tick?.cancel();
     _installWait?.cancel();

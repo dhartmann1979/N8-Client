@@ -2,6 +2,36 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.42.0] – 2026-12-09
+
+### 📶 Updates nur über WLAN oder LAN – nicht über Mobilfunk
+
+**Der Wunsch (Daniel, 09.12.2026):** „Update nur über WLAN oder LAN, nicht Mobil.“ Ein Update ist 40–50 MB groß; auf
+PoC-Funkgeräten und Handys mit SIM-Karte soll es nicht das Datenvolumen aufbrauchen.
+
+**Neue Einstellung „Updates nur über WLAN oder LAN laden“** unter *Einstellungen → Update & Version* (**Standard: an**,
+auch in *⟲ Standard* und in der CPS „Gerät programmieren“ → *System* eintragbar):
+- Über **Mobilfunk**, **Bluetooth-Tethering** und **getaktete Verbindungen** (Handy-Hotspot, im System als „getaktet“
+  markiertes WLAN/LAN, UMTS-/LTE-Stick) lädt der Client **kein Update**. Er merkt sich die neue Version, zeigt
+  *„Version … verfügbar – wartet auf WLAN oder LAN (gerade Mobilfunk)“* und prüft jede Minute, ob wieder WLAN oder LAN da
+  ist – dann lädt und installiert er wie gewohnt in einem ruhigen Moment. Im Protokoll steht, wann gewartet und wann geladen wurde.
+- Die stündliche **Suche** nach neuen Versionen läuft weiter (wenige Kilobyte), nur der Download wartet.
+- **„Jetzt aktualisieren“** fragt über Mobilfunk nach – mit Paketgröße: *Auf WLAN warten* oder *Trotzdem laden*.
+- Neben dem Update-Status zeigt ein Chip die erkannte **Verbindung** (WLAN, LAN, Mobilfunk, getaktet).
+- Schalter aus → ein wartendes Update wird sofort geladen.
+
+**Erkennung je Plattform** (`lib/core/net_type.dart`):
+- **Android:** `ConnectivityManager`/`NetworkCapabilities` über den Systemkanal (`netInfo`: WLAN, LAN, Mobilfunk,
+  Bluetooth, VPN + „getaktet“). Neue Berechtigung `ACCESS_NETWORK_STATE` (normale Berechtigung, keine Rückfrage).
+- **Linux:** NetworkManager über D-Bus (`busctl`: `PrimaryConnectionType`, `Metered`).
+- **Windows:** Verbindungsprofil und Kostenart (`NetworkCostType` Fixed/Variable = getaktet, WWAN = Mobilfunk) per PowerShell.
+- **macOS:** keine Mobilfunk-Erkennung – gilt als WLAN/LAN. Ist die Verbindung nicht erkennbar, wird nie gesperrt, damit
+  kein Gerät dauerhaft ohne Updates bleibt. iOS hat kein Selbst-Update.
+
+**Technik:** `ReleaseInfo.sizes` (Paketgröße aus der GitHub-API), `AppController.updateBlockedByNet()`,
+`setUpdateWifiOnly()`, Wartezustand `updateWaitsForWlan`. Vorführung/Screenshots: `N8_NET=mobil|hotspot|wlan|lan`.
+Tests: 100 (neu `test/net_type_test.dart`).
+
 ## [1.41.0] – 2026-12-09
 
 ### 🛠️ Gerät programmieren (N8 CPS) – PoC-Geräte am Rechner einrichten wie mit einer Funkgeräte-CPS

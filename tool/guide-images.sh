@@ -25,7 +25,8 @@ ann $S/desktop-bluetooth.png $B/08-bluetooth.webp "28,259,262,299,1" "305,160,14
 ann $S/desktop-verwalten.png $B/09-verwalten.webp "395,25,525,70,1" "20,180,1415,520,2"
 ann $S/desktop-zugangsliste.png $B/09b-zugangsliste.webp "405,125,525,158,1" "30,248,785,280,2" "30,312,865,356,3" "220,370,552,446,4"
 ann $S/desktop-system.png $B/10-system.webp "24,130,262,730,1" "290,190,1415,560,2"
-ann $S/desktop-version.png $B/10-version.webp "305,240,1410,412,1" "305,518,1290,562,2"
+ann $S/desktop-version.png $B/10-version.webp "305,240,1410,412,1" "305,578,1290,620,2" "305,518,1400,570,3"
+ann $S/desktop-update-wlan.png $B/10-update-wlan.webp "500,184,1010,218,1" "1012,184,1208,218,2" "305,518,1400,570,3" "442,628,622,668,4"
 convert $S/desktop-funk.png -crop 700x285+320+110 +repage /tmp/n8-radio.png
 ann /tmp/n8-radio.png $B/11-funkgeraet.webp "462,18,688,46,1" "24,52,440,180,2" "460,52,688,232,3" "24,183,440,207,4" "24,209,440,232,5" "24,240,640,268,6"
 ann $S/desktop-statistik.png $B/14-statistik.webp "30,128,1415,192,1" "30,230,1415,465,2" "30,490,1415,724,3" "30,750,1415,895,4"
@@ -54,7 +55,7 @@ convert $S/mini-ym258-bereit.png -filter point -resize 300% -bordercolor '#1a1f3
   -font DejaVu-Sans-Bold -pointsize 17 -stroke none -fill '#ffd60a' -draw "circle 76,25 89,25" -fill '#0c1230' -annotate +71+32 "1" -fill '#ffd60a' -draw "circle 135,25 148,25" -fill '#0c1230' -annotate +130+32 "2" -fill '#ffd60a' -draw "circle 410,25 423,25" -fill '#0c1230' -annotate +405+32 "3" -fill '#ffd60a' -draw "circle 480,25 493,25" -fill '#0c1230' -annotate +475+32 "4" -fill '#ffd60a' -draw "circle 25,122 38,122" -fill '#0c1230' -annotate +20+129 "5" -fill '#ffd60a' -draw "circle 555,122 568,122" -fill '#0c1230' -annotate +550+129 "6" -fill '#ffd60a' -draw "circle 25,218 38,218" -fill '#0c1230' -annotate +20+225 "7" -fill '#ffd60a' -draw "circle 25,265 38,265" -fill '#0c1230' -annotate +20+272 "8" -fill '#ffd60a' -draw "circle 25,355 38,355" -fill '#0c1230' -annotate +20+362 "9" -fill '#ffd60a' -draw "circle 98,459 111,459" -fill '#0c1230' -annotate +88+466 "10" -fill '#ffd60a' -draw "circle 285,459 298,459" -fill '#0c1230' -annotate +275+466 "11" -fill '#ffd60a' -draw "circle 468,459 481,459" -fill '#0c1230' -annotate +458+466 "12" \
   -quality 88 $B/13e-mini-display.webp
 convert $S/tablet.png -resize 70% -quality 82 $B/13-tablet.webp
-for f in handy-funk handy-chat handy-stationen handy-statistik handy-quer handy-bt handy-quer-bt handy-vu handy-oszi-senden handy-bt-spektrum handy-menue handy-einstellung-seite handy-update-bereit handy-update-paket handy-audio handy-darstellung handy-ptt handy-gateway; do convert $S/$f.png -quality 82 $B/$f.webp; done
+for f in handy-funk handy-chat handy-stationen handy-statistik handy-quer handy-bt handy-quer-bt handy-vu handy-oszi-senden handy-bt-spektrum handy-menue handy-einstellung-seite handy-update-bereit handy-update-paket handy-update-wlan handy-audio handy-darstellung handy-ptt handy-gateway; do convert $S/$f.png -quality 82 $B/$f.webp; done
 # 1.41.0: Gerät programmieren (N8 CPS)
 ann $S/desktop-cps-geraet.png $B/19a-cps.webp "880,28,1045,66,1" "18,122,1072,152,2" "18,162,264,856,3" "280,162,1422,856,4" "12,866,1430,888,5"
 ann $S/desktop-cps-verbinden.png $B/19b-cps-verbinden.webp "445,312,995,428,1" "445,432,555,462,2" "445,500,995,566,3"
