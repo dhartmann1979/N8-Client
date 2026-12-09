@@ -2,6 +2,39 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.54.0] – 2026-12-09
+
+### 🪟 Windows: Startdiagnose und C++-Laufzeit im Paket – kein stiller Startabbruch mehr
+
+**Die Meldung (Daniel, 09.12.2026):** „Startet hier nicht trotz C++ DLLs“ – Windows 11 Home 26H2 (Build 26300), das
+*Visual C++ 2015–2022 Redistributable* ließ sich nicht installieren (0x80070666 = andere Version schon vorhanden).
+
+**Was die Untersuchung des Pakets 1.53.0 ergab:**
+- Es ist das richtige x64-Paket, alle DLLs der Plugins liegen bei.
+- Das Programm wurde auf GitHub schon mit dem **Toolset von Visual Studio 2026 (14.52)** gebaut, brachte die
+  C++-Laufzeit (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`) aber **nicht** mit, sondern verließ sich auf die
+  Laufzeit im System. Eine ältere System-Laufzeit als die des Compilers führt zu Abstürzen direkt beim Start.
+- Alle Dateien sind **unsigniert** – mit eingeschalteter *Intelligenter App-Steuerung* (Windows 11, Neuinstallationen)
+  blockiert Windows sie ohne Rückfrage.
+- Ging beim Start der App etwas schief, blieb der Prozess **unsichtbar** im Hintergrund: Unter Windows erscheint das
+  Fenster erst mit dem ersten Bild – und das kam nie.
+
+**Neu:**
+- **C++-Laufzeit im Paket:** Der Build legt die Laufzeit aus genau dem Visual Studio, das gebaut hat, neben
+  `n8_client.exe` (x64 und ARM64, von Microsoft signiert). Windows nimmt immer diese – egal, was im System installiert ist.
+  Ein *Visual C++ Redistributable* ist nicht mehr nötig. Die Build-Zusammenfassung listet die Versionen auf.
+- **Startprotokoll** `%APPDATA%\Die N8schicht\N8 Client\start.log` (das vorige bleibt als `start.log.vorher`):
+  Windows-Version und Build, Prozessor und Bauart des Programms (Warnung bei falschem Paket), Vollständigkeit des
+  Programmordners, **welche C++-Laufzeit tatsächlich geladen wurde** (Pfad + Version), installiertes Redistributable,
+  Zustand der **Intelligenten App-Steuerung**, Download-Sperre (Zone.Identifier) und jeder Startschritt bis zum ersten Bild.
+- **Absturzfenster:** Stürzt das Programm beim Start ab, erscheint ein Fenster mit Ausnahmecode, betroffener DLL (samt
+  Version) und dem Pfad des Protokolls, statt dass der Client still verschwindet.
+- **Fenster-Wache:** Kommt nach 20 s kein erstes Bild, zeigt sich das Fenster trotzdem, und das Protokoll vermerkt es.
+- **Fehlerseite statt unsichtbarem Prozess (alle Systeme):** Scheitert die Initialisierung (Schlüsselbund, Datenbank, Audio)
+  oder hängt sie länger als 60 s, zeigt der Client „Der N8 Client konnte nicht starten“ mit dem Bericht zum Kopieren.
+- Anleitung und README: Installationshinweis aktualisiert (welches ZIP, kein Redistributable mehr), neue Zeile
+  „Windows: Der Client startet nicht“ unter *Probleme und Lösungen*.
+
 ## [1.53.0] – 2026-12-09
 
 ### 🎙️ Keine falsche „! Mikrofon“-Meldung mehr auf PoC-Funkgeräten

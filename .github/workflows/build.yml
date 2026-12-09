@@ -231,6 +231,25 @@ jobs:
           Remove-Item -Recurse -Force build/windows/${{ matrix.arch }}/runner/Release
           Move-Item build/windows/${{ matrix.arch }}/runner/Release-signed build/windows/${{ matrix.arch }}/runner/Release
 
+      # 1.54.0: C++-Laufzeit (msvcp140, vcruntime140 …) aus genau dem Visual Studio, das gebaut hat, neben das Programm
+      # legen. Ein mit neuem Toolset (14.5x) gebautes Programm stürzt mit einer älteren System-Laufzeit ab, und auf
+      # frischen Rechnern fehlt sie ganz. Liegt sie im Programmordner, nimmt Windows immer diese. Die Dateien sind von
+      # Microsoft signiert und dürfen app-lokal weitergegeben werden – deshalb erst nach dem eigenen Signieren.
+      - name: C++-Laufzeit neben das Programm legen
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath }
+          $verFile = Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCRedistVersion.default.txt'
+          $ver = if (Test-Path $verFile) { (Get-Content $verFile -Raw).Trim() } else { (Get-ChildItem "$vs\VC\Redist\MSVC" -Directory | Where-Object Name -match '^\d' | Sort-Object { [version]$_.Name } | Select-Object -Last 1).Name }
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\$ver\${{ matrix.arch }}" -Directory -Filter 'Microsoft.VC*.CRT' | Select-Object -First 1
+          if (-not $crt) { throw "C++-Laufzeit nicht gefunden unter $vs\VC\Redist\MSVC\$ver\${{ matrix.arch }}" }
+          $dest = "build/windows/${{ matrix.arch }}/runner/Release"
+          Copy-Item "$($crt.FullName)\*.dll" $dest -Force
+          foreach ($f in 'msvcp140.dll', 'vcruntime140.dll') { if (-not (Test-Path "$dest/$f")) { throw "$f fehlt im Paket" } }
+          "### C++-Laufzeit (${{ matrix.arch }})`n`nVisual Studio: $vs · Redist $ver`n" >> $env:GITHUB_STEP_SUMMARY
+          Get-ChildItem $dest -Filter '*.dll' | Where-Object Name -match '^(msvcp|vcruntime|concrt)' | ForEach-Object { "- $($_.Name) $($_.VersionInfo.FileVersion)" >> $env:GITHUB_STEP_SUMMARY; "$($_.Name) $($_.VersionInfo.FileVersion)" }
+
       - name: Signatur prüfen
         shell: pwsh
         run: |

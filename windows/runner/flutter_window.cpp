@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "start_diag.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -22,12 +23,16 @@ bool FlutterWindow::OnCreate() {
       frame.right - frame.left, frame.bottom - frame.top, project_);
   // Ensure that basic setup of the controller was successful.
   if (!flutter_controller_->engine() || !flutter_controller_->view()) {
+    start_diag::Step(L"Flutter-Engine startet nicht (engine/view fehlt)");
     return false;
   }
+  start_diag::Step(L"Flutter-Engine l\u00e4uft, registriere Plugins");
   RegisterPlugins(flutter_controller_->engine());
+  start_diag::Step(L"Plugins registriert");
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
+    start_diag::FirstFrame();
     this->Show();
   });
 
