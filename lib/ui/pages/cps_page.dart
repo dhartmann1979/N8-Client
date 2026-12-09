@@ -17,11 +17,13 @@ import '../../core/codeplug.dart';
 import '../../core/cps_client.dart';
 import '../../core/device_led.dart';
 import '../../core/settings.dart';
+import '../../core/settings_schema.dart';
 import '../../core/wifi.dart';
 import '../../frn/dashboard.dart';
 import '../../theme/n8_theme.dart';
 import '../widgets/led_editor.dart';
 import '../widgets/n8_widgets.dart';
+import 'cps_all_settings.dart';
 
 class CpsPage extends StatefulWidget {
   final AppController app;
@@ -45,7 +47,7 @@ class _CpsPageState extends State<CpsPage> {
   bool dirty = false;
   late String page = env['N8_CPS_PAGE'] ?? 'device';
   late int selKey = int.tryParse(env['N8_CPS_KEY'] ?? '') ?? 0;
-  final open = {'dev', 'frn', 'hw', 'sys'};
+  final open = {'dev', 'frn', 'hw', 'sys', 'all'};
 
   // 1.43.0: WLAN einrichten – direkt am Gerät, nicht Teil des Codeplugs
   WifiState? wState;
@@ -70,7 +72,17 @@ class _CpsPageState extends State<CpsPage> {
     ]),
     TreeGroup('sys', 'Einstellungen', Icons.tune, [
       TreeLeaf('display', 'Anzeige', Icons.crop_landscape),
+      TreeLeaf('mini', 'Mini-Ansicht', Icons.view_quilt_outlined),
       TreeLeaf('system', 'System', Icons.settings_outlined),
+    ]),
+    // 1.46.0: alles, was der Client kennt – für PoC-Geräte ohne Touch
+    TreeGroup('all', 'Alle Einstellungen', Icons.settings_suggest_outlined, [
+      TreeLeaf('s_server', 'Verbindung', Icons.cell_tower),
+      TreeLeaf('s_audio', 'Audio', Icons.graphic_eq),
+      TreeLeaf('s_ptt', 'PTT & Senden', Icons.mic_none),
+      TreeLeaf('s_mode', 'Betriebsart', Icons.settings_input_antenna),
+      TreeLeaf('s_look', 'Darstellung', Icons.palette_outlined),
+      TreeLeaf('s_system', 'System', Icons.settings_outlined),
     ]),
   ];
 
@@ -81,6 +93,17 @@ class _CpsPageState extends State<CpsPage> {
       cp = demoCodeplug();
       onDevice = Codeplug.decode(cp.encode());
       onDevice!.settings['encoder'] = EncoderCfg(enabled: true, cw: 131, ccw: 132, confirm: 'instant').toJson();
+      // Vorführung „Alle Einstellungen“: ein paar Werte weichen vom Gerät ab
+      onDevice!.settings
+        ..['uiScale'] = 1.0
+        ..['preset'] = 'n8'
+        ..['rogerBeep'] = false
+        ..['txGainDb'] = 0.0;
+      cp.settings
+        ..['uiScale'] = 1.1
+        ..['preset'] = 'ocean'
+        ..['rogerBeep'] = true
+        ..['txGainDb'] = 6.0;
       link = CpsLink('http://127.0.0.1:0', usb: true, label: 'ELINK YM-258')..info = cp.device;
       profileName = 'YM-258 Auto';
       dirty = true;
@@ -230,6 +253,13 @@ class _CpsPageState extends State<CpsPage> {
         'display' => _display(l),
         'system' => _system(l),
         'wifi' => _wifi(l),
+        'mini' => CpsMiniLayoutPage(value: cp.settings['miniLayout'], onChanged: (v) => s('miniLayout', v)),
+        final p when p.startsWith('s_') => CpsSchemaPage(
+            group: settingsSchema.firstWhere((e) => e.id == p),
+            values: cp.settings,
+            device: onDevice?.settings,
+            onSet: s,
+          ),
         _ => _device(l),
       };
 
