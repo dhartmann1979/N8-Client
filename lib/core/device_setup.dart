@@ -52,6 +52,8 @@ class DeviceReport {
   bool accessibilityOn = false;
   bool batteryWhitelisted = false;
   String overlay = ''; // allow / default / ignore / …
+  Map<String, String> ops = {}; // appops des Clients: NAME → allow/ignore/default/…
+  bool running = false; // Prozess des Clients läuft
   String n8Version = '';
   Set<String> n8Granted = {};
   bool homeAliasEnabled = false;
@@ -205,13 +207,78 @@ DeviceReport buildReport(Map<String, String> sec, String receivers) {
   r.accessibility = acc.isEmpty ? [] : parseAccessibility(acc.first.value);
   r.accessibilityOn = r.settings.any((s) => s.ns == 'secure' && s.key == 'accessibility_enabled' && s.value == '1');
   r.batteryWhitelisted = (sec['idle'] ?? '').contains(n8Package);
-  r.overlay = RegExp(r'SYSTEM_ALERT_WINDOW:\s*(\w+)').firstMatch(sec['ops'] ?? '')?.group(1) ?? '';
+  r.ops = parseAppops(sec['ops'] ?? '');
+  r.overlay = r.ops['SYSTEM_ALERT_WINDOW'] ?? '';
+  r.running = RegExp(r'^\s*\d+', multiLine: true).hasMatch(sec['pid'] ?? '');
   final pk = parsePackageDump(sec['n8'] ?? '');
   r.n8Version = pk.$1;
   r.n8Granted = pk.$2;
   r.homeAliasEnabled = pk.$3;
   r.pttReceivers = parsePttReceivers(receivers);
   return r;
+}
+
+/// `appops get <paket>`: „NAME: mode; time=…“ je Zeile.
+Map<String, String> parseAppops(String out) => {
+      for (final m in RegExp(r'^\s*([A-Z_]+):\s*(\w+)', multiLine: true).allMatches(out)) m[1]!: m[2]!,
+    };
+
+// ------------------------------------------------------------------ 1.52.0: Berechtigungs-Check (Fernwartung)
+
+/// Ein geprüftes Recht des N8 Clients am Gerät: ok?, Hinweis, Befehle zum Korrigieren (leer = nur Hinweis).
+class PermCheck {
+  final String id, title, help;
+  final bool ok;
+  final bool required; // false = empfohlen
+  final List<String> fix;
+  const PermCheck(this.id, this.title, this.help, this.ok, this.fix, {this.required = true});
+  bool get fixable => !ok && fix.isNotEmpty;
+}
+
+/// Alle Rechte, die der N8 Client auf einem PoC-Gerät braucht – aus dem Auslesebericht.
+List<PermCheck> permissionChecks(DeviceReport r) {
+  final g = r.n8Granted;
+  bool op(String name, {bool okIfMissing = false}) {
+    final v = r.ops[name];
+    if (v == null) return okIfMissing;
+    return v == 'allow';
+  }
+
+  final steps = {for (final s in setupSteps(r)) s.id: s.commands};
+  return [
+    PermCheck('mic', 'Mikrofon', 'Ohne Mikrofon kein Senden.', g.contains('android.permission.RECORD_AUDIO'),
+        ['pm grant $n8Package android.permission.RECORD_AUDIO']),
+    if (r.sdk >= 33)
+      PermCheck('notify', 'Benachrichtigungen', 'Für den Hintergrundbetrieb (Vordergrunddienst) und die Status-LED.',
+          g.contains('android.permission.POST_NOTIFICATIONS'), ['pm grant $n8Package android.permission.POST_NOTIFICATIONS']),
+    if (r.sdk >= 31)
+      PermCheck('bt', 'Bluetooth', 'Headsets, Lautsprechermikrofone und BT-PTT-Tasten.',
+          g.contains('android.permission.BLUETOOTH_CONNECT') && g.contains('android.permission.BLUETOOTH_SCAN'), [
+        'pm grant $n8Package android.permission.BLUETOOTH_CONNECT',
+        'pm grant $n8Package android.permission.BLUETOOTH_SCAN',
+      ]),
+    PermCheck('location', 'Standort (WLAN-Suche)', 'Android liefert WLAN-Suchergebnisse nur mit Standort-Recht.',
+        g.contains('android.permission.ACCESS_FINE_LOCATION') || r.sdk >= 31 && g.contains('android.permission.ACCESS_COARSE_LOCATION'),
+        ['pm grant $n8Package android.permission.ACCESS_FINE_LOCATION', 'pm grant $n8Package android.permission.ACCESS_COARSE_LOCATION'],
+        required: false),
+    PermCheck('ptt', 'PTT-Taste systemweit (Bedienungshilfe)', 'Seitentaste sendet, auch wenn der Client nicht vorne ist.', r.pttServiceOn,
+        steps['ptt'] ?? const []),
+    PermCheck('overlay', 'Über anderen Apps einblenden', 'Client darf bei PTT und nach dem Einschalten nach vorne kommen.', r.overlayOk,
+        steps['front'] ?? const []),
+    PermCheck('battery', 'Akku-Optimierung aus', 'Android beendet den Client im Hintergrund nicht.', r.batteryWhitelisted,
+        ['dumpsys deviceidle whitelist +$n8Package']),
+    PermCheck('background', 'Im Hintergrund laufen', 'Keine Hintergrund-Sperre für den Client.',
+        op('RUN_IN_BACKGROUND', okIfMissing: true) && op('RUN_ANY_IN_BACKGROUND', okIfMissing: true), [
+      'appops set $n8Package RUN_IN_BACKGROUND allow',
+      if (r.sdk >= 28) 'appops set $n8Package RUN_ANY_IN_BACKGROUND allow',
+    ]),
+    PermCheck('install', 'Updates installieren', 'Selbst-Update: APK an den Installer übergeben dürfen.',
+        r.sdk < 26 || op('REQUEST_INSTALL_PACKAGES'), ['appops set $n8Package REQUEST_INSTALL_PACKAGES allow'],
+        required: false),
+    PermCheck('home', 'Startbildschirm (Home-App)', 'Home-Taste und Einschalten führen in den Client.', r.homeIsN8,
+        steps['home'] ?? const [], required: false),
+    PermCheck('running', 'Client läuft', 'Der N8 Client ist am Gerät gestartet.', r.running, ['am start -n $n8Main']),
+  ];
 }
 
 /// Shell-Wert sicher in einfache Anführungszeichen setzen.
@@ -282,7 +349,8 @@ class DeviceAdb {
       'echo "##sec"; settings list secure',
       'echo "##glob"; settings list global',
       'echo "##idle"; dumpsys deviceidle whitelist',
-      'echo "##ops"; appops get $n8Package SYSTEM_ALERT_WINDOW 2>&1',
+      'echo "##ops"; appops get $n8Package 2>&1',
+      'echo "##pid"; pidof $n8Package 2>/dev/null',
       'echo "##n8"; dumpsys package $n8Package',
     ].join('; ');
     final all = await sh(script, timeout: const Duration(seconds: 40));

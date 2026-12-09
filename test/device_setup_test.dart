@@ -68,4 +68,29 @@ void main() {
     expect(setupSteps(r8).firstWhere((s) => s.id == 'home').commands.length, 2);
     expect(r8.overlayOk, isTrue);
   });
+
+  test('Berechtigungs-Check (1.52.0)', () {
+    expect(parseAppops('SYSTEM_ALERT_WINDOW: allow; time=+1d\nRUN_ANY_IN_BACKGROUND: ignore\n'),
+        {'SYSTEM_ALERT_WINDOW': 'allow', 'RUN_ANY_IN_BACKGROUND': 'ignore'});
+    final r = buildReport(
+        splitSections('##props\n[ro.build.version.sdk]: [33]\n##ops\nSYSTEM_ALERT_WINDOW: default\nRUN_ANY_IN_BACKGROUND: ignore\n'
+            '##pid\n4711\n##n8\n      android.permission.RECORD_AUDIO: granted=true\n'),
+        '');
+    final c = {for (final p in permissionChecks(r)) p.id: p};
+    expect(c['mic']!.ok, isTrue);
+    expect(c['notify']!.ok, isFalse);
+    expect(c['notify']!.fix.single, 'pm grant $n8Package android.permission.POST_NOTIFICATIONS');
+    expect(c['bt']!.fixable, isTrue);
+    expect(c['overlay']!.ok, isFalse);
+    expect(c['background']!.ok, isFalse);
+    expect(c['background']!.fix, contains('appops set $n8Package RUN_ANY_IN_BACKGROUND allow'));
+    expect(c['running']!.ok, isTrue);
+    expect(c['ptt']!.fix.first, contains(n8PttService));
+    // Android 8.1: keine Benachrichtigungs-/Bluetooth-Rechte nötig, Overlay ohnehin erlaubt
+    final r8 = buildReport(splitSections('##props\n[ro.build.version.sdk]: [27]\n'), '');
+    final ids = permissionChecks(r8).map((p) => p.id).toList();
+    expect(ids, isNot(contains('notify')));
+    expect(ids, isNot(contains('bt')));
+    expect(permissionChecks(r8).firstWhere((p) => p.id == 'overlay').ok, isTrue);
+  });
 }

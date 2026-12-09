@@ -1446,10 +1446,38 @@ WLAN, ohne App am Gerät dafür.
 ① **Live** holt etwa 2–3 Bilder pro Sekunde (`screencap`), *Bild holen* ein einzelnes. Rechts oben Auflösung und Bildrate.
 ② **Ins Bild klicken** = am Gerät tippen, **ziehen** = wischen. Mit dem Bild im Fokus gehen **Pfeiltasten, Enter (OK),
 Esc/Rücktaste (Zurück), Pos1 (Home), F1/F2 (Softkeys)** ans Gerät – so bedienst du auch ein Gerät ohne Touch wie das YM-258.
-③ **Tasten:** Steuerkreuz mit OK, Softkeys, Zurück, Home, Menü, Lautstärke, Wecken, Apps, Ein/Aus, Ziffern, * und #.
-④ **PTT am Gerät:** gedrückt halten = der N8 Client am Gerät sendet über dessen Mikrofon (wie die Seitentaste) – zum Testen
-der Funkstrecke aus der Ferne.
-⑤ **Text eingeben:** schickt Text ans Gerät, z. B. in ein Eingabefeld.
+③ **Rechte-Check** (ab 1.52.0, siehe unten): alle Rechte des Clients prüfen und fehlende korrigieren.
+④ **Tasten:** Steuerkreuz mit OK, Softkeys, Zurück, Home, Menü, Lautstärke, Wecken, Apps, Ein/Aus, Ziffern, * und #.
+Darunter (scrollen): **PTT am Gerät** – gedrückt halten = der N8 Client am Gerät sendet über dessen Mikrofon (wie die
+Seitentaste), zum Testen der Funkstrecke aus der Ferne – und **Text eingeben**, das Text ans Gerät schickt.
+
+#### Berechtigungs-Check (ab 1.52.0)
+
+Oben rechts in der Fernwartung prüft **Rechte-Check → Prüfen** per ADB alle Rechte, die der N8 Client am PoC-Gerät
+braucht, und zeigt sie mit ✓ (in Ordnung), ✗ (fehlt, nötig) oder ⚠ (fehlt, empfohlen):
+
+![Berechtigungs-Check](bilder/19r-cps-rechte.webp)
+
+| Recht | Wofür | Korrektur per ADB |
+|---|---|---|
+| Mikrofon | Senden | `pm grant … RECORD_AUDIO` |
+| Benachrichtigungen (ab Android 13) | Hintergrundbetrieb, Status-LED | `pm grant … POST_NOTIFICATIONS` |
+| Bluetooth (ab Android 12) | Headsets, Lautsprechermikrofone, BT-PTT | `pm grant … BLUETOOTH_CONNECT/SCAN` |
+| Standort (WLAN-Suche) – empfohlen | Netze in Reichweite anzeigen | `pm grant … ACCESS_FINE_LOCATION` |
+| PTT-Taste systemweit | Seitentaste sendet im Hintergrund | Bedienungshilfe einschalten |
+| Über anderen Apps einblenden | bei PTT nach vorne kommen | `appops … SYSTEM_ALERT_WINDOW allow` |
+| Akku-Optimierung aus | Client wird nicht beendet | `dumpsys deviceidle whitelist +…` |
+| Im Hintergrund laufen | keine Hintergrund-Sperre | `appops … RUN_ANY_IN_BACKGROUND allow` |
+| Updates installieren – empfohlen | Selbst-Update | `appops … REQUEST_INSTALL_PACKAGES allow` |
+| Startbildschirm – empfohlen | Home-Taste, Einschalten | wie „Gerät einrichten“ |
+| Client läuft | – | `am start` |
+
+**Korrigieren** setzt alle fehlenden Rechte in einem Schritt, *korrigieren* hinter einer Zeile nur dieses; danach wird
+automatisch neu geprüft. Fährt man mit der Maus über eine Zeile, zeigt der Hinweis die genauen Befehle. Lässt sich ein Recht
+per ADB nicht setzen (manche Firmware sperrt das), sagt der Check es – dann am Gerät über das Live-Bild von Hand erlauben.
+Ergebnis und Befehle stehen auch im Protokoll unter *Gerät einrichten*.
+
+![Nach dem Korrigieren](bilder/19s-cps-rechte-ok.webp)
 
 **Fehlerhilfe**
 - *Kein Gerät am USB:* anderes Kabel (manche laden nur), USB-Debugging an? Am Gerät „USB-Debugging zulassen“ bestätigt?

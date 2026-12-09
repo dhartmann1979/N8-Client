@@ -2,7 +2,8 @@
 // WLAN), ohne CPS-Sitzung. Gerät auslesen, PTT/Startbildschirm/Autostart auf den N8 Client umstellen (Zello ersetzen),
 // Live-Bild des Gerätebildschirms mit Tasten, Klicks und PTT.
 //
-// Vorführung (N8_DEMO=1): N8_CPS_PAGE=setup|remote, N8_SETUP_DONE=1 (nach dem Umstellen), N8_REMOTE_IMG=<png>.
+// Vorführung (N8_DEMO=1): N8_CPS_PAGE=setup|remote, N8_SETUP_DONE=1 (nach dem Umstellen), N8_REMOTE_IMG=<png>,
+// N8_PERMS=1|fixed (Berechtigungs-Check vor/nach dem Korrigieren).
 
 import 'dart:async';
 import 'dart:io';
@@ -32,6 +33,50 @@ class DeviceTools extends ChangeNotifier {
   String status = '';
   final log = <(String, String, bool)>[]; // (Befehl, Ausgabe, ok)
   final done = <String>{};
+
+  // 1.52.0: Berechtigungs-Check (Fernwartung)
+  List<PermCheck>? perms;
+  DateTime? permsAt;
+  String permMsg = '';
+
+  /// Rechte des N8 Clients am Gerät prüfen (liest das Gerät neu aus).
+  Future<void> permCheck() async {
+    await scan();
+    final r = report;
+    if (r == null) return;
+    perms = permissionChecks(r);
+    permsAt = DateTime.now();
+    final bad = perms!.where((p) => !p.ok).toList();
+    permMsg = bad.isEmpty ? 'Alle Rechte in Ordnung' : '${bad.length} fehlen – „Korrigieren“ setzt sie per ADB';
+    app.log.info('Berechtigungs-Check am Gerät: $permMsg');
+    notifyListeners();
+  }
+
+  /// Fehlende Rechte per ADB korrigieren und danach neu prüfen.
+  Future<void> permFix(List<PermCheck> list) async {
+    final todo = list.where((p) => p.fixable).toList();
+    if (todo.isEmpty) return;
+    if (app.demo) {
+      for (final p in todo) {
+        for (final c in p.fix) {
+          log.add((c, '', true));
+        }
+      }
+      _demo(after: true);
+      perms = permissionChecks(report!);
+      permMsg = 'Korrigiert: ${todo.map((p) => p.title).join(', ')} – alle Rechte in Ordnung';
+      notifyListeners();
+      return;
+    }
+    await apply([for (final p in todo) SetupStep(p.id, p.title, p.help, p.fix)]);
+    final before = {for (final p in todo) p.id};
+    await permCheck();
+    final still = perms?.where((p) => before.contains(p.id) && !p.ok).toList() ?? [];
+    permMsg = still.isEmpty
+        ? 'Korrigiert: ${todo.map((p) => p.title).join(', ')}'
+        : 'Nicht korrigierbar per ADB: ${still.map((p) => p.title).join(', ')} – am Gerät von Hand erlauben (Fernbild nutzen)';
+    notifyListeners();
+  }
 
   // Fernwartung
   Uint8List? frame;
@@ -284,8 +329,11 @@ class DeviceTools extends ChangeNotifier {
           'default_input_method=com.android.inputmethod.latin/.LatinIME\n',
       'glob': 'adb_enabled=1\nstay_on_while_plugged_in=0\n',
       'idle': after ? 'user,$n8Package,10093\n' : 'system,com.android.shell,2000\n',
-      'ops': 'SYSTEM_ALERT_WINDOW: ${after ? 'allow' : 'default'}\n',
-      'n8': '    versionName=1.46.0\n    runtime permissions:\n      android.permission.RECORD_AUDIO: granted=${after ? 'true' : 'false'}\n'
+      'ops': 'SYSTEM_ALERT_WINDOW: ${after ? 'allow' : 'default'}\nRUN_IN_BACKGROUND: allow\n'
+          'RUN_ANY_IN_BACKGROUND: ${after ? 'allow' : 'ignore'}\nREQUEST_INSTALL_PACKAGES: ${after ? 'allow' : 'default'}\n',
+      'pid': after ? '4711\n' : '',
+      'n8': '    versionName=1.52.0\n    runtime permissions:\n      android.permission.RECORD_AUDIO: granted=${after ? 'true' : 'false'}\n'
+          '      android.permission.ACCESS_FINE_LOCATION: granted=${after ? 'true' : 'false'}\n'
           '    enabledComponents:\n      de.dien8schicht.n8_client.HomeAlias\n',
     };
     const recv = '  Non-Data Actions:\n      com.zello.ptt.down:\n        8a1c2f0 $n8Package/.PttReceiver filter 4b1\n'
@@ -625,6 +673,13 @@ class _RemoteViewState extends State<RemoteView> {
   void initState() {
     super.initState();
     if (t.frame == null && t.ready) unawaited(t.grab());
+    final pe = Platform.environment['N8_PERMS'];
+    if (t.app.demo && pe != null) {
+      if (pe == 'fixed') t._demo(after: true);
+      t.perms = permissionChecks(t.report!);
+      final bad = t.perms!.where((p) => !p.ok).toList();
+      t.permMsg = bad.isEmpty ? 'Alle Rechte in Ordnung' : '${bad.length} fehlen – „Korrigieren“ setzt sie per ADB';
+    }
     if (t.app.demo && Platform.environment['N8_REMOTE_LIVE'] == '1') {
       t.live = true;
       t.fps = 3;
@@ -674,7 +729,7 @@ class _RemoteViewState extends State<RemoteView> {
     return ListenableBuilder(
       listenable: t,
       builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _pageTitle(l, 'Fernwartung', 'Live-Bild des Gerätebildschirms per ADB – mit Tasten, Klicks, Texteingabe und PTT. '
+        _pageTitle(l, 'Fernwartung', 'Live-Bild des Gerätebildschirms per ADB – mit Berechtigungs-Check, Tasten, Klicks, Texteingabe und PTT. '
             'Klick ins Bild = Tippen, Ziehen = Wischen; Pfeiltasten, Enter, Esc und Pos1 gehen ans Gerät.'),
         DevicePicker(t, remote: true),
         const SizedBox(height: 10),
@@ -747,12 +802,69 @@ class _RemoteViewState extends State<RemoteView> {
     );
   }
 
+  /// 1.52.0: Berechtigungs-Check – alle Rechte des Clients prüfen und fehlende per ADB korrigieren.
+  Widget _perms(N8Look l) {
+    final ps = t.perms;
+    final bad = ps?.where((p) => p.fixable).toList() ?? const <PermCheck>[];
+    return Glass(
+      blur: false,
+      padding: const EdgeInsets.all(12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const SectionHeader('Rechte-Check', icon: Icons.verified_user_outlined),
+        Row(children: [
+          Expanded(child: N8Button(ps == null ? 'Prüfen' : 'Neu prüfen', icon: Icons.fact_check_outlined, small: true, onPressed: t.busy || !t.ready ? null : t.permCheck)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: N8Button(bad.isEmpty ? 'Korrigieren' : 'Korrigieren (${bad.length})', icon: Icons.build_outlined, small: true,
+                kind: N8BtnKind.primary, onPressed: t.busy || bad.isEmpty ? null : () => t.permFix(bad)),
+          ),
+        ]),
+        if (ps == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('Prüft Mikrofon, Benachrichtigungen, Bluetooth, Standort, Bedienungshilfe, Über anderen Apps, Akku, '
+                'Hintergrund, Updates, Startbildschirm und ob der Client läuft.', style: TextStyle(fontSize: 11.5, color: l.textFaint)),
+          )
+        else ...[
+          const SizedBox(height: 6),
+          for (final p in ps)
+            Tooltip(
+              message: '${p.help}${p.fix.isEmpty ? '' : '\n${p.fix.map((c) => 'adb shell $c').join('\n')}'}',
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(children: [
+                  Icon(p.ok ? Icons.check_circle : (p.required ? Icons.cancel : Icons.error_outline), size: 16,
+                      color: toneColor(p.ok ? N8Tone.ok : (p.required ? N8Tone.bad : N8Tone.warn))),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(p.title, style: TextStyle(fontSize: 12, color: l.text), overflow: TextOverflow.ellipsis)),
+                  if (p.fixable)
+                    InkWell(
+                      onTap: t.busy ? null : () => t.permFix([p]),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        child: Text('korrigieren', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: toneColor(N8Tone.info))),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+          if (t.permMsg.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(t.permMsg, style: TextStyle(fontSize: 11.5, color: l.textDim)),
+          ],
+        ],
+      ]),
+    );
+  }
+
   Widget _pad(N8Look l) {
     Widget k(String label, int code, {double w = 84}) => SizedBox(
           width: w,
           child: N8Button(label, small: true, onPressed: t.ready ? () => t.key(code) : null),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _perms(l),
+      const SizedBox(height: 10),
       Glass(
         blur: false,
         padding: const EdgeInsets.all(12),
