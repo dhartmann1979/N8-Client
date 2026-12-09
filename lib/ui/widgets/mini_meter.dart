@@ -106,7 +106,7 @@ class _MiniMeterState extends State<MiniMeter> with SingleTickerProviderStateMix
             height: 10 * k,
             alignment: Alignment.center,
             margin: EdgeInsets.only(bottom: .5 * k),
-            decoration: BoxDecoration(color: mic ? GdColors.red : GdColors.badge, borderRadius: BorderRadius.circular(2 * k)),
+            decoration: BoxDecoration(color: mic ? GdColors.red : GdColors.blue, borderRadius: BorderRadius.circular(1.5 * k)),
             child: Text(
               chip,
               style: TextStyle(
@@ -114,7 +114,7 @@ class _MiniMeterState extends State<MiniMeter> with SingleTickerProviderStateMix
                 fontSize: (mic ? 6.5 : 8) * k,
                 fontWeight: FontWeight.w900,
                 height: 1,
-                color: mic ? Colors.white : GdColors.blue,
+                color: mic ? Colors.white : const Color(0xFF06101E),
               ),
             ),
           ),
@@ -203,7 +203,7 @@ class _MeterPainter extends CustomPainter {
       c.drawRect(Rect.fromLTWH((f * w).clamp(0, w - .8 * k), scaleH - .2 * k, .8 * k, 1.4 * k), Paint()..color = GdColors.dim.withValues(alpha: .6));
     }
     // Segmente
-    final n = mic ? 20 : 26;
+    final n = mic ? 16 : 20;
     final gap = 1.0 * k;
     final sw = (w - gap * (n - 1)) / n;
     final on = _frac(v);

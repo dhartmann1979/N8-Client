@@ -177,6 +177,19 @@ class MiniShellState extends State<MiniShell> {
       if (app.homeOffered && !app.homeDefault) _Item('Startbildschirm aus', Icons.home_work_outlined, () => app.setHomeApp(false)),
       if (app.settings.account.complete || app.demo) _Item('FRN-Konto', Icons.person_outline, _openKonto),
       if (app.wifi.available || app.demo) _Item('WLAN', Icons.wifi, openWifi),
+      // 1.49.0: Berechtigungen prüfen/beheben und Systeminfo mit Update-Prüfung direkt am Gerät
+      _Item(
+        app.permBanner.isEmpty ? 'Berechtigungen' : 'Berechtigungen (${app.permBanner.length}!)',
+        Icons.verified_user_outlined,
+        openPerm,
+        color: app.permBanner.isEmpty ? null : N8Colors.amber,
+      ),
+      _Item(
+        app.updateAvailable ? 'System · Update ${app.latest!.version}' : 'System & Update',
+        Icons.system_update_alt,
+        openSystem,
+        color: app.updateAvailable ? N8Colors.amber : null,
+      ),
       if (Platform.isAndroid || app.demo)
         _Item('Vollbild: ${const {'auto': 'Auto', 'on': 'Immer', 'off': 'Nie'}[app.settings.fullscreen]}', Icons.fullscreen, () {
           final s = app.settings;
@@ -273,6 +286,131 @@ class MiniShellState extends State<MiniShell> {
     top = 0;
     unawaited(_wifiRefresh());
     unawaited(_wifiScan());
+  }
+
+  /// Untermenüs, aus denen ◀ bzw. Zurück ins Hauptmenü führt.
+  bool get _sub => const {'apps', 'konto', 'wlan', 'perm', 'system'}.contains(menu);
+
+  // ------------------------------------------------------------ 1.49.0: Berechtigungen
+  void openPerm() {
+    setState(() {
+      menu = 'perm';
+      sel = 0;
+      top = 0;
+    });
+    if (!app.demo) unawaited(app.checkPermissions().then((_) => mounted ? setState(() {}) : null));
+  }
+
+  List<_Row> _permRows(N8Look l) {
+    final list = app.permissions;
+    final bad = list.where((p) => !p.ok && !p.info).length;
+    return [
+      _Row(
+        app.permBusy ? 'Prüfe …' : (bad == 0 ? 'Neu prüfen' : 'Alles beheben'),
+        list.isEmpty ? '' : (bad == 0 ? 'alles OK' : '$bad offen'),
+        icon: Icons.build_outlined,
+        color: bad == 0 ? _green : N8Colors.amber,
+      ),
+      for (final p in list)
+        _Row(
+          p.label,
+          p.ok ? 'OK' : (p.info ? 'Hinweis' : (p.need ? 'fehlt' : 'aus')),
+          mark: p.ok ? '✓' : (p.info ? 'i' : '!'),
+          markColor: p.ok ? _green : (p.info || !p.need ? N8Colors.amber : N8Colors.red),
+          dimLeft: p.ok,
+        ),
+    ];
+  }
+
+  void _permOk() {
+    if (app.permBusy) return;
+    if (sel == 0) {
+      final bad = app.permissions.any((p) => !p.ok && !p.info);
+      _say(bad ? 'Behebe …' : 'Prüfe …');
+      unawaited((bad ? app.fixPermissions() : app.checkPermissions()).then((_) {
+        if (!mounted) return;
+        setState(() => _say(app.permMessages.isNotEmpty ? app.permMessages.first : (app.permProblems.isEmpty ? 'Alles in Ordnung' : '${app.permProblems.length} offen')));
+      }));
+      return;
+    }
+    final i = sel - 1;
+    if (i >= app.permissions.length) return;
+    final p = app.permissions[i];
+    if (p.ok) {
+      _say('${p.label}: ${p.detail}');
+    } else if (p.fixable) {
+      _say('Behebe ${p.label} …');
+      unawaited(app.fixPermission(p.key).then((_) {
+        if (mounted) setState(() => _say(app.permMessages.isNotEmpty ? app.permMessages.first : p.label));
+      }));
+    } else {
+      _say(p.detail);
+    }
+  }
+
+  // ------------------------------------------------------------ 1.49.0: Systeminfo & Update
+  void openSystem() => setState(() {
+    menu = 'system';
+    sel = 0;
+    top = 0;
+  });
+
+  List<_Row> _systemRows(N8Look l) {
+    final r = app.latest;
+    final p = app.updateProgress;
+    final d = app.deviceInfo;
+    final dev = [d['manufacturer'], d['model']].where((x) => '${x ?? ''}'.isNotEmpty).join(' ');
+    final busy = app.updater.busy;
+    final String act;
+    if (busy) {
+      act = p == null ? 'Lade …' : p.text;
+    } else if (app.updateAvailable && app.updater.readyPath != null && app.updater.readyVersion == r!.version) {
+      act = 'Installieren ${r.version}';
+    } else if (app.updateAvailable) {
+      act = 'Update laden ${r!.version}';
+    } else {
+      act = 'Auf Update prüfen';
+    }
+    return [
+      _Row(act, '', icon: Icons.system_update_alt, color: app.updateAvailable ? N8Colors.amber : _green),
+      _Row('Version', 'v${app.version}', dimLeft: true),
+      _Row('Neueste', r == null ? '–' : 'v${r.version}', dimLeft: true, color: app.updateAvailable ? N8Colors.amber : null),
+      if (app.updateStatus.isNotEmpty) _Row('Status', app.updateStatus, dimLeft: true),
+      if (p != null && p.phase == 'fehler') _Row('Fehler', p.text, dimLeft: true, color: N8Colors.red),
+      _Row('Auto-Update', app.settings.autoUpdate ? 'an' : 'aus', dimLeft: true),
+      if (dev.isNotEmpty) _Row('Gerät', dev, dimLeft: true),
+      if ('${d['android'] ?? ''}'.isNotEmpty) _Row('Android', '${d['android']}', dimLeft: true),
+      if (app.display != null) _Row('Display', '${app.display!.widthPx}×${app.display!.heightPx} ${app.display!.densityDpi}dpi', dimLeft: true),
+      if (app.poc.isPoc) _Row('PoC', app.poc.label.isEmpty ? 'erkannt' : app.poc.label, dimLeft: true),
+      if (app.battery >= 0) _Row('Akku', '${app.battery} %${app.charging ? ' lädt' : ''}', dimLeft: true),
+      _Row('Berechtigungen', app.permBanner.isEmpty ? 'OK' : '${app.permBanner.length} offen', dimLeft: true, color: app.permBanner.isEmpty ? null : N8Colors.amber),
+    ];
+  }
+
+  void _systemOk() {
+    final rows = _systemRows(N8Scope.of(context));
+    if (sel < rows.length && rows[sel].left == 'Auto-Update') {
+      app.settings.autoUpdate = !app.settings.autoUpdate;
+      unawaited(app.settings.save());
+      _say('Auto-Update ${app.settings.autoUpdate ? 'an' : 'aus'}');
+      return;
+    }
+    if (sel != 0 || app.updater.busy || app.demo) return;
+    final r = app.latest;
+    if (app.updateAvailable && app.updater.readyPath != null && app.updater.readyVersion == r!.version) {
+      _say('Installiere ${r.version} …');
+      unawaited(app.installUpdate());
+    } else if (app.updateAvailable) {
+      _say('Lade ${r!.version} …');
+      unawaited(app.downloadUpdate(force: true).then((_) {
+        if (mounted) setState(() => _say(app.updater.readyPath != null ? 'Geladen – OK installiert' : app.updateStatus));
+      }));
+    } else {
+      _say('Prüfe …');
+      unawaited(app.checkUpdate(manual: true).then((_) {
+        if (mounted) setState(() => _say(app.updateStatus));
+      }));
+    }
   }
 
   Future<void> _wifiScan() async {
@@ -406,6 +544,8 @@ class MiniShellState extends State<MiniShell> {
     if (menu == 'apps') return apps.length;
     if (menu == 'konto') return _fields.length + 1;
     if (menu == 'wlan') return _wifiFixed + wifiNets.length;
+    if (menu == 'perm') return app.permissions.length + 1;
+    if (menu == 'system') return _systemRows(N8Scope.of(context)).length;
     return switch (page) {
       1 => _heard().length,
       2 => _chs.length,
@@ -434,7 +574,7 @@ class MiniShellState extends State<MiniShell> {
           }
         case 'left' || 'right':
           if (menu != null) {
-            if (k == 'left') menu = menu == 'apps' || menu == 'konto' || menu == 'wlan' ? 'main' : null;
+            if (k == 'left') menu = _sub ? 'main' : null;
           } else {
             _flip(k == 'left' ? -1 : 1);
           }
@@ -450,7 +590,7 @@ class MiniShellState extends State<MiniShell> {
           if (repeat > 0) return;
           if (chPreview != null && menu == null) {
             app.keys.cancelPreselect();
-          } else if (menu == 'apps' || menu == 'konto' || menu == 'wlan') {
+          } else if (_sub) {
             menu = 'main';
             sel = 0;
             top = 0;
@@ -482,6 +622,8 @@ class MiniShellState extends State<MiniShell> {
             it.label == 'Apps' ||
             it.label.contains('Konto') ||
             it.label == 'WLAN' ||
+            it.label.startsWith('Berechtigungen') ||
+            it.label.startsWith('System') ||
             it.label.startsWith('Betriebsart') ||
             it.label.startsWith('Lautstärke');
         if (!keep) menu = null;
@@ -505,6 +647,14 @@ class MiniShellState extends State<MiniShell> {
     }
     if (menu == 'wlan') {
       _wifiOk();
+      return;
+    }
+    if (menu == 'perm') {
+      _permOk();
+      return;
+    }
+    if (menu == 'system') {
+      _systemOk();
       return;
     }
     if (menu == 'apps') {
@@ -620,6 +770,8 @@ class MiniShellState extends State<MiniShell> {
                                     'apps' => 'Apps',
                                     'konto' => 'FRN-Konto',
                                     'wlan' => 'WLAN${wifi.band5 ? '' : ' · 2,4 GHz'}',
+                                    'perm' => 'Berechtigungen',
+                                    'system' => 'System & Update',
                                     _ => 'Menü',
                                   })
                                 : _page(l, k, tx)),
@@ -670,7 +822,10 @@ class MiniShellState extends State<MiniShell> {
       (left, mid, right) = ('OK', 'Kanal wechseln?', 'Nein');
     } else {
       final o = _order;
-      (left, mid, right) = ('Menü', '${miniPages[page]} ${o.indexOf(page) + 1}/${o.length}', page == 0 ? (app.homeDefault ? '' : 'Zurück') : 'Funk');
+      // 1.49.0: Funk-Seite wie im Entwurf „OK Menü  * Status“, rechts die Seite
+      (left, mid, right) = page == 0
+          ? ('OK Menü', '* Status', '${o.indexOf(page) + 1}/${o.length}')
+          : ('Menü', '${miniPages[page]} ${o.indexOf(page) + 1}/${o.length}', 'Funk');
     }
     if (showToast) mid = toast;
     return MiniSoftkeys(left, mid, right, hot: showToast || (chPreview != null && menu == null), k: k);
@@ -802,6 +957,12 @@ class MiniShellState extends State<MiniShell> {
       last: last == null ? '' : '${last.callsign}${last.name.isEmpty ? '' : ' ${last.name}'}',
       lastAgo: last == null ? '' : _ago(last.start),
       today: '${t.count}× · ${_mmss(t.airtime)} · TX ${_mmss(t.txTime)}',
+      // 1.49.0: Hinweis auf ein Update bzw. fehlende Berechtigungen (nur in Ruhe, Details im Menü)
+      notice: !idle
+          ? ''
+          : (app.updateAvailable
+                ? 'Update ${app.latest!.version} · Menü›System'
+                : (app.permBanner.isNotEmpty ? '! ${app.permBanner.first.label} · Menü' : '')),
     );
   }
 
@@ -875,6 +1036,10 @@ class MiniShellState extends State<MiniShell> {
       }
     } else if (menu == 'wlan') {
       rows.addAll(_wifiRows(l));
+    } else if (menu == 'perm') {
+      rows.addAll(_permRows(l));
+    } else if (menu == 'system') {
+      rows.addAll(_systemRows(l));
     } else if (menu == 'konto') {
       for (final f in _fields) {
         final v = _get(f.$1);

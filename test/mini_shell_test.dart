@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:n8_client/core/app_controller.dart';
+import 'package:n8_client/core/updater.dart';
 import 'package:n8_client/theme/n8_theme.dart';
 import 'package:n8_client/ui/pages/mini_shell.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -183,5 +184,48 @@ void main() {
     }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('1.49.0: Berechtigungen und System & Update im Mini-Menü, Update-Hinweis auf der Funk-Seite', (t) async {
+    for (final size in const [Size(160, 128), Size(128, 160)]) {
+      final (app, key) = await pump(t, size);
+      final st = key.currentState!;
+      app.talker = null; // Ruhe: Hinweise stehen nur in Ruhe
+      app.latest = const ReleaseInfo('99.0.0', 'v99.0.0', '', '', {});
+      st.key('right');
+      st.key('left');
+      await t.pump();
+      expect(find.textContaining('Update 99.0.0'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      st.key('menu');
+      await t.pump();
+      st.openPerm();
+      await t.pump();
+      expect(st.menu, 'perm');
+      expect(find.text('Mikrofon'), findsOneWidget);
+      expect(find.text('Alles beheben'), findsOneWidget);
+      for (var i = 0; i < 14; i++) {
+        st.key('down');
+        await t.pump();
+      }
+      expect(t.takeException(), isNull);
+      st.key('back');
+      await t.pump();
+      expect(st.menu, 'main');
+      st.openSystem();
+      await t.pump();
+      expect(st.menu, 'system');
+      expect(find.text('Update laden 99.0.0'), findsOneWidget);
+      expect(find.text('v99.0.0'), findsOneWidget);
+      for (var i = 0; i < 14; i++) {
+        st.key('down');
+        await t.pump();
+      }
+      expect(t.takeException(), isNull);
+      st.key('left');
+      await t.pump();
+      expect(st.menu, 'main');
+      await t.pumpWidget(const SizedBox());
+    }
   });
 }

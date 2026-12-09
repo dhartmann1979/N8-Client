@@ -2,6 +2,35 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.49.0] – 2026-12-09
+
+### 📟 Mini-Ansicht nach dem Display-Entwurf · Berechtigungen und System & Update im Mini-Menü · Update-Hinweis
+
+**Der Wunsch (Daniel, 09.12.2026):** „Der N8-Client muss über die Android Statusleiste immer im Vordergrund … Mir ist das
+noch nicht hübsch genug. So sollte das layout aussehen.“ (Entwurf mit nummerierten Bereichen) und „Ins Minimenü muss der
+Berechtigungs-Check und Systeminfo mit Updatecheck sowie auf dem Funkdisplay ein Hinweis zwecks Update.“
+
+**Funk-Seite wie im Entwurf (160×128)**
+- Durchgehend **Monospace** (JetBrains Mono): Kanalgruppe/Server mit Position *3/16*, **groß** blaue Kanalnummer und
+  Kanalname, Detailzeile, Kästchen (QRV, VOL …), Trennlinie.
+- **Mitte:** Zustand mit Zeit (Empfang, SPRICHT, PTT gesperrt, KANALWAHL …), „Zuletzt DL1ABC Peter vor 2 min“ bzw.
+  „Noch keine Rufe gehört“. „Bereit“ steht in Ruhe nicht mehr doppelt (das zeigt das grüne QRV-Kästchen).
+- **S-Meter immer unten** in einem eigenen Feld mit heller Kante, **S**-Kästchen blau gefüllt, gröbere Segmente.
+- Fußzeile **„OK Menü  * Status“**, rechts die Seite („1/5“); Softkeys in Monospace.
+- **Hinweis in der Mitte** (gelb, nur in Ruhe): „Update 1.49.1 · Menü›System“ bzw. „! *Berechtigung* · Menü“.
+
+**Mini-Menü**
+- **Berechtigungen:** alle Prüfpunkte mit ✓ / !, „Alles beheben“ bzw. „Neu prüfen“, OK auf einem Punkt behebt ihn.
+  Die Zahl fehlender Rechte steht im Menüeintrag.
+- **System & Update:** Auf Update prüfen → Update laden → Installieren; Version, neueste Version, Prüfstatus,
+  Auto-Update (OK schaltet), Gerät, Android, Display, PoC-Erkennung, Akku, Berechtigungen.
+
+**Vollbild:** seit 1.48.0 blendet der Client auf PoC-Geräten mit kleinem Display die Android-Statusleiste aus
+(*Menü → Vollbild: Auto/Immer/Nie*) – auf dem YM-258 lief bisher noch eine ältere Version.
+
+**Tests:** neuer Test in `test/mini_shell_test.dart` (Menüs Berechtigungen und System, Update-Hinweis, 160×128 und
+128×160 ohne Überlauf).
+
 ## [1.48.0] – 2026-12-09
 
 ### 📟 Mini-Ansicht im N8-GD-88-Stil · S-Meter aus dem Audiopegel, MIC beim Senden · Anordnung per CPS · Vollbild auf PoC-Geräten

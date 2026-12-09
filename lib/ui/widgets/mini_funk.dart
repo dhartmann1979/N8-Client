@@ -77,6 +77,8 @@ class MiniFunkData {
   final double? fixedLevel;
   // „B“ und „Heute“
   final String last, lastAgo, today;
+  /// Hinweis in der Mitte (z. B. verfügbares Update), leer = keiner.
+  final String notice;
   const MiniFunkData({
     required this.hdrState,
     this.bars = 4,
@@ -98,6 +100,7 @@ class MiniFunkData {
     this.last = '',
     this.lastAgo = '',
     this.today = '',
+    this.notice = '',
   });
 
   /// Feste Vorführdaten (CPS-Vorschau, Tests).
@@ -306,76 +309,65 @@ class MiniStatusBar extends StatelessWidget {
 
 String _hhmm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-/// Inhalt der Funk-Seite: Module in der Reihenfolge der Anordnung.
+/// Inhalt der Funk-Seite im Stil des Display-Entwurfs (1.49.0): durchgehend Monospace, oben Kanalgruppe mit Position,
+/// großer Kanal- bzw. Sprechername, Ziel-/Detailzeile und Kästchen, in der Mitte Zustand bzw. zuletzt gehört und
+/// Hinweise (z. B. Update), unten fest das S-Meter in einem eigenen Feld.
 class MiniFunkBody extends StatelessWidget {
   final MiniFunkData d;
   final MiniLayout layout;
   final double k;
   const MiniFunkBody(this.d, {super.key, required this.layout, this.k = 1});
 
-  Widget _sep() => Container(
-    height: 1,
-    margin: EdgeInsets.symmetric(vertical: 1.5 * k),
-    color: GdColors.blue.withValues(alpha: .55),
-  );
+  Widget _sep() => Container(height: 1, margin: EdgeInsets.symmetric(vertical: 1.5 * k), color: GdColors.badge);
 
-  Widget _line(String t, Color c) => Text(
+  Widget _line(String t, Color c, {double size = 7.5, FontWeight weight = FontWeight.w600}) => Text(
     t,
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
-    style: _gd(k, 7.5, color: c, mono: true),
+    style: _gd(k, size, color: c, weight: weight, mono: true),
   );
 
-  /// Kennzeichen-Kästchen wie „T100.0 25k 1W“ am GD-88.
+  /// Kästchen wie „TS1 CC1 1W“ im Entwurf.
   Widget _badge(MiniBadge b) => Container(
     margin: EdgeInsets.only(right: 2 * k),
     padding: EdgeInsets.symmetric(horizontal: 2 * k),
-    height: 9 * k,
+    height: 9.5 * k,
     alignment: Alignment.center,
-    decoration: BoxDecoration(color: GdColors.badge, borderRadius: BorderRadius.circular(1.5 * k)),
+    decoration: BoxDecoration(color: GdColors.badge, borderRadius: BorderRadius.circular(1 * k)),
     child: Text(
       b.text,
       maxLines: 1,
-      style: _gd(k, 7, color: b.fg, weight: FontWeight.w800, mono: true).copyWith(height: 1),
+      style: _gd(k, 7.5, color: b.fg, weight: FontWeight.w700, mono: true).copyWith(height: 1),
     ),
   );
 
+  /// Kanalgruppe (in Ruhe der Server) und rechts die Position „3/16“.
   Widget _channel() => Row(
     children: [
       if (d.chNum != null)
-        Text(
-          '${d.chNum} ',
-          style: _gd(k, 9, color: d.chAmber ? GdColors.amber : GdColors.blue, weight: FontWeight.w900, mono: true),
-        ),
+        Text('${d.chNum} ', style: _gd(k, 8.5, color: d.chAmber ? GdColors.amber : GdColors.blue, weight: FontWeight.w700, mono: true)),
       Expanded(
         child: Text(
           d.chLabel,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: _gd(k, 9, color: d.chAmber ? GdColors.amber : Colors.white, weight: FontWeight.w700),
+          style: _gd(k, 8.5, color: d.chAmber ? GdColors.amber : Colors.white, weight: FontWeight.w600, mono: true),
         ),
       ),
-      if (d.chPos.isNotEmpty)
-        Text(
-          d.chPos,
-          style: _gd(k, 8, color: GdColors.dim, weight: FontWeight.w700, mono: true),
-        ),
+      if (d.chPos.isNotEmpty) Text(d.chPos, style: _gd(k, 8.5, color: GdColors.dim, weight: FontWeight.w600, mono: true)),
     ],
   );
 
-  List<Widget> _speaker() {
+  /// Großer Name mit blauer Nummer, Detail- bzw. Zielzeile und Kästchen.
+  List<Widget> _head() {
     final s = d.speaker;
-    final bigStyle = _gd(k, 17, color: s.bigColor, weight: FontWeight.w800).copyWith(height: 1.05, letterSpacing: -.2 * k);
+    final bigStyle = _gd(k, 14, color: s.bigColor, weight: FontWeight.w700, mono: true).copyWith(height: 1.1, letterSpacing: -.3 * k);
     return [
       Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          if (s.prefix != null)
-            Text(
-              '${s.prefix} ',
-              style: _gd(k, 10, color: GdColors.blue, weight: FontWeight.w900, mono: true),
-            ),
+          if (s.prefix != null) Text('${s.prefix} ', style: _gd(k, 10, color: GdColors.blue, weight: FontWeight.w700, mono: true)),
           Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -385,13 +377,7 @@ class MiniFunkBody extends StatelessWidget {
           ),
         ],
       ),
-      if (s.detail.isNotEmpty)
-        Text(
-          s.detail,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: _gd(k, 9, weight: FontWeight.w700),
-        ),
+      if (s.detail.isNotEmpty) _line(s.detail, Colors.white, size: 9, weight: FontWeight.w700),
       if (s.badges.isNotEmpty) ...[
         SizedBox(height: 1 * k),
         SingleChildScrollView(
@@ -400,69 +386,112 @@ class MiniFunkBody extends StatelessWidget {
           child: Row(children: [for (final b in s.badges) _badge(b)]),
         ),
       ],
-      _sep(),
+    ];
+  }
+
+  /// Mitte: Zustand mit Zeit (Empfang, SPRICHT, PTT gesperrt …), darunter die Unterzeile.
+  List<Widget> _state() {
+    final s = d.speaker;
+    // in Ruhe steht „Bereit“ schon im QRV-Kästchen – die Mitte bleibt für „zuletzt gehört“ und Hinweise frei
+    if (s.state.isEmpty || (s.state == 'Bereit' && s.time.isEmpty && s.sub.isEmpty)) return const [];
+    return [
       Row(
         children: [
-          Expanded(
-            child: Text(
-              s.state,
-              maxLines: 1,
-              style: _gd(k, 10, color: s.stateColor, weight: FontWeight.w800),
-            ),
-          ),
-          if (s.time.isNotEmpty) Text(s.time, style: _gd(k, 10, weight: FontWeight.w900, mono: true)),
+          Expanded(child: _line(s.state, s.stateColor, size: 9.5, weight: FontWeight.w800)),
+          if (s.time.isNotEmpty) Text(s.time, style: _gd(k, 9.5, weight: FontWeight.w800, mono: true)),
         ],
       ),
-      if (s.sub.isNotEmpty) _line(s.sub, GdColors.dim),
+      if (s.sub.isNotEmpty) _line(s.sub, GdColors.dim, size: 7.5),
     ];
   }
 
   Widget _meter() {
     final db = layout.options['meterScale'] == 'db';
     final peak = layout.opt('peak');
-    if (d.fixedLevel != null || d.level == null) {
-      return MiniMeter(key: ValueKey('m${d.tx}${d.rx}'), fixed: d.fixedLevel ?? -90, mic: d.tx, db: db, peak: peak && (d.tx || d.rx), k: k);
-    }
-    return MiniMeter(key: ValueKey('m${d.tx}'), read: d.level, mic: d.tx, db: db, peak: peak, k: k);
-  }
-
-  Widget _tagged(String tag, String text, String right, {Color color = Colors.white}) => Row(
-    children: [
-      _badge(MiniBadge(tag, fg: GdColors.blue)),
-      Expanded(
-        child: Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: _gd(k, 8.5, color: color, weight: FontWeight.w700),
-        ),
+    final m = d.fixedLevel != null || d.level == null
+        ? MiniMeter(key: ValueKey('m${d.tx}${d.rx}'), fixed: d.fixedLevel ?? -90, mic: d.tx, db: db, peak: peak && (d.tx || d.rx), k: k)
+        : MiniMeter(key: ValueKey('m${d.tx}'), read: d.level, mic: d.tx, db: db, peak: peak, k: k);
+    // eigenes Feld wie im Entwurf: dunkelblau mit heller Kante oben
+    return Container(
+      padding: EdgeInsets.fromLTRB(1.5 * k, 1 * k, 1.5 * k, 1.5 * k),
+      decoration: BoxDecoration(
+        color: GdColors.panel.withValues(alpha: .55),
+        border: Border(top: BorderSide(color: GdColors.blue.withValues(alpha: .8), width: 1)),
       ),
-      if (right.isNotEmpty) Text(' $right', style: _gd(k, 8, color: GdColors.dim, mono: true)),
-    ],
-  );
+      child: m,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final parts = <Widget>[];
+    final top = <Widget>[], mid = <Widget>[];
+    Widget? meter;
     for (final w in layout.funk) {
       switch (w) {
         case 'channel':
-          parts.add(_channel());
+          top.add(_channel());
         case 'speaker':
-          parts.addAll(_speaker());
+          top.addAll(_head());
+          mid.addAll(_state());
         case 'meter':
-          parts
-            ..add(_sep())
-            ..add(_meter());
+          meter = _meter();
         case 'lastHeard':
-          parts.add(_tagged('B', d.last.isEmpty ? 'noch nichts gehört' : d.last, d.lastAgo, color: d.last.isEmpty ? GdColors.dim : Colors.white));
+          mid.add(
+            d.last.isEmpty
+                ? _line(d.tx || d.rx ? '' : 'Noch keine Rufe gehört', GdColors.dim, size: 8.5)
+                : Row(
+                    children: [
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(text: 'Zuletzt ', style: _gd(k, 8.5, color: GdColors.dim, mono: true)),
+                              TextSpan(text: d.last, style: _gd(k, 8.5, weight: FontWeight.w700, mono: true)),
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (d.lastAgo.isNotEmpty) Text(' ${d.lastAgo}', style: _gd(k, 7.5, color: GdColors.dim, mono: true)),
+                    ],
+                  ),
+          );
         case 'today':
-          parts.add(_tagged('H', d.today, '', color: GdColors.dim));
+          mid.add(_line('Heute ${d.today}', GdColors.dim));
         case 'hints':
-          parts.add(_line('▲▼ Kanal  OK Menü  ◀▶ Seite', GdColors.dim));
+          mid.add(_line('▲▼ Kanal  OK Menü  ◀▶ Seite', GdColors.dim));
       }
     }
-    if (parts.isEmpty) parts.add(_channel());
+    if (d.notice.isNotEmpty) {
+      // z. B. „Update 1.49.0 · Menü › System“ – fällt auf, ohne zu stören
+      mid.insert(
+        0,
+        Container(
+          padding: EdgeInsets.symmetric(horizontal: 2 * k),
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: GdColors.amber, width: 2 * k)),
+            color: GdColors.amber.withValues(alpha: .12),
+          ),
+          child: _line(d.notice, GdColors.amber, size: 8, weight: FontWeight.w700),
+        ),
+      );
+    }
+    if (top.isEmpty && mid.isEmpty && meter == null) top.add(_channel());
+    final col = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: top),
+        if (mid.isNotEmpty || top.isNotEmpty)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [if (top.isNotEmpty) _sep(), ...mid],
+          ),
+        ?meter,
+      ],
+    );
     return LayoutBuilder(
       builder: (_, c) => Align(
         alignment: Alignment.topLeft,
@@ -472,7 +501,7 @@ class MiniFunkBody extends StatelessWidget {
           alignment: Alignment.topLeft,
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: c.maxWidth, maxWidth: c.maxWidth, minHeight: c.maxHeight),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: parts),
+            child: col,
           ),
         ),
       ),
@@ -480,7 +509,7 @@ class MiniFunkBody extends StatelessWidget {
   }
 }
 
-/// Softkey-Leiste: links, Mitte (Seite bzw. Hinweis), rechts.
+/// Softkey-Leiste wie im Entwurf: „OK Menü  * Status“ links, rechts Seite bzw. Zurück.
 class MiniSoftkeys extends StatelessWidget {
   final String left, mid, right;
   final bool hot; // Mitte hervorgehoben (Hinweis, Kanalwahl)
@@ -489,33 +518,29 @@ class MiniSoftkeys extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final soft = TextStyle(fontSize: 8.5 * k, fontWeight: FontWeight.w800, color: Colors.white);
+    TextStyle st(Color c, {FontWeight w = FontWeight.w700}) =>
+        TextStyle(fontFamily: n8Mono, fontSize: 8 * k, fontWeight: w, color: c, height: 1.1);
     return Container(
-      height: 13 * k,
+      height: 12 * k,
       padding: EdgeInsets.symmetric(horizontal: 3 * k),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: .35),
-        border: Border(top: BorderSide(color: GdColors.blue.withValues(alpha: .35))),
+        color: GdColors.panel.withValues(alpha: .35),
+        border: Border(top: BorderSide(color: GdColors.badge)),
       ),
       child: Row(
         children: [
-          SizedBox(
-            width: 36 * k,
-            child: Text(left, maxLines: 1, style: soft),
-          ),
+          if (left.isNotEmpty) Text(left, maxLines: 1, style: st(Colors.white)),
+          SizedBox(width: 6 * k),
           Expanded(
             child: Text(
               mid,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 8 * k, fontWeight: hot ? FontWeight.w800 : FontWeight.w500, color: hot ? GdColors.amber : GdColors.dim),
+              textAlign: hot ? TextAlign.center : TextAlign.left,
+              style: st(hot ? GdColors.amber : GdColors.dim, w: hot ? FontWeight.w800 : FontWeight.w600),
             ),
           ),
-          SizedBox(
-            width: 36 * k,
-            child: Text(right, maxLines: 1, textAlign: TextAlign.right, style: soft),
-          ),
+          if (right.isNotEmpty) Text(right, maxLines: 1, textAlign: TextAlign.right, style: st(right.contains('/') ? GdColors.dim : Colors.white)),
         ],
       ),
     );
@@ -552,7 +577,7 @@ class MiniFunkPreview extends StatelessWidget {
                   child: MiniFunkBody(d, layout: lay),
                 ),
               ),
-              MiniSoftkeys('Menü', 'Funk 1/${pages.length}', 'Zurück'),
+              MiniSoftkeys('OK Menü', '* Status', '1/${pages.length}'),
             ],
           ),
         ),

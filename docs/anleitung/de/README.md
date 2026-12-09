@@ -649,13 +649,20 @@ Hintergrund) oder als Tastencode **634** (seitliche PTT, z. B. P60). Das Hytera-
 **HyTalk** die Taste fest, in HyTalk die PTT-Taste für andere Apps freigeben bzw. HyTalk beenden. Meldet ein Gerät die Taste
 anders: mit *Taste anlernen* den Code übernehmen oder den angezeigten Namen der Nachricht eintragen.
 
-### 13.1 Mini-Ansicht 160×128 – ELINK YM-258 (ab 1.39.0, im N8-GD-88-Stil ab 1.48.0)
+### 13.1 Mini-Ansicht 160×128 – ELINK YM-258 (ab 1.39.0, im N8-GD-88-Stil ab 1.48.0, neues Display-Layout ab 1.49.0)
 
 Für PoC-Funkgeräte mit Mini-Display ohne Touch hat der Client eine eigene Ansicht im Stil eines Funkgeräts. Seit 1.48.0
 sieht sie aus wie das Display des **N8-GD-88**: blaue Statuszeile, großer Sprecher, Kennzeichen-Kästchen und ein
 **S-Meter**, das beim Senden zum **MIC-Pegel** wird. Sie gilt automatisch auf dem ELINK YM-258 und auf jedem Display bis
 etwa 200×280 Punkte (auch hochkant 128×160; größere Mini-Displays werden mitskaliert). Welche Module die Funk-Seite in
 welcher Reihenfolge zeigt, stellst du am Rechner unter *Programmieren* ein (siehe unten, *Anordnung*).
+
+**Ab 1.49.0** folgt die Funk-Seite dem Display-Entwurf: durchgehend **Monospace-Schrift**, oben Kanalgruppe (Server) mit
+Position *x/y*, darunter **groß** Kanalnummer und -name, Detailzeile, Kästchen und eine Trennlinie. Die **Mitte** zeigt
+den Zustand (Empfang, SPRICHT, PTT gesperrt …), „Zuletzt *Station* vor 2 min“ bzw. „Noch keine Rufe gehört“ und Hinweise
+wie **„Update 1.49.1 · Menü›System“** oder eine fehlende Berechtigung (gelb, nur in Ruhe). Das **S-Meter** steht immer
+unten in einem eigenen Feld, die Fußzeile lautet **„OK Menü  * Status“** mit der Seite rechts („1/5“). „Bereit“ steht in
+Ruhe nicht mehr extra da – das zeigt das grüne QRV-Kästchen. Die Bilder unten zeigen noch die Anordnung von 1.48.0.
 
 #### Das Display erklärt
 
@@ -671,16 +678,16 @@ welcher Reihenfolge zeigt, stellst du am Rechner unter *Programmieren* ein (sieh
 | ⑥ | **Hauptanzeige** | Empfang: **Rufzeichen** des Sprechers; Senden: **dein Rufzeichen**; Ruhe: **Kanalname**; Kanalwahl: gewählter Kanal in Gelb. |
 | ⑦ | **Detailzeile** | Empfang: Name und QTH; Senden: „→ Kanal“; Ruhe: Stationen im Kanal; Kanalwahl: Server. |
 | ⑧ | **Kennzeichen** | Empfang: Gerät (z. B. *PC Only*, *Android*), Band, Land; Senden: Betriebsart, Stationen, Sendezeitbegrenzung (*TOT 3:00*); Ruhe: Betriebsart und Lautstärke (*VOL 100*), ggf. *SPERRE*. |
-| ⑨ | **Zustand in Worten** | **Empfang** (grün), **SPRICHT** (rot), **Bereit** (grün), **PTT gesperrt** (gelb, QRL/QRT), **KANALWAHL** (gelb), **OFFLINE**/**VERBINDE**, **EINRICHTEN** (kein Konto). |
+| ⑨ | **Zustand in Worten** | **Empfang** (grün), **SPRICHT** (rot), **Bereit** (grün, ab 1.49.0 nur noch im QRV-Kästchen), **PTT gesperrt** (gelb, QRL/QRT), **KANALWAHL** (gelb), **OFFLINE**/**VERBINDE**, **EINRICHTEN** (kein Konto). |
 | ⑩ | **Zusatzzeile** | Empfang: wann die Station heute zuletzt zu hören war und wie oft; Senden: Restzeit („2:47 übrig von 3:00“); Kanalwahl: „OK wechseln · Zurück nein“. |
 | ⑪ | **S-Meter / MIC** | Empfang: **Audiopegel als S-Meter** (Skala 1 3 5 7 9 +40, grün bis S9, darüber gelb/rot), weiße Marke = Spitzenwert der letzten Sekunde. Senden: **MIC** mit Skala −30 … 0 dB – **blau** gut, **gelb** laut, **rot** übersteuert. |
-| ⑫ | **B – zuletzt gehört** | die zuletzt gehörte andere Station mit Name. |
+| ⑫ | **B – zuletzt gehört** | die zuletzt gehörte andere Station mit Name (ab 1.49.0 „Zuletzt …“ in der Mitte, ohne B-Kästchen). |
 | ⑬ | **Kanalposition** | Kanal x von y („1/5“). |
 | ⑭ | **Dauer** | Dauer des laufenden Durchgangs (Empfang oder Senden). |
 | ⑮ | **Pegelwert** | S-Stufe (z. B. **S9+9**), beim Senden **−12 dB**; mit Skala *dB* am Rechner auch beim Empfang in dBFS. |
-| ⑯ | **linker Softkey** | **Menü**, **OK** (Kanal übernehmen) oder **Wählen**. |
-| ⑰ | **Seite** | aktuelle Seite („Funk 1/5“); kurze Rückmeldungen erscheinen hier 3 s lang in Gelb. |
-| ⑱ | **rechter Softkey** | **Zurück**, **Funk** (zurück zur Funk-Seite) oder **Nein** (Kanalwahl verwerfen). |
+| ⑯ | **linker Softkey** | **Menü**, **OK** (Kanal übernehmen) oder **Wählen**; auf der Funk-Seite ab 1.49.0 **OK Menü**. |
+| ⑰ | **Seite** | aktuelle Seite („Funk 1/5“), auf der Funk-Seite ab 1.49.0 **\* Status** (✱ schaltet die Betriebsart); kurze Rückmeldungen erscheinen hier 3 s lang in Gelb. |
+| ⑱ | **rechter Softkey** | **Zurück**, **Funk** (zurück zur Funk-Seite) oder **Nein** (Kanalwahl verwerfen); auf der Funk-Seite ab 1.49.0 die Position („1/5“). |
 
 **Woher kommt das S-Meter?** FRN überträgt keine Feldstärke. Wie beim N8-GD-88 zeigt der Client deshalb den **Pegel des
 empfangenen Tons**: S1 = −66 dBFS, je S-Stufe 6 dB, S9 = −18 dBFS, darüber S9+10 … S9+18 (0 dBFS). Leise Stationen stehen
@@ -773,6 +780,8 @@ Oberfläche → Vollbild* oder am Rechner im Codeplug (*Programmieren*).
 | **Als Startbildschirm / Startbildschirm: aktiv** | Client als Home-App anbieten bzw. Auswahl der Home-App öffnen (siehe unten) |
 | **Startbildschirm aus** | Angebot zurückziehen (nur solange er nicht gewählt ist) |
 | **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort, QTH und Land am Gerät eintragen |
+| **Berechtigungen** | ab 1.49.0: alle Prüfpunkte mit ✓ / ! (Mikrofon, Bluetooth, Benachrichtigungen, Akku-Optimierung, Updates installieren …). Erste Zeile **Alles beheben** bzw. **Neu prüfen**, OK auf einem Punkt behebt ihn (oder zeigt die Erklärung). Fehlen nötige Rechte, steht die Zahl im Eintrag („Berechtigungen (2!)“). |
+| **System & Update** | ab 1.49.0: oben **Auf Update prüfen** → bei neuer Version **Update laden x.y.z** → **Installieren x.y.z**; darunter Version, neueste Version, Prüfstatus, **Auto-Update** (OK schaltet an/aus), Gerät, Android-Version, Display, PoC-Erkennung, Akku, Berechtigungen. |
 | **Vollbild: Auto** | jedes OK schaltet Auto → Immer → Nie (Android-Leisten ausblenden, siehe *Vollbild*) |
 | **Volle Ansicht** | normale Oberfläche mit allen Einstellungen (auf 160×128 sehr eng; Zurück führt in die Mini-Ansicht) |
 | **Schließen** | Menü zu |
