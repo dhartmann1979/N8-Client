@@ -758,10 +758,15 @@ class MainActivity : FlutterActivity() {
      * Update über die PackageInstaller-Schnittstelle: liefert im Gegensatz zum einfachen Installer-Intent einen Status
      * zurück (Erfolg, abgebrochen, Signatur passt nicht, zu wenig Speicher …), den die App anzeigen kann.
      */
+    /** 1.51.0: darf ohne Bestätigungsdialog installieren (INSTALL_PACKAGES, nur priv-app mit Freigabe). */
+    private fun silentInstall(): Boolean =
+        checkSelfPermission("android.permission.INSTALL_PACKAGES") == android.content.pm.PackageManager.PERMISSION_GRANTED
+
     private fun installApk(path: String): Boolean {
         val f = java.io.File(path)
         if (!f.exists()) return false
-        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+        // 1.51.0: als privilegierte System-App mit INSTALL_PACKAGES installiert Android ohne Rückfrage
+        if (Build.VERSION.SDK_INT >= 26 && !silentInstall() && !packageManager.canRequestPackageInstalls()) {
             startActivity(
                 Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -1357,6 +1362,7 @@ class MainActivity : FlutterActivity() {
             "touchFeature" to touch,
             "touchInput" to touchInput,
             "firmware" to isN8Firmware(), // 1.50.0: läuft im N8-Mini-Android
+            "silentInstall" to silentInstall(), // 1.51.0: Updates ohne Rückfrage
         )
     }
 

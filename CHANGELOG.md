@@ -2,6 +2,21 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.51.0] – 2026-12-09
+
+### ⬆️ Selbst-Update ohne Rückfrage auf PoC-Geräten mit N8-Einrichtung
+
+**Der Wunsch (Daniel, 09.12.2026):** „alles fertig stellen und releasen und dann ist es fertig das Schätzchen 😉“ –
+damit sich der fest eingebaute Client auf dem YM-258 selbst aktualisiert, ohne dass jemand am 160×128-Display einen
+Dialog bestätigen muss.
+
+- Der Client fordert `android.permission.INSTALL_PACKAGES` an. Als **privilegierte System-App** (`/system/priv-app` mit
+  privapp-permissions-Freigabe, so auf dem ELINK YM-258 eingerichtet) installiert Android Updates damit **ohne
+  Bestätigungsdialog**; „Apps aus dieser Quelle“ wird dann nicht mehr verlangt. Auf normalen Geräten wird die
+  Berechtigung nie erteilt, dort bleibt alles wie bisher.
+- *System & Update* im Mini-Menü zeigt *Updates: ohne Rückfrage*, wenn das Recht da ist.
+- Anleitung 10: Abschnitt zum Selbst-Update ergänzt.
+
 ## [1.50.0] – 2026-12-09
 
 ### 🔒 Sperrbildschirm über den Bildschirmschoner · Startbildschirm im N8-Mini-Android

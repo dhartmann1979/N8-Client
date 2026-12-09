@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- N8 Client: Netzwerk (FRN über TCP), Mikrofon zum Senden, Bluetooth für PTT-Tasten -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -21,6 +22,9 @@
     <!-- 1.43.0: WLAN einrichten (SSID/Kennwort vom Rechner über „Programmieren“, Netze suchen) -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 1.51.0: Selbst-Update ohne Rückfrage – wirkt nur als privilegierte System-App (/system/priv-app mit
+         privapp-permissions-Freigabe, z. B. YM-258 mit N8-Firmware); auf normalen Geräten wird sie nie erteilt. -->
+    <uses-permission android:name="android.permission.INSTALL_PACKAGES" tools:ignore="ProtectedPermissions" />
     <!-- 1.46.0: PoC-Geräte ohne Zello – Autostart nach dem Einschalten, bei PTT nach vorne kommen (Erlaubnis
          „Über anderen Apps einblenden“ setzt „Programmieren › Gerät einrichten“ per USB, sonst der Nutzer) -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
