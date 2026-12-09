@@ -2,6 +2,27 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.49.0] – 2026-12-09
+
+### 🛡️ Berechtigungs-Check in der Fernwartung – alle Rechte des N8 Clients am PoC-Gerät prüfen und per ADB korrigieren
+
+**Der Wunsch (Daniel, 09.12.2026):** „Berechtigungs-Check und Korrektur über die Fernwartung am PoC starten.“
+
+- **Programmieren → Gerät & Wartung → Fernwartung → Rechte-Check:** *Prüfen* liest das Gerät per ADB aus und zeigt jedes
+  Recht mit ✓ / ✗ (nötig) / ⚠ (empfohlen): **Mikrofon**, **Benachrichtigungen** (ab Android 13), **Bluetooth** (ab Android 12),
+  **Standort für die WLAN-Suche**, **PTT-Taste systemweit** (Bedienungshilfe), **Über anderen Apps einblenden**,
+  **Akku-Optimierung aus**, **Im Hintergrund laufen** (`RUN_IN_BACKGROUND`/`RUN_ANY_IN_BACKGROUND`), **Updates installieren**
+  (`REQUEST_INSTALL_PACKAGES`), **Startbildschirm** und ob der **Client läuft**.
+- **Korrigieren** setzt alle fehlenden Rechte in einem Schritt (`pm grant`, `appops set`, `dumpsys deviceidle`, Bedienungshilfe,
+  Home-Rolle, `am start`), *korrigieren* je Zeile einzeln. Danach wird automatisch neu geprüft; was die Firmware per ADB nicht
+  zulässt, nennt der Check ausdrücklich (dann am Gerät über das Live-Bild erlauben). Die Befehle zeigt der Hinweis je Zeile,
+  Ergebnisse stehen im Protokoll von *Gerät einrichten* und im Ereignisprotokoll.
+- **Gerät auslesen** liest jetzt alle App-Operationen des Clients (`appops get`) und ob der Prozess läuft (`pidof`).
+
+**Technik:** `lib/core/device_setup.dart` – `parseAppops`, `PermCheck`, `permissionChecks(report)` (rein, getestet);
+`DeviceTools.permCheck/permFix`, Karte „Berechtigungen“ in `cps_device_tools.dart`. Vorführung `N8_PERMS=1|fixed`.
+Tests: +1 (`device_setup_test.dart`).
+
 ## [1.46.0] – 2026-12-09
 
 ### 📻 PoC-Funkgerät ohne Zello – PTT, Startbildschirm und Autostart zeigen auf den N8 Client, Gerät einrichten und Fernwartung am Rechner

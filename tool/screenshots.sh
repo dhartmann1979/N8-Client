@@ -168,6 +168,9 @@ shot desktop-cps-led        1440 900 N8_TAB=cps N8_CPS_PAGE=led N8_CPS_LEDSCAN=1
 shot desktop-cps-einrichten   1440 900 N8_TAB=cps N8_CPS_PAGE=setup
 shot desktop-cps-eingerichtet 1440 900 N8_TAB=cps N8_CPS_PAGE=setup N8_SETUP_DONE=1
 shot desktop-cps-fernwartung  1440 900 N8_TAB=cps N8_CPS_PAGE=remote N8_REMOTE_LIVE=1 N8_REMOTE_IMG="$PWD/docs/screenshots/mini-ym258-funk.png"
+# 1.49.0: Berechtigungs-Check in der Fernwartung (vor/nach dem Korrigieren)
+shot desktop-cps-rechte        1440 900 N8_TAB=cps N8_CPS_PAGE=remote N8_PERMS=1 N8_REMOTE_IMG="$PWD/docs/screenshots/mini-ym258-funk.png"
+shot desktop-cps-rechte-ok     1440 900 N8_TAB=cps N8_CPS_PAGE=remote N8_PERMS=fixed N8_REMOTE_LIVE=1 N8_REMOTE_IMG="$PWD/docs/screenshots/mini-ym258-funk.png"
 shot handy-poc-ptt-lang 412 2400 N8_POC=1 N8_TAB=settings N8_SETTINGS=keys
 convert "$OUT/handy-poc-ptt-lang.png" -crop 412x760+0+1090 +repage "$OUT/handy-poc-ptt-hintergrund.png"
 # 1.45.0: echte Displayauflösung (240×320 px mit Dichte 1,5 = 160×213 Punkte)
