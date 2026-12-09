@@ -25,6 +25,7 @@ import '../frn/n8hello.dart';
 import '../frn/sysman.dart';
 import '../ptt/ble_ptt.dart';
 import '../theme/n8_theme.dart';
+import 'aprs_service.dart';
 import 'background.dart';
 import 'log.dart';
 import 'power.dart';
@@ -63,7 +64,7 @@ class PermissionInfo {
   const PermissionInfo(this.key, this.label, this.detail, this.ok, {this.fixable = true, this.need = true, this.action, this.info = false});
 }
 
-class AppController extends ChangeNotifier implements KeyHost {
+class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   @override
   final AppSettings settings = AppSettings();
   final FrnClient frn = FrnClient();
@@ -91,6 +92,7 @@ class AppController extends ChangeNotifier implements KeyHost {
   PocDetection poc = PocDetection.none;
   bool pocLearning = false;
 
+  @override
   String version = '1.0.0';
   String build = '';
   bool ready = false;
@@ -1058,6 +1060,43 @@ class AppController extends ChangeNotifier implements KeyHost {
 
   StationExtra? extraOf(FrnStation s) => extrasById[s.id] ?? extrasByCall[s.callsign.toUpperCase()];
 
+  // ------------------------------------------------------------ APRS (1.56.0)
+  /// GPS-Position smart an APRS-IS melden (Einstellungen → Konto & Server → APRS).
+  late final AprsService aprs = AprsService(this);
+
+  @override
+  bool get frnOnline => frn.state != FrnState.offline;
+  @override
+  String get frnRoom => frn.online ? currentRoom : '';
+  @override
+  String get frnServer => frn.online ? frn.connectedHost : '';
+  @override
+  bool get mobileDevice => Platform.isAndroid || Platform.isIOS;
+  @override
+  String get deviceLabel {
+    final os = switch (platformKey) {
+      'android' => 'Android',
+      'ios' => 'iOS',
+      'macos' => 'macOS',
+      'windows' => 'Windows',
+      'linux' => 'Linux',
+      _ => '',
+    };
+    final dev = poc.isPoc ? ' PoC ${[poc.vendor, poc.model].where((e) => e.isNotEmpty).join(' ')}'.trimRight() : '';
+    return '$os$dev';
+  }
+
+  @override
+  void aprsChanged() => notifyListeners();
+
+  /// Einstellung im APRS-Block geändert.
+  void aprsSettingsChanged() {
+    unawaited(settings.save());
+    aprs.update();
+    if (settings.aprsOn) unawaited(_updateBackground());
+    notifyListeners();
+  }
+
   static String get platformKey => Platform.isAndroid
       ? 'android'
       : Platform.isIOS
@@ -1319,6 +1358,7 @@ class AppController extends ChangeNotifier implements KeyHost {
     switch (e) {
       case FrnStateEvent():
         _gatewayMonitor(); // Client-VOX nur, solange verbunden
+        aprs.update(); // APRS: starten/stoppen, Raumwechsel melden
         if (e.state == FrnState.online) {
           _applyWakelock();
           _startHello();
@@ -2296,7 +2336,7 @@ class AppController extends ChangeNotifier implements KeyHost {
     if (background.running) {
       await background.update(title, text);
     } else {
-      await background.start(title, text);
+      await background.start(title, text, location: settings.aprsOn);
       if (!background.running && background.error.isNotEmpty) log.warn('Hintergrunddienst: ${background.error}');
     }
   }
@@ -2843,6 +2883,7 @@ class AppController extends ChangeNotifier implements KeyHost {
     _frnSub?.cancel();
     _roomInfoTimer?.cancel();
     _helloTimer?.cancel();
+    aprs.dispose();
     _txTimeout?.cancel();
     _updateTimer?.cancel();
     _netWait?.cancel();
@@ -2957,6 +2998,11 @@ class AppController extends ChangeNotifier implements KeyHost {
       'c4': const StationExtra(role: 'owner', n8Version: '1.22.0', n8Os: 'linux', n8Mode: 'gateway'),
       'c6': const StationExtra(n8Version: '1.21.0', n8Os: 'ios', n8Mode: 'client'),
     };
+    // Screenshots APRS (N8_APRS=1): Meldung läuft mit GPS
+    if (Platform.environment['N8_APRS'] == '1') {
+      settings.aprsOn = true;
+      aprs.loadDemo();
+    }
     helloOk = true;
     helloInfo = '🔒 Erkannt über https://frn.auf-der-nachtschicht.de (verschlüsselt) · 7 Stationen im Raum';
     helloAt = DateTime.now();

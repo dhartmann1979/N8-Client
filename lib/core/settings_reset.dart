@@ -6,6 +6,10 @@ const Map<String, List<String>> resetSections = {
   // Konto & Server
   'server': ['autoConnect', 'useBackup', 'roomCountsFromDashboard', 'n8Hello', 'n8Portal'],
   'sysman': ['sysmanHost', 'sysmanPort'],
+  'aprs': [
+    'aprsOn', 'aprsServer', 'aprsPort', 'aprsSsid', 'aprsPasscode', 'aprsSymbol', 'aprsComment', 'aprsRoom', 'aprsOnlyOnline', //
+    'aprsAmbiguity', 'aprsMaxAccM', 'aprsSlowMin', 'aprsFastSec', 'aprsLowKmh', 'aprsHighKmh', 'aprsTurnDeg', 'aprsTurnSlope', 'aprsTurnSec',
+  ],
   // Audio
   'output': ['rxVolume', 'grantBeep', 'rogerBeep'],
   'input': ['txGainDb', 'agc', 'noiseGate', 'noiseGateDb', 'micCompat'],
@@ -41,7 +45,7 @@ const Map<String, List<String>> _resetPagesOnly = {
 };
 
 const Map<String, List<String>> _pageSections = {
-  'account': ['server', 'sysman'],
+  'account': ['server', 'sysman', 'aprs'],
   'audio': ['output', 'input', 'btaudio'],
   'ptt': ['pttmode', 'vox', 'ble', 'leds', 'devled', 'keys'],
   'gateway': ['gwif', 'gwvox', 'gwtimes'],

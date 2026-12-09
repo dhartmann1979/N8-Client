@@ -29,6 +29,7 @@ dependencies:
   archive: ^4.7.1
   crypto: ^3.0.6
   sqlite3: ^3.9.2
+  geolocator: ^14.0.1 # APRS-Positionsmeldung (GPS) – MIT
 
 # SQLite3 Multiple Ciphers statt der reinen SQLite-Bibliothek: kann den Cache auf Wunsch verschlüsseln (Standard aus).
 # Unverschlüsselte Dateien liest und schreibt sie wie gewohnt. Lizenz MIT.

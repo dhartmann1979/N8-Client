@@ -60,13 +60,21 @@ class BackgroundService {
     _inited = true;
   }
 
+  bool _withLocation = false;
+
   /// Startet bzw. aktualisiert den Vordergrunddienst (nur Android).
-  Future<void> start(String title, String text) async {
+  /// [location]: APRS-Positionsmeldung an – Dienst auch als Standort-Dienst anmelden (GPS bei Display aus).
+  Future<void> start(String title, String text, {bool location = false}) async {
     if (!supported) return;
     try {
       _init();
       if (await FlutterForegroundTask.checkNotificationPermission() != NotificationPermission.granted) {
         await FlutterForegroundTask.requestNotificationPermission();
+      }
+      final loc = location && (await Permission.locationWhenInUse.isGranted);
+      if (await FlutterForegroundTask.isRunningService && loc && !_withLocation) {
+        // APRS wurde eingeschaltet: Dienst mit Standort-Art neu starten (lässt sich nicht nachträglich ergänzen)
+        await FlutterForegroundTask.stopService();
       }
       if (await FlutterForegroundTask.isRunningService) {
         await FlutterForegroundTask.updateService(notificationTitle: title, notificationText: text);
@@ -79,7 +87,9 @@ class BackgroundService {
         ForegroundServiceTypes.mediaPlayback,
         if (mic) ForegroundServiceTypes.microphone,
         if (bt) ForegroundServiceTypes.connectedDevice,
+        if (loc) ForegroundServiceTypes.location,
       ];
+      _withLocation = loc;
       final r = await FlutterForegroundTask.startService(
         serviceId: 4711,
         serviceTypes: types,

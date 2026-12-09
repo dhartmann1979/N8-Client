@@ -84,6 +84,26 @@ class AppSettings {
   bool n8Hello = true; // am Server-Portal als N8-Client melden, Rollen der Stationen holen
   String n8Portal = ''; // Adresse des N8-Portals, leer = automatisch (Adresse des FRN-Servers)
 
+  // APRS (1.56.0): GPS-Position smart an APRS-IS melden – Standard aus (Datenschutz)
+  bool aprsOn = false;
+  String aprsServer = 'aprs.die-n8schicht.de';
+  int aprsPort = 14580;
+  int aprsSsid = -1; // -1 = automatisch (Handy/PoC 9, Rechner 10), 0 = ohne
+  String aprsPasscode = ''; // leer = aus dem Rufzeichen berechnen
+  String aprsSymbol = 'auto'; // auto · person · car · bike · house · phone
+  String aprsComment = ''; // leer = „N8-Client FRN <Raum>“
+  bool aprsRoom = true; // FRN-Raum und Server mitsenden
+  bool aprsOnlyOnline = true; // nur melden, solange mit dem FRN-Server verbunden
+  int aprsAmbiguity = 0; // 0 genau … 4 nur auf ~1 Grad
+  int aprsMaxAccM = 50; // ungenauere Positionen (WLAN/IP-Ortung) nicht melden
+  int aprsSlowMin = 30; // SmartBeaconing: im Stand alle 30 min
+  int aprsFastSec = 60; // schnell: jede Minute
+  int aprsLowKmh = 5;
+  int aprsHighKmh = 90;
+  int aprsTurnDeg = 25;
+  int aprsTurnSlope = 400;
+  int aprsTurnSec = 15;
+
   // Audio
   int inputDevice = -1; // -1 = Standard
   String inputDeviceName = '';
@@ -415,6 +435,24 @@ class AppSettings {
         'batteryAsked': batteryAsked,
         'autoUpdate': autoUpdate,
         'updateWifiOnly': updateWifiOnly,
+        'aprsOn': aprsOn,
+        'aprsServer': aprsServer,
+        'aprsPort': aprsPort,
+        'aprsSsid': aprsSsid,
+        'aprsPasscode': aprsPasscode,
+        'aprsSymbol': aprsSymbol,
+        'aprsComment': aprsComment,
+        'aprsRoom': aprsRoom,
+        'aprsOnlyOnline': aprsOnlyOnline,
+        'aprsAmbiguity': aprsAmbiguity,
+        'aprsMaxAccM': aprsMaxAccM,
+        'aprsSlowMin': aprsSlowMin,
+        'aprsFastSec': aprsFastSec,
+        'aprsLowKmh': aprsLowKmh,
+        'aprsHighKmh': aprsHighKmh,
+        'aprsTurnDeg': aprsTurnDeg,
+        'aprsTurnSlope': aprsTurnSlope,
+        'aprsTurnSec': aprsTurnSec,
         'autoShortcut': autoShortcut,
         'radioStats': radioStats,
         'resumeAfterUpdate': resumeAfterUpdate,
@@ -597,6 +635,24 @@ class AppSettings {
     batteryAsked = v('batteryAsked', false);
     autoUpdate = v('autoUpdate', true);
     updateWifiOnly = v('updateWifiOnly', true);
+    aprsOn = v('aprsOn', false);
+    aprsServer = v('aprsServer', 'aprs.die-n8schicht.de');
+    aprsPort = v('aprsPort', 14580);
+    aprsSsid = v('aprsSsid', -1);
+    aprsPasscode = v('aprsPasscode', '');
+    aprsSymbol = v('aprsSymbol', 'auto');
+    aprsComment = v('aprsComment', '');
+    aprsRoom = v('aprsRoom', true);
+    aprsOnlyOnline = v('aprsOnlyOnline', true);
+    aprsAmbiguity = v('aprsAmbiguity', 0);
+    aprsMaxAccM = v('aprsMaxAccM', 50);
+    aprsSlowMin = v('aprsSlowMin', 30);
+    aprsFastSec = v('aprsFastSec', 60);
+    aprsLowKmh = v('aprsLowKmh', 5);
+    aprsHighKmh = v('aprsHighKmh', 90);
+    aprsTurnDeg = v('aprsTurnDeg', 25);
+    aprsTurnSlope = v('aprsTurnSlope', 400);
+    aprsTurnSec = v('aprsTurnSec', 15);
     autoShortcut = v('autoShortcut', true);
     radioStats = v('radioStats', false);
     resumeAfterUpdate = v('resumeAfterUpdate', false);
