@@ -32,6 +32,8 @@ const miniOptionDefaults = <String, Object>{
   'clock': true, // Uhr in der Statuszeile
   'battery': true, // Akku in der Statuszeile
   'qcode': true, // Betriebsart (QRV/QRL/QRT) in der Statuszeile
+  'cell': true, // 1.56.0: Mobilfunk-Empfang in der Statuszeile (nur mit SIM)
+  'wifi': true, // 1.56.0: WLAN-Empfang in der Statuszeile (nur bei eingeschaltetem WLAN)
   'meterScale': 's', // 's' = S1…S9+40, 'db' = dBFS
   'peak': true, // Spitzenwert-Marke am Pegel
   'saver': 120, // 1.49.1: Bildschirmschoner nach so vielen Sekunden Ruhe ohne Taste, 0 = aus

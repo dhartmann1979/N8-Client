@@ -252,7 +252,7 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
                   const SizedBox(height: 10),
                   const SectionHeader('Statusleiste & Anzeige', icon: Icons.linear_scale),
                   Wrap(spacing: 18, children: [
-                    for (final (k, t) in const [('clock', 'Uhr'), ('battery', 'Akku'), ('qcode', 'QRV/QRL/QRT'), ('peak', 'Spitzenwert am Pegel')])
+                    for (final (k, t) in const [('clock', 'Uhr'), ('battery', 'Akku'), ('cell', 'Mobilfunk'), ('wifi', 'WLAN'), ('qcode', 'QRV/QRL/QRT'), ('peak', 'Spitzenwert am Pegel')])
                       SizedBox(width: 180, child: N8Switch(label: t, value: opts[k] != false, onChanged: (v) => _put((y) => (y['options'] as Map)[k] = v))),
                   ]),
                   N8Seg<String>(
@@ -463,8 +463,11 @@ class MiniPreview extends StatelessWidget {
             if (tx) Text('TX', style: _t(7, c: _tx, w: FontWeight.w800)) else if (rx) Text('RX', style: _t(7, c: _rx, w: FontWeight.w800)),
             const Spacer(),
             if (options['qcode'] != false) Text('QRV ', style: _t(7, c: _rx, w: FontWeight.w700)),
+            // 1.56.0: rechts Uhr, Akku, Mobilfunk, WLAN
             if (options['clock'] != false) Text('01:45 ', style: _t(7, mono: true)),
-            if (options['battery'] != false) Text('82%', style: _t(7, mono: true)),
+            if (options['battery'] != false) Text('82% ', style: _t(7, mono: true)),
+            if (options['cell'] != false) Text('4G▂▄▆ ', style: _t(7, mono: true)),
+            if (options['wifi'] != false) Icon(Icons.wifi, size: 8, color: _fg),
           ]),
         ),
         if (id != 'funk')

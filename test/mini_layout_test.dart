@@ -85,6 +85,29 @@ void main() {
     expect(find.text('TX'), findsOneWidget);
   });
 
+  testWidgets('Statuszeile 1.56.0: rechts Uhr, Akku, Mobilfunk, WLAN; keine QRV-/VOL-Kästchen mehr', (t) async {
+    final lay = MiniLayout.defaults();
+    await t.pumpWidget(MaterialApp(home: Center(child: MiniFunkPreview(layout: lay.toJson(), state: MiniDemoState.idle))));
+    await t.pump();
+    expect(t.takeException(), isNull);
+    expect(find.textContaining('VOL'), findsNothing);
+    final clock = t.getTopLeft(find.text('14:05')).dx;
+    final akku = t.getTopLeft(find.text('78%')).dx;
+    final gen = t.getTopLeft(find.text('4G')).dx;
+    final painters = t.widgetList<CustomPaint>(find.byType(CustomPaint)).where((c) => c.painter is SignalPainter).toList();
+    expect(painters.map((c) => (c.painter! as SignalPainter).isWifi), [false, true]);
+    final wifiX = t.getTopLeft(find.byWidget(painters.last)).dx;
+    expect(clock < akku && akku < gen && gen < wifiX, isTrue);
+    // QRV nur noch einmal (Statuszeile), nicht mehr als Kästchen
+    expect(find.text('QRV'), findsOneWidget);
+    // ausgeschaltet: weder Mobilfunk noch WLAN
+    lay.options['cell'] = false;
+    lay.options['wifi'] = false;
+    await t.pumpWidget(MaterialApp(home: Center(child: MiniFunkPreview(layout: lay.toJson(), state: MiniDemoState.idle))));
+    expect(find.text('4G'), findsNothing);
+    expect(t.widgetList<CustomPaint>(find.byType(CustomPaint)).where((c) => c.painter is SignalPainter), isEmpty);
+  });
+
   testWidgets('Seiten in der Reihenfolge aus der CPS, ausgeblendete werden übersprungen', (t) async {
     t.view.physicalSize = const Size(160, 128);
     t.view.devicePixelRatio = 1;

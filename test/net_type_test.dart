@@ -56,4 +56,20 @@ void main() {
       expect(s.updateWifiOnly, isFalse);
     });
   });
+
+  group('Empfang Statuszeile (1.56.0)', () {
+    test('Android: SIM, Stufen, Netzart, WLAN an/aus/getrennt', () {
+      expect(SignalInfo.fromAndroid({'sim': true, 'cell': 3, 'gen': '4G', 'wifiOn': true, 'wifi': 2}), const SignalInfo(cell: 3, gen: '4G', wifi: 2));
+      expect(SignalInfo.fromAndroid({'sim': false, 'cell': 3, 'gen': '4G', 'wifiOn': false, 'wifi': -1}), SignalInfo.none);
+      expect(SignalInfo.fromAndroid({'sim': true, 'cell': -1, 'gen': 'x', 'wifiOn': true, 'wifi': -1}), const SignalInfo(cell: 0, wifi: -1));
+      expect(SignalInfo.fromAndroid({'sim': true, 'cell': 9, 'wifiOn': true, 'wifi': 7}), const SignalInfo(cell: 4, wifi: 4));
+      expect(SignalInfo.fromAndroid({}), SignalInfo.none);
+    });
+
+    test('Vorführung: N8_MOBIL / N8_WLAN', () {
+      expect(SignalInfo.fromDemo('3:4G', '3'), const SignalInfo(cell: 3, gen: '4G', wifi: 3));
+      expect(SignalInfo.fromDemo('-', '-'), SignalInfo.none);
+      expect(SignalInfo.fromDemo('2', 'x'), const SignalInfo(cell: 2, wifi: -1));
+    });
+  });
 }

@@ -584,6 +584,20 @@ class AppController extends ChangeNotifier implements KeyHost {
     } catch (_) {}
   }
 
+  /// 1.56.0: Empfang Mobilfunk/WLAN für die Statuszeile der Mini-Ansicht (Android; Demo: N8_MOBIL=3:4G, N8_WLAN=3).
+  SignalInfo signal = SignalInfo.none;
+
+  Future<void> readSignal() async {
+    if (demo) {
+      signal = SignalInfo.fromDemo(Platform.environment['N8_MOBIL'] ?? '3:4G', Platform.environment['N8_WLAN'] ?? '3');
+      return;
+    }
+    if (!Platform.isAndroid) return;
+    try {
+      signal = SignalInfo.fromAndroid(await n8System.invokeMapMethod<String, dynamic>('signal') ?? {});
+    } catch (_) {}
+  }
+
   /// Mini-Ansicht meldet sich an/ab: Tasten des Geräts (Steuerkreuz, OK, Softkeys) an die Oberfläche geben.
   Future<void> setMiniKeys(bool on) async {
     if (_miniKeys == on || !Platform.isAndroid || demo) return;

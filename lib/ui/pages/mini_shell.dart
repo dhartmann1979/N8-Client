@@ -99,6 +99,7 @@ class MiniShellState extends State<MiniShell> {
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       if (_ticks++ % 60 == 0) unawaited(app.readBattery());
+      if (_ticks % 5 == 1) unawaited(app.readSignal());
       if (_ticks % 10 == 1 && (menu == 'wlan' || page == 4)) unawaited(_wifiRefresh());
       _saverTick();
       // Vorwahl verfällt nach 6 s ohne Bestätigung (wie am Funkgerät)
@@ -1231,7 +1232,6 @@ class MiniShellState extends State<MiniShell> {
         big: s.account.callsign.isEmpty ? 'SENDEN' : s.account.callsign,
         detail: '→ ${app.currentRoom}',
         badges: [
-          MiniBadge(app.qCode),
           MiniBadge('${app.stations.length} ●'),
           if (limit > 0) MiniBadge('TOT ${_mmss(Duration(seconds: limit))}', fg: GdColors.dim),
         ],
@@ -1280,9 +1280,8 @@ class MiniShellState extends State<MiniShell> {
         prefix: _chIndex >= 0 ? '${_chIndex + 1}' : null,
         big: app.currentRoom,
         detail: '${app.stations.length} ${app.stations.length == 1 ? 'Station' : 'Stationen'} im Kanal',
+        // 1.56.0: QRV- und VOL-Kästchen entfallen (Betriebsart steht in der Statuszeile)
         badges: [
-          MiniBadge(app.qCode, fg: app.pttLocked ? GdColors.amber : GdColors.green),
-          MiniBadge('VOL ${(s.rxVolume * 100).round()}'),
           if (app.keys.locked) const MiniBadge('SPERRE', fg: GdColors.amber),
         ],
         state: app.pttLocked ? 'PTT gesperrt' : 'Bereit',
@@ -1302,6 +1301,9 @@ class MiniShellState extends State<MiniShell> {
       battery: app.battery,
       charging: app.charging,
       now: DateTime.now(),
+      cell: app.signal.cell,
+      cellGen: app.signal.gen,
+      wifi: app.signal.wifi,
       chNum: !zone && ci >= 0 ? '${ci + 1}' : null,
       chLabel: zone ? s.server.label : (pre ? _chs[ci].label : app.currentRoom),
       chAmber: pre,

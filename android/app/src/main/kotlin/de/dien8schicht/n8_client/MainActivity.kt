@@ -152,6 +152,7 @@ class MainActivity : FlutterActivity() {
                         result.success(ledSet((call.arguments as? Map<String, Any?>) ?: emptyMap()))
                     }
                     "battery" -> result.success(battery())
+                    "signal" -> result.success(signal())
                     "netInfo" -> result.success(netInfo())
                     // 1.43.0: WLAN einrichten (Provisioning)
                     "wifiState" -> result.success(wifi.state())
@@ -1246,6 +1247,62 @@ class MainActivity : FlutterActivity() {
         val level = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
         val charging = if (Build.VERSION.SDK_INT >= 23) bm.isCharging else false
         return mapOf("level" to level, "charging" to charging)
+    }
+
+    // 1.56.0: Empfangsstärke Mobilfunk und WLAN für die Statuszeile der Mini-Ansicht – ohne zusätzliche Berechtigung
+    // (getSignalStrength ab Android 9 frei; davor merkt sich ein PhoneStateListener den letzten Wert).
+    @Volatile private var cellLevelOld = -1
+    private var cellListener: android.telephony.PhoneStateListener? = null
+
+    private fun cellGen(ss: android.telephony.SignalStrength?): String {
+        if (ss == null || Build.VERSION.SDK_INT < 29) return ""
+        val all = runCatching { ss.cellSignalStrengths }.getOrDefault(emptyList())
+        return when {
+            all.any { it is android.telephony.CellSignalStrengthNr } -> "5G"
+            all.any { it is android.telephony.CellSignalStrengthLte } -> "4G"
+            all.any { it is android.telephony.CellSignalStrengthWcdma || it is android.telephony.CellSignalStrengthTdscdma } -> "3G"
+            all.any { it is android.telephony.CellSignalStrengthGsm || it is android.telephony.CellSignalStrengthCdma } -> "2G"
+            else -> ""
+        }
+    }
+
+    /** Statuszeile: sim (SIM bereit), cell 0–4 (−1 unbekannt), gen 2G–5G, wifiOn, wifi 0–4 (−1 = nicht verbunden). */
+    @Suppress("DEPRECATION")
+    private fun signal(): Map<String, Any?> {
+        val out = mutableMapOf<String, Any?>("sim" to false, "cell" to -1, "gen" to "", "wifiOn" to false, "wifi" to -1)
+        runCatching {
+            val tm = getSystemService(Context.TELEPHONY_SERVICE) as android.telephony.TelephonyManager
+            val sim = tm.simState == android.telephony.TelephonyManager.SIM_STATE_READY
+            out["sim"] = sim
+            if (sim) {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    val ss = tm.signalStrength
+                    out["cell"] = ss?.level ?: -1
+                    out["gen"] = cellGen(ss)
+                } else {
+                    if (cellListener == null) {
+                        val l = object : android.telephony.PhoneStateListener() {
+                            override fun onSignalStrengthsChanged(ss: android.telephony.SignalStrength?) {
+                                cellLevelOld = ss?.level ?: -1
+                            }
+                        }
+                        cellListener = l
+                        tm.listen(l, android.telephony.PhoneStateListener.LISTEN_SIGNAL_STRENGTHS)
+                    }
+                    out["cell"] = cellLevelOld
+                    out["gen"] = ""
+                }
+            }
+        }
+        runCatching {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+            out["wifiOn"] = wm.isWifiEnabled
+            val info = wm.connectionInfo
+            if (wm.isWifiEnabled && info != null && info.networkId != -1 && info.rssi > -127) {
+                out["wifi"] = android.net.wifi.WifiManager.calculateSignalLevel(info.rssi, 5)
+            }
+        }
+        return out
     }
 
     /** Art der Internetverbindung für „Updates nur über WLAN oder LAN“: type wifi/ethernet/cellular/bluetooth/vpn/none, metered. */

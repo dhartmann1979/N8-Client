@@ -3,7 +3,7 @@
 // MiniShell füllt [MiniFunkData] aus dem laufenden Client; „Gerät programmieren“ (N8 CPS) zeigt mit
 // [MiniFunkPreview] dieselbe Darstellung als Vorschau der gewählten Anordnung (Bereit / Empfang / Senden).
 //
-//   ┌ RUHE ▮▮▮ FRN QRV ─────────── ▭ 78% 14:05 ┐  Statuszeile (blau)
+//   ┌ zZz ▮▮▮ FRN QRV ──── 14:05 ▭ 78% 4G▟ ◠ ┐  Statuszeile (blau): rechts Uhr, Akku, Mobilfunk, WLAN
 //   │ Server bzw. 3 Kanalname              3/12 │  Kanalzeile
 //   │ 3 DL1ABC                                  │  Sprecher groß
 //   │ Peter · Berlin                            │
@@ -65,6 +65,11 @@ class MiniFunkData {
   final int battery; // −1 = unbekannt
   final bool charging;
   final DateTime now;
+  // 1.56.0: Empfang Mobilfunk (−1 = keine SIM/unbekannt → ausgeblendet) mit Netzart (2G–5G, leer = unbekannt) und
+  // WLAN (−2 = aus/nicht vorhanden → ausgeblendet, −1 = an, aber nicht verbunden, 0–4 = Stärke)
+  final int cell;
+  final String cellGen;
+  final int wifi;
   // Kanalzeile
   final String? chNum;
   final String chLabel;
@@ -88,6 +93,9 @@ class MiniFunkData {
     this.battery = -1,
     this.charging = false,
     required this.now,
+    this.cell = -1,
+    this.cellGen = '',
+    this.wifi = -2,
     this.chNum,
     required this.chLabel,
     this.chAmber = false,
@@ -111,6 +119,9 @@ class MiniFunkData {
         hdrState: 'RX',
         battery: 78,
         now: t,
+        cell: 3,
+        cellGen: '4G',
+        wifi: 3,
         chNum: '3',
         chLabel: 'Allgemein',
         chPos: '3/12',
@@ -136,6 +147,9 @@ class MiniFunkData {
         hdrState: 'TX',
         battery: 78,
         now: t,
+        cell: 3,
+        cellGen: '4G',
+        wifi: 3,
         chNum: '3',
         chLabel: 'Allgemein',
         chPos: '3/12',
@@ -145,7 +159,6 @@ class MiniFunkData {
           big: 'DB0N8',
           detail: '→ Allgemein',
           badges: [
-            MiniBadge('QRV'),
             MiniBadge('7 ●'),
             MiniBadge('TOT 3:00', fg: GdColors.dim),
           ],
@@ -162,6 +175,9 @@ class MiniFunkData {
         hdrState: 'RUHE',
         battery: 78,
         now: t,
+        cell: 3,
+        cellGen: '4G',
+        wifi: 3,
         chLabel: 'N8 FRN-Server',
         chPos: '3/12',
         fixedLevel: -80,
@@ -169,10 +185,6 @@ class MiniFunkData {
           prefix: '3',
           big: 'Allgemein',
           detail: '7 Stationen im Kanal',
-          badges: [
-            MiniBadge('QRV', fg: GdColors.green),
-            MiniBadge('VOL 80'),
-          ],
           state: 'Bereit',
         ),
         last: 'DL1ABC Peter',
@@ -245,17 +257,30 @@ class MiniStatusBar extends StatelessWidget {
         ],
       ],
     );
+    // 1.56.0: rechts in fester Reihenfolge Uhr, Akku, Mobilfunk, WLAN (Wunsch Daniel); links bleibt alles wie gehabt
     final right = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (d.locked) ...[Icon(Icons.lock, size: 9 * k, color: _ink), SizedBox(width: 2 * k)],
+        if (layout.opt('clock')) ...[Text(_hhmm(d.now), style: mono), SizedBox(width: 3 * k)],
         if (layout.opt('battery') && d.battery >= 0) ...[
           _battery(),
           SizedBox(width: 1.5 * k),
           Text('${d.battery}%', style: mono.copyWith(fontSize: 8 * k)),
           SizedBox(width: 3 * k),
         ],
-        if (layout.opt('clock')) Text(_hhmm(d.now), style: mono),
+        if (layout.opt('cell') && d.cell >= 0) ...[
+          if (d.cellGen.isNotEmpty) ...[
+            Text(d.cellGen, style: mono.copyWith(fontSize: 7.5 * k, fontWeight: FontWeight.w900)),
+            SizedBox(width: .8 * k),
+          ],
+          SizedBox(width: 9 * k, height: 8 * k, child: CustomPaint(painter: SignalPainter.cell(d.cell, _ink))),
+          SizedBox(width: 3 * k),
+        ],
+        if (layout.opt('wifi') && d.wifi >= -1) ...[
+          SizedBox(width: 10 * k, height: 8 * k, child: CustomPaint(painter: SignalPainter.wifi(d.wifi, _ink))),
+          SizedBox(width: 1 * k),
+        ],
       ],
     );
     return Container(
@@ -307,6 +332,57 @@ class MiniStatusBar extends StatelessWidget {
       ],
     );
   }
+}
+
+/// 1.56.0: kleine Empfangsanzeigen der Statuszeile, gezeichnet statt Icons, damit sie bei 8 px noch scharf sind.
+/// Mobilfunk: vier ansteigende Balken (Stufe 0–4). WLAN: Punkt und drei Bögen (Stufe 0–4); −1 = nicht verbunden
+/// (alles blass mit Querstrich).
+class SignalPainter extends CustomPainter {
+  final bool isWifi;
+  final int level;
+  final Color color;
+  const SignalPainter.cell(this.level, this.color) : isWifi = false;
+  const SignalPainter.wifi(this.level, this.color) : isWifi = true;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final on = Paint()..color = color;
+    final off = Paint()..color = color.withValues(alpha: .25);
+    final w = size.width, h = size.height;
+    if (!isWifi) {
+      final bw = w / 4 * .72, gap = w / 4 * .28;
+      for (var i = 0; i < 4; i++) {
+        final bh = h * (.3 + i * .233);
+        canvas.drawRect(Rect.fromLTWH(i * (bw + gap), h - bh, bw, bh), i < level ? on : off);
+      }
+      return;
+    }
+    // WLAN: Fächer von unten Mitte; lit = Anzahl leuchtender Teile (Punkt + 3 Bögen)
+    final lit = level < 0 ? 0 : level.clamp(1, 4);
+    final c = Offset(w / 2, h * .98);
+    final sw = h * .15;
+    for (var i = 0; i < 4; i++) {
+      final p = (i < lit ? on : off);
+      if (i == 0) {
+        canvas.drawCircle(c.translate(0, -sw * .6), sw * .85, p);
+        continue;
+      }
+      final r = h * (.12 + i * .29);
+      p
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = sw
+        ..strokeCap = StrokeCap.butt;
+      canvas.drawArc(Rect.fromCircle(center: c, radius: r), -3.14159 * .78, 3.14159 * .56, false, p);
+    }
+    if (level < 0) {
+      canvas.drawLine(Offset(w * .12, h * .1), Offset(w * .88, h * .95), Paint()
+        ..color = color
+        ..strokeWidth = sw * .8);
+    }
+  }
+
+  @override
+  bool shouldRepaint(SignalPainter old) => old.level != level || old.isWifi != isWifi || old.color != color;
 }
 
 String _hhmm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';

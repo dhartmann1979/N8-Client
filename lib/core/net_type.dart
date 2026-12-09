@@ -148,3 +148,45 @@ if ($p) { "$($p.GetConnectionCost().NetworkCostType)|$($p.IsWwanConnectionProfil
     return NetInfo.fromWindows('${r.stdout}');
   }
 }
+
+/// 1.56.0: Empfangsstärke für die Statuszeile der Mini-Ansicht.
+/// [cell]: 0–4, −1 = keine SIM/unbekannt (ausgeblendet). [gen]: 2G–5G oder leer.
+/// [wifi]: 0–4, −1 = WLAN an, aber nicht verbunden, −2 = WLAN aus/nicht vorhanden (ausgeblendet).
+class SignalInfo {
+  final int cell;
+  final String gen;
+  final int wifi;
+  const SignalInfo({this.cell = -1, this.gen = '', this.wifi = -2});
+
+  static const none = SignalInfo();
+
+  /// Android: Antwort von `signal` (sim, cell, gen, wifiOn, wifi).
+  static SignalInfo fromAndroid(Map<String, dynamic> m) {
+    final sim = m['sim'] == true;
+    final c = m['cell'] is int ? m['cell'] as int : -1;
+    final w = m['wifi'] is int ? m['wifi'] as int : -1;
+    final g = '${m['gen'] ?? ''}';
+    return SignalInfo(
+      cell: sim ? (c < 0 ? 0 : c.clamp(0, 4)) : -1,
+      gen: sim && const ['2G', '3G', '4G', '5G'].contains(g) ? g : '',
+      wifi: m['wifiOn'] == true ? (w < 0 ? -1 : w.clamp(0, 4)) : -2,
+    );
+  }
+
+  /// Vorführung: `N8_MOBIL=3:4G` (Stufe[:Netzart], „-“ = keine SIM), `N8_WLAN=3` („-“ = aus, „x“ = nicht verbunden).
+  static SignalInfo fromDemo(String mobil, String wlan) {
+    final mp = mobil.split(':');
+    final c = int.tryParse(mp[0]);
+    final w = wlan.trim() == 'x' ? -1 : int.tryParse(wlan.trim());
+    return SignalInfo(
+      cell: c == null ? -1 : c.clamp(0, 4),
+      gen: c == null || mp.length < 2 ? '' : mp[1],
+      wifi: w == null ? -2 : w.clamp(-1, 4),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) => other is SignalInfo && other.cell == cell && other.gen == gen && other.wifi == wifi;
+  @override
+  int get hashCode => Object.hash(cell, gen, wifi);
+}
