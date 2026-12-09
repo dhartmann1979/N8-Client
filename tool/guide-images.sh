@@ -74,7 +74,7 @@ ann $S/desktop-cps-led.png $B/19k-cps-led.webp "53,576,255,612,1" "301,416,817,8
 ann $S/handy-poc-ptt-hintergrund.png $B/13h-ptt-hintergrund.webp "40,298,246,368,1" "40,512,218,542,2" "40,546,380,716,3"
 ann $S/desktop-cps-einrichten.png $B/19l-cps-einrichten.webp "304,248,1398,320,1" "304,338,842,592,2" "860,338,1398,592,3" "304,608,1398,840,4"
 convert $S/desktop-cps-eingerichtet.png -crop 1130x520+290+330 +repage -quality 82 $B/19m-cps-eingerichtet.webp
-ann $S/desktop-cps-fernwartung.png $B/19n-cps-fernwartung.webp "318,370,520,404,1" "314,420,1074,828,2" "1104,355,1398,738,3" "1104,752,1398,840,4"
+ann $S/desktop-cps-fernwartung.png $B/19n-cps-fernwartung.webp "318,370,520,404,1" "314,420,1074,828,2" "1104,355,1398,502,3" "1104,518,1398,840,4"
 # 1.49.0: Berechtigungs-Check
 convert $S/desktop-cps-rechte.png -crop 312x400+1094+350 +repage -quality 82 $B/19r-cps-rechte.webp
 convert $S/desktop-cps-rechte-ok.png -crop 312x400+1094+328 +repage -quality 82 $B/19s-cps-rechte-ok.webp
