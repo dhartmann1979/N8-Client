@@ -39,7 +39,7 @@ Das passende Paket unter **[Releases](https://github.com/dhartmann1979/N8-Client
   (die App ist nicht notarisiert) und den Zugriff aufs Mikrofon erlauben.
 - **Linux mit Paket (empfohlen):** `.deb` für Debian, Ubuntu und Mint (`sudo apt install ./n8-client_…_amd64.deb`), `.rpm` für
   Fedora und openSUSE (`sudo dnf install ./n8-client-….x86_64.rpm`), `.pkg.tar.zst` für Arch und CachyOS (`sudo pacman -U …`)
-  oder das `PKGBUILD` (`makepkg -si`). Noch bequemer ist die **Paketquelle der N8schicht** – dann kommen Updates mit den
+  oder das `PKGBUILD` (`makepkg -si`) – bzw. direkt aus dem AUR: `yay -S n8-client-bin`. Noch bequemer ist die **Paketquelle der N8schicht** – dann kommen Updates mit den
   System-Updates. Die Anleitung je Distribution steht im Portal unter [N8-Software → N8-Client](https://www.auf-der-nachtschicht.de/software/client).
   Bei Paket-Installationen aktualisiert sich der Client nicht selbst, sondern nennt den passenden Update-Befehl.
 - **ARM64** (Raspberry Pi 4/5 mit 64-Bit-System, Snapdragon-Notebooks): dieselben Pakete gibt es als `…_arm64.deb`,

@@ -2,6 +2,15 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### 📦 AUR-Paket `n8-client-bin` wird automatisch aktualisiert
+
+- Neuer CI-Job lädt nach jedem Release das PKGBUILD (x86_64 + aarch64) samt `.SRCINFO` ins AUR – sobald das Secret
+  `AUR_SSH_PRIVATE_KEY` gesetzt ist; ohne Secret wird er übersprungen. Fehlende Versionen holt der stündliche Lauf nach.
+- `.SRCINFO` schreibt `packaging/arch/srcinfo.sh` (ohne makepkg). Hostschlüssel des AUR wird geprüft.
+- Einrichtung und Installation (`yay -S n8-client-bin`): [docs/aur.md](docs/aur.md).
+
 ## [1.56.0] – 2026-12-09
 
 ### 🛰️ APRS: GPS-Position smart melden – mit FRN-Raum, Gerät und Version
