@@ -143,6 +143,7 @@ class MainActivity : FlutterActivity() {
                         cpsLearn = call.argument<Boolean>("on") ?: false
                         result.success(true)
                     }
+                    "cpsPin" -> { cpsPin(call.argument<String>("pin") ?: ""); result.success(true) }
                     "cpsConfirm" -> cpsConfirm(call.argument<String>("title") ?: "", call.argument<String>("text") ?: "") { result.success(it) }
                     "torch" -> result.success(torch(call.argument<Boolean>("on") ?: false))
                     "ledProbe" -> result.success(ledProbe(call.argument<List<String>>("actions") ?: emptyList()))
@@ -869,6 +870,33 @@ class MainActivity : FlutterActivity() {
 
     // ------------------------------------------------------------ Gerät programmieren (CPS)
     private var cpsDialog: android.app.AlertDialog? = null
+    private var pinDialog: android.app.AlertDialog? = null
+
+    /** 1.47.1: PIN für die WLAN-Verbindung groß anzeigen, bis der Rechner sie eingegeben hat (leer = schließen). */
+    private fun cpsPin(pin: String) {
+        main.post {
+            pinDialog?.dismiss()
+            pinDialog = null
+            if (pin.isEmpty()) return@post
+            wakeForCps()
+            val tv = android.widget.TextView(this).apply {
+                text = pin.chunked(3).joinToString(" ")
+                textSize = 34f
+                typeface = android.graphics.Typeface.MONOSPACE
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                gravity = android.view.Gravity.CENTER
+                setPadding(8, 16, 8, 16)
+            }
+            val d = android.app.AlertDialog.Builder(this)
+                .setTitle("PIN für den Rechner")
+                .setView(tv)
+                .setNegativeButton("Schließen") { _, _ -> }
+                .create()
+            pinDialog = d
+            runCatching { d.show() }
+            main.postDelayed({ if (d.isShowing) d.dismiss() }, 180000)
+        }
+    }
 
     /** Bestätigung am Gerät: „Ablehnen“ hat den Fokus, „Erlauben“ muss bewusst gewählt werden. */
     private fun cpsConfirm(title: String, text: String, done: (Boolean) -> Unit) {

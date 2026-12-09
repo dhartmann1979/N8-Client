@@ -1078,7 +1078,7 @@ bearbeiten → aufs Gerät schreiben**. Fertige Einstellungen speicherst du als 
 |---|---|---|
 | ① | **Programmieren** | Reiter im Hauptmenü (nur am Rechner im breiten Fenster) |
 | ② | **Werkzeugleiste** | **Neu** (leerer Codeplug mit Standardwerten) · **Profile** (gespeicherte laden/löschen) · **Als Profil speichern** · **Aus diesem Client** (FRN-Daten dieses Rechners übernehmen) · **Vom Gerät lesen** · **Aufs Gerät schreiben** · **Tasten lernen** · **Verbinden / Trennen** |
-| ③ | **Seiten** | Gerät & Verbindung · FRN-Konto · Server · Kanäle · Tasten · Drehknopf & Kanalwechsel · Anzeige · System |
+| ③ | **Seiten** | Gerät & Verbindung · WLAN · FRN-Konto · Server · Kanäle · Tasten · Drehknopf & Kanalwechsel · Status-LED · Anzeige · Mini-Ansicht · System · **Alle Einstellungen** (19.13) |
 | ④ | **Einstellungen der Seite** | wie unten beschrieben |
 | ⑤ | **Statuszeile** | Verbindung (USB/WLAN, Gerät, Client-Version), geladenes Profil, gelb **Nicht geschrieben**, solange Änderungen noch nicht auf dem Gerät sind |
 
@@ -1105,7 +1105,7 @@ bearbeiten → aufs Gerät schreiben**. Fertige Einstellungen speicherst du als 
 Softtaste** (Erlauben) bzw. **rechte Softtaste**/Zurück (Ablehnen). Die Anfrage schaltet das Display ein, erscheint auch
 über dem Sperrbildschirm und holt den Client nach vorn, wenn er im Hintergrund lief. Danach meldet das Gerät kurz
 „Gerät programmieren: … verbunden“, nach dem Schreiben „Einstellungen vom Rechner übernommen“. Über WLAN zeigt der Dialog zusätzlich eine
-**6-stellige PIN**, die du am Rechner eingibst (3 Versuche). Ohne Bestätigung kommt niemand an die Einstellungen.
+**6-stellige PIN** (schon im Titel der Anfrage). Ab 1.47.1 steht sie nach „Erlauben“ zusätzlich **groß im Display**, bis du sie am Rechner eingegeben hast (3 Versuche, 3 Minuten gültig; auch in der Mini-Ansicht unter *Info*). Ohne Bestätigung kommt niemand an die Einstellungen.
 Das **FRN-Kennwort** wird nur über USB gelesen und geschrieben – nie über WLAN. Eine Sitzung endet nach 10 Minuten ohne
 Zugriff oder mit **Trennen**.
 
@@ -1367,6 +1367,47 @@ Ergebnis und Befehle stehen auch im Protokoll unter *Gerät einrichten*.
 
 ---
 
+### 19.13 Alle Einstellungen (ab 1.47.0)
+
+![Alle Einstellungen in der CPS](bilder/19o-cps-alle.webp)
+
+Ein PoC-Gerät ohne Touch lässt sich am Gerät kaum durch die Einstellungen bedienen. Darum enthält die CPS **alle Einstellungen
+des Clients** – in derselben Ordnung wie im Client unter *Einstellungen*:
+
+| Seite ① | enthält |
+|---|---|
+| Verbindung | Beim Start verbinden, Ersatzserver, Stationszahlen, N8-Kennung und Portal-Adresse, Status nach dem Verbinden, Sysman |
+| Audio | Lautstärke, Freigabeton, Roger-Piep, Mikrofon-Verstärkung, Pegelregelung, Rauschsperre, robuster Aufnahmeweg, Bluetooth-Headset |
+| PTT & Senden | Halten/Umschalten, Sendezeit, VOX mit Schwelle und Zeiten, Bluetooth-Taste, PoC-Modus, PTT-Codes und -Nachrichten |
+| Betriebsart | Client, Crosslink, Gateway mit Frequenz und Ton, Gateway-VOX und -Zeiten |
+| Darstellung | Farbprofil, Schrift, Funkgerät-Design, Pegel-Anzeige, Inhalt des Funkgeräts, Größe, Effekte, Bildschirm, Informationsgrad, Mini-Ansicht, Gerätename |
+| System | Updates (auch „nur über WLAN“), Daten & Cache, Hintergrund, Programmieren über WLAN |
+
+Was vom zuletzt gelesenen Stand des Geräts **abweicht**, ist gelb markiert ③; oben steht, wie viele Werte das sind ②.
+„Nur Android“ steht bei Einstellungen, die nur auf Android wirken. Nicht in der CPS ist, was an einem einzelnen Rechner oder
+einer Kopplung hängt (Audiogeräte, Bluetooth-Kopplungen, COM-Port, Fenster). **Aufs Gerät schreiben** listet die geänderten
+Gruppen, bevor es schreibt. Profile (.n8cp) enthalten alle diese Einstellungen.
+
+### 19.14 Mini-Ansicht gestalten (ab 1.47.0)
+
+![Mini-Ansicht in der CPS](bilder/19p-cps-mini.webp)
+
+*Einstellungen → Mini-Ansicht* legt fest, was das Gerät mit Mini-Display (160×128, z. B. ELINK YM-258) zeigt:
+
+- **① Seiten:** Funk, Gehört, Kanäle, Stationen, Info – ein-/ausschalten und mit ▲ ▼ ordnen. Am Gerät blättert man mit ◀ ▶
+  durch die eingeschalteten Seiten. Die Funk-Seite bleibt immer an.
+- **② Bausteine der Funk-Seite:** *Kanalzeile* (Nummer, Raum, RX/TX), *Sprecher* (Rufzeichen groß, Name, QTH – beim Senden
+  eigenes Rufzeichen und Restzeit; immer dabei), *S-Meter/MIC-Pegel* (Empfang: Audiopegel als S-Meter, Senden:
+  Mikrofonpegel), *Zuletzt gehört* (zweites Feld wie Kanal B), *Tageswerte*, *Tastenhinweise*. Haken = angezeigt, ▲ ▼ =
+  Reihenfolge von oben nach unten. Darunter die **Statusleiste** (Uhr, Akku, QRV/QRL/QRT) und die Skala des Pegels
+  (S-Meter S1…S9+ oder dB).
+- **③ Vorschau:** das Display in 160×128 (doppelt groß), sofort mit jeder Änderung – umschaltbar zwischen **Bereit**,
+  **Empfang** und **Senden** (Vorführdaten).
+
+![Vorschau beim Senden](bilder/19q-cps-mini-senden.webp)
+
+Ältere Clients übergehen die Anordnung; unbekannte Bausteine (aus einer neueren CPS) lässt das Gerät einfach weg.
+
 ## Auf dem Handy
 
 <p>
@@ -1451,6 +1492,7 @@ Bluetooth-PTT-Taste verwenden.
 | Meldung / Problem | Lösung |
 |---|---|
 | Programmieren: „Der N8 Client auf dem Gerät antwortet nicht“ | Am Gerät N8 Client ab 1.41 installiert und einmal geöffnet? Display entsperren, Kabel neu stecken, *Neu suchen*. Ab 1.45.0 holt der Rechner den Client selbst nach vorn und wartet bis zu 25 s. Steht „am Gerät USB-Debugging erlauben“ in der Liste, am Gerät die USB-Debugging-Abfrage mit OK bestätigen. |
+| Programmieren über WLAN: keine PIN auf dem Gerät | Ab 1.47.1 (auf dem Gerät) steht die PIN nach „Erlauben“ groß im Display und in der Mini-Ansicht unter *Info*. Ältere Versionen zeigen sie nur im Titel bzw. Text der Anfrage – vor „Erlauben“ ablesen. Ohne PIN geht es per USB-Kabel. |
 | Programmieren: „Am Gerät abgelehnt“, obwohl niemand etwas gedrückt hat | Die Anfrage am Gerät wartet 60 Sekunden und lehnt dann ab. Am Gerät *Erlauben* wählen (◀ ▶ + OK oder linke Softtaste). |
 | Kleines PoC-Gerät zeigt die falsche Ansicht | *Darstellung → Oberfläche* zeigt, welche Auflösung das System meldet und welche Ansicht daraus folgt. Mit *Mini-Ansicht: Immer/Nie* bzw. *Informationsgrad* fest einstellen. |
 | „FRN-Anmeldung abgelehnt: E-Mail oder Passwort falsch“ | E-Mail und Passwort genau wie in der FRN-E-Mail eintragen; Rufzeichen und Name müssen zum Konto passen. |

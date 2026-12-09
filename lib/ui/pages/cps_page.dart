@@ -17,12 +17,14 @@ import '../../core/codeplug.dart';
 import '../../core/cps_client.dart';
 import '../../core/device_led.dart';
 import '../../core/settings.dart';
+import '../../core/settings_schema.dart';
 import '../../core/wifi.dart';
 import '../../frn/dashboard.dart';
 import '../../theme/n8_theme.dart';
 import '../widgets/led_editor.dart';
 import 'cps_device_tools.dart';
 import '../widgets/n8_widgets.dart';
+import 'cps_all_settings.dart';
 
 class CpsPage extends StatefulWidget {
   final AppController app;
@@ -46,7 +48,7 @@ class _CpsPageState extends State<CpsPage> {
   bool dirty = false;
   late String page = env['N8_CPS_PAGE'] ?? 'device';
   late int selKey = int.tryParse(env['N8_CPS_KEY'] ?? '') ?? 0;
-  final open = {'dev', 'frn', 'hw', 'tools', 'sys'};
+  final open = {'dev', 'frn', 'hw', 'tools', 'sys', 'all'};
   late final tools = DeviceTools(app);
 
   // 1.43.0: WLAN einrichten – direkt am Gerät, nicht Teil des Codeplugs
@@ -77,7 +79,17 @@ class _CpsPageState extends State<CpsPage> {
     ]),
     TreeGroup('sys', 'Einstellungen', Icons.tune, [
       TreeLeaf('display', 'Anzeige', Icons.crop_landscape),
+      TreeLeaf('mini', 'Mini-Ansicht', Icons.view_quilt_outlined),
       TreeLeaf('system', 'System', Icons.settings_outlined),
+    ]),
+    // 1.47.0: alles, was der Client kennt – für PoC-Geräte ohne Touch
+    TreeGroup('all', 'Alle Einstellungen', Icons.settings_suggest_outlined, [
+      TreeLeaf('s_server', 'Verbindung', Icons.cell_tower),
+      TreeLeaf('s_audio', 'Audio', Icons.graphic_eq),
+      TreeLeaf('s_ptt', 'PTT & Senden', Icons.mic_none),
+      TreeLeaf('s_mode', 'Betriebsart', Icons.settings_input_antenna),
+      TreeLeaf('s_look', 'Darstellung', Icons.palette_outlined),
+      TreeLeaf('s_system', 'System', Icons.settings_outlined),
     ]),
   ];
 
@@ -85,9 +97,21 @@ class _CpsPageState extends State<CpsPage> {
   void initState() {
     super.initState();
     if (app.demo) {
+      if (page.startsWith('s_')) open.removeWhere((g) => g != 'all'); // Vorführung: Gruppe sichtbar
       cp = demoCodeplug();
       onDevice = Codeplug.decode(cp.encode());
       onDevice!.settings['encoder'] = EncoderCfg(enabled: true, cw: 131, ccw: 132, confirm: 'instant').toJson();
+      // Vorführung „Alle Einstellungen“: ein paar Werte weichen vom Gerät ab
+      onDevice!.settings
+        ..['uiScale'] = 1.0
+        ..['preset'] = 'n8'
+        ..['rogerBeep'] = false
+        ..['txGainDb'] = 0.0;
+      cp.settings
+        ..['uiScale'] = 1.1
+        ..['preset'] = 'ocean'
+        ..['rogerBeep'] = true
+        ..['txGainDb'] = 6.0;
       link = CpsLink('http://127.0.0.1:0', usb: true, label: 'ELINK YM-258')..info = cp.device;
       profileName = 'YM-258 Auto';
       dirty = true;
@@ -239,6 +263,13 @@ class _CpsPageState extends State<CpsPage> {
         'display' => _display(l),
         'system' => _system(l),
         'wifi' => _wifi(l),
+        'mini' => CpsMiniLayoutPage(value: cp.settings['miniLayout'], onChanged: (v) => s('miniLayout', v)),
+        final p when p.startsWith('s_') => CpsSchemaPage(
+            group: settingsSchema.firstWhere((e) => e.id == p),
+            values: cp.settings,
+            device: onDevice?.settings,
+            onSet: s,
+          ),
         'setup' => DeviceSetupView(tools),
         'remote' => RemoteView(tools),
         _ => _device(l),
@@ -1420,7 +1451,14 @@ class _CpsPageState extends State<CpsPage> {
         pin = '';
         var go = false;
         await _dialog('PIN eingeben', Icons.pin_outlined, (l, set) {
-          return N8Field(label: 'PIN vom Display des Geräts', value: pin, mono: true, onChanged: (v) => pin = v);
+          return N8Field(
+            label: 'PIN vom Display des Geräts',
+            help: 'Steht nach „Erlauben“ groß im Display des Geräts (und in der Mini-Ansicht unter Info). '
+                'Bis 1.47.0 stand sie nur im Bestätigungsdialog („PIN …“).',
+            value: pin,
+            mono: true,
+            onChanged: (v) => pin = v,
+          );
         }, ok: 'Weiter', onOk: () => go = true);
         if (!go) throw CpsException('Abgebrochen');
         try {
@@ -1713,7 +1751,7 @@ Codeplug demoCodeplug() {
   st.servers = [ServerProfile(name: 'Auf der NachtSchicht'), ServerProfile(name: 'FRN Hessen', host: 'frn-hessen.example.net', backupHost: '')];
   return Codeplug.fromSettingsJson(st.toJson(), device: {
     'app': 'N8 Client',
-    'version': '1.45.0',
+    'version': '1.47.0',
     'vendor': 'ELINK',
     'model': 'YM-258',
     'android': '8.1',

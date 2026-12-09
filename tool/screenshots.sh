@@ -178,3 +178,8 @@ shot poc-dichte-ohne-160x213  160 213
 shot poc-dichte-mit-160x213   160 213 N8_DISPLAY=240x320@240
 shot desktop-display-erkannt 1440 900 N8_DISPLAY=240x320@240 N8_POC=1 N8_TAB=settings N8_SETTINGS=display
 rm -rf "$HOME_DIR"
+# 1.47.0: Alle Einstellungen und Mini-Ansicht in der CPS
+shot desktop-cps-alle-darstellung 1440 900 N8_TAB=cps N8_CPS_PAGE=s_look
+shot desktop-cps-alle-audio       1440 900 N8_TAB=cps N8_CPS_PAGE=s_audio
+shot desktop-cps-mini             1440 900 N8_TAB=cps N8_CPS_PAGE=mini
+shot desktop-cps-mini-tx          1440 900 N8_TAB=cps N8_CPS_PAGE=mini N8_CPS_MINI=tx

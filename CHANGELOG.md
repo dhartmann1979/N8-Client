@@ -22,6 +22,61 @@ Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/la
 **Technik:** `lib/core/device_setup.dart` – `parseAppops`, `PermCheck`, `permissionChecks(report)` (rein, getestet);
 `DeviceTools.permCheck/permFix`, Karte „Berechtigungen“ in `cps_device_tools.dart`. Vorführung `N8_PERMS=1|fixed`.
 Tests: +1 (`device_setup_test.dart`).
+## [1.47.1] – 2026-12-09
+
+### 🔢 CPS über WLAN: PIN steht jetzt groß im Display
+
+**Gemeldet (Daniel, 09.12.2026):** „Leider keine PIN auf dem Gerät“ – die CPS fragte nach der PIN, am PoC-Gerät war keine zu sehen.
+
+**Ursache:** Die PIN stand nur im Text des Bestätigungsdialogs, unter dem Hinweis auf die Softtasten. Auf kleinen Displays
+(160×128, 240×320) war sie abgeschnitten, und nach „Erlauben“ schloss der Dialog – die PIN war weg, während der Rechner
+erst danach nach ihr fragt.
+
+**Jetzt:**
+- Die PIN steht schon im **Titel** der Anfrage („PIN 123 456 – programmieren?“).
+- Nach „Erlauben“ zeigt das Gerät die PIN **groß in einem eigenen Fenster** (nativ, über jeder Ansicht, weckt das Display),
+  bis der Rechner sie richtig eingegeben hat, nach dem dritten Fehlversuch oder nach 3 Minuten.
+- Zusätzlich: Hinweis „PIN für den Rechner: …“, in der **Mini-Ansicht unter Info** und in den Einstellungen unter
+  *Programmieren über WLAN erlauben*.
+- Eine PIN läuft nach 3 Minuten ab („Anfrage abgelaufen – bitte neu verbinden“).
+- Die CPS erklärt im PIN-Feld, wo die PIN steht. **Ausweg ohne PIN:** per USB-Kabel verbinden – dort gibt es keine PIN.
+
+Hinweis: Die neue Anzeige braucht 1.47.1 **auf dem Gerät**. Mit älteren Versionen dort steht die PIN nur im
+Bestätigungsdialog – vor „Erlauben“ ablesen.
+
+## [1.47.0] – 2026-12-09
+
+### 🛠️ CPS: alle Einstellungen und die Mini-Ansicht am Rechner einstellen – mit Live-Vorschau
+
+**Der Wunsch (Daniel, 09.12.2026):** „Für Touch-lose PoC-Geräte alle Einstellungen über den CPS im Client lösen. Anzeige,
+Einstellungen, Module, Widgets, Anordnung wählen.“ und „Vorschau-Ansicht für die Layoutauswahl im CPS-Part.“
+
+**Alle Einstellungen** (*Programmieren → Alle Einstellungen*)
+- Neu `lib/core/settings_schema.dart`: jede Einstellung des Clients mit Bezeichnung, Art (Schalter, Zahl mit Bereich/Einheit,
+  Auswahl, Text), Hilfe und „nur Android“ – gruppiert wie die Einstellungsseiten: **Verbindung, Audio, PTT & Senden,
+  Betriebsart, Darstellung, System** (rund 80 Werte). Farbprofile, Schriften und Funkgerät-Designs kommen aus dem Theme.
+- Die CPS baut daraus die Seiten (`lib/ui/pages/cps_all_settings.dart`, `CpsSchemaPage`): Schieberegler, Auswahl, Schalter,
+  Felder; Werte, die vom gelesenen Stand des Geräts abweichen, sind **gelb markiert** und oben gezählt.
+- Der **Codeplug** trägt jetzt alle diese Einstellungen (`codeplugKeys` = Geräte-Schlüssel + Schema); *Aufs Gerät schreiben*
+  listet Änderungen je Gruppe. Werte werden passend zur Art übernommen (Bereich, ganze Zahl, Zahl-Auswahl wie Status 0/1/2).
+- Bewusst nicht enthalten: was an einem Rechner bzw. einer Kopplung hängt (Audiogeräte, Bluetooth-Kopplungen, COM-Port,
+  CM108, Fenster/Anordnung).
+
+**Mini-Ansicht gestalten** (*Programmieren → Einstellungen → Mini-Ansicht*)
+- Seiten (Funk, Gehört, Kanäle, Stationen, Info) ein-/ausschalten und ordnen; Bausteine der Funk-Seite wählen und ordnen:
+  Kanalzeile, Sprecher, S-Meter/MIC-Pegel, Zuletzt gehört, Tageswerte, Tastenhinweise; Statusleiste (Uhr, Akku,
+  QRV/QRL/QRT) und Pegel-Skala (S-Meter oder dB).
+- **Live-Vorschau 160×128** (doppelt groß) neben der Auswahl, umschaltbar **Bereit / Empfang / Senden** – Empfang mit
+  S-Meter, Senden mit MIC-Pegel, eigenem Rufzeichen und Restzeit.
+- Gespeichert als Einstellung `miniLayout` (`{v, pages:[{id,on,widgets}], options}`), Format abgestimmt mit der neuen
+  Mini-Ansicht im GD-88-Stil; unbekannte Bausteine übergeht das Gerät, fehlende Seiten werden ergänzt.
+- Vorführung: `N8_TAB=cps N8_CPS_PAGE=mini N8_CPS_MINI=idle|rx|tx`, `N8_CPS_PAGE=s_look` usw.
+
+**Tests:** neu `test/settings_schema_test.dart` (jede Schema-Einstellung existiert, Codeplug überträgt alle, Werte nach Art)
+und `test/cps_mini_preview_test.dart` (Vorschau ohne Überlauf in allen Seiten und Zuständen, Normalisieren).
+
+**Doku:** Anleitung 19.13 *Alle Einstellungen*, 19.14 *Mini-Ansicht gestalten* (Bilder 19o–19q); Screenshots
+`desktop-cps-alle-*`, `desktop-cps-mini*`.
 
 ## [1.46.0] – 2026-12-09
 

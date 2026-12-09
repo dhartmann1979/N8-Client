@@ -84,3 +84,7 @@ convert $S/desktop-display-erkannt.png -crop 1130x460+290+280 +repage /tmp/n8-di
 ann /tmp/n8-display-crop.png $B/13f-display.webp "16,178,1112,242,1" "16,256,1112,322,2" "16,358,1112,424,3"
 montage -label 'nach Dichte: Mini-Ansicht (falsch)' $S/poc-dichte-ohne-160x213.png -label 'nach Pixeln: PoC-Ansicht' $S/poc-dichte-mit-160x213.png \
   -tile 2x1 -geometry +16+8 -background '#0c1230' -fill '#e8ecff' -font DejaVu-Sans -pointsize 11 -quality 82 $B/13g-display-dichte.webp
+# 1.47.0: Alle Einstellungen und Mini-Ansicht in der CPS
+ann $S/desktop-cps-alle-darstellung.png $B/19o-cps-alle.webp "18,376,264,650,1" "1296,176,1414,214,2" "316,276,836,354,3"
+ann $S/desktop-cps-mini.png $B/19p-cps-mini.webp "304,244,600,592,1" "616,244,1048,824,2" "1060,236,1424,600,3"
+convert $S/desktop-cps-mini-tx.png -crop 400x420+1040+230 +repage -quality 82 $B/19q-cps-mini-senden.webp
