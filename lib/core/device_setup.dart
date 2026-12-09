@@ -223,7 +223,7 @@ Map<String, String> parseAppops(String out) => {
       for (final m in RegExp(r'^\s*([A-Z_]+):\s*(\w+)', multiLine: true).allMatches(out)) m[1]!: m[2]!,
     };
 
-// ------------------------------------------------------------------ 1.51.0: Berechtigungs-Check (Fernwartung)
+// ------------------------------------------------------------------ 1.52.0: Berechtigungs-Check (Fernwartung)
 
 /// Ein geprüftes Recht des N8 Clients am Gerät: ok?, Hinweis, Befehle zum Korrigieren (leer = nur Hinweis).
 class PermCheck {

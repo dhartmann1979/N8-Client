@@ -426,6 +426,9 @@ beendet hat. Mit dem N8-Portal ab 2.74 zeigt `/api/admin/moderation` dazu die Ze
   **demselben Schlüssel** signiert ist wie die installierte App. Ist das nicht so (z. B. beim Wechsel vom Test-Schlüssel auf den
   festen N8-Schlüssel), erklärt der Client das, legt die neue APK unter *Downloads* ab und bietet **App deinstallieren** an –
   danach die APK aus *Downloads* installieren. Das ist nur einmal nötig.
+  **Ab 1.51.0 ganz ohne Dialog:** Steckt der Client als privilegierte System-App im Gerät (`/system/priv-app` mit
+  Freigabe für `INSTALL_PACKAGES`, z. B. auf dem ELINK YM-258 mit N8-Einrichtung), installiert Android Updates still im
+  Hintergrund. *System & Update* im Mini-Menü zeigt dann *Updates: ohne Rückfrage*. Auf normalen Handys bleibt der Dialog.
   iOS erlaubt keine Selbst-Updates – dort bleibt der Link. **Jetzt installieren** erzwingt das Update sofort.
 
   **Über eine Paketquelle installiert?** Dann aktualisiert sich der Client **nicht selbst** – das übernimmt der
@@ -1443,12 +1446,12 @@ WLAN, ohne App am Gerät dafür.
 ① **Live** holt etwa 2–3 Bilder pro Sekunde (`screencap`), *Bild holen* ein einzelnes. Rechts oben Auflösung und Bildrate.
 ② **Ins Bild klicken** = am Gerät tippen, **ziehen** = wischen. Mit dem Bild im Fokus gehen **Pfeiltasten, Enter (OK),
 Esc/Rücktaste (Zurück), Pos1 (Home), F1/F2 (Softkeys)** ans Gerät – so bedienst du auch ein Gerät ohne Touch wie das YM-258.
-③ **Rechte-Check** (ab 1.51.0, siehe unten): alle Rechte des Clients prüfen und fehlende korrigieren.
+③ **Rechte-Check** (ab 1.52.0, siehe unten): alle Rechte des Clients prüfen und fehlende korrigieren.
 ④ **Tasten:** Steuerkreuz mit OK, Softkeys, Zurück, Home, Menü, Lautstärke, Wecken, Apps, Ein/Aus, Ziffern, * und #.
 Darunter (scrollen): **PTT am Gerät** – gedrückt halten = der N8 Client am Gerät sendet über dessen Mikrofon (wie die
 Seitentaste), zum Testen der Funkstrecke aus der Ferne – und **Text eingeben**, das Text ans Gerät schickt.
 
-#### Berechtigungs-Check (ab 1.51.0)
+#### Berechtigungs-Check (ab 1.52.0)
 
 Oben rechts in der Fernwartung prüft **Rechte-Check → Prüfen** per ADB alle Rechte, die der N8 Client am PoC-Gerät
 braucht, und zeigt sie mit ✓ (in Ordnung), ✗ (fehlt, nötig) oder ⚠ (fehlt, empfohlen):
