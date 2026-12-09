@@ -67,4 +67,7 @@ ann $S/desktop-cps-schreiben.png $B/19g-cps-schreiben.webp "440,350,1000,530,1" 
 convert $S/desktop-cps-profile.png -crop 640x520+400+190 +repage -quality 82 $B/19h-cps-profile.webp
 convert $S/desktop-cps-uebernehmen.png -crop 640x420+400+240 +repage -quality 82 $B/19i-cps-uebernehmen.webp
 convert $S/desktop-cps-lernen.png -crop 640x520+400+190 +repage -quality 82 $B/19j-cps-lernen.webp
+# 1.44.0: Status-LED
+ann $S/desktop-status-led.png $B/13f-status-led.webp "316,196,790,226,1" "318,240,1388,320,2" "318,376,1388,764,3" "318,800,1388,840,4"
+ann $S/desktop-cps-led.png $B/19k-cps-led.webp "53,576,255,612,1" "301,416,817,840,2" "850,288,1385,360,3" "1044,438,1278,466,4" "850,480,1385,590,5"
 echo "Anleitungsbilder erzeugt."

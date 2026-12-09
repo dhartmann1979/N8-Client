@@ -158,6 +158,11 @@ class MainActivity : FlutterActivity() {
                     }
                     "cpsConfirm" -> cpsConfirm(call.argument<String>("title") ?: "", call.argument<String>("text") ?: "") { result.success(it) }
                     "torch" -> result.success(torch(call.argument<Boolean>("on") ?: false))
+                    "ledProbe" -> result.success(ledProbe(call.argument<List<String>>("actions") ?: emptyList()))
+                    "ledSet" -> {
+                        @Suppress("UNCHECKED_CAST")
+                        result.success(ledSet((call.arguments as? Map<String, Any?>) ?: emptyMap()))
+                    }
                     "battery" -> result.success(battery())
                     "netInfo" -> result.success(netInfo())
                     // 1.43.0: WLAN einrichten (Provisioning)
@@ -898,6 +903,190 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    // ------------------------------------------------------------ Status-LED (PoC, 1.44.0)
+    // Wege: sysfs (/sys/class/leds, wenn für Apps beschreibbar), Eingabe-LEDs (Android 12+), Benachrichtigungs-LED,
+    // Systemnachrichten an die Hersteller-Firmware. Blinken für sysfs/Eingabe-LED macht ein Handler-Takt.
+    private var ledBlink: Runnable? = null
+    private val ledSessions = mutableListOf<Pair<Any, List<Any>>>() // LightsSession + Lights (API 31)
+    private var ledLastSysfs: List<String> = emptyList()
+    private val ledNotifyId = 47801
+
+    private fun ledProbe(actions: List<String>): Map<String, Any?> {
+        val nodes = mutableListOf<Map<String, Any?>>()
+        java.io.File("/sys/class/leds").listFiles()?.sortedBy { it.name }?.forEach { d ->
+            val b = java.io.File(d, "brightness")
+            val max = runCatching { java.io.File(d, "max_brightness").readText().trim().toInt() }.getOrDefault(255)
+            // Schreibbar? canWrite prüft nur die Dateirechte – SELinux merkt man erst beim Schreiben (gleicher Wert zurück).
+            val write = b.canWrite() && runCatching {
+                b.writeText(runCatching { b.readText().trim() }.getOrDefault("").ifEmpty { "0" })
+                true
+            }.getOrDefault(false)
+            nodes.add(mapOf("name" to d.name, "path" to d.absolutePath, "max" to max, "read" to b.canRead(), "write" to write))
+        }
+        val input = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 31) input.addAll(ledInputNames())
+        val sys = android.content.res.Resources.getSystem()
+        val res = sys.getIdentifier("config_intrusiveNotificationLed", "bool", "android")
+        val notifyLed: Boolean? = if (res != 0) runCatching { sys.getBoolean(res) }.getOrNull() else null
+        val found = actions.filter { a ->
+            runCatching { packageManager.queryBroadcastReceivers(Intent(a), 0).isNotEmpty() }.getOrDefault(false)
+        }
+        return mapOf("sdk" to Build.VERSION.SDK_INT, "sysfs" to nodes, "input" to input, "notifyLed" to notifyLed, "actions" to found)
+    }
+
+    @android.annotation.TargetApi(31)
+    private fun ledInputNames(): List<String> {
+        val out = mutableListOf<String>()
+        for (id in android.view.InputDevice.getDeviceIds()) {
+            val dev = android.view.InputDevice.getDevice(id) ?: continue
+            runCatching {
+                for (l in dev.lightsManager.lights) if (l.type != 10002) out.add("${dev.name}: ${l.name}") // 10002 = Spieler-Nr.
+            }
+        }
+        return out
+    }
+
+    @android.annotation.TargetApi(31)
+    private fun ledInput(color: Int) {
+        if (color == 0) {
+            for ((s, _) in ledSessions) runCatching { (s as android.hardware.lights.LightsManager.LightsSession).close() }
+            ledSessions.clear()
+            return
+        }
+        if (ledSessions.isEmpty()) {
+            for (id in android.view.InputDevice.getDeviceIds()) {
+                val dev = android.view.InputDevice.getDevice(id) ?: continue
+                val lm = dev.lightsManager
+                val lights = lm.lights.filter { it.type != 10002 }
+                if (lights.isEmpty()) continue
+                ledSessions.add(lm.openSession() to lights)
+            }
+            if (ledSessions.isEmpty()) throw IllegalStateException("keine Eingabe-LED")
+        }
+        for ((s, lights) in ledSessions) {
+            val rq = android.hardware.lights.LightsRequest.Builder()
+            for (l in lights) rq.addLight(l as android.hardware.lights.Light, android.hardware.lights.LightState.Builder().setColor(color).build())
+            (s as android.hardware.lights.LightsManager.LightsSession).requestLights(rq.build())
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun ledNotify(argb: Int, onMs: Int, offMs: Int) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        nm.cancel(ledNotifyId) // neu melden statt aktualisieren – sonst übernimmt Android die neue Farbe nicht
+        if (argb == 0) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) throw IllegalStateException("Benachrichtigungen nicht erlaubt")
+        val b: android.app.Notification.Builder
+        if (Build.VERSION.SDK_INT >= 26) {
+            // Ab Android 8 gehört die Lichtfarbe zum Kanal → ein Kanal je Farbe.
+            val id = "n8_led_" + String.format("%06x", argb and 0xFFFFFF)
+            if (nm.getNotificationChannel(id) == null) {
+                val ch = android.app.NotificationChannel(id, "Status-LED", android.app.NotificationManager.IMPORTANCE_DEFAULT)
+                ch.description = "Nur für die LED des Funkgeräts (Senden, Empfang, Bereitschaft) – ohne Ton"
+                ch.enableLights(true)
+                ch.lightColor = argb
+                ch.setSound(null, null)
+                ch.enableVibration(false)
+                ch.setShowBadge(false)
+                nm.createNotificationChannel(ch)
+            }
+            b = android.app.Notification.Builder(this, id)
+        } else {
+            b = android.app.Notification.Builder(this).setDefaults(0).setPriority(android.app.Notification.PRIORITY_LOW)
+        }
+        b.setSmallIcon(applicationInfo.icon)
+            .setContentTitle("N8 Client")
+            .setContentText("Status-LED")
+            .setOngoing(true)
+            .setShowWhen(false)
+            .setLights(argb, onMs.coerceAtLeast(1), offMs)
+        nm.notify(ledNotifyId, b.build())
+    }
+
+    private fun ledSet(args: Map<String, Any?>): Map<String, String> {
+        val backends = (args["backends"] as? List<*>)?.map { "$it" } ?: emptyList()
+        val argb = (args["argb"] as? Number)?.toInt() ?: 0
+        val onMs = (args["onMs"] as? Number)?.toInt() ?: 1000
+        val offMs = (args["offMs"] as? Number)?.toInt() ?: 0
+        val sysfs = (args["sysfs"] as? Map<*, *>)?.entries?.associate { "${it.key}" to ((it.value as? Number)?.toInt() ?: 0) } ?: emptyMap()
+        val intents = (args["intents"] as? List<*>) ?: emptyList<Any>()
+        ledBlink?.let { main.removeCallbacks(it) }
+        ledBlink = null
+        val out = mutableMapOf<String, String>()
+        val toggles = mutableListOf<(Boolean) -> Unit>()
+        for (b in backends) {
+            out[b] = try {
+                when (b) {
+                    "sysfs" -> {
+                        if (sysfs.isEmpty()) throw IllegalStateException("keine schaltbare LED")
+                        ledLastSysfs = sysfs.keys.toList()
+                        val w = { on: Boolean ->
+                            for ((p, v) in sysfs) java.io.File(p, "brightness").writeText(if (on) "$v" else "0")
+                        }
+                        w(true)
+                        toggles.add(w)
+                        "ok"
+                    }
+                    "input" -> {
+                        if (Build.VERSION.SDK_INT >= 31) {
+                            ledInput(argb)
+                            toggles.add { on ->
+                                if (Build.VERSION.SDK_INT >= 31) {
+                                    ledInput(if (on) argb else 0)
+                                }
+                            }
+                            "ok"
+                        } else {
+                            "erst ab Android 12"
+                        }
+                    }
+                    "notify" -> {
+                        ledNotify(argb, onMs, offMs)
+                        "ok"
+                    }
+                    "broadcast" -> {
+                        if (intents.isEmpty()) throw IllegalStateException("keine Vorlage")
+                        for (m in intents.filterIsInstance<Map<*, *>>()) {
+                            val i = Intent("${m["action"]}")
+                            (m["package"] as? String)?.takeIf { it.isNotEmpty() }?.let { i.setPackage(it) }
+                            (m["extras"] as? Map<*, *>)?.forEach { (k, v) ->
+                                val key = "$k"
+                                when (v) {
+                                    is Int -> i.putExtra(key, v)
+                                    is Long -> if (v in Int.MIN_VALUE..Int.MAX_VALUE) i.putExtra(key, v.toInt()) else i.putExtra(key, v)
+                                    is Boolean -> i.putExtra(key, v)
+                                    else -> i.putExtra(key, "$v")
+                                }
+                            }
+                            i.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
+                            sendBroadcast(i)
+                        }
+                        "ok"
+                    }
+                    else -> "unbekannt"
+                }
+            } catch (e: Throwable) {
+                e.message ?: e.javaClass.simpleName
+            }
+        }
+        // Blinken für sysfs/Eingabe-LED (Benachrichtigungs-LED und Firmware blinken selbst)
+        if (argb != 0 && offMs > 0 && toggles.isNotEmpty()) {
+            val r = object : Runnable {
+                var on = true
+                override fun run() {
+                    on = !on
+                    for (t in toggles) runCatching { t(on) }
+                    main.postDelayed(this, (if (on) onMs else offMs).toLong())
+                }
+            }
+            ledBlink = r
+            main.postDelayed(r, onMs.toLong())
+        }
+        return out
+    }
+
     private fun torch(on: Boolean): Boolean {
         val cm = getSystemService(Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
         val id = cm.cameraIdList.firstOrNull {
@@ -1033,6 +1222,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        runCatching { ledSet(mapOf("backends" to listOf("sysfs", "input", "notify"), "argb" to 0, "sysfs" to ledLastSysfs.associateWith { 0 })) }
         spp.stop()
         runCatching {
             val bm = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager

@@ -2,6 +2,52 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.44.0] – 2026-12-09
+
+### 💡 Status-LED des PoC-Funkgeräts – rot senden, grün empfangen, blinken in Bereitschaft
+
+**Der Wunsch (Daniel, 09.12.2026):** LED-Steuerung herausfinden und in den N8 Client einbauen – die Status-LED von
+PoC-Funkgeräten wie dem ELINK YM-258 oder Hytera soll zeigen, was der Client gerade tut.
+
+**Was die Recherche ergab:** Android hat **keine offizielle Schnittstelle**, mit der eine normale App die Geräte-LED schaltet
+(die System-Schnittstelle `LightsManager` braucht eine Berechtigung, die nur Firmware-Apps bekommen). Die LED wird je nach
+Gerät anders angesteuert, und die Hersteller dokumentieren das nicht öffentlich. Der Client probiert deshalb **vier Wege** und
+nimmt automatisch den ersten, der am Gerät geht:
+
+1. **LED-Treiber (sysfs)** – schreibt direkt in `/sys/class/leds/<name>/brightness`. Viele einfache PoC-Geräte lassen die
+   Dateien für Apps beschreibbar; bei Markenhandys sperrt das meist SELinux. Der Client prüft jede LED mit einem echten
+   Schreibversuch, erkennt den Farbkanal am Namen (red/green/blue/white, Hintergrundbeleuchtung, Blitz, Tasten-LEDs
+   ausgenommen), skaliert auf `max_brightness`, mischt Gelb aus Rot + Grün und blinkt selbst.
+2. **Tasten-/Eingabe-LED** (ab Android 12) – LEDs an Eingabegeräten (`InputDevice.getLightsManager`).
+3. **Benachrichtigungs-LED** – über eine stille Benachrichtigung mit Lichtfarbe (ab Android 8 ein Kanal je Farbe, ohne Ton
+   und Vibration). Viele Geräte zeigen sie nur bei dunklem Display.
+4. **Hersteller-Nachrichten** – Systemnachrichten an die LED-Steuerung der Firmware, als Vorlage mit Platzhaltern
+   (`AKTION color={color} on={on} … @paket`). Der Client fragt Android, ob die Firmware auf eine von 18 typischen
+   LED-Aktionen hört, und nimmt gefundene automatisch dazu.
+
+**Einstellungen → PTT & Tasten → Status-LED des Geräts:** Ansteuerung (automatisch oder fest ein Weg, aus), *Nur auf
+PoC-Funkgeräten* (Standard an – normale Handys bleiben unberührt), **Farbe und Muster je Zustand** mit Vorschau-LED:
+Senden (rot, Dauerlicht), Empfang (grün, Dauerlicht), Bereit (grün, kurz aufblitzen alle 3 s), Verbindet (gelb, blinken),
+Getrennt/Fehler (rot, aufblitzen). Muster: Dauerlicht, Blinken, schnell blinken, kurz aufblitzen; 7 Farben.
+**LED testen**: jede Zeile einzeln (▶), *alle Farben* nacheinander, jeden Weg einzeln; **Diagnose** zeigt alle LEDs des
+Treibers mit ✓/✗, den benutzten Weg und die letzte Rückmeldung von Android. Der aktuelle Zustand ist hervorgehoben.
+
+**Gerät programmieren → Bedienung → Status-LED:** dieselben Einstellungen im Codeplug, dazu *Am Gerät prüfen* (welche Wege
+gehen), Farben/Wege **direkt am Gerät testen** und **LED-Schnittstellen suchen (USB)**: liest per ADB die Empfänger-Tabelle
+der Firmware (`dumpsys package r`) und listet alle Aktionen mit „led“, „light“, „indicator“ im Namen – *übernehmen* trägt
+eine Vorlage ein. Dazu die Dateirechte von `/sys/class/leds/*/brightness`.
+
+**Technik:** `lib/core/device_led.dart` (Farben, Muster, Zustand, sysfs-Zuordnung, Vorlagen, ADB-Auswertung – reine Logik,
+getestet), `lib/core/led_controller.dart` (schreibt nur bei Änderungen, Test mit Wiederherstellung), `lib/ui/widgets/led_editor.dart`,
+Android `ledProbe`/`ledSet` in `MainActivity.kt`, Programmier-Dienst `GET/POST /cps/led`. Die BLE-Tasten-LEDs
+(*Status-LEDs* der Bluetooth-Taste) bleiben wie bisher.
+
+**Annahmen – bitte am Gerät prüfen:** Kein Gerät lag zum Test vor. Ob und welcher Weg am YM-258 bzw. Hytera geht, zeigt
+*Gerät neu prüfen*. Die 18 Aktionsnamen der Hersteller sind Vermutungen aus üblichen Namensschemata; verlässlich ist erst
+die USB-Suche am echten Gerät.
+
+Tests: 115 (neu: `test/device_led_test.dart` mit 8 Tests).
+
 ## [1.43.0] – 2026-12-09
 
 ### 📡 WLAN einrichten – Zugangsdaten vom Rechner an das PoC-Funkgerät übergeben

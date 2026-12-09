@@ -112,5 +112,24 @@
         <package android:name="com.inrico.poc"/>
         <package android:name="com.corget"/>
         <package android:name="com.caltta.ptt"/>
+        <!-- Status-LED (1.44.0): prüfen, ob die Firmware auf eine dieser LED-Nachrichten hört (Vermutungen) -->
+        <intent><action android:name="android.intent.action.LED"/></intent>
+        <intent><action android:name="android.intent.action.LED_CONTROL"/></intent>
+        <intent><action android:name="android.intent.action.SET_LED"/></intent>
+        <intent><action android:name="android.intent.action.LED_ON"/></intent>
+        <intent><action android:name="android.intent.action.LED_OFF"/></intent>
+        <intent><action android:name="com.android.action.LED"/></intent>
+        <intent><action android:name="com.android.led.action.SET"/></intent>
+        <intent><action android:name="com.android.server.LED"/></intent>
+        <intent><action android:name="com.mediatek.led"/></intent>
+        <intent><action android:name="com.sprd.led"/></intent>
+        <intent><action android:name="com.poc.led"/></intent>
+        <intent><action android:name="com.ptt.led"/></intent>
+        <intent><action android:name="com.hytera.led"/></intent>
+        <intent><action android:name="com.hytera.action.LED"/></intent>
+        <intent><action android:name="com.inrico.led"/></intent>
+        <intent><action android:name="com.elink.led"/></intent>
+        <intent><action android:name="com.runbo.led"/></intent>
+        <intent><action android:name="com.sonim.led"/></intent>
     </queries>
 </manifest>

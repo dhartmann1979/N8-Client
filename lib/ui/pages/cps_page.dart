@@ -2,7 +2,7 @@
 // Codeplug vom Gerät lesen, bearbeiten, aufs Gerät schreiben; als Profil (.n8cp) speichern; FRN-Daten aus diesem
 // Client übernehmen. Verbindung per USB (ADB) oder WLAN, jede Sitzung wird am Gerät bestätigt.
 //
-// Vorführung/Screenshots (N8_DEMO=1): N8_CPS_PAGE=<Seite>, N8_CPS_DIALOG=connect|write|learn|profiles|takeover, N8_CPS_KEY=<Index>.
+// Vorführung/Screenshots (N8_DEMO=1): N8_CPS_PAGE=<Seite> (led: N8_CPS_LEDSCAN=1 zeigt eine Beispiel-Suche), N8_CPS_DIALOG=connect|write|learn|profiles|takeover, N8_CPS_KEY=<Index>.
 
 import 'dart:async';
 import 'dart:io';
@@ -15,10 +15,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/app_controller.dart';
 import '../../core/codeplug.dart';
 import '../../core/cps_client.dart';
+import '../../core/device_led.dart';
 import '../../core/settings.dart';
 import '../../core/wifi.dart';
 import '../../frn/dashboard.dart';
 import '../../theme/n8_theme.dart';
+import '../widgets/led_editor.dart';
 import '../widgets/n8_widgets.dart';
 
 class CpsPage extends StatefulWidget {
@@ -64,6 +66,7 @@ class _CpsPageState extends State<CpsPage> {
     TreeGroup('hw', 'Bedienung', Icons.keyboard_alt_outlined, [
       TreeLeaf('keys', 'Tasten', Icons.smart_button_outlined),
       TreeLeaf('encoder', 'Drehknopf & Kanalwechsel', Icons.settings_input_component_outlined),
+      TreeLeaf('led', 'Status-LED', Icons.emoji_objects_outlined),
     ]),
     TreeGroup('sys', 'Einstellungen', Icons.tune, [
       TreeLeaf('display', 'Anzeige', Icons.crop_landscape),
@@ -88,6 +91,12 @@ class _CpsPageState extends State<CpsPage> {
         WifiNet(ssid: 'FRITZ!Box 7590 5G', freq: 5180, rssi: -61, level: 3),
         WifiNet(ssid: 'Gast', freq: 2412, rssi: -74, level: 2, security: 'open'),
       ];
+      if (page == 'led') {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          await _ledProbe();
+          if (env['N8_CPS_LEDSCAN'] == '1') await _ledScan();
+        });
+      }
       final d = env['N8_CPS_DIALOG'];
       if (d != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -217,6 +226,7 @@ class _CpsPageState extends State<CpsPage> {
         'channels' => _channels(l),
         'keys' => _keys(l),
         'encoder' => _encoder(l),
+        'led' => _led(l),
         'display' => _display(l),
         'system' => _system(l),
         'wifi' => _wifi(l),
@@ -665,6 +675,169 @@ class _CpsPageState extends State<CpsPage> {
       N8Switch(label: 'Nach dem letzten Kanal wieder bei 1 beginnen', value: e.wrap, onChanged: (v) { e.wrap = v; put(); }),
       Text('Während gesendet wird, ändert der Drehknopf nichts.', style: TextStyle(fontSize: 12, color: l.textFaint)),
     ]);
+  }
+
+  // ---- Status-LED (1.44.0)
+  String ledProbeText = '';
+  List<LedNode> ledNodes = [];
+  List<(String, String)>? ledFound; // (Aktion, Empfänger) aus „LED-Schnittstellen suchen“
+  List<(String, String)> ledLs = [];
+
+  Widget _led(N8Look l) {
+    final usb = link?.usb == true && (link?.adbPath != null || app.demo);
+    final found = ledFound;
+    final editor = LedEditor(
+      get: (k) => cp.settings[k] ?? (ledDefaults[k] ?? (k == 'ledMode' ? 'auto' : (k == 'ledOnlyPoc' ? true : ''))),
+      set: s,
+      compact: true,
+      onTest: link == null ? null : (spec, mode) => _ledTest(spec.toString(), mode),
+    );
+    final check = <Widget>[
+      Glass(
+        blur: false,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SectionHeader('Am Gerät prüfen', icon: Icons.science_outlined),
+          Text(
+            link == null
+                ? 'Mit einem Gerät verbinden, dann zeigt es hier, welche LED-Wege gehen, und die Farben lassen sich direkt am Gerät testen.'
+                : (ledProbeText.isEmpty ? 'Noch nicht geprüft.' : ledProbeText),
+            style: TextStyle(fontSize: 12.5, color: l.textDim, height: 1.35),
+          ),
+          for (final n in ledNodes)
+            Text('${n.writable ? '✓' : '✗'} ${n.path}  (max ${n.max}${n.channel.isEmpty ? ', keine Status-LED' : ', Kanal ${n.channel.toUpperCase()}'})',
+                style: TextStyle(fontSize: 11.5, fontFamily: n8Mono, color: n.writable ? l.text : l.textFaint)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            N8Button('Gerät prüfen', icon: Icons.refresh, small: true, onPressed: link == null || busy ? null : _ledProbe),
+            N8Button('Alle Farben zeigen', icon: Icons.play_arrow_rounded, small: true, onPressed: link == null || busy ? null : _ledCycle),
+            for (final m in const ['sysfs', 'input', 'notify', 'broadcast'])
+              N8Button('nur ${ledModeLabel(m)}', icon: Icons.science_outlined, small: true, onPressed: link == null || busy ? null : () => _ledTest('red:blink', m)),
+            N8Button('LED-Schnittstellen suchen (USB)', icon: Icons.manage_search, small: true, kind: N8BtnKind.primary, onPressed: !usb || busy ? null : _ledScan),
+          ]),
+          if (found != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              found.isEmpty
+                  ? 'Die Firmware meldet keine Empfänger für LED-Nachrichten.'
+                  : 'Gefundene LED-Nachrichten der Firmware (${found.length}) – „übernehmen“ trägt eine Vorlage ein, dann am Gerät testen:',
+              style: TextStyle(fontSize: 12.5, color: l.text, fontWeight: FontWeight.w600),
+            ),
+            for (final (a, r) in found)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SelectableText(a, style: TextStyle(fontFamily: n8Mono, fontSize: 12, color: l.text)),
+                      Text(r, style: TextStyle(fontFamily: n8Mono, fontSize: 11, color: l.textFaint)),
+                    ]),
+                  ),
+                  N8Button('übernehmen', icon: Icons.add, small: true, onPressed: () {
+                    final cur = '${cp.settings['ledIntents'] ?? ''}'.trim();
+                    if (cur.contains(a)) return;
+                    s('ledIntents', [if (cur.isNotEmpty) cur, ledIntentSuggestion(a)].join(' ; '));
+                  }),
+                ]),
+              ),
+            if (ledLs.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text('Rechte der LED-Dateien (für Apps schaltbar nur mit Schreibrecht für alle, z. B. -rw-rw-rw-):',
+                  style: TextStyle(fontSize: 12, color: l.textDim)),
+              for (final (n, m) in ledLs) Text('$m  $n', style: TextStyle(fontFamily: n8Mono, fontSize: 11.5, color: l.text)),
+            ],
+          ],
+        ]),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        'Android hat keine offizielle LED-Schnittstelle für Apps. Welche Nachricht die LED der Firmware schaltet, ist je Hersteller anders '
+        'und nirgends dokumentiert – die Suche liest die Empfänger aus dem Gerät (adb shell dumpsys package r) und zeigt alles mit '
+        '„led“, „light“ oder „indicator“ im Namen. Feldnamen der Vorlage sind ein Vorschlag; am Gerät testen.',
+        style: TextStyle(fontSize: 12, color: l.textFaint, height: 1.35),
+      ),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _title(l, 'Status-LED', 'Farbe und Muster der Geräte-LED je Zustand – wie bei Handfunkgeräten: rot senden, grün empfangen.'),
+      Expanded(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 10, child: SingleChildScrollView(child: editor)),
+          const SizedBox(width: 16),
+          Expanded(flex: 11, child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: check))),
+        ]),
+      ),
+    ]);
+  }
+
+  Future<void> _ledProbe() async {
+    final ln = link;
+    if (ln == null) return;
+    if (app.demo) {
+      await app.led.runProbe();
+      setState(() {
+        ledProbeText = app.led.describe();
+        ledNodes = app.led.probe.nodes;
+      });
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      final j = await ln.ledProbe();
+      final p = LedProbe.fromJson(j);
+      setState(() {
+        ledProbeText = '${j['text'] ?? ''}';
+        ledNodes = p.nodes;
+      });
+    } catch (e) {
+      _say('$e', warn: true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _ledTest(String spec, String mode) async {
+    final ln = link;
+    if (ln == null || app.demo) return _say('LED am Gerät: ${LedSpec.parse(spec).label}');
+    try {
+      final r = await ln.ledTest(spec, mode: mode, intents: '${cp.settings['ledIntents'] ?? ''}');
+      final res = (r['results'] as Map? ?? const {}).entries.map((e) => '${ledModeLabel('${e.key}')}: ${e.value}').join(' · ');
+      _say('LED am Gerät: ${LedSpec.parse(spec).label}${res.isEmpty ? ' – kein Weg verfügbar' : ' ($res)'}');
+    } catch (e) {
+      _say('$e', warn: true);
+    }
+  }
+
+  Future<void> _ledCycle() async {
+    for (final c in ledColors.skip(1)) {
+      if (!mounted || link == null) return;
+      await _ledTest('${c.$1}:on', 'auto');
+      await Future<void>.delayed(const Duration(milliseconds: 1800));
+    }
+  }
+
+  Future<void> _ledScan() async {
+    if (app.demo) {
+      setState(() {
+        ledFound = parseLedReceivers(demoLedDump);
+        ledLs = parseLedLs(demoLedLs);
+      });
+      return;
+    }
+    setState(() {
+      busy = true;
+      status = 'Suche LED-Schnittstellen im Gerät …';
+    });
+    try {
+      final (f, ls) = await link!.ledScan();
+      setState(() {
+        ledFound = f;
+        ledLs = ls;
+        status = f.isEmpty ? 'Keine LED-Nachrichten in der Firmware gefunden' : '${f.length} LED-Nachricht(en) gefunden';
+      });
+    } catch (e) {
+      _say('$e', warn: true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   // ---- Anzeige
@@ -1156,7 +1329,9 @@ class _CpsPageState extends State<CpsPage> {
     try {
       if (!await adb.hasClient(d.serial)) throw CpsException('Auf dem Gerät ist der N8 Client nicht installiert.');
       port = await adb.forward(d.serial);
-      final ln = CpsLink('http://127.0.0.1:$port', usb: true, label: d.model.isEmpty ? d.serial : d.model);
+      final ln = CpsLink('http://127.0.0.1:$port', usb: true, label: d.model.isEmpty ? d.serial : d.model)
+        ..adbPath = adbPath
+        ..serial = d.serial;
       try {
         await ln.readInfo();
       } catch (_) {

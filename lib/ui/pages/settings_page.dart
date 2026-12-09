@@ -28,6 +28,8 @@ import '../widgets/radio_panel.dart';
 import '../widgets/viz.dart';
 import '../widgets/n8_widgets.dart';
 import '../widgets/layout_view.dart';
+import '../widgets/led_editor.dart';
+import '../../core/device_led.dart';
 import '../widgets/update_card.dart';
 import '../../core/layout.dart';
 import '../../core/hardware.dart';
@@ -66,7 +68,7 @@ List<TreeGroup> settingsTreeFor(String opMode) => [
 String settingsPageFor(String key) => switch (key) {
   'password' || 'server' || 'sysman' || 'account' => 'account',
   'output' || 'input' || 'audio' || 'test' || 'btaudio' => 'audio',
-  'pttmode' || 'vox' || 'keys' || 'ble' || 'spp' || 'leds' || 'ptt' => 'ptt',
+  'pttmode' || 'vox' || 'keys' || 'ble' || 'spp' || 'leds' || 'devled' || 'ptt' => 'ptt',
   'radio' || 'layout' || 'theme' || 'display' || 'styles' || 'arrange' || 'colors' || 'radiocontent' || 'look' => 'look',
   _ => key,
 };
@@ -694,6 +696,15 @@ class _SettingsPageState extends State<SettingsPage> {
                 'LED der Taste bzw. des Mikrofons bei Empfang und Senden',
                 open: false,
                 child: _BleLedBlock(app, embedded: true),
+              ),
+            if (Platform.isAndroid || app.demo)
+              SettingsSection(
+                'devled',
+                'Status-LED des Geräts',
+                Icons.emoji_objects_outlined,
+                'LED am PoC-Funkgerät: Senden, Empfang, Bereitschaft – mit Test',
+                open: app.pocActive && !narrow,
+                child: DeviceLedBox(app),
               ),
             SettingsSection(
               'keys',
@@ -4456,6 +4467,108 @@ class _PocDeviceBox extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+
+/// Status-LED des Geräts (1.44.0): Weg, Farben je Zustand, Prüfung des Geräts und „LED testen“.
+class DeviceLedBox extends StatelessWidget {
+  final AppController app;
+  const DeviceLedBox(this.app, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([app, app.led]),
+      builder: (context, _) {
+        final led = app.led;
+        final s = app.settings;
+        final on = led.available(app.pocActive) && s.ledMode != 'off';
+        final narrow = MediaQuery.sizeOf(context).width < 560;
+        void set(String k, Object v) {
+          switch (k) {
+            case 'ledMode':
+              s.ledMode = '$v';
+            case 'ledOnlyPoc':
+              s.ledOnlyPoc = v == true;
+            case 'ledIntents':
+              s.ledIntents = '$v';
+            default:
+              s.setLedSpec(k, '$v');
+          }
+          unawaited(app.saveSettings());
+          app.notifyListeners();
+        }
+
+        Object? get(String k) => switch (k) {
+              'ledMode' => s.ledMode,
+              'ledOnlyPoc' => s.ledOnlyPoc,
+              'ledIntents' => s.ledIntents,
+              _ => s.ledSpec(k),
+            };
+        final res = led.results.entries.toList();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            LedDot(on ? led.shown : LedSpec.off, size: 18),
+            N8Chip(
+              !on
+                  ? (s.ledMode == 'off' ? 'LED aus' : 'nur auf PoC-Geräten')
+                  : led.testing != null
+                      ? 'Test: ${led.shown.label}'
+                      : '${ledStates.firstWhere((e) => e.$1 == led.state, orElse: () => ledStates.last).$2} → ${led.shown.label}',
+              tone: on ? N8Tone.ok : N8Tone.idle,
+              icon: Icons.emoji_objects_outlined,
+            ),
+            if (on && led.backends.isNotEmpty) N8Chip('über ${led.backends.map(ledModeLabel).join(' + ')}', tone: N8Tone.info),
+            if (on && led.probed && led.backends.isEmpty) const N8Chip('kein Weg gefunden', tone: N8Tone.warn),
+          ]),
+          const SizedBox(height: 10),
+          LedEditor(
+            get: get,
+            set: set,
+            current: on ? led.state : null,
+            compact: narrow,
+            onTest: (spec, mode) => led.test(spec, mode: mode == 'auto' || mode == 'off' ? null : mode),
+          ),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            N8Button('LED testen (alle Farben)', icon: Icons.play_arrow_rounded, small: true, kind: N8BtnKind.primary, onPressed: led.testing != null ? null : () => led.cycle()),
+            for (final m in const ['sysfs', 'input', 'notify', 'broadcast'])
+              N8Button('nur ${ledModeLabel(m)}', icon: Icons.science_outlined, small: true, onPressed: led.testing != null ? null : () => led.test(const LedSpec('red', 'blink'), mode: m, seconds: 4)),
+            N8Button('Gerät neu prüfen', icon: Icons.refresh, small: true, onPressed: led.runProbe),
+          ]),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: l.glassBorder)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('DIAGNOSE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim)),
+              const SizedBox(height: 4),
+              SelectableText(led.probed ? led.describe() : 'Noch nicht geprüft – „Gerät neu prüfen“.', style: TextStyle(fontSize: 12.5, color: l.text, height: 1.35)),
+              if (led.probe.nodes.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                for (final n in led.probe.nodes)
+                  Text(
+                    '${n.writable ? '✓' : '✗'} ${n.path}  (max ${n.max}${n.channel.isEmpty ? ', keine Status-LED' : ', Kanal ${n.channel.toUpperCase()}'})',
+                    style: TextStyle(fontSize: 11.5, fontFamily: n8Mono, color: n.writable ? l.text : l.textFaint),
+                  ),
+              ],
+              if (res.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text('Letzte Rückmeldung: ${res.map((e) => '${ledModeLabel(e.key)}: ${e.value}').join(' · ')}', style: TextStyle(fontSize: 12, color: l.textDim)),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Android lässt Apps nicht offiziell an die Geräte-LED. Ob ein Weg geht, entscheidet die Firmware: Leuchtet beim Test nichts, '
+            'mit „Gerät programmieren“ am Rechner per USB „LED-Schnittstellen suchen“ – das liest die LED-Nachrichten der Firmware aus.',
+            style: TextStyle(fontSize: 12, color: l.textDim, height: 1.35),
+          ),
+        ]);
+      },
     );
   }
 }
