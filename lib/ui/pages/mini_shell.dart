@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../audio/bt_audio.dart' show moveAppToBack;
 import '../../core/app_controller.dart';
+import '../../core/codeplug.dart' show Channel;
 import '../../core/stats.dart';
 import '../../frn/frn_client.dart';
 import '../../theme/n8_theme.dart';
@@ -57,8 +58,11 @@ class MiniShellState extends State<MiniShell> {
   String? edit; // Konto-Feld, das gerade bearbeitet wird
   final TextEditingController _text = TextEditingController();
   List<(String, String)> apps = const [];
-  int? chPreview; // Kanal (Index in app.rooms), der mit ▲▼ vorgewählt ist – OK übernimmt
-  DateTime _chAt = DateTime(0);
+  /// Vorgewählter Kanal (Index in [_chs]) – 1.41.0: gemeinsam mit Drehknopf/Kanaltasten in app.keys; OK übernimmt.
+  int? get chPreview => app.keys.preselect;
+
+  /// Kanalliste: eigene Kanäle aus „Gerät programmieren“ oder die Räume des Servers.
+  List<Channel> get _chs => app.keys.channels;
   int _ticks = 0;
   String toast = '';
   DateTime _toastAt = DateTime(0);
@@ -74,7 +78,6 @@ class MiniShellState extends State<MiniShell> {
       if (!mounted) return;
       if (_ticks++ % 60 == 0) unawaited(app.readBattery());
       // Vorwahl verfällt nach 6 s ohne Bestätigung (wie am Funkgerät)
-      if (chPreview != null && DateTime.now().difference(_chAt).inSeconds >= 6) chPreview = null;
       setState(() {});
     });
     app.onNavKey = _nav;
@@ -90,10 +93,9 @@ class MiniShellState extends State<MiniShell> {
       page = int.tryParse(Platform.environment['N8_MINI_PAGE'] ?? '') ?? page;
       final ch = int.tryParse(Platform.environment['N8_MINI_CH'] ?? '');
       if (ch != null) {
-        chPreview = ch;
-        _chAt = DateTime.now().add(const Duration(days: 1));
+        app.keys.preselect = ch;
       }
-      sel = int.tryParse(Platform.environment['N8_MINI_SEL'] ?? '') ?? (page == 2 ? math.max(0, app.rooms.indexOf(app.currentRoom)) : 0);
+      sel = int.tryParse(Platform.environment['N8_MINI_SEL'] ?? '') ?? (page == 2 ? math.max(0, _chIndex) : 0);
     }
   }
 
@@ -249,7 +251,7 @@ class MiniShellState extends State<MiniShell> {
   void _goto(int p) {
     menu = null;
     page = p.clamp(0, miniPages.length - 1);
-    sel = page == 2 ? math.max(0, app.rooms.indexOf(app.currentRoom)) : 0;
+    sel = page == 2 ? math.max(0, _chIndex) : 0;
     top = 0;
   }
 
@@ -259,7 +261,7 @@ class MiniShellState extends State<MiniShell> {
     if (menu == 'konto') return _fields.length + 1;
     return switch (page) {
       1 => _heard().length,
-      2 => app.rooms.length,
+      2 => _chs.length,
       3 => app.stations.length,
       4 => _infoRows().length,
       _ => 0,
@@ -277,12 +279,8 @@ class MiniShellState extends State<MiniShell> {
         case 'up' || 'down':
           final d = k == 'up' ? -1 : 1;
           if (menu == null && page == 0) {
-            if (app.rooms.isNotEmpty) {
-              final cur = chPreview ?? math.max(0, app.rooms.indexOf(app.currentRoom));
-              chPreview = (cur + d + app.rooms.length) % app.rooms.length;
-              _chAt = DateTime.now();
-              if (app.rooms[chPreview!] == app.currentRoom) chPreview = null;
-            }
+            app.keys.step(d, confirm: 'ok');
+            if (chPreview != null && chPreview == _chIndex) app.keys.cancelPreselect();
           } else if (n > 0) {
             sel = (sel + d) % n;
             if (sel < 0) sel += n;
@@ -304,7 +302,7 @@ class MiniShellState extends State<MiniShell> {
         case 'back' || 'softRight' || 'end':
           if (repeat > 0) return;
           if (chPreview != null && menu == null) {
-            chPreview = null;
+            app.keys.cancelPreselect();
           } else if (menu == 'apps' || menu == 'konto') {
             menu = 'main';
             sel = 0;
@@ -367,11 +365,11 @@ class MiniShellState extends State<MiniShell> {
     }
     switch (page) {
       case 0:
-        if (chPreview != null && chPreview! < app.rooms.length) {
-          final r = app.rooms[chPreview!];
-          chPreview = null;
-          unawaited(app.switchRoom(r));
-          _say('Kanal ${_ch(app.rooms.indexOf(r))} · $r');
+        if (chPreview != null && chPreview! < _chs.length) {
+          final n = chPreview!;
+          final c = _chs[n];
+          app.keys.commitPreselect();
+          _say('Kanal ${_ch(n)} · ${c.label}');
         } else if (!app.settings.account.complete && !app.demo) {
           _openKonto();
         } else {
@@ -380,11 +378,10 @@ class MiniShellState extends State<MiniShell> {
           top = 0;
         }
       case 2:
-        if (sel < app.rooms.length) {
-          final r = app.rooms[sel];
-          if (r != app.currentRoom) {
-            unawaited(app.switchRoom(r));
-            _say('Kanal ${_ch(sel)} · $r');
+        if (sel < _chs.length) {
+          if (sel != _chIndex) {
+            app.keys.select(sel, instant: true);
+            _say('Kanal ${_ch(sel)} · ${_chs[sel].label}');
           }
           _goto(0);
         }
@@ -503,7 +500,7 @@ class MiniShellState extends State<MiniShell> {
     return _hhmm(t);
   }
 
-  int get _chIndex => app.rooms.indexOf(app.currentRoom);
+  int get _chIndex => app.keys.current;
 
   /// Statusleiste wie am Funkgerät: Empfang (Verbindung), Kanalnummer, Betriebsart, Akku, Uhr.
   Widget _header(N8Look l, double k, bool tx) {
@@ -553,6 +550,7 @@ class MiniShellState extends State<MiniShell> {
           else
             Text(online && _chIndex >= 0 ? 'CH${_ch(_chIndex)}' : (busy ? '···' : 'OFF'), style: mono.copyWith(color: online ? l.text : l.textDim)),
           const Spacer(),
+          if (app.keys.locked) ...[Icon(Icons.lock, size: 9 * k, color: N8Colors.amber), SizedBox(width: 3 * k)],
           if (app.settings.status != 0) ...[_chip(app.qCode, app.qrt ? N8Colors.red : N8Colors.amber, k), SizedBox(width: 3 * k)],
           if (app.battery >= 0) ...[_battery(k), SizedBox(width: 3 * k)],
           Text(_hhmm(now), style: mono),
@@ -641,7 +639,7 @@ class MiniShellState extends State<MiniShell> {
 
   Widget _page(N8Look l, double k, bool tx) => switch (page) {
     1 => _list(l, k, 'Zuletzt gehört'),
-    2 => _list(l, k, 'Kanäle · ${app.rooms.length}'),
+    2 => _list(l, k, 'Kanäle · ${_chs.length}'),
     3 => _list(l, k, 'Im Kanal · ${app.stations.length}'),
     4 => _info(l, k),
     _ => _funk(l, k, tx),
@@ -666,17 +664,21 @@ class MiniShellState extends State<MiniShell> {
     final List<Widget> body;
     Widget? bottom;
 
-    if (chPreview != null && chPreview! < app.rooms.length) {
-      // Kanal-Vorwahl (▲▼): wie am Funkgerät – OK übernimmt
-      final r = app.rooms[chPreview!];
-      final n = app.roomInfo[r]?.clients;
+    if (chPreview != null && chPreview! < _chs.length) {
+      // Kanal-Vorwahl (▲▼, Drehknopf): wie am Funkgerät – OK übernimmt
+      final c = _chs[chPreview!];
+      final r = c.label;
+      final n = c.server == app.settings.serverIndex ? app.roomInfo[c.room]?.clients : null;
       accent = N8Colors.amber;
       capLeft = 'KANAL ${_ch(chPreview!)}';
       capRight = '▲▼';
       body = [
         Text(r, maxLines: 1, overflow: TextOverflow.ellipsis, style: big.copyWith(fontFamily: null, fontSize: 16 * k, color: N8Colors.amber)),
         SizedBox(height: 2 * k),
-        Text(n == null ? 'OK: wechseln' : '$n ${n == 1 ? 'Station' : 'Stationen'} · OK: wechseln', style: dim),
+        Text(
+          '${n == null ? '' : '$n ${n == 1 ? 'Station' : 'Stationen'} · '}${app.settings.encoder.confirm == 'delay' ? 'gleich' : 'OK: wechseln'}',
+          style: dim,
+        ),
       ];
       bottom = Text('jetzt CH${_ch(math.max(0, _chIndex))} ${app.currentRoom}', maxLines: 1, overflow: TextOverflow.ellipsis, style: dim);
     } else if (tx) {
@@ -871,10 +873,10 @@ class MiniShellState extends State<MiniShell> {
         rows.add(_Row(r.callsign, '${_mmss(r.duration)} ${_hhmm(r.start)}', mark: r.tx ? '▲' : '▼', markColor: r.tx ? _tx : _rx, mono: true));
       }
     } else if (page == 2) {
-      for (var i = 0; i < app.rooms.length; i++) {
-        final r = app.rooms[i];
-        final n = app.roomInfo[r]?.clients;
-        rows.add(_Row(r, n == null ? '' : '$n', mark: _ch(i), markColor: r == app.currentRoom ? _green : l.textDim, active: r == app.currentRoom));
+      final cur = _chIndex;
+      for (final (i, c) in _chs.indexed) {
+        final n = c.server == app.settings.serverIndex ? app.roomInfo[c.room]?.clients : null;
+        rows.add(_Row(c.label, n == null ? '' : '$n', mark: _ch(i), markColor: i == cur ? _green : l.textDim, active: i == cur));
       }
     } else if (page == 3) {
       for (final s in app.stations) {

@@ -22,7 +22,7 @@ Tastatur-PTT wieder auf die Standard-Taste.) Nach dem Zurücksetzen gilt alles s
 [9 Verwalten](#9-verwalten-nur-admins) · [10 System & Updates](#10-system-berechtigungen-und-updates) ·
 [11 Funkgerät-Anzeige](#11-die-funkgerät-anzeige-lesen) · [12 Bluetooth-Audio](#12-bluetooth-audio-headsets) ·
 [13 PoC-Funkgeräte](#13-poc-funkgeräte-und-kleine-displays) · [14 Statistik](#14-statistik) ·
-[15 Funkgerät-Design](#15-funkgerät-design) · [16 Daten & Cache](#16-daten--cache) · [17 Eigene Anordnung](#17-eigene-anordnung) · [18 Betriebsart & Gateway](#18-betriebsart-und-gateway) · [Handy & Tablet](#auf-dem-handy) ·
+[15 Funkgerät-Design](#15-funkgerät-design) · [16 Daten & Cache](#16-daten--cache) · [17 Eigene Anordnung](#17-eigene-anordnung) · [18 Betriebsart & Gateway](#18-betriebsart-und-gateway) · [19 Gerät programmieren](#19-gerät-programmieren-n8-cps) · [Handy & Tablet](#auf-dem-handy) ·
 [Fehlerbehebung](#fehlerbehebung)
 
 ---
@@ -670,6 +670,7 @@ wo in der Liste du bist, oben rechts steht die Position („3/7“).
 | ✱ | Betriebsart QRV → QRL → QRT |
 | Anruftaste | Verbinden |
 | PTT (Seitentaste) | Senden |
+| belegte Tasten, Drehknopf | was am Rechner unter *Programmieren* eingestellt ist (Kapitel 19) |
 | Lautstärketasten | Lautstärke des Geräts (System) |
 
 **Kanalwechsel wie am Funkgerät:** Auf der Funk-Seite wählt ▲ ▼ den nächsten bzw. vorigen Kanal vor – die Anzeige wird
@@ -973,6 +974,181 @@ In der Statusleiste oben steht im Gateway-Betrieb **Gateway** mit dem Zustand: I
 „Funkgerät sendet“.
 
 ![Gateway am Handy](bilder/handy-gateway.webp)
+
+## 19. Gerät programmieren (N8 CPS)
+
+*Ab 1.41.0, nur am Rechner (Windows, macOS, Linux).* Wie mit der Programmier-Software (CPS) eines Funkgeräts richtest du
+hier ein Android-Gerät mit N8 Client ein – vor allem PoC-Funkgeräte ohne Touch wie das **ELINK YM-258**: FRN-Konto, Server,
+**Kanäle**, **Tastenbelegung**, **Drehknopf** und Systemeinstellungen. Ablauf wie am Funkgerät: **vom Gerät lesen →
+bearbeiten → aufs Gerät schreiben**. Fertige Einstellungen speicherst du als **Profil** und spielst sie auf weitere Geräte.
+
+![Gerät programmieren – Aufbau](bilder/19a-cps.webp)
+
+| Nr. | Bereich | Bedeutung |
+|---|---|---|
+| ① | **Programmieren** | Reiter im Hauptmenü (nur am Rechner im breiten Fenster) |
+| ② | **Werkzeugleiste** | **Neu** (leerer Codeplug mit Standardwerten) · **Profile** (gespeicherte laden/löschen) · **Als Profil speichern** · **Aus diesem Client** (FRN-Daten dieses Rechners übernehmen) · **Vom Gerät lesen** · **Aufs Gerät schreiben** · **Tasten lernen** · **Verbinden / Trennen** |
+| ③ | **Seiten** | Gerät & Verbindung · FRN-Konto · Server · Kanäle · Tasten · Drehknopf & Kanalwechsel · Anzeige · System |
+| ④ | **Einstellungen der Seite** | wie unten beschrieben |
+| ⑤ | **Statuszeile** | Verbindung (USB/WLAN, Gerät, Client-Version), geladenes Profil, gelb **Nicht geschrieben**, solange Änderungen noch nicht auf dem Gerät sind |
+
+### 19.1 Verbinden
+
+![Mit Gerät verbinden](bilder/19b-cps-verbinden.webp)
+
+**USB-Kabel (empfohlen, ①):** geht ohne WLAN und ohne Tippen am Gerät – ideal für die Ersteinrichtung.
+1. Am Gerät einmal **USB-Debugging** einschalten (*Einstellungen → Über das Telefon → 7× auf „Build-Nummer“*, dann
+   *Entwickleroptionen → USB-Debugging*). Bei vielen PoC-Geräten ist es ab Werk an.
+2. Kabel anstecken, im Client **Verbinden**. Beim ersten Mal fragt Android am Gerät „USB-Debugging zulassen?“ – mit OK
+   bestätigen. Steht in der Liste „am Gerät USB-Debugging erlauben“, fehlt genau diese Bestätigung. **Neu suchen** ②.
+3. Für USB braucht der Rechner **ADB** aus den kostenlosen *Android SDK Platform-Tools* von Google. Der Client sucht es im
+   Android-SDK, im PATH und an den üblichen Orten; fehlt es, bietet der Dialog den Download und ein Feld für den Pfad.
+4. Läuft der N8 Client auf dem Gerät nicht, startet der Rechner ihn selbst. Ist er nicht installiert, sagt der Client das.
+
+**WLAN (③):** Gerät und Rechner im selben Netz. Vorher am Gerät **„Programmieren über WLAN erlauben“** einschalten (Seite
+*System* per USB, oder direkt am Gerät in der vollen Ansicht unter *PTT & Tasten → PoC-Funkgeräte*). IP-Adresse des Geräts eingeben → **Verbinden**.
+
+**Bestätigung am Gerät – immer:** Auf dem Gerät erscheint **„Gerät programmieren?“** mit dem Namen des Rechners.
+**Ablehnen** ist vorausgewählt; mit ◀ ▶ auf **Erlauben** gehen und OK drücken. Über WLAN zeigt der Dialog zusätzlich eine
+**6-stellige PIN**, die du am Rechner eingibst (3 Versuche). Ohne Bestätigung kommt niemand an die Einstellungen.
+Das **FRN-Kennwort** wird nur über USB gelesen und geschrieben – nie über WLAN. Eine Sitzung endet nach 10 Minuten ohne
+Zugriff oder mit **Trennen**.
+
+Nach dem Verbinden liest der Client den Codeplug sofort vom Gerät. **Letzten Stand zurückholen** (Seite Gerät) stellt den
+Stand vor dem letzten Schreiben wieder her.
+
+### 19.2 Profile und „Aus diesem Client“
+
+![Profile](bilder/19h-cps-profile.webp) ![Aus diesem Client übernehmen](bilder/19i-cps-uebernehmen.webp)
+
+- **Als Profil speichern:** legt eine Datei `Name.n8cp` im Ordner *Dokumente/N8-CPS* an – z. B. „YM-258 Auto“ oder
+  „Einsatz Gruppe 2“. Das Kennwort steht nur darin, wenn *FRN-Konto → Kennwort im Profil mitspeichern* an ist.
+- **Profile:** zeigt alle gespeicherten Profile – **Laden** übernimmt eins in den Editor, 🗑 löscht, **Ordner öffnen** zeigt
+  die Dateien (zum Sichern oder Weitergeben). Ein Profil kann auf beliebig viele Geräte geschrieben werden.
+- **Aus diesem Client:** kopiert die FRN-Daten des N8 Client auf diesem Rechner – **FRN-Konto**, auf Wunsch das
+  **Kennwort** und die **Server**. Hinweis: Ein FRN-Konto kann nur einmal gleichzeitig angemeldet sein; für Rechner und
+  Gerät gleichzeitig braucht es zwei Konten.
+
+### 19.3 FRN-Konto und Server
+
+![FRN-Konto](bilder/19c-cps-konto.webp)
+
+| Option | Bedeutung |
+|---|---|
+| Rufzeichen, Name, E-Mail | Anmeldung beim FRN-Server (wie *Einstellungen → Konto & Server* am Gerät) |
+| Kennwort | leer = Kennwort am Gerät bleibt; geht nur über USB aufs Gerät |
+| Ort – Ortsteil, Land, Band, Beschreibung | erscheinen bei den anderen Stationen |
+| Kennwort im Profil mitspeichern | Standard aus |
+| **Server** | Name, Adresse, Port, Ersatzserver mit Port, **Raum beim Start**; **Als Start** wählt den Server, mit dem das Gerät startet; **Server aus diesem Client** kopiert die Liste |
+| Ersatzserver verwenden | bei Ausfall des Hauptservers automatisch auf den Ersatz |
+
+### 19.4 Kanäle (Räume)
+
+![Kanäle](bilder/19d-cps-kanaele.webp)
+
+Wie Speicherplätze am Funkgerät: Die Liste ① legt fest, welche Räume (auch auf verschiedenen Servern) unter welcher
+**Kanalnummer** erscheinen. Drehknopf, die Tasten *Kanal + / Kanal −*, ▲ ▼ und die Seite *Kanäle* der Mini-Ansicht
+benutzen genau diese Reihenfolge. **Leer** = wie bisher alle Räume des aktuellen Servers.
+
+| Spalte / Knopf | Bedeutung |
+|---|---|
+| Nr. | Kanalnummer (01, 02 …) – steht am Gerät als **CH01** in der Statusleiste |
+| Name | Anzeigename, höchstens 12 Zeichen (passt auf 160×128) |
+| Server, Raum | wohin der Kanal führt; ein Kanal auf einem anderen Server meldet beim Wechsel dort an |
+| Überspringen ② | Kanal bleibt in der Liste, wird beim Weiterschalten aber ausgelassen |
+| Heim ③ | **Heimkanal** – die Funktion *Heimkanal* springt dorthin |
+| ↑ / × | nach oben schieben / entfernen |
+| Räume vom Server holen ④ | trägt alle Räume des Startservers ein (über dessen Dashboard) |
+
+### 19.5 Tasten
+
+![Tasten](bilder/19e-cps-tasten.webp)
+
+① Beim YM-258 zeigt ein Gerätebild die Tasten – ein Klick wählt sie aus. ② Liste aller belegten Tasten mit Android-Keycode,
+Funktion **kurz** und **lang** (ab 0,8 s gedrückt). ③ Belegung der gewählten Taste. ④ **Tasten am Gerät lernen**: Taste am
+Gerät drücken, sie erscheint mit Code im Dialog und lässt sich übernehmen. **Vorschlag fürs Gerät** füllt die Liste für
+bekannte Geräte (YM-258, Hytera). Tasten, die hier nicht stehen, behalten ihre normale Aufgabe in der Mini-Ansicht.
+
+![Tasten lernen](bilder/19j-cps-lernen.webp)
+
+| Funktion | Wirkung am Gerät |
+|---|---|
+| PTT (Senden) | senden, solange gedrückt (immer kurz, auch bei Tastensperre) |
+| Kanal + / Kanal − | nächster / voriger Kanal (wie unter 19.6 eingestellt) |
+| Kanal N direkt | springt sofort auf Kanal 1–16 |
+| Heimkanal | springt sofort auf den Heimkanal |
+| Lauter / Leiser | Wiedergabe ±10 % |
+| Ton aus/an | Empfang stumm und wieder an |
+| Status QRV → QRL → QRT | Betriebsart weiterschalten |
+| Verbinden / Trennen | FRN-Verbindung auf- bzw. abbauen |
+| Zuletzt gehört | Seite *Gehört* der Mini-Ansicht |
+| Nächste / Vorige Seite, Menü, Zurück | wie ◀ ▶, Menü- und Zurück-Taste der Mini-Ansicht; Zurück verwirft auch eine Kanal-Vorwahl |
+| Tastensperre | alle Tasten außer PTT gesperrt, 🔒 in der Statusleiste; dieselbe Taste (gleich gedrückt) entsperrt |
+| Taschenlampe | Kamera-Licht an/aus, falls das Gerät eins hat |
+| App starten … | startet die App mit dem angegebenen Paketnamen (z. B. `com.android.settings`) |
+
+### 19.6 Drehknopf & Kanalwechsel
+
+![Drehknopf](bilder/19f-cps-drehknopf.webp)
+
+| Option | Bedeutung |
+|---|---|
+| Drehknopf verwenden ① | an: Knopf wechselt Kanal oder Lautstärke |
+| Code rechts / links herum | Android-Keycodes des Knopfs; **0** = der Knopf meldet sich als Scrollrad (viele Geräte). **Am Gerät drehen und lernen**: einmal rechts, einmal links drehen → wird eingetragen |
+| Drehknopf ändert ② | **Kanal / Raum** oder **Lautstärke** (±10 % je Schritt) |
+| Kanalwechsel ③ | **sofort** – jeder Schritt wechselt den Raum · **nach Pause** (Standard) – der Kanal wird gelb vorgewählt und erst übernommen, wenn so lange nichts gedreht wird (0,3–3 s), so betritt man beim schnellen Durchdrehen nicht jeden Raum · **mit OK** – Vorwahl, OK übernimmt, Zurück oder 6 s verwirft |
+| Nach dem letzten Kanal wieder bei 1 | Umlauf statt Anschlag |
+
+Die Kanalwechsel-Art gilt auch für die Tasten *Kanal + / −*. ▲ ▼ in der Mini-Ansicht wählt immer mit OK. Während gesendet
+wird, ändert der Drehknopf nichts.
+
+### 19.7 Anzeige und System
+
+| Seite | Option | Bedeutung |
+|---|---|---|
+| Gerät | Gerätename | eigener Name, erscheint in der Geräteliste |
+| Anzeige | Mini-Ansicht | automatisch (YM-258 und kleine Displays) · immer · nie |
+| Anzeige | Informationsgrad | wie viel kleine Displays zeigen: nach Größe · knapp · mittel · ausführlich |
+| Anzeige | Display bleibt an | aus: Display geht nach der Zeit des Geräts aus, der Client funkt weiter |
+| Anzeige | Effekte reduzieren | ohne Glas-Unschärfe, schont schwache Geräte |
+| System | Betriebsart | QRV, QRL oder QRT beim Start |
+| System | Sendezeit höchstens | Sendezeitbegrenzung 1–10 min (Restzeit steht beim Senden im Display) |
+| System | Lautstärke | Wiedergabe 0–200 % |
+| System | Beim Start automatisch verbinden | – |
+| System | N8 Client als Startbildschirm | Home-App; Android fragt beim Schreiben einmal nach der Startbildschirm-App |
+| System | Freigabeton, Roger-Beep | Töne beim Senden |
+| System | PoC-Funkgerät, zusätzliche PTT-Codes, PTT-Schaltfläche ausblenden | wie *PTT & Tasten → PoC-Funkgeräte* |
+| System | Als N8 Client am Portal melden | Rollen-Abzeichen (siehe Kapitel 4) |
+| System | Programmieren über WLAN erlauben | Standard aus; USB geht immer |
+
+### 19.8 Aufs Gerät schreiben
+
+![Aufs Gerät schreiben](bilder/19g-cps-schreiben.webp)
+
+① Vor dem Schreiben zeigt der Client, was sich gegenüber dem Gerät ändert (Konto, Server, Kanäle, Tasten, Drehknopf,
+Anzeige, System, Startbildschirm). ② **Schreiben** überträgt alles; das Gerät sichert vorher seinen alten Stand, übernimmt
+die Werte sofort und meldet sich neu an, wenn sich Konto oder Server geändert haben. Danach liest der Client zur Kontrolle
+noch einmal.
+
+### 19.9 Was das Display am Gerät zeigt
+
+Die Anzeige der Mini-Ansicht ist in [13.1](#131-mini-ansicht-160128--elink-ym-258-ab-1390-neu-gestaltet-in-1400) mit
+①–⑫ erklärt. Durch die Programmierung kommt hinzu:
+- **CH01 …** in der Statusleiste und **KANAL 01** auf der Funk-Seite sind die Nummern aus deiner Kanalliste; die Seite
+  *Kanäle* zeigt die Kanalnamen.
+- **Kanal-Vorwahl (gelb)** erscheint auch beim Drehen am Knopf bzw. mit *Kanal + / −*; bei „nach Pause“ steht unten
+  „gleich“, bei „mit OK“ „OK: wechseln“.
+- **🔒** in der Statusleiste: Tastensperre an. Gedrückte Tasten zeigen kurz „Tasten gesperrt“.
+- Kurze Rückmeldungen wie „Lautstärke 80 %“, „Ton aus“ oder „Tastensperre an“ erscheinen unten in Gelb.
+
+**Fehlerhilfe**
+- *Kein Gerät am USB:* anderes Kabel (manche laden nur), USB-Debugging an? Am Gerät „USB-Debugging zulassen“ bestätigt?
+- *ADB nicht gefunden:* Platform-Tools laden, entpacken und den Pfad zu `adb` (`adb.exe`) eintragen.
+- *Gerät nicht erreichbar über WLAN:* „Programmieren über WLAN erlauben“ am Gerät an? Gleiches Netz? Gast-WLANs trennen Geräte oft voneinander.
+- *Am Gerät abgelehnt:* im Dialog war „Ablehnen“ gewählt oder 60 s vergangen – neu verbinden.
+- *Taste tut nichts:* Code mit „Tasten lernen“ prüfen; manche Geräte melden die seitliche PTT nur als Systemnachricht (dann *PoC-Funkgeräte* nutzen).
+
+---
 
 ## Auf dem Handy
 

@@ -361,6 +361,7 @@ class AppController extends ChangeNotifier implements KeyHost {
           'pttKeys': [elink ? 228 : 634],
         });
       }
+      unawaited(cps.start()); // nur mit N8_CPS_SERVE=1 (Prüfung am Rechner)
       notifyListeners();
       return;
     }
@@ -488,7 +489,7 @@ class AppController extends ChangeNotifier implements KeyHost {
 
   // ------------------------------------------------------------ Tastenbelegung & Gerät programmieren (1.40.0)
   /// Tastenfunktionen (kurz/lang, Drehknopf, Kanalliste, Tastensperre).
-  late final KeyActions keys = KeyActions(this);
+  late final KeyActions keys = KeyActions(this)..addListener(notifyListeners);
 
   /// Programmier-Dienst für den Desktop-Client („Gerät programmieren“), nur Android.
   late final CpsService cps = CpsService(this);

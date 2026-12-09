@@ -1257,7 +1257,7 @@ Codeplug demoCodeplug() {
   st.servers = [ServerProfile(name: 'Auf der NachtSchicht'), ServerProfile(name: 'FRN Hessen', host: 'frn-hessen.example.net', backupHost: '')];
   return Codeplug.fromSettingsJson(st.toJson(), device: {
     'app': 'N8 Client',
-    'version': '1.40.0',
+    'version': '1.41.0',
     'vendor': 'ELINK',
     'model': 'YM-258',
     'android': '8.1',

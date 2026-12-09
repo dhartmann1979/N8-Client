@@ -2,6 +2,57 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.41.0] – 2026-12-09
+
+### 🛠️ Gerät programmieren (N8 CPS) – PoC-Geräte am Rechner einrichten wie mit einer Funkgeräte-CPS
+
+**Der Wunsch (Daniel, 09.12.2026):** Eine CPS-Software in Dart, um den N8 Client auf Geräten ohne Touch zu konfigurieren –
+auch Systemeinstellungen wie PTT-Zuordnung, Drehknopf (Rotary-Encoder) für den Raum-/Kanalwechsel und Zusatz-Seitentasten mit
+Schnellfunktionen. FRN-Daten aus dem Desktop-Client übernehmen oder eigene Profile anlegen. Anleitung, Handbuch und
+Screenshots, alle Optionen und das Display erklärt. Auf Daniels Wunsch als Bereich im Desktop-Client statt als eigene App.
+
+**Neuer Reiter „Programmieren“** (Windows, macOS, Linux): Codeplug **vom Gerät lesen → bearbeiten → aufs Gerät schreiben**.
+Seiten *Gerät & Verbindung*, *FRN-Konto*, *Server*, *Kanäle*, *Tasten*, *Drehknopf & Kanalwechsel*, *Anzeige*, *System*.
+Vor dem Schreiben eine Liste der Unterschiede; das Gerät sichert seinen alten Stand (**Letzten Stand zurückholen**).
+
+**Verbindung:** **USB-Kabel über ADB** (empfohlen, geht ohne WLAN – ideal für die Ersteinrichtung; Geräteliste mit Zustand,
+N8 Client wird bei Bedarf auf dem Gerät gestartet, ADB wird im SDK/PATH gesucht, sonst Download-Hinweis und Pfadfeld) oder
+**WLAN** (am Gerät erst erlauben). **Jede Sitzung muss am Gerät bestätigt werden** (nativer Dialog, „Ablehnen“
+vorausgewählt), über WLAN zusätzlich mit **6-stelliger PIN** (3 Versuche). Das **FRN-Kennwort geht nur über USB**, nie über
+WLAN. Sitzungen enden nach 10 min ohne Zugriff. Programmier-Dienst `lib/core/cps_service.dart` (Port 47800, ohne WLAN-Erlaubnis
+nur localhost), Gegenstelle `lib/core/cps_client.dart`.
+
+**Profile:** *Als Profil speichern* legt `Name.n8cp` in *Dokumente/N8-CPS* an (Kennwort nur auf Wunsch), *Profile* lädt/löscht
+sie und öffnet den Ordner. **Aus diesem Client** übernimmt FRN-Konto, auf Wunsch Kennwort und die Server des Rechners.
+
+**Kanäle wie am Funkgerät:** eigene Kanalliste (Name bis 12 Zeichen, Server + Raum – auch serverübergreifend, Überspringen,
+Heimkanal, Reihenfolge, *Räume vom Server holen*). Mini-Ansicht (Statusleiste **CH01**, Seite *Kanäle*, ▲▼-Vorwahl) benutzt
+jetzt diese Liste; leer = wie bisher die Räume des Servers.
+
+**Tastenbelegung kurz/lang:** jede Taste (Android-Keycode) bekommt eine Funktion für kurzes und langes Drücken (ab 0,8 s):
+PTT, Kanal ±, Kanal 1–16 direkt, Heimkanal, Lauter/Leiser, Ton aus, Status QRV→QRL→QRT, Verbinden/Trennen, Zuletzt gehört,
+Seite vor/zurück, Menü, Zurück, **Tastensperre** (🔒 in der Statusleiste), **Taschenlampe**, **App starten**. *Tasten lernen*
+zeigt jede gedrückte Taste am Rechner; *Vorschlag fürs Gerät* für YM-258 und Hytera; Gerätebild des YM-258 zum Anklicken.
+Neu in Android: `setKeyMap`, Kurz/Lang-Erkennung in `dispatchKeyEvent`, `cpsLearn`, `cpsConfirm`, `torch`.
+
+**Drehknopf:** Keycodes rechts/links oder Scrollrad (`dispatchGenericMotionEvent`), lernbar; ändert **Kanal** oder
+**Lautstärke**; Kanalwechsel **sofort**, **nach Pause** (0,3–3 s, Standard 1,2 s – beim Durchdrehen wird nicht jeder Raum
+betreten) oder **mit OK**; Umlauf; beim Senden gesperrt. Serverwechsel meldet automatisch beim anderen Server an.
+
+**Weitere Einstellungen per CPS:** Mini-Ansicht, Informationsgrad, Display an, Effekte, Betriebsart, Sendezeitbegrenzung,
+Lautstärke, Auto-Verbinden, **Startbildschirm (Home-App)**, Grant-/Roger-Beep, PoC-Modus und PTT-Codes, N8-Kennung,
+Gerätename, Programmieren über WLAN.
+
+**Neue Einstellungen:** `channels`, `homeChannel`, `keyMap`, `encoder`, `deviceAlias`, `cpsWlan`. Am Gerät selbst lässt sich *Programmieren
+über WLAN erlauben* unter *PTT & Tasten → PoC-Funkgeräte* einschalten (für Geräte ohne USB-Debugging).
+
+**Anleitung:** neues Kapitel **19 Gerät programmieren** mit allen Optionen, Funktionsliste, Verbindungswegen, Profilen,
+Fehlerhilfe und dem, was das Display zusätzlich zeigt; 10 neue Anleitungsbilder `19a`–`19j`, 13 Screenshots
+`desktop-cps-*`. Kapitel 13.1 verweist auf belegte Tasten.
+
+**Tests:** 8 neue (Codeplug, Übernahme ohne Kennwortverlust, Unterschiede, Kanalwechsel sofort/Pause/OK, Überspringen,
+Serverwechsel, Tastensperre, Drehknopf-Lautstärke, `adb devices`, Gerätevorschläge). Insgesamt 95.
+
 ## [1.40.0] – 2026-12-09
 
 ### 📟 Mini-Ansicht im Funkgerät-Stil – professioneller, informativer, Kanalwechsel wie am Funkgerät

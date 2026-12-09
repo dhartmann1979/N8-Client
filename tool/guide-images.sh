@@ -55,4 +55,15 @@ convert $S/mini-ym258-bereit.png -filter point -resize 300% -bordercolor '#1a1f3
   -quality 88 $B/13e-mini-display.webp
 convert $S/tablet.png -resize 70% -quality 82 $B/13-tablet.webp
 for f in handy-funk handy-chat handy-stationen handy-statistik handy-quer handy-bt handy-quer-bt handy-vu handy-oszi-senden handy-bt-spektrum handy-menue handy-einstellung-seite handy-update-bereit handy-update-paket handy-audio handy-darstellung handy-ptt handy-gateway; do convert $S/$f.png -quality 82 $B/$f.webp; done
+# 1.41.0: Gerät programmieren (N8 CPS)
+ann $S/desktop-cps-geraet.png $B/19a-cps.webp "880,28,1045,66,1" "18,122,1072,152,2" "18,162,264,856,3" "280,162,1422,856,4" "12,866,1430,888,5"
+ann $S/desktop-cps-verbinden.png $B/19b-cps-verbinden.webp "445,312,995,428,1" "445,432,555,462,2" "445,500,995,566,3"
+ann $S/desktop-cps-konto.png $B/19c-cps-konto.webp "1120,182,1405,215,1" "300,240,1405,640,2"
+ann $S/desktop-cps-kanaele.png $B/19d-cps-kanaele.webp "300,284,1400,528,1" "1165,284,1225,528,2" "1245,284,1295,528,3" "300,540,820,572,4"
+ann $S/desktop-cps-tasten.png $B/19e-cps-tasten.webp "300,245,580,690,1" "598,280,1400,570,2" "598,600,1400,790,3" "612,794,795,826,4"
+ann $S/desktop-cps-drehknopf.png $B/19f-cps-drehknopf.webp "300,240,1405,330,1" "300,360,820,440,2" "300,450,1405,520,3"
+ann $S/desktop-cps-schreiben.png $B/19g-cps-schreiben.webp "440,350,1000,530,1" "912,590,1000,624,2"
+convert $S/desktop-cps-profile.png -crop 640x520+400+190 +repage -quality 82 $B/19h-cps-profile.webp
+convert $S/desktop-cps-uebernehmen.png -crop 640x420+400+240 +repage -quality 82 $B/19i-cps-uebernehmen.webp
+convert $S/desktop-cps-lernen.png -crop 640x520+400+190 +repage -quality 82 $B/19j-cps-lernen.webp
 echo "Anleitungsbilder erzeugt."

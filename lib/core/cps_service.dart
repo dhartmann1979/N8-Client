@@ -53,6 +53,7 @@ class CpsService {
   Future<void> start() async {
     final serve = Platform.isAndroid || Platform.environment['N8_CPS_SERVE'] == '1';
     if (!serve || (app.demo && Platform.environment['N8_CPS_SERVE'] != '1')) return;
+    if (app.demo && Platform.environment['N8_CPS_AUTOCONFIRM'] == '1') confirm = (_, _) async => true; // Prüfung am Rechner
     final wlan = app.settings.cpsWlan;
     if (_srv != null && wlan == _wlan) return;
     await stop();

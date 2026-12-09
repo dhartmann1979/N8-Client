@@ -4394,6 +4394,17 @@ class _PocDeviceBox extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: N8Button('Startbildschirm wählen', icon: Icons.home_outlined, small: true, onPressed: app.openHomeSettings),
             ),
+          // 1.41.0: Gerät programmieren (N8 CPS) über WLAN – USB geht immer
+          N8Switch(
+            label: 'Programmieren über WLAN erlauben',
+            help: 'Der N8 Client am Rechner (Programmieren) darf dieses Gerät über WLAN einrichten – nur nach Bestätigung hier '
+                'und mit PIN. USB geht immer; das Kennwort geht nie über WLAN.',
+            value: s.cpsWlan,
+            onChanged: (v) {
+              set(() => s.cpsWlan = v);
+              unawaited(app.cps.start());
+            },
+          ),
         ],
       ],
     );

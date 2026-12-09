@@ -144,4 +144,18 @@ shot handy-verwalten      412 892 N8_TAB=admin N8_ACCESS=OWNER
 shot handy-zugangsliste  412 892 N8_TAB=admin N8_ACCESS=OWNER N8_ADMIN_TAB=access
 shot desktop-admins      1440 900 N8_TAB=admin N8_ACCESS=ADMIN N8_ADMIN_TAB=admins
 shot handy-admin-rollen   412 892 N8_TAB=admin N8_ACCESS=ADMIN
+# 1.41.0: Gerät programmieren (N8 CPS)
+shot desktop-cps-geraet      1440 900 N8_TAB=cps N8_CPS_PAGE=device
+shot desktop-cps-konto       1440 900 N8_TAB=cps N8_CPS_PAGE=account
+shot desktop-cps-server      1440 900 N8_TAB=cps N8_CPS_PAGE=servers
+shot desktop-cps-kanaele     1440 900 N8_TAB=cps N8_CPS_PAGE=channels
+shot desktop-cps-tasten      1440 900 N8_TAB=cps N8_CPS_PAGE=keys N8_CPS_KEY=1
+shot desktop-cps-drehknopf   1440 900 N8_TAB=cps N8_CPS_PAGE=encoder
+shot desktop-cps-anzeige     1440 900 N8_TAB=cps N8_CPS_PAGE=display
+shot desktop-cps-system      1440 900 N8_TAB=cps N8_CPS_PAGE=system
+shot desktop-cps-verbinden   1440 900 N8_TAB=cps N8_CPS_PAGE=device N8_CPS_DIALOG=connect
+shot desktop-cps-lernen      1440 900 N8_TAB=cps N8_CPS_PAGE=keys N8_CPS_DIALOG=learn
+shot desktop-cps-schreiben   1440 900 N8_TAB=cps N8_CPS_PAGE=channels N8_CPS_DIALOG=write
+shot desktop-cps-profile     1440 900 N8_TAB=cps N8_CPS_PAGE=device N8_CPS_DIALOG=profiles
+shot desktop-cps-uebernehmen 1440 900 N8_TAB=cps N8_CPS_PAGE=account N8_CPS_DIALOG=takeover
 rm -rf "$HOME_DIR"

@@ -77,7 +77,7 @@ class KeyActions extends ChangeNotifier {
       case 'chDown':
         step(-1);
       case 'chHome':
-        _select(host.settings.homeChannel, instant: true);
+        select(host.settings.homeChannel, instant: true);
       case 'enc:+1' || 'enc:-1':
         if (host.transmitting) return false; // beim Senden gesperrt
         final d = fn.endsWith('+1') ? 1 : -1;
@@ -112,7 +112,7 @@ class KeyActions extends ChangeNotifier {
         if (fn.startsWith('ch:')) {
           final n = int.tryParse(fn.substring(3)) ?? 0;
           if (n < 1) return false;
-          _select(n - 1, instant: true);
+          select(n - 1, instant: true);
         } else if (fn.startsWith('app:')) {
           unawaited(host.launchApp(fn.substring(4)));
         } else {
@@ -129,7 +129,7 @@ class KeyActions extends ChangeNotifier {
   }
 
   /// Kanal weiterschalten (Drehknopf, Kanal ±) – je nach Einstellung sofort, nach Pause oder mit OK.
-  void step(int d) {
+  void step(int d, {String? confirm}) {
     final l = channels;
     if (l.isEmpty) return;
     final base = preselect ?? (current < 0 ? (d > 0 ? -1 : 0) : current);
@@ -140,24 +140,26 @@ class KeyActions extends ChangeNotifier {
     } else {
       n = n.clamp(0, l.length - 1);
     }
-    _select(n);
+    select(n, confirm: confirm);
   }
 
-  void _select(int n, {bool instant = false}) {
+  /// Kanal [n] wählen: sofort ([instant]) oder je nach Kanalwechsel-Einstellung bzw. [confirm] vorwählen.
+  void select(int n, {bool instant = false, String? confirm}) {
     final l = channels;
     if (l.isEmpty) return;
     n = n.clamp(0, l.length - 1);
     _commit?.cancel();
     _cancel?.cancel();
     final enc = host.settings.encoder;
-    if (instant || enc.confirm == 'instant') {
+    final mode = confirm ?? enc.confirm;
+    if (instant || mode == 'instant') {
       preselect = null;
       notifyListeners();
       if (n != current) unawaited(host.tuneChannel(l[n].server, l[n].room));
       return;
     }
     preselect = n;
-    if (enc.confirm == 'delay') {
+    if (mode == 'delay') {
       _commit = Timer(Duration(milliseconds: enc.delayMs), commitPreselect);
     } else {
       _cancel = Timer(const Duration(seconds: 6), cancelPreselect); // „mit OK“: ohne Bestätigung verwerfen
