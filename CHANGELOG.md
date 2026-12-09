@@ -2,6 +2,32 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.58.0] – 2026-12-09
+
+### 🚦 Status-LED: Farben von Hand zuordnen, jede LED einzeln testen
+
+**Der Anlass (Daniel, 09.12.2026):** „Jetzt leuchtet die LED rot bei Empfang – das soll sie aber bei PTT machen und grün bei
+Empfang.“ Der Client erkennt die Farbe einer LED an ihrem Namen im Treiber (`red`, `green`, `blue` …). Passen Name und
+echte Farbe nicht zusammen (vertauscht, „led1“/„led2“ oder eine einfarbige LED), leuchtet die falsche Farbe.
+
+**Neu unter Einstellungen → PTT & Tasten → Status-LED des Geräts → Diagnose** (und im CPS unter *Status-LED → Am Gerät prüfen*):
+
+- **Farbe dieser LED:** Für jede schaltbare LED des Treibers lässt sich die echte Farbe festlegen – *automatisch* (aus dem
+  Namen, wie bisher), *Rot*, *Grün*, *Blau*, *Weiß/einfarbig* oder *nicht benutzen*. Gespeichert in der neuen Einstellung
+  `ledMap` (z. B. `red=g, led1=b, x=-`), auch im Codeplug und bei „⟲ Standard“.
+- **🔦 Einzeltest je LED:** schaltet nur diese eine LED 3 s lang ein und stellt danach den alten Wert wieder her – so sieht
+  man sofort, welche Datei welche Farbe hat. Auch per CPS am Rechner (`POST /cps/led {"node": …}`).
+- **„Zuletzt geschrieben“:** Die Diagnose zeigt, welchen Weg und welche Werte der Client zuletzt an die LED gegeben hat, dazu
+  den aktuellen Wert jeder LED-Datei.
+- Displaybeleuchtung, Blitz/Taschenlampe, Vibration und Speicherkarten-LED lassen sich nie zuordnen – sie bleiben unberührt.
+
+**So behebt man „rot statt grün“:** Diagnose öffnen, jede LED mit 🔦 testen, bei der grün leuchtenden *Grün* und bei der rot
+leuchtenden *Rot* wählen. Leuchtet beim Einzeltest überhaupt nur Rot, hat das Gerät nur eine rote LED oder die Firmware
+schaltet selbst – dann bitte die Diagnose (Text in der Diagnose markieren/kopieren) schicken.
+
+**Technisch:** `LedNode.assigned/assignable/autoChannel`, `parseLedMap`/`formatLedMap`, `LedProbe.mapped()`,
+`LedController.eff/testNode/reapply/lastDesc`, Android `ledProbe` liefert den aktuellen Wert jeder LED. Tests: 9 LED-Tests.
+
 ## [1.57.0] – 2026-12-09
 
 ### 📶 Mini-Ansicht: Statuszeile mit Mobilfunk und WLAN, Funk-Seite aufgeräumt

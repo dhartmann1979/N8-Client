@@ -939,6 +939,12 @@ Zeile des aktuellen Zustands ist hervorgehoben. ▶ zeigt die Einstellung 3 s la
 Darunter: **LED testen (alle Farben)**, jeden Weg einzeln testen und **Gerät neu prüfen**. Die **Diagnose** listet alle LEDs
 des Treibers (✓ schaltbar, ✗ gesperrt) und die letzte Rückmeldung von Android.
 
+**Falsche Farbe? (ab 1.58.0)** Der Client erkennt die Farbe einer LED an ihrem Namen im Treiber. Leuchtet sie z. B. beim
+Empfang rot statt grün, in der **Diagnose** jede LED mit 🔦 einzeln testen (3 s an, danach wie vorher) und bei *Farbe dieser
+LED* die echte Farbe wählen: *Rot*, *Grün*, *Blau*, *Weiß/einfarbig* oder *nicht benutzen* (*automatisch* = aus dem Namen).
+Die Zuordnung gilt sofort und steht als `ledMap` auch im Codeplug. *Zuletzt geschrieben* zeigt, was der Client zuletzt an
+die LED geschickt hat.
+
 | Weg | Wie | Wann er geht |
 |---|---|---|
 | LED-Treiber (sysfs) | schreibt in `/sys/class/leds/…/brightness` | wenn die Firmware die Dateien für Apps freigibt (bei einfachen PoC-Geräten häufig, bei Markenhandys selten) |
@@ -1391,6 +1397,8 @@ verbundenen Gerät. ③ **Am Gerät prüfen** zeigt, welche LEDs der Treiber hat
 auf welche Nachrichten mit „led“, „light“ oder „indicator“ im Namen sie hört, dazu die Rechte der LED-Dateien.
 ⑤ *übernehmen* trägt eine gefundene Nachricht als Vorlage ein (Feldnamen sind ein Vorschlag) – danach mit ▶ am Gerät testen
 und *Aufs Gerät schreiben*. Die Beispielnamen im Bild („com.beispiel…“) sind Vorführdaten.
+Ab 1.58.0 steht unter *Am Gerät prüfen* bei jeder LED die Auswahl *Farbe dieser LED* und 🔦 für den Einzeltest am
+verbundenen Gerät (wie 13.2).
 
 ### 19.8 Aufs Gerät schreiben
 
@@ -1677,6 +1685,7 @@ Bluetooth-PTT-Taste verwenden.
 | PoC hängt nach einem Update beim Hochfahren (Bootanimation läuft immer wieder) | Firmware-Fehler des YM-258: Watchdog-Neustart der Oberfläche, danach startete das WLAN zu früh. Die N8-Firmware schaltet das WLAN seit 09.12.2026 auch bei jedem Neustart der Oberfläche erst nach dem Hochfahren ein. Akuthilfe per ADB (Root): `settings put global wifi_on 0` bzw. in `/data/system/users/0/settings_global.xml`, dann `setprop ctl.restart zygote`. |
 | PoC-Funkgerät zeigt „! Mikrofon · Menü“, obwohl Senden geht | Bis 1.52.0 wertete der Client die globale Mikrofon-Stummschaltung von Android als Fehler. PoC-Geräte wie das YM-258 setzen sie außerhalb des Sendens immer. Ab 1.53.0 gilt nur noch die Freigabe; die Stummschaltung steht als Hinweis unter *Berechtigungen → Mikrofon*. |
 | PoC-Gerät: Status-LED bleibt dunkel | *PTT & Tasten → Status-LED des Geräts → Gerät neu prüfen*: Steht bei allen LEDs ✗ und „keine Benachrichtigungs-LED“, sperrt die Firmware die LED für Apps. Dann am Rechner *Programmieren → Status-LED → LED-Schnittstellen suchen (USB)* und eine gefundene Nachricht übernehmen. Die Benachrichtigungs-LED leuchtet bei vielen Geräten nur bei dunklem Display. |
+| PoC-Gerät: Status-LED zeigt die falsche Farbe (z. B. rot beim Empfang) | *PTT & Tasten → Status-LED des Geräts → Diagnose*: jede LED mit 🔦 testen und bei *Farbe dieser LED* die echte Farbe einstellen (ab 1.58.0, 13.2). Leuchtet nur Rot, hat das Gerät nur eine rote LED oder die Firmware schaltet selbst – Diagnose-Text schicken. |
 | Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |
 | Bluetooth-Taste wird nicht gefunden | Taste einschalten und ggf. aus der Kopplung einer anderen App lösen; unter Android „Geräte in der Nähe“ erlauben. Im System gekoppelte BLE-Tasten stehen mit „gekoppelt“ oben in der Liste. Klassische Mikrofone (SPP) unter *Lautsprechermikrofon mit PTT* wählen. |
 | Gateway: Funkgerät wird nicht getastet | Gateway → Status → **PTT testen**. Bleibt es stumm: andere Leitung (RTS/DTR) bzw. anderen GPIO wählen oder **PTT umkehren**; unter Linux System → Berechtigungen (Gruppe `dialout` bzw. udev-Regel). |

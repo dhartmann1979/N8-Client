@@ -1060,7 +1060,8 @@ class MainActivity : FlutterActivity() {
                 b.writeText(runCatching { b.readText().trim() }.getOrDefault("").ifEmpty { "0" })
                 true
             }.getOrDefault(false)
-            nodes.add(mapOf("name" to d.name, "path" to d.absolutePath, "max" to max, "read" to b.canRead(), "write" to write))
+            val value = runCatching { b.readText().trim().toInt() }.getOrDefault(0)
+            nodes.add(mapOf("name" to d.name, "path" to d.absolutePath, "max" to max, "value" to value, "read" to b.canRead(), "write" to write))
         }
         val input = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= 31) input.addAll(ledInputNames())

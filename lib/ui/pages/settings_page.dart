@@ -4597,6 +4597,9 @@ class DeviceLedBox extends StatelessWidget {
               s.ledOnlyPoc = v == true;
             case 'ledIntents':
               s.ledIntents = '$v';
+            case 'ledMap':
+              s.ledMap = '$v';
+              led.reapply();
             default:
               s.setLedSpec(k, '$v');
           }
@@ -4652,10 +4655,26 @@ class DeviceLedBox extends StatelessWidget {
               if (led.probe.nodes.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 for (final n in led.probe.nodes)
-                  Text(
-                    '${n.writable ? '✓' : '✗'} ${n.path}  (max ${n.max}${n.channel.isEmpty ? ', keine Status-LED' : ', Kanal ${n.channel.toUpperCase()}'})',
-                    style: TextStyle(fontSize: 11.5, fontFamily: n8Mono, color: n.writable ? l.text : l.textFaint),
+                  LedNodeRow(
+                    n,
+                    assigned: parseLedMap(s.ledMap)[n.name] ?? '',
+                    lit: led.testing == n.name,
+                    onAssign: (v) {
+                      final m = parseLedMap(s.ledMap);
+                      v.isEmpty ? m.remove(n.name) : m[n.name] = v;
+                      set('ledMap', formatLedMap(m));
+                    },
+                    onTest: led.testing != null ? null : () => led.testNode(n),
                   ),
+                if (led.probe.nodes.any((n) => n.assignable)) ...[
+                  const SizedBox(height: 4),
+                  Text('Passt eine Farbe nicht (z. B. Rot statt Grün): mit 🔦 jede LED einzeln einschalten und ihr die Farbe zuordnen, die sie wirklich hat.',
+                      style: TextStyle(fontSize: 12, color: l.textDim)),
+                ],
+              ],
+              if (led.lastWrite != null && led.lastDesc.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                SelectableText('Zuletzt geschrieben: ${led.lastDesc}', style: TextStyle(fontSize: 11.5, fontFamily: n8Mono, color: l.textDim)),
               ],
               if (res.isNotEmpty) ...[
                 const SizedBox(height: 4),

@@ -231,6 +231,7 @@ class AppSettings {
   String ledMode = 'auto'; // auto, sysfs, input, notify, broadcast, off
   bool ledOnlyPoc = true; // nur auf PoC-Funkgeräten ansteuern (normale Handys bleiben unberührt)
   String ledTx = 'red:on', ledRx = 'green:on', ledIdle = 'green:flash', ledConnect = 'yellow:blink', ledOffline = 'red:flash';
+  String ledMap = ''; // Farbkanal je LED von Hand: „red=g, led2=r“ (1.58.0, falls Namen und Farben nicht passen)
   String ledIntents = ''; // eigene Hersteller-Nachrichten, eine je Zeile („AKTION feld={color} … @paket“)
 
   /// Farbe:Muster eines LED-Zustands über den Einstellungs-Schlüssel (ledTx …).
@@ -481,6 +482,7 @@ class AppSettings {
         'ledConnect': ledConnect,
         'ledOffline': ledOffline,
         'ledIntents': ledIntents,
+        'ledMap': ledMap,
         'channels': [for (final c in channels) c.toJson()],
         'homeChannel': homeChannel,
         'keyMap': [for (final k in keyMap) k.toJson()],
@@ -682,6 +684,7 @@ class AppSettings {
     ledConnect = v('ledConnect', 'yellow:blink');
     ledOffline = v('ledOffline', 'red:flash');
     ledIntents = v('ledIntents', '');
+    ledMap = v('ledMap', '');
     List<Map<String, dynamic>> maps(Object? o) => [for (final e in (o is List ? o : const [])) if (e is Map) e.cast<String, dynamic>()];
     channels = [for (final m in maps(j['channels'])) Channel.fromJson(m)];
     homeChannel = v('homeChannel', 0);

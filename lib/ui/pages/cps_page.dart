@@ -772,8 +772,22 @@ class _CpsPageState extends State<CpsPage> {
             style: TextStyle(fontSize: 12.5, color: l.textDim, height: 1.35),
           ),
           for (final n in ledNodes)
-            Text('${n.writable ? '✓' : '✗'} ${n.path}  (max ${n.max}${n.channel.isEmpty ? ', keine Status-LED' : ', Kanal ${n.channel.toUpperCase()}'})',
-                style: TextStyle(fontSize: 11.5, fontFamily: n8Mono, color: n.writable ? l.text : l.textFaint)),
+            LedNodeRow(
+              n,
+              assigned: parseLedMap('${cp.settings['ledMap'] ?? ''}')[n.name] ?? '',
+              onAssign: (v) {
+                final m = parseLedMap('${cp.settings['ledMap'] ?? ''}');
+                v.isEmpty ? m.remove(n.name) : m[n.name] = v;
+                s('ledMap', formatLedMap(m));
+              },
+              onTest: link == null || busy ? null : () => _ledTestNode(n.name),
+            ),
+          if (ledNodes.any((n) => n.assignable))
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('Farbe passt nicht? Mit 🔦 jede LED einzeln einschalten und ihr die echte Farbe zuordnen, dann aufs Gerät schreiben.',
+                  style: TextStyle(fontSize: 12, color: l.textDim)),
+            ),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             N8Button('Gerät prüfen', icon: Icons.refresh, small: true, onPressed: link == null || busy ? null : _ledProbe),
@@ -869,6 +883,17 @@ class _CpsPageState extends State<CpsPage> {
       final r = await ln.ledTest(spec, mode: mode, intents: '${cp.settings['ledIntents'] ?? ''}');
       final res = (r['results'] as Map? ?? const {}).entries.map((e) => '${ledModeLabel('${e.key}')}: ${e.value}').join(' · ');
       _say('LED am Gerät: ${LedSpec.parse(spec).label}${res.isEmpty ? ' – kein Weg verfügbar' : ' ($res)'}');
+    } catch (e) {
+      _say('$e', warn: true);
+    }
+  }
+
+  Future<void> _ledTestNode(String name) async {
+    final ln = link;
+    if (ln == null || app.demo) return _say('LED „$name“ am Gerät eingeschaltet (3 s)');
+    try {
+      await ln.ledTestNode(name);
+      _say('LED „$name“ am Gerät eingeschaltet (3 s) – welche Farbe leuchtet?');
     } catch (e) {
       _say('$e', warn: true);
     }

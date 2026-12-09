@@ -123,18 +123,35 @@ class LedNode {
   final String name, path;
   final int max;
   final bool writable;
-  const LedNode(this.name, this.path, {this.max = 255, this.writable = false});
+
+  /// Helligkeit beim Prüfen (zum Wiederherstellen nach dem Einzeltest).
+  final int value;
+
+  /// Von Hand zugeordneter Farbkanal (Einstellung „ledMap“): r/g/b/w, „-“ = nicht benutzen, null = automatisch.
+  final String? assigned;
+  const LedNode(this.name, this.path, {this.max = 255, this.writable = false, this.value = 0, this.assigned});
+
+  LedNode withAssigned(String? a) => LedNode(name, path, max: max, writable: writable, value: value, assigned: a);
+
+  /// Darf von Hand zugeordnet und einzeln getestet werden (nie Display-Beleuchtung, Blitz, Vibration, Speicherkarte).
+  bool get assignable => writable && !_never.hasMatch(name);
+
+  /// Kanal aus dem Namen (ohne Zuordnung von Hand).
+  String get autoChannel => ledChannelOf(name);
 
   factory LedNode.fromJson(Map<String, dynamic> j) => LedNode(
         '${j['name'] ?? ''}',
         '${j['path'] ?? ''}',
         max: (j['max'] as num?)?.toInt() ?? 255,
         writable: j['write'] == true,
+        value: (j['value'] as num?)?.toInt() ?? 0,
       );
 
-  /// Farbkanal aus dem Namen: r/g/b/w – leer = keine Status-LED (Hintergrundbeleuchtung, Blitz, Vibration …).
-  String get channel => ledChannelOf(name);
+  /// Farbkanal: von Hand zugeordnet, sonst aus dem Namen. r/g/b/w – leer = nicht benutzen (Hintergrundbeleuchtung …).
+  String get channel => assigned == null || _never.hasMatch(name) ? autoChannel : (assigned == '-' ? '' : assigned!);
 }
+
+final _never = RegExp(r'backlight|lcd|flash|torch|vibrat|mmc', caseSensitive: false);
 
 final _notStatus = RegExp(r'backlight|lcd|flash|torch|vibrat|mmc|wifi|wlan|bt|bluetooth|kpd|keypad|button|caps|num|scroll|cpu|gpio|charg|batt', caseSensitive: false);
 
@@ -148,6 +165,27 @@ String ledChannelOf(String name) {
   if (n.contains('white') || n.contains('status') || n.contains('indicator') || n.contains('notif')) return 'w';
   return '';
 }
+
+/// Zuordnung von Hand lesen: „red=g, led2=r, lcd-backlight=-“ (Name = Kanal r/g/b/w oder „-“).
+Map<String, String> parseLedMap(String s) => {
+      for (final part in s.split(RegExp(r'[,;\n]')))
+        if (part.contains('='))
+          if (const {'r', 'g', 'b', 'w', '-'}.contains(part.split('=')[1].trim().toLowerCase()))
+            part.split('=')[0].trim(): part.split('=')[1].trim().toLowerCase(),
+    };
+
+String formatLedMap(Map<String, String> m) => [for (final e in m.entries) '${e.key}=${e.value}'].join(', ');
+
+/// Kanäle zur Auswahl (Zuordnung von Hand).
+const ledChannelItems = <(String, String)>[('', 'automatisch'), ('r', 'Rot'), ('g', 'Grün'), ('b', 'Blau'), ('w', 'Weiß/einfarbig'), ('-', 'nicht benutzen')];
+
+String ledChannelLabel(String c) => switch (c) {
+      'r' => 'Rot',
+      'g' => 'Grün',
+      'b' => 'Blau',
+      'w' => 'einfarbig',
+      _ => 'keine Status-LED',
+    };
 
 /// Für eine Farbe: Helligkeit je beschreibbarer LED (Pfad → Wert). Eine weiße/einfarbige LED leuchtet bei jeder Farbe.
 /// Gelb ohne eigenen Kanal = Rot + Grün. Fehlt Grün, aber Rot ist da (z. B. nur rote Lade-LED), bleibt Grün dunkel.
@@ -327,6 +365,18 @@ class LedProbe {
       );
 
   List<LedNode> get usable => usableNodes(nodes);
+
+  /// Mit Zuordnung von Hand (Einstellung „ledMap“).
+  LedProbe mapped(Map<String, String> map) => map.isEmpty
+      ? this
+      : LedProbe(
+          nodes: [for (final n in nodes) n.withAssigned(map[n.name])],
+          inputLights: inputLights,
+          notifyLed: notifyLed,
+          notifyKnown: notifyKnown,
+          actions: actions,
+          sdk: sdk,
+        );
 }
 
 /// Welche Wege benutzt werden. Automatisch: sysfs, sonst Eingabe-LED, sonst Benachrichtigungs-LED.

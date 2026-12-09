@@ -206,3 +206,67 @@ class LedEditor extends StatelessWidget {
     ]);
   }
 }
+
+
+/// Eine LED des Treibers: Name, Farbkanal (automatisch oder von Hand) und Einzeltest.
+/// [assigned] = aktuelle Zuordnung von Hand (leer = automatisch).
+class LedNodeRow extends StatelessWidget {
+  final LedNode node;
+  final String assigned;
+  final ValueChanged<String>? onAssign;
+  final VoidCallback? onTest;
+  final bool lit;
+  const LedNodeRow(this.node, {super.key, this.assigned = '', this.onAssign, this.onTest, this.lit = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final eff = node.withAssigned(assigned.isEmpty ? null : assigned);
+    final dot = switch (eff.channel) {
+      'r' => const LedSpec('red', 'on'),
+      'g' => const LedSpec('green', 'on'),
+      'b' => const LedSpec('blue', 'on'),
+      'w' => const LedSpec('white', 'on'),
+      _ => LedSpec.off,
+    };
+    final info = Text(
+      '${node.writable ? '✓' : '✗'} ${node.path}  (max ${node.max})',
+      style: TextStyle(fontSize: 11.5, fontFamily: n8Mono, color: node.writable ? l.text : l.textFaint),
+    );
+    if (!node.assignable || onAssign == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Row(children: [
+          Expanded(child: info),
+          Text(node.writable ? ledChannelLabel(eff.channel) : 'gesperrt', style: TextStyle(fontSize: 11.5, color: l.textFaint)),
+        ]),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(children: [
+        LedDot(lit ? const LedSpec('white', 'on') : dot, size: 12),
+        const SizedBox(width: 8),
+        Expanded(child: info),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 170,
+          child: N8Select<String>(
+            label: 'Farbe dieser LED',
+            value: assigned,
+            items: [
+              for (final (id, label) in ledChannelItems)
+                (id, id.isEmpty ? 'automatisch (${node.autoChannel.isEmpty ? 'aus' : ledChannelLabel(node.autoChannel)})' : label),
+            ],
+            onChanged: (v) => onAssign!(v ?? ''),
+          ),
+        ),
+        IconButton(
+          tooltip: 'nur diese LED 3 s einschalten',
+          onPressed: onTest,
+          icon: Icon(Icons.flashlight_on_outlined, color: l.accent, size: 20),
+        ),
+      ]),
+    );
+  }
+}

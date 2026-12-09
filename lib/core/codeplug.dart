@@ -100,7 +100,7 @@ const _baseKeys = [
   'autoConnect', 'useBackup', 'n8Hello', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep',
   'pocMode', 'hidePttOnPoc', 'pocKeys', 'miniView', 'fullscreen', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias', 'cpsWlan',
   'updateWifiOnly', 'pttFront', 'pttWake', 'bootStart',
-  'ledMode', 'ledOnlyPoc', 'ledTx', 'ledRx', 'ledIdle', 'ledConnect', 'ledOffline', 'ledIntents',
+  'ledMode', 'ledOnlyPoc', 'ledTx', 'ledRx', 'ledIdle', 'ledConnect', 'ledOffline', 'ledIntents', 'ledMap',
   'miniLayout', // 1.47.0: Seiten und Widgets der Mini-Ansicht (lib/core/mini_layout.dart)
 ];
 

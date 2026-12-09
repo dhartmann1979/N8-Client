@@ -19,7 +19,7 @@ const Map<String, List<String>> resetSections = {
   'vox': ['vox', 'voxDb', 'voxAttackMs', 'voxHangMs'],
   'ble': ['blePttMode', 'hidePttWithBle'],
   'leds': ['bleLedOff', 'bleLedRx', 'bleLedTx'],
-  'devled': ['ledMode', 'ledOnlyPoc', 'ledTx', 'ledRx', 'ledIdle', 'ledConnect', 'ledOffline', 'ledIntents'],
+  'devled': ['ledMode', 'ledOnlyPoc', 'ledTx', 'ledRx', 'ledIdle', 'ledConnect', 'ledOffline', 'ledIntents', 'ledMap'],
   'keys': ['keyboardPtt', 'keyId', 'keyLabel', 'pocDown', 'pocUp', 'pocMode', 'hidePttOnPoc', 'pocKeys', 'pttFront', 'pttWake', 'bootStart'],
   // Gateway
   'gwif': [

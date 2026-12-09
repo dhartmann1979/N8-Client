@@ -101,4 +101,30 @@ void main() {
       expect(codeplugKeys, contains(k));
     }
   });
+
+  test('Zuordnung von Hand: vertauschte LEDs, unbenannte LED, nie Display-Beleuchtung', () {
+    expect(parseLedMap('red=g, green=r; led1=b, x=q, lcd-backlight=-'), {'red': 'g', 'green': 'r', 'led1': 'b', 'lcd-backlight': '-'});
+    final p = LedProbe.fromJson({
+      'sysfs': [
+        {'name': 'red', 'path': '/l/red', 'max': 255, 'write': true},
+        {'name': 'green', 'path': '/l/green', 'max': 255, 'write': true},
+        {'name': 'led1', 'path': '/l/led1', 'max': 1, 'write': true},
+        {'name': 'lcd-backlight', 'path': '/l/lcd', 'max': 255, 'write': true, 'value': 120},
+      ],
+    });
+    // Empfang = Grün: ohne Zuordnung leuchtet „green“
+    expect(sysfsLevels(p.nodes, LedSpec.parse('green:on')), {'/l/red': 0, '/l/green': 255});
+    // vertauscht verdrahtet: „red“ ist in Wahrheit grün
+    final m = p.mapped(parseLedMap('red=g, green=r, led1=b'));
+    expect(sysfsLevels(m.nodes, LedSpec.parse('green:on')), {'/l/red': 255, '/l/green': 0, '/l/led1': 0});
+    expect(sysfsLevels(m.nodes, LedSpec.parse('red:on')), {'/l/red': 0, '/l/green': 255, '/l/led1': 0});
+    expect(m.usable.length, 3);
+    expect(p.mapped({'green': '-'}).usable.map((n) => n.name), ['red']);
+    // Display-Beleuchtung lässt sich nie zuordnen oder einzeln testen
+    final lcd = p.nodes.last;
+    expect(lcd.assignable, isFalse);
+    expect(lcd.value, 120);
+    expect(p.mapped({'lcd-backlight': 'g'}).usable.map((n) => n.name), isNot(contains('lcd-backlight')));
+    expect(formatLedMap({'red': 'g', 'green': 'r'}), 'red=g, green=r');
+  });
 }

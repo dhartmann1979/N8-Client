@@ -28,6 +28,9 @@ class LedController extends ChangeNotifier {
   LedProbe probe = LedProbe.none;
   bool probed = false;
 
+  /// Prüfergebnis mit der Zuordnung von Hand (Einstellung „ledMap“).
+  LedProbe get eff => probe.mapped(parseLedMap(_settings().ledMap));
+
   /// Aktuell angezeigter Zustand und Farbe (auch, wenn kein Weg funktioniert – für die Anzeige im Client).
   String state = 'offline';
   LedSpec shown = LedSpec.off;
@@ -37,6 +40,9 @@ class LedController extends ChangeNotifier {
   Map<String, String> results = {};
   String? lastError;
   DateTime? lastWrite;
+
+  /// Was zuletzt geschrieben wurde (für die Diagnose): Zustand, Farbe, Wege, sysfs-Werte.
+  String lastDesc = '';
 
   /// Läuft gerade ein Test?
   String? testing;
@@ -86,7 +92,7 @@ class LedController extends ChangeNotifier {
 
   /// Kurzbeschreibung des Prüfergebnisses (für Protokoll und Diagnose).
   String describe() {
-    final p = probe;
+    final p = eff;
     final parts = <String>[
       if (p.nodes.isEmpty) 'keine LED unter /sys/class/leds sichtbar'
       else '${p.nodes.length} LED(s) im Treiber, ${p.usable.length} für Apps schaltbar'
@@ -126,8 +132,8 @@ class LedController extends ChangeNotifier {
 
   void _show(String st, LedSpec spec, {bool force = false}) {
     final s = _settings();
-    final be = ledBackends(s.ledMode, probe, hasIntents: intents.isNotEmpty || probe.actions.isNotEmpty);
-    final key = '$st|$spec|${be.join(',')}|${s.ledIntents.hashCode}';
+    final be = ledBackends(s.ledMode, eff, hasIntents: intents.isNotEmpty || probe.actions.isNotEmpty);
+    final key = '$st|$spec|${be.join(',')}|${s.ledIntents.hashCode}|${s.ledMap}';
     if (!force && key == _lastKey) return;
     final dropped = backends.where((b) => !be.contains(b)).toList();
     _lastKey = key;
@@ -147,12 +153,14 @@ class LedController extends ChangeNotifier {
       'onMs': spec.onMs,
       'offMs': spec.offMs,
       'sysfs': {
-        for (final n in probe.usable) n.path: 0, // alle aus, dann die passenden an
-        ...sysfsLevels(probe.nodes, spec),
+        for (final n in eff.usable) n.path: 0, // alle aus, dann die passenden an
+        ...sysfsLevels(eff.nodes, spec),
       },
       'intents': [if (be.contains('broadcast')) for (final i in list) i.resolve(st, spec)],
     };
     lastWrite = DateTime.now();
+    final sys = (args['sysfs'] as Map<String, int>).entries.map((e) => '${e.key.split('/').last}=${e.value}').join(' ');
+    lastDesc = '$st → $spec über ${be.join('+')}${be.contains('sysfs') && sys.isNotEmpty ? ' ($sys)' : ''}';
     if (demo || !Platform.isAndroid) {
       results = {for (final b in be) b: 'ok'};
       return;
@@ -180,7 +188,7 @@ class LedController extends ChangeNotifier {
     _testEnd?.cancel();
     testing = label;
     final s = _settings();
-    final be = mode == null ? ledBackends(s.ledMode == 'off' ? 'auto' : s.ledMode, probe, hasIntents: intents.isNotEmpty || probe.actions.isNotEmpty) : [mode];
+    final be = mode == null ? ledBackends(s.ledMode == 'off' ? 'auto' : s.ledMode, eff, hasIntents: intents.isNotEmpty || probe.actions.isNotEmpty) : [mode];
     final prev = backends;
     backends = be;
     shown = spec;
@@ -190,6 +198,51 @@ class LedController extends ChangeNotifier {
       await _write(be, state, LedSpec.off, force: true);
       testing = null;
       backends = prev;
+      _lastKey = '';
+      if (_active) _show(state, specOf(state), force: true);
+      notifyListeners();
+    });
+  }
+
+  /// Nach einer Änderung der Zuordnung den aktuellen Zustand neu schreiben.
+  void reapply() {
+    _lastKey = '';
+    if (_active && testing == null) _show(state, specOf(state), force: true);
+  }
+
+  /// Eine einzelne LED des Treibers 3 s voll einschalten (alle anderen aus) – zum Zuordnen der Farben.
+  Future<void> testNode(LedNode node, {int seconds = 3}) async {
+    if (!node.assignable) return;
+    if (!probed) await runProbe();
+    _testEnd?.cancel();
+    testing = node.name;
+    notifyListeners();
+    Future<void> put(bool on) async {
+      final args = {
+        'backends': ['sysfs'],
+        'argb': on ? 0xFFFFFFFF.toSigned(32) : 0,
+        'onMs': 1000,
+        'offMs': 0,
+        'sysfs': {
+          for (final n in eff.usable) n.path: 0,
+          node.path: on ? node.max : (eff.usable.any((n) => n.path == node.path) ? 0 : node.value),
+        },
+        'intents': const [],
+      };
+      if (demo || !Platform.isAndroid) return;
+      try {
+        final r = await n8System.invokeMethod<Map>('ledSet', args);
+        results = {for (final e in (r ?? const {}).entries) '${e.key}': '${e.value}'};
+      } catch (e) {
+        results = {'sysfs': '$e'};
+      }
+      notifyListeners();
+    }
+
+    await put(true);
+    _testEnd = Timer(Duration(seconds: seconds), () async {
+      await put(false);
+      testing = null;
       _lastKey = '';
       if (_active) _show(state, specOf(state), force: true);
       notifyListeners();

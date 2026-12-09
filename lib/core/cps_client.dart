@@ -235,6 +235,9 @@ class CpsLink {
   Future<Map<String, dynamic>> ledTest(String spec, {String mode = 'auto', String? intents}) =>
       _req('POST', '/cps/led', body: {'spec': spec, 'mode': mode, 'intents': ?intents});
 
+  /// Eine einzelne LED des Treibers am Gerät 3 s einschalten (Farben zuordnen).
+  Future<Map<String, dynamic>> ledTestNode(String name) => _req('POST', '/cps/led', body: {'node': name});
+
   /// Nur bei USB: Rechner-ADB und Seriennummer – für „LED-Schnittstellen suchen“.
   String? adbPath, serial;
 

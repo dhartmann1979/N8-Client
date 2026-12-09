@@ -292,7 +292,7 @@ class CpsService {
           await app.led.runProbe();
           return send(200, {
             'text': app.led.describe(),
-            'sysfs': [for (final n in app.led.probe.nodes) {'name': n.name, 'path': n.path, 'max': n.max, 'write': n.writable}],
+            'sysfs': [for (final n in app.led.probe.nodes) {'name': n.name, 'path': n.path, 'max': n.max, 'write': n.writable, 'value': n.value}],
             'input': app.led.probe.inputLights,
             'notifyLed': app.led.probe.notifyKnown ? app.led.probe.notifyLed : null,
             'actions': app.led.probe.actions,
@@ -301,6 +301,13 @@ class CpsService {
         case ('POST', '/cps/led'):
           // LED am Gerät testen: {spec: "red:blink", mode: "auto"|"sysfs"|…, intents: "…" (ungespeicherte Vorlagen)}
           final b = await body();
+          if (b['node'] is String) {
+            // eine einzelne LED des Treibers testen (Farben zuordnen)
+            final n = app.led.probe.nodes.where((x) => x.name == b['node']).firstOrNull;
+            if (n == null || !n.assignable) return send(404, {'error': 'LED „${b['node']}“ nicht schaltbar'});
+            await app.led.testNode(n);
+            return send(200, {'ok': true, 'results': app.led.results});
+          }
           final mode = '${b['mode'] ?? 'auto'}';
           final saved = app.settings.ledIntents;
           if (b['intents'] is String) app.settings.ledIntents = b['intents'] as String;
