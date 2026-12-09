@@ -4,6 +4,8 @@
 // abweichen, sind markiert. Die Mini-Ansicht (Seiten, Widgets, Reihenfolge, Statusleiste) wird als `miniLayout`
 // geschrieben – Format siehe lib/core/mini_layout.dart.
 
+import 'dart:io' show Platform;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/settings_schema.dart';
@@ -164,6 +166,7 @@ class CpsMiniLayoutPage extends StatefulWidget {
 
 class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
   String sel = 'funk';
+  String demo = Platform.environment['N8_CPS_MINI'] ?? 'rx'; // Vorschau: idle, rx, tx
 
   Map<String, dynamic> get m => miniNormalize(widget.value);
   List<Map<String, dynamic>> _pages(Map<String, dynamic> x) => (x['pages'] as List).cast<Map<String, dynamic>>();
@@ -312,49 +315,197 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
     );
   }
 
-  /// Grobe Vorschau 160×128 (doppelt groß): Statusleiste + Bausteine in Reihenfolge.
+  /// Vorschau 160×128 (doppelt groß) mit Vorführdaten – Bereit, Empfang oder Senden.
   Widget _preview(N8Look l, Map<String, dynamic> page, Map<String, dynamic> opts) {
-    const w = 320.0, h = 256.0;
-    final ws = [for (final x in (page['widgets'] as List).cast<String>()) if (page['id'] != 'funk' || miniCatalog.containsKey(x)) x];
-    final total = page['id'] == 'funk' ? ws.fold<double>(0, (a, x) => a + miniCatalog[x]!.$3) : 1.0;
-    final status = [if (opts['qcode'] != false) 'QRV', '▮▮▮', if (opts['clock'] != false) '01:45', if (opts['battery'] != false) '82 %'].join('   ');
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Vorschau 160 × 128', style: TextStyle(fontSize: 12, color: l.textDim)),
       const SizedBox(height: 6),
+      SizedBox(
+        width: 336,
+        child: N8Seg<String>(
+          items: const [('idle', 'Bereit'), ('rx', 'Empfang'), ('tx', 'Senden')],
+          value: demo,
+          onChanged: (v) => setState(() => demo = v),
+        ),
+      ),
+      const SizedBox(height: 8),
       Container(
-        width: w + 16,
-        height: h + 16,
         padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(color: const Color(0xFF151A22), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF3A4250), width: 2)),
-        child: Container(
-          color: const Color(0xFF05080F),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Container(
-              height: 20,
-              color: const Color(0xFF0C1A2C),
-              alignment: Alignment.center,
-              child: Text(status, style: const TextStyle(fontSize: 10, color: Color(0xFF9BD8FF), fontFamily: n8Mono)),
-            ),
-            for (final x in ws)
-              Expanded(
-                flex: page['id'] == 'funk' ? (miniCatalog[x]!.$3 / total * 1000).round() : 1000,
-                child: Container(
-                  margin: const EdgeInsets.fromLTRB(4, 2, 4, 2),
-                  decoration: BoxDecoration(border: Border.all(color: const Color(0xFF2B6CB0)), borderRadius: BorderRadius.circular(4)),
-                  alignment: Alignment.center,
-                  child: Text(
-                    page['id'] == 'funk'
-                        ? (x == 'meter' && opts['meterScale'] == 'db' ? 'Pegel (dB)' : miniCatalog[x]!.$1)
-                        : 'Liste: ${miniPages[x] ?? x}',
-                    style: TextStyle(fontSize: x == 'speaker' ? 16 : 11, fontWeight: x == 'speaker' ? FontWeight.w800 : FontWeight.w500, color: const Color(0xFFE8ECFF)),
-                  ),
-                ),
-              ),
-          ]),
+        decoration: BoxDecoration(
+          color: const Color(0xFF151A22),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFF3A4250), width: 2),
+        ),
+        child: SizedBox(
+          width: 320,
+          height: 256,
+          child: FittedBox(child: SizedBox(width: 160, height: 128, child: MiniPreview(page: page, options: opts, state: demo))),
         ),
       ),
       const SizedBox(height: 6),
-      SizedBox(width: w + 16, child: Text('Nur der Aufbau – die echte Optik zeigt das Gerät.', style: TextStyle(fontSize: 11, color: l.textFaint))),
+      SizedBox(
+        width: 336,
+        child: Text('Mit Vorführdaten. Ändert sich sofort mit der Auswahl links.', style: TextStyle(fontSize: 11, color: l.textFaint)),
+      ),
     ]);
+  }
+}
+
+
+/// Nachgebaute Mini-Ansicht in 160×128 logischen Punkten (Vorführdaten) für die CPS-Vorschau.
+class MiniPreview extends StatelessWidget {
+  final Map<String, dynamic> page;
+  final Map<String, dynamic> options;
+  final String state; // idle, rx, tx
+  const MiniPreview({super.key, required this.page, required this.options, this.state = 'rx'});
+
+  static const _bg = Color(0xFF05080F), _fg = Color(0xFFE8ECFF), _dim = Color(0xFF7D8AA6), _acc = Color(0xFF5AC8FA);
+  static const _rx = Color(0xFF32D74B), _tx = Color(0xFFFF453A);
+
+  TextStyle _t(double size, {Color c = _fg, FontWeight w = FontWeight.w500, bool mono = false}) =>
+      TextStyle(fontSize: size, color: c, fontWeight: w, height: 1.1, fontFamily: mono ? n8Mono : null);
+
+  @override
+  Widget build(BuildContext context) {
+    final id = '${page['id']}';
+    final ws = [for (final x in (page['widgets'] as List? ?? const []).cast<String>()) if (id != 'funk' || miniCatalog.containsKey(x)) x];
+    final tx = state == 'tx', rx = state == 'rx';
+    return Container(
+      color: _bg,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Statusleiste (immer da)
+        Container(
+          height: 11,
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          color: const Color(0xFF0C1A2C),
+          child: Row(children: [
+            Text('▂▄▆', style: _t(7, c: _acc)),
+            const SizedBox(width: 3),
+            if (tx) Text('TX', style: _t(7, c: _tx, w: FontWeight.w800)) else if (rx) Text('RX', style: _t(7, c: _rx, w: FontWeight.w800)),
+            const Spacer(),
+            if (options['qcode'] != false) Text('QRV ', style: _t(7, c: _rx, w: FontWeight.w700)),
+            if (options['clock'] != false) Text('01:45 ', style: _t(7, mono: true)),
+            if (options['battery'] != false) Text('82%', style: _t(7, mono: true)),
+          ]),
+        ),
+        if (id != 'funk')
+          Expanded(child: _list(id))
+        else
+          for (final x in ws)
+            if (x == 'speaker') Expanded(child: _block(x, tx, rx)) else _block(x, tx, rx),
+        if (id == 'funk' && !ws.contains('speaker')) const Spacer(),
+      ]),
+    );
+  }
+
+  Widget _block(String x, bool tx, bool rx) {
+    switch (x) {
+      case 'channel':
+        return Container(
+          padding: const EdgeInsets.fromLTRB(3, 2, 3, 1),
+          child: Row(children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              color: _acc,
+              child: Text('CH01', style: _t(7, c: _bg, w: FontWeight.w800, mono: true)),
+            ),
+            const SizedBox(width: 3),
+            Expanded(child: Text('Nachtschicht', overflow: TextOverflow.ellipsis, style: _t(8, w: FontWeight.w700))),
+            Text(tx ? 'TX' : (rx ? 'RX' : '··'), style: _t(7, c: tx ? _tx : (rx ? _rx : _dim), w: FontWeight.w800)),
+          ]),
+        );
+      case 'speaker':
+        final call = tx ? 'DO1ADN' : (rx ? 'DL2XYZ' : '— — —');
+        final sub = tx ? 'SENDEN · 2:46' : (rx ? 'Anke · Bielefeld' : 'Bereit · 7 Stationen');
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+          decoration: BoxDecoration(border: Border.all(color: tx ? _tx : const Color(0xFF1E3A5F)), borderRadius: BorderRadius.circular(3)),
+          alignment: Alignment.center,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(call, style: _t(20, c: tx ? _tx : _acc, w: FontWeight.w800, mono: true)),
+              Text(sub, style: _t(7.5, c: _dim)),
+            ]),
+          ),
+        );
+      case 'meter':
+        final v = (options['meterScale'] == 'db');
+        final level = state == 'idle' ? 0 : (state == 'tx' ? 9 : 12);
+        return Container(
+          height: 13,
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+          child: Row(children: [
+            SizedBox(width: 16, child: Text(state == 'tx' ? 'MIC' : (v ? 'dB' : 'S'), style: _t(6.5, c: _dim, w: FontWeight.w700))),
+            for (var i = 0; i < 15; i++)
+              Expanded(
+                child: Container(
+                  margin: const EdgeInsets.only(right: 1),
+                  color: i < level ? (i >= 11 ? _tx : (state == 'tx' ? const Color(0xFFFFB020) : _rx)) : const Color(0xFF16202E),
+                ),
+              ),
+            SizedBox(
+              width: 22,
+              child: Text(state == 'idle' ? '' : (state == 'tx' ? '-12dB' : (v ? '-18dB' : 'S9+5')), textAlign: TextAlign.right, style: _t(6, mono: true)),
+            ),
+          ]),
+        );
+      case 'lastHeard':
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+          color: const Color(0xFF0B1220),
+          child: Row(children: [
+            Text('B ', style: _t(7, c: _dim, w: FontWeight.w800)),
+            Expanded(child: Text('DB0NS  Relais Süd', overflow: TextOverflow.ellipsis, style: _t(7, mono: true))),
+            Text('2m', style: _t(7, c: _dim)),
+          ]),
+        );
+      case 'today':
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text('42×', style: _t(7, mono: true)),
+            Text('1:12 h', style: _t(7, mono: true)),
+            Text('TX 6:40', style: _t(7, c: _dim, mono: true)),
+          ]),
+        );
+      case 'hints':
+        return Container(
+          height: 10,
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          color: const Color(0xFF0C1A2C),
+          child: Row(children: [
+            Text('Menü', style: _t(7, w: FontWeight.w700)),
+            const Spacer(),
+            Text('Funk 1/5', style: _t(6.5, c: _dim)),
+            const Spacer(),
+            Text('Zurück', style: _t(7, w: FontWeight.w700)),
+          ]),
+        );
+    }
+    return const SizedBox.shrink();
+  }
+
+  Widget _list(String id) {
+    final rows = switch (id) {
+      'heard' => ['DL2XYZ  Anke      0:25', 'DB0NS   Relais    2m', 'DO1ADN  ich       5m', 'DK7AB   Bernd    12m'],
+      'channels' => ['01 Nachtschicht  ◀', '02 Talkgroup DL', '03 Notfunk', '04 Ruhrgebiet'],
+      'stations' => ['DL2XYZ  Bielefeld', 'DB0NS   Relais Süd', 'DK7AB   Essen', 'DO1ADN  Hamm'],
+      _ => ['N8 Client 1.47.0', 'FRN verbunden', 'Server n8schicht', 'Akku 82 % · WLAN'],
+    };
+    return Padding(
+      padding: const EdgeInsets.all(3),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(miniPages[id] ?? id, style: _t(8, c: _acc, w: FontWeight.w800)),
+        const SizedBox(height: 2),
+        for (var i = 0; i < rows.length; i++)
+          Container(
+            color: i == 0 ? const Color(0xFF12324F) : null,
+            padding: const EdgeInsets.symmetric(vertical: 1, horizontal: 1),
+            child: Text(rows[i], overflow: TextOverflow.ellipsis, style: _t(7.5, mono: true)),
+          ),
+      ]),
+    );
   }
 }
