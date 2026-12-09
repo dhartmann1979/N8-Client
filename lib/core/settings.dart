@@ -6,6 +6,8 @@ import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'codeplug.dart';
+
 /// Ein FRN-Server (Netz, Ports & Domains).
 class ServerProfile {
   String name;
@@ -197,6 +199,14 @@ class AppSettings {
   String infoLevel = 'auto'; // Informationsgrad kleiner Displays: auto, low, mid, high
   String miniView = 'auto'; // Mini-Ansicht mit Tastenbedienung (160×128, ELINK YM-258): auto, on, off
 
+  // Gerät programmieren (N8 CPS, 1.40.0)
+  List<Channel> channels = []; // Kanalliste (Server + Raum) für Drehknopf und Kanaltasten; leer = Räume des Servers
+  int homeChannel = 0;
+  List<KeySlot> keyMap = []; // Tastenbelegung (Android-Keycode → Funktion kurz/lang)
+  EncoderCfg encoder = EncoderCfg();
+  String deviceAlias = ''; // eigener Gerätename, in der CPS angezeigt
+  bool cpsWlan = false; // Programmieren über WLAN erlauben (USB geht immer, beides nur nach Bestätigung am Gerät)
+
   // System
   bool updateCheck = true;
   String lastUpdateCheck = '';
@@ -381,6 +391,12 @@ class AppSettings {
         'pocKeys': pocKeys,
         'infoLevel': infoLevel,
         'miniView': miniView,
+        'channels': [for (final c in channels) c.toJson()],
+        'homeChannel': homeChannel,
+        'keyMap': [for (final k in keyMap) k.toJson()],
+        'encoder': encoder.toJson(),
+        'deviceAlias': deviceAlias,
+        'cpsWlan': cpsWlan,
         'updateCheck': updateCheck,
         'lastUpdateCheck': lastUpdateCheck,
       };
@@ -400,6 +416,18 @@ class AppSettings {
     final pw = account.password; // steht nicht in toJson()
     _fromJson(j);
     account.password = pw;
+  }
+
+  /// Codeplug übernehmen (N8 CPS): nur die enthaltenen Schlüssel ändern sich, das Kennwort nur, wenn mitgegeben.
+  void applyCodeplug(Map<String, dynamic> cp, {String? password}) {
+    final j = jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>;
+    final rt = jsonDecode(jsonEncode(cp)) as Map<String, dynamic>;
+    for (final k in codeplugKeys) {
+      if (rt.containsKey(k)) j[k] = rt[k];
+    }
+    final pw = account.password;
+    _fromJson(j);
+    account.password = (password != null && password.isNotEmpty) ? password : pw;
   }
 
   void _fromJson(Map<String, dynamic> j) {
@@ -531,6 +559,13 @@ class AppSettings {
     pocKeys = v('pocKeys', '');
     infoLevel = v('infoLevel', 'auto');
     miniView = v('miniView', 'auto');
+    List<Map<String, dynamic>> maps(Object? o) => [for (final e in (o is List ? o : const [])) if (e is Map) e.cast<String, dynamic>()];
+    channels = [for (final m in maps(j['channels'])) Channel.fromJson(m)];
+    homeChannel = v('homeChannel', 0);
+    keyMap = [for (final m in maps(j['keyMap'])) KeySlot.fromJson(m)];
+    encoder = j['encoder'] is Map ? EncoderCfg.fromJson((j['encoder'] as Map).cast()) : EncoderCfg();
+    deviceAlias = v('deviceAlias', '');
+    cpsWlan = v('cpsWlan', false);
     updateCheck = v('updateCheck', true);
     lastUpdateCheck = v('lastUpdateCheck', '');
   }

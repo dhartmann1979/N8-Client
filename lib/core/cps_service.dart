@@ -1,0 +1,258 @@
+// N8 CPS (1.40.0): Programmier-Dienst am Gerät – „Gerät programmieren“ im Desktop-Client liest und schreibt hierüber
+// den Codeplug.
+//
+// • Läuft nur auf Android (am Desktop für Tests/Vorführung mit N8_CPS_SERVE=1), Port 47800.
+// • USB: Der Desktop-Client leitet per `adb forward` auf 127.0.0.1:47800 des Geräts weiter → Anfrage kommt von localhost.
+// • WLAN: nur wenn „Programmieren über WLAN erlauben“ (cpsWlan) an ist; dann lauscht der Dienst auf allen Adressen.
+// • Jede Sitzung muss am Gerät bestätigt werden (Dialog, „Ablehnen“ vorausgewählt). Über WLAN zusätzlich mit der
+//   6-stelligen PIN, die der Dialog zeigt (3 Versuche). Das FRN-Kennwort geht nur über USB – nie über WLAN.
+// • Vor dem Schreiben wird der alte Stand gesichert; POST /cps/undo stellt ihn wieder her.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:path_provider/path_provider.dart';
+
+import '../audio/bt_audio.dart' show n8System;
+import 'app_controller.dart';
+import 'codeplug.dart';
+
+const cpsPort = 47800;
+
+class _Session {
+  final bool remote;
+  DateTime used = DateTime.now();
+  _Session(this.remote);
+}
+
+class CpsService {
+  final AppController app;
+  CpsService(this.app);
+
+  HttpServer? _srv;
+  bool _wlan = false;
+  final _rnd = math.Random.secure();
+  final _sessions = <String, _Session>{};
+  final _pins = <String, (String pin, int tries)>{};
+  bool _asking = false;
+  Codeplug? _backup;
+
+  /// Gelernte Tasten (Code, Quelle) für „Tasten lernen“.
+  final List<(int, String)> learned = [];
+  Completer<void>? _learnWait;
+
+  /// Bestätigung am Gerät – auf Android ein nativer Dialog, in Tests ersetzbar.
+  Future<bool> Function(String title, String text)? confirm;
+
+  bool get running => _srv != null;
+  static const idle = Duration(minutes: 10);
+
+  /// Dienst (neu) starten – nach dem Start der App und wenn sich „über WLAN erlauben“ ändert.
+  Future<void> start() async {
+    final serve = Platform.isAndroid || Platform.environment['N8_CPS_SERVE'] == '1';
+    if (!serve || (app.demo && Platform.environment['N8_CPS_SERVE'] != '1')) return;
+    final wlan = app.settings.cpsWlan;
+    if (_srv != null && wlan == _wlan) return;
+    await stop();
+    try {
+      _srv = await HttpServer.bind(wlan ? InternetAddress.anyIPv4 : InternetAddress.loopbackIPv4, cpsPort, shared: true);
+      _wlan = wlan;
+      _srv!.listen(_handle, onError: (_) {});
+      app.log.info('Gerät programmieren: bereit auf Port $cpsPort (${wlan ? 'USB und WLAN' : 'nur USB'})');
+    } catch (e) {
+      app.log.warn('Gerät programmieren: Port $cpsPort belegt ($e)');
+    }
+  }
+
+  Future<void> stop() async {
+    await _srv?.close(force: true);
+    _srv = null;
+    _sessions.clear();
+  }
+
+  String _token(int bytes) => base64Url.encode(List.generate(bytes, (_) => _rnd.nextInt(256))).replaceAll('=', '');
+
+  Map<String, dynamic> info() {
+    final d = app.deviceInfo;
+    return {
+      'app': 'N8 Client',
+      'version': app.version,
+      'vendor': '${d['manufacturer'] ?? ''}',
+      'model': app.poc.model.isNotEmpty ? app.poc.model : '${d['model'] ?? Platform.operatingSystem}',
+      'label': app.poc.label,
+      'android': '${d['android'] ?? ''}',
+      'poc': app.pocActive,
+      'mini': app.poc.mini,
+      'alias': app.settings.deviceAlias,
+      'wlan': app.settings.cpsWlan,
+    };
+  }
+
+  Codeplug readCodeplug({required bool withPassword}) => Codeplug.fromSettingsJson(
+        app.settings.toJson(),
+        password: withPassword ? app.settings.account.password : null,
+        homeApp: app.homeDefault,
+        device: info(),
+      );
+
+  void onRawKey(int code, String source) {
+    learned.add((code, source));
+    if (learned.length > 50) learned.removeAt(0);
+    _learnWait?.complete();
+    _learnWait = null;
+  }
+
+  Future<void> _learn(bool on) async {
+    learned.clear();
+    if (!Platform.isAndroid) return;
+    try {
+      await n8System.invokeMethod('cpsLearn', {'on': on});
+    } catch (_) {}
+  }
+
+  Future<bool> _ask(String title, String text) async {
+    final f = confirm;
+    if (f != null) return f(title, text);
+    if (!Platform.isAndroid) return false;
+    try {
+      return await n8System.invokeMethod<bool>('cpsConfirm', {'title': title, 'text': text}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _handle(HttpRequest r) async {
+    final res = r.response;
+    void send(int code, Object body) {
+      res.statusCode = code;
+      res.headers.contentType = ContentType.json;
+      res.headers.set('Cache-Control', 'no-store');
+      res.write(jsonEncode(body));
+    }
+
+    try {
+      final remote = !r.connectionInfo!.remoteAddress.isLoopback;
+      if (remote && !app.settings.cpsWlan) return send(403, {'error': 'Programmieren über WLAN ist am Gerät aus'});
+      final path = r.uri.path;
+      Future<Map<String, dynamic>> body() async {
+        final s = await utf8.decodeStream(r).timeout(const Duration(seconds: 20));
+        if (s.length > 512 * 1024) throw const FormatException('zu groß');
+        return s.isEmpty ? {} : (jsonDecode(s) as Map).cast<String, dynamic>();
+      }
+
+      if (path == '/cps/info' && r.method == 'GET') return send(200, info());
+
+      if (path == '/cps/session' && r.method == 'POST') {
+        final b = await body();
+        if (_asking) return send(409, {'error': 'Am Gerät wartet schon eine Anfrage'});
+        final who = '${b['name'] ?? 'Ein Rechner'}'.replaceAll(RegExp(r'[^\w .\-äöüÄÖÜß]'), '');
+        final pin = remote ? List.generate(6, (_) => _rnd.nextInt(10)).join() : null;
+        _asking = true;
+        final ok = await _ask(
+          'Gerät programmieren?',
+          '${who.isEmpty ? 'Ein Rechner' : who} möchte dieses Gerät ${remote ? 'über WLAN' : 'über USB'} programmieren.'
+              '${pin == null ? '' : '\n\nPIN: $pin'}',
+        ).timeout(const Duration(seconds: 65), onTimeout: () => false).whenComplete(() => _asking = false);
+        if (!ok) return send(403, {'error': 'Am Gerät abgelehnt'});
+        if (pin != null) {
+          final ch = _token(12);
+          _pins[ch] = (pin, 0);
+          return send(200, {'pin': true, 'challenge': ch});
+        }
+        final t = _token(24);
+        _sessions[t] = _Session(false);
+        app.log.info('Gerät programmieren: Sitzung über USB erlaubt');
+        return send(200, {'token': t});
+      }
+
+      if (path == '/cps/pin' && r.method == 'POST') {
+        final b = await body();
+        final ch = '${b['challenge']}';
+        final p = _pins[ch];
+        if (p == null) return send(403, {'error': 'Anfrage abgelaufen'});
+        if ('${b['pin']}' != p.$1) {
+          if (p.$2 >= 2) {
+            _pins.remove(ch);
+            return send(403, {'error': 'PIN dreimal falsch – bitte neu verbinden'});
+          }
+          _pins[ch] = (p.$1, p.$2 + 1);
+          return send(401, {'error': 'PIN falsch'});
+        }
+        _pins.remove(ch);
+        final t = _token(24);
+        _sessions[t] = _Session(true);
+        app.log.info('Gerät programmieren: Sitzung über WLAN erlaubt');
+        return send(200, {'token': t});
+      }
+
+      // ab hier nur mit Sitzung
+      final auth = r.headers.value('authorization') ?? '';
+      final s = _sessions[auth.startsWith('Bearer ') ? auth.substring(7) : ''];
+      _sessions.removeWhere((_, v) => DateTime.now().difference(v.used) > idle);
+      if (s == null || !_sessions.containsValue(s)) return send(401, {'error': 'Keine Sitzung – bitte neu verbinden'});
+      s.used = DateTime.now();
+
+      switch ((r.method, path)) {
+        case ('GET', '/cps/codeplug'):
+          return send(200, readCodeplug(withPassword: !s.remote).toJson());
+        case ('PUT', '/cps/codeplug'):
+          final cp = Codeplug.decode(jsonEncode(await body()));
+          _backup = readCodeplug(withPassword: true);
+          unawaited(_saveBackup(_backup!));
+          await app.applyCodeplug(cp, password: s.remote ? null : cp.password);
+          return send(200, {'ok': true, 'password': !s.remote && (cp.password ?? '').isNotEmpty});
+        case ('POST', '/cps/undo'):
+          final b = _backup ?? await _loadBackup();
+          if (b == null) return send(404, {'error': 'Kein gesicherter Stand'});
+          await app.applyCodeplug(b, password: b.password);
+          return send(200, {'ok': true});
+        case ('POST', '/cps/learn'):
+          final b = await body();
+          await _learn(b['on'] == true);
+          return send(200, {'ok': true});
+        case ('GET', '/cps/keys'):
+          final after = int.tryParse(r.uri.queryParameters['n'] ?? '') ?? 0;
+          if (learned.length <= after) {
+            _learnWait ??= Completer<void>();
+            await _learnWait!.future.timeout(const Duration(seconds: 15), onTimeout: () {});
+          }
+          return send(200, {
+            'n': learned.length,
+            'keys': [for (final k in learned.skip(math.min(after, learned.length))) {'code': k.$1, 'source': k.$2}],
+          });
+        case ('POST', '/cps/end'):
+          await _learn(false);
+          _sessions.removeWhere((_, v) => v == s);
+          return send(200, {'ok': true});
+      }
+      send(404, {'error': 'unbekannt'});
+    } catch (e) {
+      try {
+        send(400, {'error': '$e'});
+      } catch (_) {}
+    } finally {
+      try {
+        await res.close();
+      } catch (_) {}
+    }
+  }
+
+  Future<File> _backupFile() async => File('${(await getApplicationSupportDirectory()).path}/cps-vorher.n8cp');
+
+  Future<void> _saveBackup(Codeplug c) async {
+    try {
+      final f = await _backupFile();
+      await f.writeAsString(c.encode());
+    } catch (_) {}
+  }
+
+  Future<Codeplug?> _loadBackup() async {
+    try {
+      return Codeplug.decode(await (await _backupFile()).readAsString());
+    } catch (_) {
+      return null;
+    }
+  }
+}

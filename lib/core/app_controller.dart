@@ -32,6 +32,9 @@ import '../theme/radio_skins.dart';
 import 'cache_db.dart';
 import 'cache_key.dart';
 import 'install_source.dart';
+import 'key_actions.dart';
+import 'codeplug.dart';
+import 'cps_service.dart';
 import 'mac_permissions.dart';
 import 'menu_shortcut.dart';
 import 'permissions.dart';
@@ -56,7 +59,8 @@ class PermissionInfo {
   const PermissionInfo(this.key, this.label, this.detail, this.ok, {this.fixable = true, this.need = true, this.action, this.info = false});
 }
 
-class AppController extends ChangeNotifier {
+class AppController extends ChangeNotifier implements KeyHost {
+  @override
   final AppSettings settings = AppSettings();
   final FrnClient frn = FrnClient();
 
@@ -90,8 +94,10 @@ class AppController extends ChangeNotifier {
 
   // Live-Zustand
   List<FrnStation> get stations => frn.stations;
+  @override
   List<String> rooms = [];
   Map<String, RoomInfo> roomInfo = {};
+  @override
   String currentRoom = '';
   Talker? talker;
   Talker? lastTalker;
@@ -139,6 +145,7 @@ class AppController extends ChangeNotifier {
 
   /// 1.34.0: kurze Rückmeldung an die Oberfläche (Snackbar), z. B. „Admin-Rechte angefragt …“. [warn] = Warnung.
   void Function(String text, bool warn)? onNotice;
+  @override
   void notice(String text, {bool warn = false}) => onNotice?.call(text, warn);
 
   /// 1.34.0: Admin-Vergabe/-Entzug, auf deren Bestätigung gewartet wird – Schlüssel = Stationskennung.
@@ -225,7 +232,15 @@ class AppController extends ChangeNotifier {
         if (e['raw'] != null) sppLast = '${e['raw']}';
         notifyListeners();
       }
-      if (e is Map && e['type'] == 'navkey') onNavKey?.call('${e['key']}', e['repeat'] as int? ?? 0);
+      if (e is Map && e['type'] == 'navkey') {
+        final fn = e['fn'];
+        if (fn is String && fn.isNotEmpty) {
+          keys.run(fn); // 1.40.0: belegte Taste / Drehknopf
+        } else if (!keys.blocksNav()) {
+          onNavKey?.call('${e['key']}', e['repeat'] as int? ?? 0);
+        }
+      }
+      if (e is Map && e['type'] == 'rawkey') cps.onRawKey(e['code'] as int? ?? -1, '${e['source'] ?? 'key'}');
       if (e is Map && e['type'] == 'home') {
         onHomeKey?.call();
         unawaited(refreshHome());
@@ -352,6 +367,7 @@ class AppController extends ChangeNotifier {
     if (Platform.isAndroid) {
       try {
         final m = Map<String, dynamic>.from(await n8System.invokeMethod<Map>('pocInfo') ?? {});
+        deviceInfo = m;
         poc = detectPoc(m);
         log.info(poc.isPoc
             ? 'PoC-Funkgerät erkannt: ${poc.label.isEmpty ? 'unbekannt' : poc.label} (${poc.reasons.join(', ')})'
@@ -362,6 +378,8 @@ class AppController extends ChangeNotifier {
     }
     await applyPocKeys();
     await applyPocActions();
+    await applyKeyMap();
+    unawaited(cps.start());
     notifyListeners();
   }
 
@@ -441,12 +459,129 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  @override
   Future<bool> launchApp(String pkg) async {
     if (!Platform.isAndroid || demo) return false;
     try {
       return await n8System.invokeMethod<bool>('launchApp', {'package': pkg}) ?? false;
     } catch (_) {
       return false;
+    }
+  }
+
+  // ------------------------------------------------------------ Tastenbelegung & Gerät programmieren (1.40.0)
+  /// Tastenfunktionen (kurz/lang, Drehknopf, Kanalliste, Tastensperre).
+  late final KeyActions keys = KeyActions(this);
+
+  /// Programmier-Dienst für den Desktop-Client („Gerät programmieren“), nur Android.
+  late final CpsService cps = CpsService(this);
+  bool _keyMute = false;
+
+  /// Geräteangaben von Android (Hersteller, Modell, Android-Version) – für „Gerät programmieren“.
+  Map<String, dynamic> deviceInfo = {};
+
+  /// Codeplug aus der CPS übernehmen und sofort anwenden. Das Kennwort nur, wenn [password] gesetzt ist.
+  Future<void> applyCodeplug(Codeplug cp, {String? password}) async {
+    final before = jsonEncode({'a': settings.toJson()['account'], 's': settings.toJson()['servers'], 'i': settings.serverIndex});
+    final pwBefore = settings.account.password;
+    settings.applyCodeplug(cp.settings, password: password);
+    await saveSettings();
+    audio.muted = qrt || _keyMute;
+    await applyPocKeys();
+    await applyPocActions();
+    await applyKeyMap();
+    _applyWakelock();
+    if (cp.homeApp != homeDefault && Platform.isAndroid && !demo) await setHomeApp(cp.homeApp);
+    unawaited(cps.start());
+    final after = jsonEncode({'a': settings.toJson()['account'], 's': settings.toJson()['servers'], 'i': settings.serverIndex});
+    log.info('Gerät programmieren: Codeplug übernommen');
+    if ((before != after || pwBefore != settings.account.password) && frn.state != FrnState.offline) {
+      await disconnect();
+      await connect(); // Konto/Server geändert → neu anmelden
+    } else if (settings.autoConnect && frn.state == FrnState.offline && settings.account.complete && !demo) {
+      await connect();
+    }
+    notifyListeners();
+  }
+  bool torchOn = false;
+
+  /// Tastenbelegung und Drehknopf an Android übergeben (nur Codes mit Funktion; PTT-Tasten zusätzlich als PoC-PTT).
+  Future<void> applyKeyMap() async {
+    if (!Platform.isAndroid || demo) return;
+    try {
+      await n8System.invokeMethod('setKeyMap', {
+        'keys': [
+          for (final k in settings.keyMap)
+            if (k.code > 0 && (k.short != 'none' || k.long != 'none')) {'code': k.code, 'short': k.short, 'long': k.long},
+        ],
+        'cw': settings.encoder.enabled ? settings.encoder.cw : 0,
+        'ccw': settings.encoder.enabled ? settings.encoder.ccw : 0,
+        'scroll': settings.encoder.enabled,
+      });
+    } catch (e) {
+      log.warn('Tastenbelegung: $e');
+    }
+  }
+
+  @override
+  bool get transmitting => pttActive;
+
+  @override
+  Future<void> tuneChannel(int server, String room) async {
+    final si = server.clamp(0, settings.servers.length - 1);
+    if (si != settings.serverIndex) {
+      final wasOnline = frn.state != FrnState.offline;
+      if (wasOnline) await disconnect();
+      settings.serverIndex = si;
+      currentRoom = room;
+      settings.server.room = room;
+      await settings.save();
+      log.info('Kanal: ${settings.server.label} / $room');
+      if (wasOnline) await connect(room: room);
+      notifyListeners();
+      return;
+    }
+    log.info('Kanal: $room');
+    await switchRoom(room);
+  }
+
+  @override
+  void navKey(String key) => onNavKey?.call(key, 0);
+
+  @override
+  void changeVolume(double delta) {
+    settings.rxVolume = ((settings.rxVolume + delta) * 10).round().clamp(0, 20) / 10;
+    audio.volume = settings.rxVolume;
+    unawaited(settings.save());
+    notice('Lautstärke ${(settings.rxVolume * 100).round()} %');
+    notifyListeners();
+  }
+
+  @override
+  void toggleMute() {
+    _keyMute = !_keyMute;
+    audio.muted = qrt || _keyMute;
+    notice(_keyMute ? 'Ton aus' : 'Ton an');
+    notifyListeners();
+  }
+
+  /// Ton per Taste stumm (unabhängig von QRT).
+  bool get keyMuted => _keyMute;
+
+  @override
+  void cycleStatus() => setStatus((settings.status + 1) % 3);
+
+  @override
+  void toggleConnect() => frn.state == FrnState.offline ? unawaited(connect()) : unawaited(disconnect());
+
+  @override
+  Future<void> toggleTorch() async {
+    if (!Platform.isAndroid || demo) return;
+    try {
+      torchOn = await n8System.invokeMethod<bool>('torch', {'on': !torchOn}) ?? false;
+      notifyListeners();
+    } catch (_) {
+      notice('Keine Taschenlampe', warn: true);
     }
   }
 
@@ -1342,6 +1477,8 @@ class AppController extends ChangeNotifier {
     if (any(['bleLedOff', 'bleLedRx', 'bleLedTx'])) applyBleLed();
     if (any(['pocDown', 'pocUp', 'pocMode'])) await applyPocActions();
     if (any(['pocKeys', 'pocMode'])) await applyPocKeys();
+    if (any(['keyMap', 'encoder'])) await applyKeyMap();
+    if (keys.contains('cpsWlan')) unawaited(cps.start());
     if (any(['backgroundMode', 'preventSleep']) && !demo) {
       await _updateBackground();
       await _keepAwake(frn.online);

@@ -37,6 +37,7 @@ const Map<String, List<String>> _resetPagesOnly = {
   'update': ['updateCheck', 'autoUpdate', 'autoShortcut', 'resumeAfterUpdate'],
   'cache': ['cacheDays', 'cacheChat', 'fridLookup', 'fridAvatars'],
   'background': ['backgroundMode', 'preventSleep'],
+  'cps': ['cpsWlan'],
 };
 
 const Map<String, List<String>> _pageSections = {

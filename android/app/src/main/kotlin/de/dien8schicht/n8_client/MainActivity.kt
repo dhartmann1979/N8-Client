@@ -7,6 +7,8 @@ package de.dien8schicht.n8_client
 //  • Hintergrund: „Zurück“ schickt die App in den Hintergrund statt sie zu beenden
 //  • Mini-Ansicht (1.39.0, z. B. ELINK YM-258 mit 160×128): Tasten (Steuerkreuz, OK, Softkeys, Ziffern) gehen als
 //    Ereignis „navkey“ an die Oberfläche; Home-App (Startbildschirm) über den abschaltbaren Alias „HomeAlias“
+//  • Gerät programmieren (1.40.0, N8 CPS): Tastenbelegung kurz/lang („navkey“ mit Feld „fn“), Drehknopf (Keycodes oder
+//    Scroll-Ereignisse → fn „enc:+1“/„enc:-1“), Tasten lernen („rawkey“), Bestätigungsdialog, Taschenlampe
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -62,6 +64,16 @@ class MainActivity : FlutterActivity() {
     @Volatile private var pocLearn = false
     /** Mini-Ansicht aktiv: Navigationstasten an die Oberfläche geben (ohne Touch bedienbar). */
     @Volatile private var miniKeys = false
+    /** Tastenbelegung aus der CPS: Keycode → (kurz, lang). */
+    @Volatile private var keyMap: Map<Int, Pair<String, String>> = emptyMap()
+    @Volatile private var encCw = 0
+    @Volatile private var encCcw = 0
+    @Volatile private var encScroll = false
+    @Volatile private var cpsLearn = false
+    private var mapDown = -1
+    private var longFired = false
+    private var longTask: Runnable? = null
+    private var mapPtt = -1
     private val navKeys = mapOf(
         19 to "up", 20 to "down", 21 to "left", 22 to "right", 23 to "ok", 66 to "ok", 160 to "ok",
         1 to "softLeft", 2 to "softRight", 82 to "menu", 4 to "back", 111 to "back", 5 to "call", 6 to "end",
@@ -126,6 +138,24 @@ class MainActivity : FlutterActivity() {
                         miniKeys = call.argument<Boolean>("on") ?: false
                         result.success(true)
                     }
+                    "setKeyMap" -> {
+                        val m = mutableMapOf<Int, Pair<String, String>>()
+                        for (e in call.argument<List<Map<String, Any?>>>("keys") ?: emptyList()) {
+                            val code = (e["code"] as? Number)?.toInt() ?: continue
+                            m[code] = Pair(e["short"] as? String ?: "none", e["long"] as? String ?: "none")
+                        }
+                        keyMap = m
+                        encCw = call.argument<Int>("cw") ?: 0
+                        encCcw = call.argument<Int>("ccw") ?: 0
+                        encScroll = call.argument<Boolean>("scroll") ?: false
+                        result.success(true)
+                    }
+                    "cpsLearn" -> {
+                        cpsLearn = call.argument<Boolean>("on") ?: false
+                        result.success(true)
+                    }
+                    "cpsConfirm" -> cpsConfirm(call.argument<String>("title") ?: "", call.argument<String>("text") ?: "") { result.success(it) }
+                    "torch" -> result.success(torch(call.argument<Boolean>("on") ?: false))
                     "homeState" -> result.success(homeState())
                     "setHomeApp" -> result.success(setHomeApp(call.argument<Boolean>("on") ?: false))
                     "openHomeSettings" -> result.success(openHomeSettings())
@@ -741,6 +771,57 @@ class MainActivity : FlutterActivity() {
             emit(mapOf("type" to "pockey", "code" to code, "action" to "KEY $code"))
             return true
         }
+        // 1.40.0: Tasten lernen (CPS) – jede Taste melden und verbrauchen (außer Home)
+        if (cpsLearn && code != android.view.KeyEvent.KEYCODE_HOME) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                emit(mapOf("type" to "rawkey", "code" to code, "source" to "key"))
+            }
+            return true
+        }
+        // 1.40.0: Drehknopf mit eigenen Keycodes
+        if ((code == encCw || code == encCcw) && code > 0) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                emit(mapOf("type" to "navkey", "key" to "enc", "fn" to if (code == encCw) "enc:+1" else "enc:-1", "repeat" to 0))
+            }
+            return true
+        }
+        // 1.40.0: belegte Taste – PTT direkt, sonst kurz/lang (≥ 0,8 s) unterscheiden
+        val mapped = keyMap[code]
+        if (mapped != null && !(code in pocKeys)) {
+            val (short, long) = mapped
+            if (short == "ptt" || long == "ptt") {
+                if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 && mapPtt != code) {
+                    mapPtt = code
+                    emit(mapOf("type" to "ptt", "down" to true, "action" to "Taste $code"))
+                } else if (event.action == android.view.KeyEvent.ACTION_UP && mapPtt == code) {
+                    mapPtt = -1
+                    emit(mapOf("type" to "ptt", "down" to false, "action" to "Taste $code"))
+                }
+                return true
+            }
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                mapDown = code
+                longFired = false
+                longTask?.let { main.removeCallbacks(it) }
+                if (long == "none") {
+                    emit(mapOf("type" to "navkey", "key" to "map", "fn" to short, "repeat" to 0))
+                    longFired = true // nichts mehr beim Loslassen
+                } else {
+                    val t = Runnable {
+                        longFired = true
+                        emit(mapOf("type" to "navkey", "key" to "map", "fn" to long, "repeat" to 1))
+                    }
+                    longTask = t
+                    main.postDelayed(t, 800)
+                }
+            } else if (event.action == android.view.KeyEvent.ACTION_UP && mapDown == code) {
+                longTask?.let { main.removeCallbacks(it) }
+                longTask = null
+                mapDown = -1
+                if (!longFired && short != "none") emit(mapOf("type" to "navkey", "key" to "map", "fn" to short, "repeat" to 0))
+            }
+            return true
+        }
         if (code in pocKeys) {
             if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 && pocDown != code) {
                 pocDown = code
@@ -761,6 +842,55 @@ class MainActivity : FlutterActivity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    // 1.40.0: Drehknopf als Scroll-Rad (manche Geräte melden ihn so statt mit Keycodes)
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        if (event.action == android.view.MotionEvent.ACTION_SCROLL && (encScroll || cpsLearn)) {
+            val v = event.getAxisValue(android.view.MotionEvent.AXIS_VSCROLL).let { if (it != 0f) it else event.getAxisValue(android.view.MotionEvent.AXIS_SCROLL) }
+            if (v != 0f) {
+                if (cpsLearn) emit(mapOf("type" to "rawkey", "code" to if (v < 0) 1 else -1, "source" to "scroll"))
+                else emit(mapOf("type" to "navkey", "key" to "enc", "fn" to if (v < 0) "enc:+1" else "enc:-1", "repeat" to 0))
+                return true
+            }
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    // ------------------------------------------------------------ Gerät programmieren (CPS)
+    private var cpsDialog: android.app.AlertDialog? = null
+
+    /** Bestätigung am Gerät: „Ablehnen“ hat den Fokus, „Erlauben“ muss bewusst gewählt werden. */
+    private fun cpsConfirm(title: String, text: String, done: (Boolean) -> Unit) {
+        main.post {
+            cpsDialog?.dismiss()
+            var answered = false
+            fun answer(ok: Boolean) {
+                if (answered) return
+                answered = true
+                done(ok)
+            }
+            val d = android.app.AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(text)
+                .setPositiveButton("Erlauben") { _, _ -> answer(true) }
+                .setNegativeButton("Ablehnen") { _, _ -> answer(false) }
+                .setOnDismissListener { answer(false) }
+                .create()
+            cpsDialog = d
+            d.show()
+            d.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
+            main.postDelayed({ if (d.isShowing) d.dismiss() }, 60000)
+        }
+    }
+
+    private fun torch(on: Boolean): Boolean {
+        val cm = getSystemService(Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+        val id = cm.cameraIdList.firstOrNull {
+            cm.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        } ?: throw IllegalStateException("keine Taschenlampe")
+        cm.setTorchMode(id, on)
+        return on
     }
 
     // ------------------------------------------------------------ Home-App (Startbildschirm)
@@ -856,6 +986,8 @@ class MainActivity : FlutterActivity() {
             "model" to Build.MODEL,
             "device" to Build.DEVICE,
             "product" to Build.PRODUCT,
+            "android" to Build.VERSION.RELEASE,
+            "sdk" to Build.VERSION.SDK_INT,
             "pttKeys" to keys.sorted(),
             "inputs" to inputs.distinct(),
             "apps" to apps,

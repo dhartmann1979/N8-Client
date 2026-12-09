@@ -1,0 +1,1445 @@
+// N8 CPS (1.40.0): „Gerät programmieren“ im Desktop-Client – wie die Programmier-Software eines Funkgeräts.
+// Codeplug vom Gerät lesen, bearbeiten, aufs Gerät schreiben; als Profil (.n8cp) speichern; FRN-Daten aus diesem
+// Client übernehmen. Verbindung per USB (ADB) oder WLAN, jede Sitzung wird am Gerät bestätigt.
+//
+// Vorführung/Screenshots (N8_DEMO=1): N8_CPS_PAGE=<Seite>, N8_CPS_DIALOG=connect|write|learn|profiles|takeover, N8_CPS_KEY=<Index>.
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/app_controller.dart';
+import '../../core/codeplug.dart';
+import '../../core/cps_client.dart';
+import '../../core/settings.dart';
+import '../../frn/dashboard.dart';
+import '../../theme/n8_theme.dart';
+import '../widgets/n8_widgets.dart';
+
+class CpsPage extends StatefulWidget {
+  final AppController app;
+  const CpsPage(this.app, {super.key});
+  @override
+  State<CpsPage> createState() => _CpsPageState();
+}
+
+class _CpsPageState extends State<CpsPage> {
+  AppController get app => widget.app;
+  final env = Platform.environment;
+
+  late Codeplug cp = _fresh();
+  Codeplug? onDevice; // zuletzt vom Gerät gelesen (für die Unterschiede)
+  CpsLink? link;
+  String adbPath = '';
+  String profileName = '';
+  bool storePassword = false;
+  bool busy = false;
+  String status = '';
+  bool dirty = false;
+  late String page = env['N8_CPS_PAGE'] ?? 'device';
+  late int selKey = int.tryParse(env['N8_CPS_KEY'] ?? '') ?? 0;
+  final open = {'dev', 'frn', 'hw', 'sys'};
+
+  static const groups = [
+    TreeGroup('dev', 'Gerät', Icons.developer_board, [TreeLeaf('device', 'Gerät & Verbindung', Icons.developer_board)]),
+    TreeGroup('frn', 'FRN', Icons.cell_tower, [
+      TreeLeaf('account', 'FRN-Konto', Icons.badge_outlined),
+      TreeLeaf('servers', 'Server', Icons.dns_outlined),
+      TreeLeaf('channels', 'Kanäle (Räume)', Icons.format_list_numbered),
+    ]),
+    TreeGroup('hw', 'Bedienung', Icons.keyboard_alt_outlined, [
+      TreeLeaf('keys', 'Tasten', Icons.smart_button_outlined),
+      TreeLeaf('encoder', 'Drehknopf & Kanalwechsel', Icons.settings_input_component_outlined),
+    ]),
+    TreeGroup('sys', 'Einstellungen', Icons.tune, [
+      TreeLeaf('display', 'Anzeige', Icons.crop_landscape),
+      TreeLeaf('system', 'System', Icons.settings_outlined),
+    ]),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    if (app.demo) {
+      cp = demoCodeplug();
+      onDevice = Codeplug.decode(cp.encode());
+      onDevice!.settings['encoder'] = EncoderCfg(enabled: true, cw: 131, ccw: 132, confirm: 'instant').toJson();
+      link = CpsLink('http://127.0.0.1:0', usb: true, label: 'ELINK YM-258')..info = cp.device;
+      profileName = 'YM-258 Auto';
+      dirty = true;
+      final d = env['N8_CPS_DIALOG'];
+      if (d != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          switch (d) {
+            case 'connect':
+              link = null;
+              setState(() {});
+              _connect();
+            case 'write':
+              _write();
+            case 'learn':
+              _learn(null);
+            case 'profiles':
+              _profiles();
+            case 'takeover':
+              _takeOver();
+          }
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(link?.close());
+    super.dispose();
+  }
+
+  /// Leerer Codeplug mit den Standardwerten des N8-Clients (Konto leer).
+  Codeplug _fresh() {
+    final c = Codeplug.fromSettingsJson(AppSettings().toJson());
+    c.account.updateAll((k, v) => k == 'country' ? 'Germany' : (k == 'band' ? 'PC Only' : (k == 'description' ? 'N8 Client' : '')));
+    return c;
+  }
+
+  // ------------------------------------------------------------ Werte lesen/schreiben
+  T g<T>(String k, T d) => cp.settings[k] is T ? cp.settings[k] as T : d;
+  void s(String k, Object? v) => setState(() {
+        cp.settings[k] = v;
+        dirty = true;
+      });
+  void edit(VoidCallback f) => setState(() {
+        f();
+        dirty = true;
+      });
+
+  void _say(String t, {bool warn = false}) {
+    if (!mounted) return;
+    setState(() => status = t);
+    app.notice(t, warn: warn);
+  }
+
+  String get _model => '${link?.info['model'] ?? cp.device['model'] ?? ''}';
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _toolbar(l),
+      const SizedBox(height: 10),
+      Expanded(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            width: 250,
+            child: Glass(
+              padding: const EdgeInsets.all(10),
+              radius: 18,
+              child: SingleChildScrollView(
+                child: N8Tree(
+                  groups: groups,
+                  open: open,
+                  active: page,
+                  onToggle: (k) => setState(() => open.contains(k) ? open.remove(k) : open.add(k)),
+                  onSelect: (k) => setState(() => page = k),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Glass(radius: 18, padding: const EdgeInsets.fromLTRB(22, 18, 22, 18), child: _page(l))),
+        ]),
+      ),
+      const SizedBox(height: 8),
+      _statusBar(l),
+    ]);
+  }
+
+  Widget _toolbar(N8Look l) {
+    Widget sep() => Container(width: 1, height: 26, margin: const EdgeInsets.symmetric(horizontal: 6), color: l.glassBorder);
+    final on = link != null;
+    return Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      N8Button('Neu', icon: Icons.note_add_outlined, small: true, onPressed: busy ? null : _new),
+      N8Button('Profile', icon: Icons.folder_open_outlined, small: true, onPressed: busy ? null : _profiles),
+      N8Button('Als Profil speichern', icon: Icons.save_outlined, small: true, onPressed: busy ? null : _saveProfile),
+      N8Button('Aus diesem Client', icon: Icons.move_down, small: true, onPressed: busy ? null : _takeOver),
+      sep(),
+      N8Button('Vom Gerät lesen', icon: Icons.download_outlined, small: true, onPressed: busy || !on ? null : _read),
+      N8Button('Aufs Gerät schreiben', icon: Icons.upload_outlined, small: true, kind: N8BtnKind.primary, onPressed: busy || !on ? null : _write),
+      N8Button('Tasten lernen', icon: Icons.touch_app_outlined, small: true, onPressed: busy || !on ? null : () => _learn(null)),
+      sep(),
+      N8Button(on ? 'Trennen' : 'Verbinden', icon: on ? Icons.link_off : Icons.usb, small: true, onPressed: busy ? null : (on ? _disconnect : _connect)),
+    ]);
+  }
+
+  Widget _statusBar(N8Look l) {
+    final on = link != null;
+    final txt = on
+        ? 'Verbunden über ${link!.usb ? 'USB' : 'WLAN'} · ${link!.label} · N8 Client ${link!.info['version'] ?? ''}'
+        : 'Kein Gerät verbunden';
+    return Row(children: [
+      Icon(Icons.circle, size: 9, color: toneColor(on ? N8Tone.ok : N8Tone.idle)),
+      const SizedBox(width: 8),
+      Flexible(child: Text(busy ? status : txt, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: l.textDim))),
+      const Spacer(),
+      if (profileName.isNotEmpty) Text('Profil: $profileName   ', style: TextStyle(fontSize: 12, color: l.textFaint)),
+      if (dirty) Text('Nicht geschrieben', style: TextStyle(fontSize: 12, color: N8Colors.amber)),
+    ]);
+  }
+
+  // ------------------------------------------------------------ Seiten
+  Widget _page(N8Look l) => switch (page) {
+        'account' => _account(l),
+        'servers' => _servers(l),
+        'channels' => _channels(l),
+        'keys' => _keys(l),
+        'encoder' => _encoder(l),
+        'display' => _display(l),
+        'system' => _system(l),
+        _ => _device(l),
+      };
+
+  Widget _title(N8Look l, String t, String sub, {Widget? trailing}) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: l.text)),
+              const SizedBox(height: 3),
+              Text(sub, style: TextStyle(fontSize: 13, color: l.textDim)),
+            ]),
+          ),
+          ?trailing,
+        ]),
+      );
+
+  Widget _scroll(List<Widget> c) => SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: c));
+
+  Widget _two(Widget a, Widget b) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 14), Expanded(child: b)]),
+      );
+
+  Widget _gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 10), child: w);
+
+  Widget _info(N8Look l, String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          SizedBox(width: 150, child: Text(label, style: TextStyle(fontSize: 13, color: l.textDim))),
+          Expanded(child: Text(value.isEmpty ? '–' : value, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: l.text, fontFamily: n8Mono))),
+        ]),
+      );
+
+  Widget _head(N8Look l, List<(String, int?)> cols) {
+    final h = TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: l.textDim, letterSpacing: .4);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(color: l.inputBg, borderRadius: BorderRadius.circular(10)),
+      child: Row(children: [
+        for (final (t, w) in cols) w == null ? Expanded(child: Text(t, style: h)) : SizedBox(width: w.toDouble(), child: Text(t, style: h)),
+      ]),
+    );
+  }
+
+  /// Kleines Eingabefeld für Tabellen.
+  Widget _cell(N8Look l, String v, ValueChanged<String> f, {bool mono = false, String? hint, int? max, bool digits = false}) => Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: _CellField(value: v, onChanged: f, mono: mono, hint: hint, max: max, digits: digits),
+      );
+
+  // ---- Gerät & Verbindung
+  Widget _device(N8Look l) {
+    final i = link?.info ?? cp.device;
+    return _scroll([
+      _title(l, 'Gerät & Verbindung', 'Welches Gerät programmiert wird und wie der Client es erreicht.'),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Glass(
+            blur: false,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const SectionHeader('Gerät', icon: Icons.developer_board),
+              _info(l, 'Modell', [i['vendor'], i['model']].where((e) => '${e ?? ''}'.isNotEmpty).join(' ')),
+              _info(l, 'Android', '${i['android'] ?? ''}'),
+              _info(l, 'N8 Client', '${i['version'] ?? ''}'),
+              _info(l, 'PoC-Funkgerät', i['poc'] == true ? 'ja' : (i.isEmpty ? '' : 'nein')),
+              _info(l, 'Mini-Display', i['mini'] == true ? 'ja (160 × 128, ohne Touch)' : (i.isEmpty ? '' : 'nein')),
+              const SizedBox(height: 8),
+              N8Field(
+                label: 'Gerätename',
+                hint: 'z. B. YM-258 Auto',
+                value: g('deviceAlias', ''),
+                onChanged: (v) => s('deviceAlias', v),
+                icon: Icons.label_outline,
+                help: 'Erscheint hier und in der Geräteliste beim Verbinden.',
+              ),
+            ]),
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Glass(
+            blur: false,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const SectionHeader('Verbindung', icon: Icons.usb),
+              _way(l, Icons.usb, 'USB-Kabel (ADB)', 'Empfohlen. Geht ohne WLAN, auch bei der Ersteinrichtung. Am Gerät einmal USB-Debugging einschalten.'),
+              _way(l, Icons.wifi, 'WLAN', 'Gerät und Rechner im selben Netz; am Gerät „Programmieren über WLAN“ erlauben. Das Gerät zeigt eine PIN. Das FRN-Kennwort geht nie über WLAN.'),
+              _way(l, Icons.insert_drive_file_outlined, 'Profil (.n8cp)', 'Ohne Gerät vorbereiten, sichern und für weitere Geräte wiederverwenden.'),
+              const SizedBox(height: 8),
+              Row(children: [
+                N8Button(link == null ? 'Verbinden …' : 'Trennen', icon: link == null ? Icons.link : Icons.link_off, small: true, kind: N8BtnKind.primary,
+                    onPressed: busy ? null : (link == null ? _connect : _disconnect)),
+                const SizedBox(width: 8),
+                if (link != null) N8Button('Letzten Stand zurückholen', icon: Icons.undo, small: true, onPressed: busy ? null : _undo),
+              ]),
+            ]),
+          ),
+        ),
+      ]),
+    ]);
+  }
+
+  Widget _way(N8Look l, IconData icon, String t, String sub) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, size: 20, color: l.accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t, style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
+              Text(sub, style: TextStyle(fontSize: 12, color: l.textDim, height: 1.35)),
+            ]),
+          ),
+        ]),
+      );
+
+  // ---- FRN-Konto
+  Widget _account(N8Look l) {
+    final a = cp.account;
+    void set(String k, String v) => edit(() => a[k] = v);
+    return _scroll([
+      _title(l, 'FRN-Konto', 'Anmeldung des Geräts beim FRN-Server. Am Gerät muss nichts getippt werden.',
+          trailing: N8Button('Aus diesem Client übernehmen', icon: Icons.move_down, small: true, onPressed: _takeOver)),
+      _two(N8Field(label: 'Rufzeichen', value: '${a['callsign'] ?? ''}', mono: true, onChanged: (v) => set('callsign', v.toUpperCase())),
+          N8Field(label: 'Name', value: '${a['opName'] ?? ''}', onChanged: (v) => set('opName', v))),
+      _two(
+        N8Field(label: 'E-Mail', value: '${a['email'] ?? ''}', onChanged: (v) => set('email', v)),
+        N8Field(
+          label: 'Kennwort',
+          value: cp.password ?? '',
+          password: true,
+          onChanged: (v) => edit(() => cp.password = v),
+          help: 'Leer lassen = Kennwort am Gerät bleibt unverändert. Geht nur über USB aufs Gerät.',
+        ),
+      ),
+      _two(N8Field(label: 'Ort – Ortsteil', value: '${a['city'] ?? ''}', onChanged: (v) => set('city', v)),
+          N8Field(label: 'Land', value: '${a['country'] ?? ''}', onChanged: (v) => set('country', v))),
+      _two(N8Field(label: 'Band / Gerät', value: '${a['band'] ?? ''}', onChanged: (v) => set('band', v)),
+          N8Field(label: 'Beschreibung', value: '${a['description'] ?? ''}', onChanged: (v) => set('description', v))),
+      N8Switch(
+        label: 'Kennwort im Profil mitspeichern',
+        help: 'Aus (empfohlen): In der .n8cp-Datei steht kein Kennwort.',
+        value: storePassword,
+        onChanged: (v) => setState(() => storePassword = v),
+      ),
+    ]);
+  }
+
+  // ---- Server
+  Widget _servers(N8Look l) {
+    final list = cp.servers;
+    final idx = g<int>('serverIndex', 0);
+    void put() => s('servers', list);
+    return _scroll([
+      _title(l, 'Server', 'FRN-Server, auf die sich die Kanäle beziehen. Der markierte ist der Startserver.'),
+      for (final (i, sv) in list.indexed)
+        _gap(Glass(
+          blur: false,
+          child: Column(children: [
+            Row(children: [
+              N8Chip('S${i + 1}', small: true, tone: i == idx ? N8Tone.ok : N8Tone.info),
+              const SizedBox(width: 10),
+              Expanded(child: Text('${sv['name'] ?? ''}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: l.text))),
+              if (i != idx) N8Button('Als Start', small: true, onPressed: () => s('serverIndex', i)) else N8Chip('Start', small: true, tone: N8Tone.ok),
+              const SizedBox(width: 6),
+              IconButton(
+                tooltip: 'Server entfernen',
+                onPressed: list.length <= 1 ? null : () => edit(() {
+                      list.removeAt(i);
+                      cp.servers = list;
+                      cp.settings['serverIndex'] = idx >= list.length ? 0 : idx;
+                      cp.channels = [for (final c in cp.channels) if (c.server != i) c..server = c.server > i ? c.server - 1 : c.server];
+                    }),
+                icon: Icon(Icons.delete_outline, size: 19, color: l.textDim),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            _two(N8Field(label: 'Name', value: '${sv['name'] ?? ''}', onChanged: (v) => edit(() { sv['name'] = v; put(); })),
+                N8Field(label: 'Raum beim Start', value: '${sv['room'] ?? ''}', onChanged: (v) => edit(() { sv['room'] = v; put(); }))),
+            _two(N8Field(label: 'Adresse', value: '${sv['host'] ?? ''}', mono: true, onChanged: (v) => edit(() { sv['host'] = v.trim(); put(); })),
+                N8Field(label: 'Port', value: '${sv['port'] ?? 10024}', mono: true, onChanged: (v) => edit(() { sv['port'] = int.tryParse(v) ?? 10024; put(); }))),
+            _two(N8Field(label: 'Ersatzserver', value: '${sv['backupHost'] ?? ''}', mono: true, onChanged: (v) => edit(() { sv['backupHost'] = v.trim(); put(); })),
+                N8Field(label: 'Port', value: '${sv['backupPort'] ?? 10024}', mono: true, onChanged: (v) => edit(() { sv['backupPort'] = int.tryParse(v) ?? 10024; put(); }))),
+          ]),
+        )),
+      Row(children: [
+        N8Button('Server hinzufügen', icon: Icons.add, small: true, onPressed: () => edit(() => cp.servers = [...list, ServerProfile(name: 'Neuer Server', host: '', backupHost: '').toJson()])),
+        const SizedBox(width: 8),
+        N8Button('Server aus diesem Client', icon: Icons.move_down, small: true, onPressed: () => _copyFromClient(account: false, password: false, servers: true)),
+      ]),
+      N8Switch(label: 'Ersatzserver verwenden, wenn der Hauptserver nicht antwortet', value: g('useBackup', true), onChanged: (v) => s('useBackup', v)),
+    ]);
+  }
+
+  // ---- Kanäle
+  Widget _channels(N8Look l) {
+    final list = cp.channels;
+    final servers = cp.servers;
+    final home = g<int>('homeChannel', 0);
+    void put() => edit(() => cp.channels = list);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _title(l, 'Kanäle (Räume)', 'Wie Speicherplätze am Funkgerät: Drehknopf und Kanaltasten schalten durch diese Liste. '
+          'Leer = alle Räume des aktuellen Servers.'),
+      _head(l, [('NR.', 46), ('NAME (max. 12)', null), ('SERVER', 190), ('RAUM', null), ('ÜBERSPR.', 80), ('HEIM', 50), ('', 96)]),
+      Expanded(
+        child: ListView(children: [
+          if (list.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Text('Noch keine Kanäle. „Räume vom Server holen“ füllt die Liste.', style: TextStyle(color: l.textDim)),
+            ),
+          for (final (i, c) in list.indexed)
+            Container(
+              key: ValueKey('ch$i${c.room}'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: l.glassBorder))),
+              child: Row(children: [
+                SizedBox(width: 46, child: Text('${i + 1}'.padLeft(2, '0'), style: TextStyle(fontFamily: n8Mono, fontWeight: FontWeight.w800, color: c.skip ? l.textFaint : l.accent))),
+                Expanded(child: _cell(l, c.name, (v) { c.name = v; put(); }, max: 12)),
+                SizedBox(
+                  width: 190,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: _MiniSelect<int>(
+                      value: c.server.clamp(0, servers.isEmpty ? 0 : servers.length - 1),
+                      items: [for (final (si, sv) in servers.indexed) (si, '${sv['name'] ?? sv['host']}')],
+                      onChanged: (v) { c.server = v; put(); },
+                    ),
+                  ),
+                ),
+                Expanded(child: _cell(l, c.room, (v) { c.room = v; put(); })),
+                SizedBox(width: 80, child: Align(alignment: Alignment.centerLeft, child: Switch(value: c.skip, onChanged: (v) { c.skip = v; put(); }))),
+                SizedBox(
+                  width: 50,
+                  child: IconButton(
+                    tooltip: 'Heimkanal',
+                    onPressed: () => s('homeChannel', i),
+                    icon: Icon(home == i ? Icons.home : Icons.home_outlined, size: 20, color: home == i ? l.accent : l.textFaint),
+                  ),
+                ),
+                SizedBox(
+                  width: 96,
+                  child: Row(children: [
+                    IconButton(
+                      tooltip: 'nach oben',
+                      onPressed: i == 0 ? null : () => edit(() => cp.channels = list..insert(i - 1, list.removeAt(i))),
+                      icon: const Icon(Icons.arrow_upward, size: 17),
+                    ),
+                    IconButton(
+                      tooltip: 'entfernen',
+                      onPressed: () => edit(() => cp.channels = list..removeAt(i)),
+                      icon: Icon(Icons.close, size: 17, color: l.textDim),
+                    ),
+                  ]),
+                ),
+              ]),
+            ),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            N8Button('Kanal hinzufügen', icon: Icons.add, small: true, onPressed: () => edit(() => cp.channels = [...list, Channel('', g<int>('serverIndex', 0), '')])),
+            N8Button('Räume vom Server holen', icon: Icons.sync, small: true, onPressed: busy ? null : _fetchRooms),
+            N8Button('Nach Name sortieren', icon: Icons.sort_by_alpha, small: true, onPressed: list.length < 2 ? null : () => edit(() => cp.channels = list..sort((a, b) => a.label.compareTo(b.label)))),
+          ]),
+        ]),
+      ),
+    ]);
+  }
+
+  Future<void> _fetchRooms() async {
+    final servers = cp.servers;
+    if (servers.isEmpty) return;
+    final si = g<int>('serverIndex', 0).clamp(0, servers.length - 1);
+    final host = '${servers[si]['host'] ?? ''}'.trim();
+    setState(() => busy = true);
+    try {
+      var rooms = <String>[];
+      if (app.demo) {
+        rooms = ['Lobby', 'Technik', 'Nachtschicht', 'Echo-Test', 'Hessen'];
+      } else {
+        rooms = (await fetchRoomInfo(host)).keys.toList();
+        if (rooms.isEmpty && app.settings.server.host.trim() == host) rooms = [...app.rooms];
+      }
+      if (rooms.isEmpty) {
+        _say('Keine Räume von $host bekommen – Server ohne Dashboard? Räume dann von Hand eintragen.', warn: true);
+        return;
+      }
+      final list = cp.channels;
+      var n = 0;
+      for (final r in rooms) {
+        if (list.any((c) => c.server == si && c.room == r)) continue;
+        list.add(Channel(r.length > 12 ? r.substring(0, 12) : r, si, r));
+        n++;
+      }
+      edit(() => cp.channels = list);
+      _say('$n Räume von ${servers[si]['name'] ?? host} übernommen');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  // ---- Tasten
+  List<(String, String)> get _fnItems => [
+        for (final f in keyFunctions) if (f.id != 'app') (f.id, f.label),
+        for (var i = 1; i <= 16; i++) ('ch:$i', 'Kanal $i direkt'),
+        ('app:', 'App starten …'),
+      ];
+
+  Widget _fnSelect(String label, String value, ValueChanged<String> f) {
+    final items = _fnItems;
+    final v = value.startsWith('app:') ? 'app:' : value;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      N8Select<String>(label: label, value: items.any((e) => e.$1 == v) ? v : 'none', items: items, onChanged: (x) => f(x ?? 'none')),
+      if (value.startsWith('app:')) ...[
+        const SizedBox(height: 6),
+        N8Field(label: 'Paketname der App', hint: 'z. B. com.android.settings', value: value.substring(4), mono: true, onChanged: (x) => f('app:${x.trim()}')),
+      ],
+    ]);
+  }
+
+  Widget _keys(N8Look l) {
+    final list = cp.keys;
+    if (selKey >= list.length) selKey = list.isEmpty ? 0 : list.length - 1;
+    void put() => edit(() => cp.keys = list);
+    final k = list.isEmpty ? null : list[selKey];
+    final sketch = _model.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '').contains('YM258');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _title(l, 'Tasten', 'Jede Taste bekommt eine Funktion für kurzes und langes Drücken (ab 0,8 s). Tasten ohne Eintrag behalten ihre normale Aufgabe.'),
+      Expanded(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (sketch) ...[
+            SizedBox(width: 280, child: DeviceSketch(keys: list, selected: selKey, channel: cp.channels.isEmpty ? '' : cp.channels.first.label, onSelect: (i) => setState(() => selKey = i))),
+            const SizedBox(width: 16),
+          ],
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _head(l, [('TASTE', null), ('CODE', 64), ('KURZ', null), ('LANG', null), ('', 40)]),
+              Expanded(
+                child: ListView(children: [
+                  if (list.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Text('Noch keine Tasten. „Tasten lernen“ (verbunden) oder „Taste hinzufügen“.', style: TextStyle(color: l.textDim)),
+                    ),
+                  for (final (i, sk) in list.indexed)
+                    InkWell(
+                      onTap: () => setState(() => selKey = i),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                        decoration: BoxDecoration(color: i == selKey ? l.accentSoft : null, border: Border(bottom: BorderSide(color: l.glassBorder))),
+                        child: Row(children: [
+                          Expanded(child: Text(sk.name.isEmpty ? 'Taste ${sk.code}' : sk.name, style: TextStyle(fontWeight: FontWeight.w700, color: l.text))),
+                          SizedBox(width: 64, child: Text('${sk.code}', style: TextStyle(fontFamily: n8Mono, color: l.textDim))),
+                          Expanded(child: Text(keyFunctionLabel(sk.short), style: TextStyle(color: sk.short == 'none' ? l.textFaint : l.text))),
+                          Expanded(child: Text(keyFunctionLabel(sk.long), style: TextStyle(color: sk.long == 'none' ? l.textFaint : l.text))),
+                          SizedBox(
+                            width: 40,
+                            child: IconButton(
+                              tooltip: 'entfernen',
+                              onPressed: () => edit(() => cp.keys = list..removeAt(i)),
+                              icon: Icon(Icons.close, size: 17, color: l.textDim),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 10),
+              Glass(
+                blur: false,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (k != null) ...[
+                    SectionHeader('Belegung: ${k.name.isEmpty ? 'Taste ${k.code}' : k.name}', icon: Icons.smart_button_outlined),
+                    _two(N8Field(label: 'Name', value: k.name, onChanged: (v) { k.name = v; put(); }),
+                        N8Field(label: 'Android-Keycode', value: '${k.code}', mono: true, onChanged: (v) { k.code = int.tryParse(v) ?? k.code; put(); })),
+                    _two(_fnSelect('Kurz drücken', k.short, (v) { k.short = v; put(); }), _fnSelect('Lang drücken (≥ 0,8 s)', k.long, (v) { k.long = v; put(); })),
+                    Text(keyFunctionOf(k.short).help, style: TextStyle(fontSize: 12, color: l.textDim)),
+                    const SizedBox(height: 10),
+                  ],
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    N8Button('Tasten am Gerät lernen', icon: Icons.touch_app_outlined, small: true, onPressed: link == null || busy ? null : () => _learn(null)),
+                    N8Button('Taste hinzufügen', icon: Icons.add, small: true, onPressed: () => edit(() {
+                          cp.keys = [...list, KeySlot(0, 'Neue Taste', 'none')];
+                          selKey = list.length;
+                        })),
+                    N8Button('Vorschlag fürs Gerät', icon: Icons.auto_fix_high, small: true, onPressed: defaultKeysFor(_model).isEmpty ? null : () => edit(() => cp.keys = defaultKeysFor(_model))),
+                  ]),
+                ]),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  // ---- Drehknopf & Kanalwechsel
+  Widget _encoder(N8Look l) {
+    final e = cp.encoder;
+    void put() => edit(() => cp.encoder = e);
+    return _scroll([
+      _title(l, 'Drehknopf & Kanalwechsel', 'Drehknopf (Rotary-Encoder) und wie ein neuer Kanal übernommen wird – gilt auch für die Tasten „Kanal +/−“.'),
+      N8Switch(label: 'Drehknopf verwenden', value: e.enabled, onChanged: (v) { e.enabled = v; put(); }),
+      const SizedBox(height: 10),
+      if (e.enabled) ...[
+        _two(
+          N8Field(label: 'Code rechts herum', value: '${e.cw}', mono: true, help: '0 = Drehknopf meldet sich als Scrollrad', onChanged: (v) { e.cw = int.tryParse(v) ?? 0; put(); }),
+          N8Field(label: 'Code links herum', value: '${e.ccw}', mono: true, onChanged: (v) { e.ccw = int.tryParse(v) ?? 0; put(); }),
+        ),
+        _gap(Align(
+          alignment: Alignment.centerLeft,
+          child: N8Button('Am Gerät drehen und lernen', icon: Icons.touch_app_outlined, small: true, onPressed: link == null || busy ? null : () => _learn('encoder')),
+        )),
+        _gap(Row(children: [
+          SizedBox(width: 130, child: Text('Drehknopf ändert', style: TextStyle(color: l.textDim))),
+          N8Seg<String>(items: const [('room', 'Kanal / Raum'), ('volume', 'Lautstärke')], value: e.mode, onChanged: (v) { e.mode = v; put(); }),
+        ])),
+      ],
+      _gap(Row(children: [
+        SizedBox(width: 130, child: Text('Kanalwechsel', style: TextStyle(color: l.textDim))),
+        N8Seg<String>(items: const [('instant', 'sofort'), ('delay', 'nach Pause'), ('ok', 'mit OK')], value: e.confirm, onChanged: (v) { e.confirm = v; put(); }),
+      ])),
+      Text(
+        switch (e.confirm) {
+          'instant' => 'Jeder Schritt wechselt sofort den Raum (FRN meldet dabei jedes Mal neu an).',
+          'ok' => 'Der Kanal wird nur vorgewählt (gelb). OK übernimmt, Zurück oder 6 s ohne Taste verwirft.',
+          _ => 'Der Kanal wird vorgewählt; gewechselt wird erst, wenn so lange nichts gedreht/gedrückt wird. '
+              'So wird beim schnellen Durchdrehen nicht jeder Raum kurz betreten.',
+        },
+        style: TextStyle(fontSize: 12, color: l.textDim, height: 1.35),
+      ),
+      const SizedBox(height: 10),
+      if (e.confirm == 'delay')
+        N8Slider(
+          label: 'Pause bis zum Wechsel',
+          valueText: '${(e.delayMs / 1000).toStringAsFixed(1)} s',
+          value: e.delayMs.toDouble(),
+          min: 300,
+          max: 3000,
+          divisions: 27,
+          onChanged: (v) { e.delayMs = v.round(); put(); },
+        ),
+      N8Switch(label: 'Nach dem letzten Kanal wieder bei 1 beginnen', value: e.wrap, onChanged: (v) { e.wrap = v; put(); }),
+      Text('Während gesendet wird, ändert der Drehknopf nichts.', style: TextStyle(fontSize: 12, color: l.textFaint)),
+    ]);
+  }
+
+  // ---- Anzeige
+  Widget _display(N8Look l) => _scroll([
+        _title(l, 'Anzeige', 'Mini-Ansicht und Display des Geräts.'),
+        _two(
+          N8Select<String>(
+            label: 'Mini-Ansicht (Tastenbedienung)',
+            value: g('miniView', 'auto'),
+            items: const [('auto', 'automatisch (kleine Displays)'), ('on', 'immer'), ('off', 'nie')],
+            onChanged: (v) => s('miniView', v ?? 'auto'),
+          ),
+          N8Select<String>(
+            label: 'Informationsgrad',
+            value: g('infoLevel', 'auto'),
+            items: const [('auto', 'nach Displaygröße'), ('low', 'knapp'), ('mid', 'mittel'), ('high', 'ausführlich')],
+            onChanged: (v) => s('infoLevel', v ?? 'auto'),
+          ),
+        ),
+        N8Switch(label: 'Display bleibt an', help: 'Aus: Display geht nach der Zeit des Geräts aus, der Client läuft weiter.', value: g('screenOn', false), onChanged: (v) => s('screenOn', v)),
+        N8Switch(label: 'Effekte reduzieren', help: 'Ohne Glas-Unschärfe – schont schwache Geräte und Akku.', value: g('reduceEffects', false), onChanged: (v) => s('reduceEffects', v)),
+      ]);
+
+  // ---- System
+  Widget _system(N8Look l) {
+    final vol = (g<num>('rxVolume', 1.0)).toDouble();
+    return _scroll([
+      _title(l, 'System', 'Verhalten beim Start, Ton, Senden und Programmieren.'),
+      _two(
+        N8Select<int>(
+          label: 'Betriebsart',
+          value: g('status', 0),
+          items: const [(0, 'QRV – verfügbar'), (1, 'QRL – beschäftigt'), (2, 'QRT – abwesend')],
+          onChanged: (v) => s('status', v ?? 0),
+        ),
+        N8Select<int>(
+          label: 'Sendezeit höchstens',
+          value: g('txTimeoutSec', 180),
+          items: const [(60, '1 min'), (120, '2 min'), (180, '3 min'), (300, '5 min'), (600, '10 min')],
+          onChanged: (v) => s('txTimeoutSec', v ?? 180),
+        ),
+      ),
+      N8Slider(label: 'Lautstärke', valueText: '${(vol * 100).round()} %', value: vol.clamp(0, 2), min: 0, max: 2, divisions: 20, onChanged: (v) => s('rxVolume', (v * 10).round() / 10)),
+      N8Switch(label: 'Beim Start automatisch verbinden', value: g('autoConnect', false), onChanged: (v) => s('autoConnect', v)),
+      N8Switch(
+        label: 'N8 Client als Startbildschirm (Home-App)',
+        help: 'Das Gerät startet direkt in den Client. Android fragt beim Schreiben einmal nach.',
+        value: cp.homeApp,
+        onChanged: (v) => edit(() => cp.homeApp = v),
+      ),
+      N8Switch(label: 'Freigabeton (Grant-Beep)', value: g('grantBeep', true), onChanged: (v) => s('grantBeep', v)),
+      N8Switch(label: 'Roger-Beep', value: g('rogerBeep', false), onChanged: (v) => s('rogerBeep', v)),
+      _two(
+        N8Select<String>(
+          label: 'PoC-Funkgerät',
+          value: g('pocMode', 'auto'),
+          items: const [('auto', 'automatisch erkennen'), ('on', 'immer'), ('off', 'nie')],
+          onChanged: (v) => s('pocMode', v ?? 'auto'),
+        ),
+        N8Field(label: 'Zusätzliche PTT-Codes', hint: 'z. B. 634, 228', value: g('pocKeys', ''), mono: true, onChanged: (v) => s('pocKeys', v)),
+      ),
+      N8Switch(label: 'PTT-Schaltfläche auf PoC-Geräten ausblenden', value: g('hidePttOnPoc', true), onChanged: (v) => s('hidePttOnPoc', v)),
+      N8Switch(label: 'Als N8 Client am Portal melden (Rollen)', value: g('n8Hello', true), onChanged: (v) => s('n8Hello', v)),
+      N8Switch(
+        label: 'Programmieren über WLAN erlauben',
+        help: 'USB geht immer. WLAN nur im selben Netz, nach Bestätigung am Gerät und mit PIN; das Kennwort geht nie über WLAN.',
+        value: g('cpsWlan', false),
+        onChanged: (v) => s('cpsWlan', v),
+      ),
+    ]);
+  }
+
+  // ------------------------------------------------------------ Aktionen
+  void _new() => setState(() {
+        cp = _fresh();
+        profileName = '';
+        dirty = true;
+        status = 'Neuer, leerer Codeplug';
+      });
+
+  /// FRN-Daten dieses Desktop-Clients in den Codeplug kopieren.
+  void _copyFromClient({required bool account, required bool password, required bool servers}) {
+    final j = app.settings.toJson();
+    edit(() {
+      if (account) cp.settings['account'] = Map<String, dynamic>.from(j['account'] as Map);
+      if (password) cp.password = app.settings.account.password;
+      if (servers) {
+        cp.settings['servers'] = [for (final s in j['servers'] as List) Map<String, dynamic>.from(s as Map)];
+        cp.settings['serverIndex'] = app.settings.serverIndex;
+      }
+    });
+    _say('Aus diesem Client übernommen: ${[if (account) 'Konto', if (password) 'Kennwort', if (servers) 'Server'].join(', ')}');
+  }
+
+  Future<void> _takeOver() async {
+    var account = true, password = false, servers = true;
+    final a = app.settings.account;
+    await _dialog('Aus diesem Client übernehmen', Icons.move_down, (l, set) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Diese Daten aus dem N8 Client auf diesem Rechner in den Codeplug kopieren:', style: TextStyle(color: l.textDim)),
+        const SizedBox(height: 10),
+        N8Switch(label: 'FRN-Konto (${a.callsign.isEmpty ? 'leer' : '${a.callsign}, ${a.opName}'})', value: account, onChanged: (v) => set(() => account = v)),
+        N8Switch(label: 'Kennwort', help: 'Gleiches Konto auf zwei Geräten: FRN erlaubt nur eine Anmeldung je Konto gleichzeitig.', value: password, onChanged: (v) => set(() => password = v)),
+        N8Switch(label: 'Server (${app.settings.servers.length})', value: servers, onChanged: (v) => set(() => servers = v)),
+      ]);
+    }, ok: 'Übernehmen', onOk: () => _copyFromClient(account: account, password: password, servers: servers));
+  }
+
+  Future<Directory> _profileDir() async {
+    final d = Directory('${(await getApplicationDocumentsDirectory()).path}${Platform.pathSeparator}N8-CPS');
+    if (!await d.exists()) await d.create(recursive: true);
+    return d;
+  }
+
+  Future<void> _saveProfile() async {
+    var name = profileName.isNotEmpty ? profileName : g<String>('deviceAlias', '').trim();
+    await _dialog('Als Profil speichern', Icons.save_outlined, (l, set) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        N8Field(label: 'Name des Profils', hint: 'z. B. YM-258 Auto', value: name, onChanged: (v) => name = v),
+        const SizedBox(height: 8),
+        Text(storePassword ? 'Das Kennwort wird mitgespeichert.' : 'Ohne Kennwort (einstellbar unter FRN-Konto).', style: TextStyle(fontSize: 12, color: l.textDim)),
+      ]);
+    }, ok: 'Speichern', onOk: () async {
+      final n = name.trim().replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      if (n.isEmpty) return;
+      final f = File('${(await _profileDir()).path}${Platform.pathSeparator}$n.n8cp');
+      await f.writeAsString(cp.encode(withPassword: storePassword));
+      setState(() => profileName = n);
+      _say('Profil „$n“ gespeichert: ${f.path}');
+    });
+  }
+
+  Future<void> _profiles() async {
+    final dir = await _profileDir();
+    var files = app.demo
+        ? <File>[File('YM-258 Auto.n8cp'), File('YM-258 Werkstatt.n8cp'), File('Hytera PNC380 Einsatz.n8cp')]
+        : (await dir.list().where((e) => e is File && e.path.endsWith('.n8cp')).cast<File>().toList()..sort((a, b) => a.path.compareTo(b.path)));
+    String nameOf(File f) => f.uri.pathSegments.last.replaceAll('.n8cp', '').replaceAll('%20', ' ');
+    if (!mounted) return;
+    await _dialog('Profile', Icons.folder_open_outlined, (l, set) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Gespeicherte Codeplugs – fertige Einstellungen für ein Gerät oder eine Gerätegruppe.', style: TextStyle(color: l.textDim)),
+        const SizedBox(height: 10),
+        if (files.isEmpty) Text('Noch keine Profile. „Als Profil speichern“ legt eins an.', style: TextStyle(color: l.textFaint)),
+        for (final f in files)
+          Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: l.glassBorder)),
+            child: Row(children: [
+              Icon(Icons.description_outlined, size: 18, color: l.accent),
+              const SizedBox(width: 10),
+              Expanded(child: Text(nameOf(f), style: TextStyle(fontWeight: FontWeight.w700, color: l.text))),
+              N8Button('Laden', small: true, onPressed: () async {
+                try {
+                  final c = app.demo ? demoCodeplug() : Codeplug.decode(await f.readAsString());
+                  setState(() {
+                    cp = c;
+                    storePassword = (c.password ?? '').isNotEmpty;
+                    profileName = nameOf(f);
+                    dirty = true;
+                  });
+                  if (mounted) Navigator.pop(context);
+                  _say('Profil „${nameOf(f)}“ geladen');
+                } catch (e) {
+                  _say('Profil lässt sich nicht lesen: $e', warn: true);
+                }
+              }),
+              IconButton(
+                tooltip: 'löschen',
+                onPressed: app.demo ? null : () async {
+                  await f.delete();
+                  set(() => files.remove(f));
+                },
+                icon: Icon(Icons.delete_outline, size: 18, color: l.textDim),
+              ),
+            ]),
+          ),
+        const SizedBox(height: 6),
+        Text('Ordner: ${dir.path}', style: TextStyle(fontSize: 11.5, color: l.textFaint, fontFamily: n8Mono)),
+      ]);
+    }, extra: N8Button('Ordner öffnen', icon: Icons.open_in_new, small: true, onPressed: () => launchUrl(Uri.file(dir.path))));
+  }
+
+  // ---- Verbinden
+  Future<void> _connect() async {
+    List<AdbDevice> usb = [];
+    String? adb;
+    String scanNote = '';
+    String ip = '';
+    bool scanning = true;
+    if (app.demo) {
+      usb = const [AdbDevice('0A41C7', 'device', 'YM-258'), AdbDevice('R58M31XY', 'unauthorized', 'SM A515F')];
+      adb = '/usr/bin/adb';
+      scanning = false;
+      ip = '192.168.1.64';
+    }
+
+    Future<void> scan(void Function(VoidCallback) set) async {
+      set(() => scanning = true);
+      try {
+        adb = await findAdb(custom: adbPath);
+        usb = adb == null ? [] : await Adb(adb!).devices();
+        scanNote = adb == null ? 'ADB nicht gefunden' : (usb.isEmpty ? 'Kein Gerät am USB – Kabel und USB-Debugging prüfen' : '');
+      } catch (e) {
+        scanNote = 'ADB: $e';
+      }
+      set(() => scanning = false);
+    }
+
+    var started = false;
+    if (!mounted) return;
+    await _dialog('Mit Gerät verbinden', Icons.usb, (l, set) {
+      if (!started && !app.demo) {
+        started = true;
+        unawaited(scan(set));
+      }
+      Widget row(String name, String sub, N8Tone tone, String chip, VoidCallback? go) => Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: l.glassBorder)),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(name, style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
+                  Text(sub, style: TextStyle(fontSize: 12, color: l.textDim, fontFamily: n8Mono)),
+                ]),
+              ),
+              N8Chip(chip, small: true, tone: tone),
+              const SizedBox(width: 8),
+              N8Button('Verbinden', icon: Icons.link, small: true, kind: N8BtnKind.primary, onPressed: go),
+            ]),
+          );
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SectionHeader('USB', icon: Icons.usb, trailing: scanning ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : null),
+        for (final d in usb)
+          row(d.model.isEmpty ? 'Android-Gerät' : d.model, 'USB · ${d.serial}', d.ready ? N8Tone.ok : N8Tone.warn, d.stateText,
+              d.ready ? () {
+                Navigator.pop(context);
+                _openUsb(adb!, d);
+              } : null),
+        if (scanNote.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(scanNote, style: TextStyle(fontSize: 12.5, color: N8Colors.amber))),
+        if (adb == null && !scanning) ...[
+          Text('Für USB braucht der Client die „Android SDK Platform-Tools“ (ADB) von Google. Herunterladen, entpacken und hier den Pfad zu adb angeben:',
+              style: TextStyle(fontSize: 12.5, color: l.textDim)),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(child: N8Field(label: 'Pfad zu adb', value: adbPath, mono: true, onChanged: (v) => adbPath = v)),
+            const SizedBox(width: 8),
+            Padding(padding: const EdgeInsets.only(top: 18), child: N8Button('Platform-Tools laden', icon: Icons.open_in_new, small: true, onPressed: () => launchUrl(Uri.parse('https://developer.android.com/tools/releases/platform-tools')))),
+          ]),
+        ],
+        Align(alignment: Alignment.centerLeft, child: N8Button('Neu suchen', icon: Icons.refresh, small: true, onPressed: scanning ? null : () => scan(set))),
+        const SizedBox(height: 12),
+        const SectionHeader('WLAN', icon: Icons.wifi),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: N8Field(label: 'IP-Adresse des Geräts', hint: 'z. B. 192.168.1.64', value: ip, mono: true, onChanged: (v) => ip = v.trim())),
+          const SizedBox(width: 8),
+          N8Button('Verbinden', icon: Icons.link, small: true, kind: N8BtnKind.primary, onPressed: () {
+            if (ip.isEmpty) return;
+            Navigator.pop(context);
+            _openWlan(ip);
+          }),
+        ]),
+        const SizedBox(height: 10),
+        Text('Am Gerät erscheint „Gerät programmieren?“ – „Erlauben“ wählen und OK drücken. Über WLAN zeigt das Gerät dazu eine PIN.',
+            style: TextStyle(fontSize: 12.5, color: l.textDim)),
+      ]);
+    });
+  }
+
+  Future<void> _openUsb(String adbPath, AdbDevice d) async {
+    if (app.demo) return;
+    final adb = Adb(adbPath);
+    setState(() {
+      busy = true;
+      status = 'Verbinde mit ${d.model} …';
+    });
+    int? port;
+    try {
+      if (!await adb.hasClient(d.serial)) throw CpsException('Auf dem Gerät ist der N8 Client nicht installiert.');
+      port = await adb.forward(d.serial);
+      final ln = CpsLink('http://127.0.0.1:$port', usb: true, label: d.model.isEmpty ? d.serial : d.model);
+      try {
+        await ln.readInfo();
+      } catch (_) {
+        setState(() => status = 'Starte den N8 Client auf dem Gerät …');
+        await adb.startClient(d.serial);
+        await Future<void>.delayed(const Duration(seconds: 5));
+        await ln.readInfo();
+      }
+      final p = port;
+      ln.onClose = () => adb.unforward(d.serial, p);
+      await _session(ln);
+    } catch (e) {
+      if (port != null) await adb.unforward(d.serial, port);
+      _say('$e', warn: true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _openWlan(String ip) async {
+    if (app.demo) return;
+    setState(() {
+      busy = true;
+      status = 'Verbinde mit $ip …';
+    });
+    try {
+      final ln = CpsLink('http://$ip:47800', usb: false, label: ip);
+      await ln.readInfo();
+      await _session(ln);
+    } catch (e) {
+      _say('$e', warn: true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _session(CpsLink ln) async {
+    setState(() => status = 'Bitte am Gerät „Erlauben“ wählen …');
+    final done = await ln.open(Platform.localHostname);
+    if (!done) {
+      var pin = '';
+      var ok = false;
+      for (var i = 0; i < 3 && !ok; i++) {
+        pin = '';
+        var go = false;
+        await _dialog('PIN eingeben', Icons.pin_outlined, (l, set) {
+          return N8Field(label: 'PIN vom Display des Geräts', value: pin, mono: true, onChanged: (v) => pin = v);
+        }, ok: 'Weiter', onOk: () => go = true);
+        if (!go) throw CpsException('Abgebrochen');
+        try {
+          await ln.pin(pin);
+          ok = true;
+        } on CpsException catch (e) {
+          if (!e.message.contains('PIN falsch')) rethrow;
+          _say('PIN falsch', warn: true);
+        }
+      }
+      if (!ok) throw CpsException('PIN dreimal falsch');
+    }
+    final r = await ln.read();
+    setState(() {
+      link = ln;
+      onDevice = r;
+      cp = Codeplug.decode(r.encode());
+      if (cp.keys.isEmpty) cp.keys = defaultKeysFor('${ln.info['model']}');
+      profileName = '';
+      dirty = false;
+      page = 'device';
+    });
+    _say('Verbunden mit ${ln.label} – Codeplug gelesen');
+  }
+
+  Future<void> _disconnect() async {
+    await link?.close();
+    setState(() => link = null);
+    _say('Getrennt');
+  }
+
+  Future<void> _read() async {
+    final ln = link;
+    if (ln == null || app.demo) return;
+    setState(() => busy = true);
+    try {
+      final r = await ln.read();
+      setState(() {
+        onDevice = r;
+        cp = Codeplug.decode(r.encode());
+        dirty = false;
+      });
+      _say('Codeplug vom Gerät gelesen');
+    } catch (e) {
+      _say('Lesen: $e', warn: true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _write() async {
+    final ln = link;
+    if (ln == null) return;
+    final diff = cp.diff(onDevice ?? Codeplug());
+    if (!ln.usb && (cp.password ?? '').isNotEmpty) diff['FRN-Konto'] = '${diff['FRN-Konto'] ?? 'unverändert'} · Kennwort nur über USB';
+    var writing = app.demo && env['N8_CPS_DIALOG'] == 'write';
+    if (!mounted) return;
+    await _dialog('Aufs Gerät schreiben', Icons.upload_outlined, (l, set) {
+      Widget line(String t, String? v) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(children: [
+              Icon(v != null ? Icons.change_circle_outlined : Icons.check_circle_outline, size: 16, color: v != null ? N8Colors.amber : l.textFaint),
+              const SizedBox(width: 8),
+              Expanded(child: Text(t, style: TextStyle(color: l.text))),
+              Text(v ?? 'unverändert', style: TextStyle(fontSize: 12.5, color: l.textDim)),
+            ]),
+          );
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Unterschiede zu „${ln.info['alias']?.toString().isNotEmpty == true ? ln.info['alias'] : ln.label}“:', style: TextStyle(color: l.textDim)),
+        const SizedBox(height: 8),
+        for (final t in ['FRN-Konto', 'Server', 'Kanäle', 'Tasten', 'Drehknopf', 'Anzeige', 'System', 'Startbildschirm'])
+          if (diff.containsKey(t) || t != 'Startbildschirm') line(t, diff[t]),
+        const SizedBox(height: 12),
+        if (writing) ...[
+          ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(minHeight: 8, backgroundColor: l.inputBg, color: l.accent)),
+          const SizedBox(height: 6),
+        ],
+        Text('Der bisherige Stand wird auf dem Gerät gesichert („Letzten Stand zurückholen“).', style: TextStyle(fontSize: 12.5, color: l.textDim)),
+      ]);
+    }, ok: 'Schreiben', onOk: () async {
+      if (app.demo) return;
+      setState(() {
+        busy = true;
+        status = 'Schreibe aufs Gerät …';
+      });
+      try {
+        await ln.write(cp);
+        onDevice = await ln.read();
+        setState(() => dirty = false);
+        _say('Aufs Gerät geschrieben');
+      } catch (e) {
+        _say('Schreiben: $e', warn: true);
+      } finally {
+        if (mounted) setState(() => busy = false);
+      }
+    });
+  }
+
+  Future<void> _undo() async {
+    final ln = link;
+    if (ln == null || app.demo) return;
+    setState(() => busy = true);
+    try {
+      await ln.undo();
+      final r = await ln.read();
+      setState(() {
+        onDevice = r;
+        cp = Codeplug.decode(r.encode());
+        dirty = false;
+      });
+      _say('Letzter Stand wiederhergestellt');
+    } catch (e) {
+      _say('Zurückholen: $e', warn: true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  /// Tasten lernen: das Gerät meldet jede gedrückte Taste. [target] 'encoder' = die ersten zwei Ereignisse sind rechts/links.
+  Future<void> _learn(String? target) async {
+    final ln = link;
+    if (ln == null) return;
+    final seen = <(int, String)>[];
+    if (app.demo) seen.addAll(const [(230, 'key'), (301, 'key'), (131, 'key'), (132, 'key'), (286, 'key')]);
+    var n = 0;
+    var active = true;
+    void Function(VoidCallback)? setD;
+    Future<void> poll() async {
+      try {
+        await ln.learn(true);
+        while (active && mounted) {
+          final (nn, ks) = await ln.keys(n);
+          n = nn;
+          if (ks.isNotEmpty) setD?.call(() => seen.addAll(ks));
+        }
+      } catch (e) {
+        if (active) _say('Tasten lernen: $e', warn: true);
+      }
+    }
+
+    if (!app.demo) unawaited(poll());
+    if (!mounted) return;
+    await _dialog(target == 'encoder' ? 'Drehknopf lernen' : 'Tasten lernen', Icons.touch_app_outlined, (l, set) {
+      setD = set;
+      final known = {for (final k in cp.keys) k.code: k.name};
+      final enc = cp.encoder;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(
+          target == 'encoder'
+              ? 'Knopf am Gerät einen Schritt nach rechts drehen, dann einen nach links.'
+              : 'Am Gerät nacheinander die Tasten drücken. Jede erscheint hier mit ihrem Code. Während des Lernens sind die Tasten am Gerät ohne Funktion.',
+          style: TextStyle(color: l.textDim),
+        ),
+        const SizedBox(height: 12),
+        if (seen.isEmpty) Text('Warte auf Tasten …', style: TextStyle(color: l.textFaint)),
+        for (final (code, src) in seen.reversed.toSet().take(8))
+          Container(
+            margin: const EdgeInsets.only(bottom: 5),
+            padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              color: known.containsKey(code) || code == enc.cw || code == enc.ccw ? null : l.accentSoft,
+              border: Border.all(color: known.containsKey(code) ? l.glassBorder : l.accentBorder),
+            ),
+            child: Row(children: [
+              SizedBox(width: 70, child: Text(src == 'scroll' ? 'Rad ${code > 0 ? '→' : '←'}' : '$code', style: TextStyle(fontFamily: n8Mono, fontWeight: FontWeight.w800, color: l.accent))),
+              Expanded(
+                child: Text(
+                  src == 'scroll'
+                      ? 'Drehknopf als Scrollrad'
+                      : (known[code] ?? (code == enc.cw ? 'Drehknopf rechts' : (code == enc.ccw ? 'Drehknopf links' : 'neu – noch nicht belegt'))),
+                  style: TextStyle(color: l.text),
+                ),
+              ),
+              if (src != 'scroll' && target != 'encoder' && !known.containsKey(code))
+                N8Button('Übernehmen', icon: Icons.add, small: true, onPressed: () {
+                  edit(() => cp.keys = [...cp.keys, KeySlot(code, 'Taste $code', 'none')]);
+                  set(() {});
+                }),
+            ]),
+          ),
+      ]);
+    }, ok: 'Fertig', onOk: () {
+      if (target == 'encoder') {
+        final e = cp.encoder;
+        final scroll = seen.any((k) => k.$2 == 'scroll');
+        final codes = [for (final k in seen) if (k.$2 != 'scroll') k.$1];
+        if (scroll) {
+          e
+            ..cw = 0
+            ..ccw = 0;
+        } else if (codes.length >= 2) {
+          e
+            ..cw = codes[0]
+            ..ccw = codes[1];
+        }
+        edit(() => cp.encoder = e..enabled = true);
+      }
+    });
+    active = false;
+    if (!app.demo) unawaited(ln.learn(false).catchError((_) {}));
+  }
+
+  // ------------------------------------------------------------ Dialog-Rahmen
+  Future<void> _dialog(
+    String title,
+    IconData icon,
+    Widget Function(N8Look l, void Function(VoidCallback) set) body, {
+    String? ok,
+    FutureOr<void> Function()? onOk,
+    Widget? extra,
+  }) =>
+      showDialog<void>(
+        context: context,
+        builder: (c) => StatefulBuilder(builder: (c, set) {
+          final l = N8Scope.of(c);
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600, maxHeight: 640),
+              child: Material(
+                color: Colors.transparent,
+                child: Glass(
+                  color: l.popupBg,
+                  padding: const EdgeInsets.fromLTRB(22, 18, 22, 16),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      Icon(icon, color: l.accent),
+                      const SizedBox(width: 10),
+                      Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: l.text)),
+                    ]),
+                    const SizedBox(height: 14),
+                    Flexible(child: SingleChildScrollView(child: body(l, set))),
+                    const SizedBox(height: 16),
+                    Row(children: [
+                      ?extra,
+                      const Spacer(),
+                      N8Button(ok == null ? 'Schließen' : 'Abbrechen', small: true, onPressed: () => Navigator.pop(c)),
+                      if (ok != null) ...[
+                        const SizedBox(width: 8),
+                        N8Button(ok, small: true, kind: N8BtnKind.primary, onPressed: () {
+                          Navigator.pop(c);
+                          onOk?.call();
+                        }),
+                      ],
+                    ]),
+                  ]),
+                ),
+              ),
+            ),
+          );
+        }),
+      );
+}
+
+/// Vorführ-Codeplug (Screenshots, N8_DEMO=1): ELINK YM-258 mit Seitentasten und Drehknopf.
+Codeplug demoCodeplug() {
+  final st = AppSettings()
+    ..account.callsign = 'DL1ABC'
+    ..account.opName = 'Max'
+    ..account.email = 'max@example.org'
+    ..account.city = 'Musterstadt - Mitte'
+    ..account.description = 'YM-258 Auto'
+    ..deviceAlias = 'YM-258 Auto'
+    ..autoConnect = true
+    ..miniView = 'on'
+    ..channels = [
+      Channel('N8 Lobby', 0, 'Lobby'),
+      Channel('N8 Technik', 0, 'Technik'),
+      Channel('N8 Nacht', 0, 'Nachtschicht'),
+      Channel('N8 Test', 0, 'Echo-Test', skip: true),
+      Channel('DE Hessen', 1, 'Hessen'),
+    ]
+    ..keyMap = [
+      KeySlot(228, 'PTT (seitlich)', 'ptt'),
+      KeySlot(230, 'Seitentaste 1', 'status', long: 'lock'),
+      KeySlot(301, 'Seitentaste 2', 'lastHeard', long: 'torch'),
+      KeySlot(381, 'Orange Taste', 'chHome', long: 'connect'),
+      KeySlot(17, 'Stern *', 'mute', long: 'none'),
+    ]
+    ..encoder = EncoderCfg(enabled: true, cw: 131, ccw: 132, confirm: 'delay', delayMs: 1200);
+  st.servers = [ServerProfile(name: 'Auf der NachtSchicht'), ServerProfile(name: 'FRN Hessen', host: 'frn-hessen.example.net', backupHost: '')];
+  return Codeplug.fromSettingsJson(st.toJson(), device: {
+    'app': 'N8 Client',
+    'version': '1.40.0',
+    'vendor': 'ELINK',
+    'model': 'YM-258',
+    'android': '8.1',
+    'poc': true,
+    'mini': true,
+    'alias': 'YM-258 Auto',
+  });
+}
+
+/// Kompaktes Eingabefeld für Tabellenzellen.
+class _CellField extends StatefulWidget {
+  final String value;
+  final ValueChanged<String> onChanged;
+  final bool mono, digits;
+  final String? hint;
+  final int? max;
+  const _CellField({required this.value, required this.onChanged, this.mono = false, this.hint, this.max, this.digits = false});
+  @override
+  State<_CellField> createState() => _CellFieldState();
+}
+
+class _CellFieldState extends State<_CellField> {
+  late final _c = TextEditingController(text: widget.value);
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    return TextField(
+      controller: _c,
+      onChanged: widget.onChanged,
+      inputFormatters: [
+        if (widget.max != null) LengthLimitingTextInputFormatter(widget.max),
+        if (widget.digits) FilteringTextInputFormatter.digitsOnly,
+      ],
+      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: l.text, fontFamily: widget.mono ? n8Mono : l.family),
+      cursorColor: l.accent,
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: widget.hint,
+        hintStyle: TextStyle(color: l.textFaint),
+        filled: true,
+        fillColor: l.inputBg,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: BorderSide(color: l.glassBorder)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: BorderSide(color: l.accent, width: 1.3)),
+      ),
+    );
+  }
+}
+
+/// Kompakte Auswahl für Tabellenzellen.
+class _MiniSelect<T> extends StatelessWidget {
+  final T value;
+  final List<(T, String)> items;
+  final ValueChanged<T> onChanged;
+  const _MiniSelect({super.key, required this.value, required this.items, required this.onChanged});
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(color: l.inputBg, borderRadius: BorderRadius.circular(9), border: Border.all(color: l.glassBorder)),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<T>(
+          isExpanded: true,
+          isDense: true,
+          value: items.any((e) => e.$1 == value) ? value : null,
+          dropdownColor: l.popupBg,
+          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: l.text, fontFamily: l.family),
+          items: [for (final (v, t) in items) DropdownMenuItem(value: v, child: Text(t, overflow: TextOverflow.ellipsis))],
+          onChanged: (v) => v == null ? null : onChanged(v),
+        ),
+      ),
+    );
+  }
+}
+
+/// Schematische Ansicht des ELINK YM-258: Seitentasten links, Drehknopf und orange Taste oben.
+/// Ein Klick auf eine Taste wählt sie in der Liste aus.
+class DeviceSketch extends StatelessWidget {
+  final List<KeySlot> keys;
+  final int selected;
+  final String channel;
+  final ValueChanged<int> onSelect;
+  const DeviceSketch({super.key, required this.keys, required this.selected, required this.channel, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    int idx(int code) => keys.indexWhere((k) => k.code == code);
+    Widget key(int code, double x, double y, double w, double h, {double r = 6, Color? color, String? text}) {
+      final i = idx(code);
+      final on = i == selected && i >= 0;
+      return Positioned(
+        left: x,
+        top: y,
+        width: w,
+        height: h,
+        child: GestureDetector(
+          onTap: i < 0 ? null : () => onSelect(i),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? l.accent : (color ?? const Color(0xFF2A3146)),
+              borderRadius: BorderRadius.circular(r),
+              border: Border.all(color: on ? Colors.white : (i >= 0 ? Colors.white54 : Colors.white24)),
+              boxShadow: on ? [BoxShadow(color: l.accent.withValues(alpha: .6), blurRadius: 12)] : null,
+            ),
+            child: text == null ? null : Text(text, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+          ),
+        ),
+      );
+    }
+
+    Widget box(Color c, double r, {Color? border}) =>
+        Container(decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(r), border: border == null ? null : Border.all(color: border)));
+    Widget label(String t, double right, double y) => Positioned(right: 280 - right, top: y, child: Text(t, style: TextStyle(fontSize: 10.5, color: l.textDim)));
+    final sel = selected >= 0 && selected < keys.length ? keys[selected] : null;
+    return Column(children: [
+      SizedBox(
+        width: 280,
+        height: 420,
+        child: Stack(children: [
+          Positioned(left: 158, top: 8, width: 20, height: 50, child: box(const Color(0xFF1B2030), 6)),
+          Positioned(
+            left: 112,
+            top: 22,
+            width: 34,
+            height: 38,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.white30),
+                gradient: const LinearGradient(colors: [Color(0xFF4B546E), Color(0xFF262C3D)]),
+              ),
+              child: const Icon(Icons.sync, size: 18, color: Colors.white70),
+            ),
+          ),
+          key(381, 186, 40, 34, 18, r: 5, color: const Color(0xFFE8731A)),
+          Positioned(left: 88, top: 56, width: 148, height: 352, child: box(const Color(0xFF151A28), 22, border: Colors.white24)),
+          Positioned(
+            left: 100,
+            top: 74,
+            width: 124,
+            height: 99,
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(color: const Color(0xFF05070D), borderRadius: BorderRadius.circular(4), border: Border.all(color: Colors.white24)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('CH01', style: TextStyle(fontSize: 9, fontFamily: n8Mono, color: l.accent, fontWeight: FontWeight.w800)),
+                Text(channel, maxLines: 1, overflow: TextOverflow.clip, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                const Spacer(),
+                const Text('QRV', style: TextStyle(fontSize: 9, color: Colors.white60)),
+              ]),
+            ),
+          ),
+          key(82, 102, 186, 34, 18, text: 'M'),
+          key(4, 188, 186, 34, 18, text: '↩'),
+          key(5, 102, 211, 34, 18, color: const Color(0xFF1E6B3A)),
+          key(6, 188, 211, 34, 18, color: const Color(0xFF6B1E1E)),
+          Positioned(left: 143, top: 186, width: 38, height: 43, child: box(const Color(0xFF2A3146), 10, border: Colors.white24)),
+          for (var r = 0; r < 4; r++)
+            for (var c = 0; c < 3; c++)
+              key(const [[8, 9, 10], [11, 12, 13], [14, 15, 16], [17, 7, 18]][r][c], 106 + c * 40.0, 242 + r * 34.0, 34, 26,
+                  color: const Color(0xFF232A3C), text: const [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['*', '0', '#']][r][c]),
+          key(228, 76, 118, 14, 70, r: 4, color: const Color(0xFF39425A)),
+          key(230, 76, 198, 14, 30, r: 4),
+          key(301, 76, 236, 14, 30, r: 4),
+          label('PTT', 70, 146),
+          label('Seite 1', 70, 206),
+          label('Seite 2', 70, 244),
+          Positioned(left: 108, top: 4, child: Text('Drehknopf', style: TextStyle(fontSize: 10.5, color: l.textDim))),
+          Positioned(left: 186, top: 22, child: Text('Orange', style: TextStyle(fontSize: 10.5, color: l.textDim))),
+        ]),
+      ),
+      const SizedBox(height: 6),
+      Text(sel == null ? 'Taste anklicken' : '${sel.name} · Code ${sel.code}', style: TextStyle(fontSize: 12.5, color: l.textDim)),
+    ]);
+  }
+}

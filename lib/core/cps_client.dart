@@ -1,0 +1,188 @@
+// N8 CPS (1.40.0): Gegenstelle im Desktop-Client – findet Geräte per USB (ADB) und spricht mit dem
+// Programmier-Dienst des N8-Clients auf dem Gerät (cps_service.dart), per USB-Weiterleitung oder über WLAN.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+import 'codeplug.dart';
+import 'cps_service.dart' show cpsPort;
+
+const n8Package = 'de.dien8schicht.n8_client';
+
+/// Ein per USB gefundenes Android-Gerät.
+class AdbDevice {
+  final String serial, state, model;
+  const AdbDevice(this.serial, this.state, this.model);
+  bool get ready => state == 'device';
+  String get stateText => switch (state) {
+        'device' => 'bereit',
+        'unauthorized' => 'am Gerät USB-Debugging erlauben',
+        'offline' => 'offline',
+        _ => state,
+      };
+}
+
+/// `adb devices -l` auswerten (öffentlich für Tests).
+List<AdbDevice> parseAdbDevices(String out) {
+  final list = <AdbDevice>[];
+  for (final line in const LineSplitter().convert(out)) {
+    final t = line.trim();
+    if (t.isEmpty || t.startsWith('List of devices') || t.startsWith('*')) continue;
+    final parts = t.split(RegExp(r'\s+'));
+    if (parts.length < 2) continue;
+    final model = parts.firstWhere((p) => p.startsWith('model:'), orElse: () => '').replaceFirst('model:', '').replaceAll('_', ' ');
+    list.add(AdbDevice(parts[0], parts[1], model));
+  }
+  return list;
+}
+
+class CpsException implements Exception {
+  final String message;
+  CpsException(this.message);
+  @override
+  String toString() => message;
+}
+
+/// ADB auf diesem Rechner finden (Android-SDK, PATH, übliche Orte) oder [custom] verwenden.
+Future<String?> findAdb({String custom = ''}) async {
+  final exe = Platform.isWindows ? 'adb.exe' : 'adb';
+  final env = Platform.environment;
+  final home = env['HOME'] ?? env['USERPROFILE'] ?? '';
+  final cands = <String>[
+    if (custom.trim().isNotEmpty) custom.trim(),
+    for (final v in ['ANDROID_HOME', 'ANDROID_SDK_ROOT']) if ((env[v] ?? '').isNotEmpty) '${env[v]}/platform-tools/$exe',
+    if (Platform.isWindows && (env['LOCALAPPDATA'] ?? '').isNotEmpty) '${env['LOCALAPPDATA']}\\Android\\Sdk\\platform-tools\\$exe',
+    if (Platform.isMacOS) '$home/Library/Android/sdk/platform-tools/$exe',
+    if (Platform.isLinux) '$home/Android/Sdk/platform-tools/$exe',
+    '$home/platform-tools/$exe',
+    if (!Platform.isWindows) ...['/usr/bin/adb', '/usr/local/bin/adb', '/opt/homebrew/bin/adb'],
+  ];
+  for (final c in cands) {
+    if (await File(c).exists()) return c;
+  }
+  try {
+    final r = await Process.run(Platform.isWindows ? 'where' : 'which', [exe]);
+    final p = '${r.stdout}'.trim().split(RegExp(r'[\r\n]+')).first;
+    if (r.exitCode == 0 && p.isNotEmpty) return p;
+  } catch (_) {}
+  return null;
+}
+
+class Adb {
+  final String path;
+  Adb(this.path);
+
+  Future<ProcessResult> run(List<String> args, {Duration timeout = const Duration(seconds: 15)}) =>
+      Process.run(path, args).timeout(timeout);
+
+  Future<List<AdbDevice>> devices() async {
+    final r = await run(['devices', '-l']);
+    return parseAdbDevices('${r.stdout}');
+  }
+
+  Future<bool> hasClient(String serial) async {
+    final r = await run(['-s', serial, 'shell', 'pm', 'list', 'packages', n8Package]);
+    return '${r.stdout}'.contains('package:$n8Package');
+  }
+
+  Future<void> startClient(String serial) => run(['-s', serial, 'shell', 'monkey', '-p', n8Package, '-c', 'android.intent.category.LAUNCHER', '1']);
+
+  /// Freien Port am Rechner auf den Programmier-Dienst des Geräts weiterleiten.
+  Future<int> forward(String serial) async {
+    final r = await run(['-s', serial, 'forward', 'tcp:0', 'tcp:$cpsPort']);
+    final p = int.tryParse('${r.stdout}'.trim());
+    if (r.exitCode != 0 || p == null) throw CpsException('USB-Weiterleitung fehlgeschlagen: ${'${r.stderr}'.trim()}');
+    return p;
+  }
+
+  Future<void> unforward(String serial, int port) async {
+    try {
+      await run(['-s', serial, 'forward', '--remove', 'tcp:$port']);
+    } catch (_) {}
+  }
+}
+
+/// Verbindung zu einem Gerät (USB über Weiterleitung oder WLAN direkt).
+class CpsLink {
+  final String base; // http://127.0.0.1:<port> bzw. http://<ip>:47800
+  final bool usb;
+  final String label;
+  final http.Client _h = http.Client();
+  String? token, challenge;
+  Map<String, dynamic> info = {};
+  void Function()? onClose;
+
+  CpsLink(this.base, {required this.usb, required this.label});
+
+  Map<String, String> get _hdr => {'Content-Type': 'application/json', if (token != null) 'Authorization': 'Bearer $token'};
+
+  Future<Map<String, dynamic>> _req(String method, String path, {Object? body, Duration timeout = const Duration(seconds: 20)}) async {
+    final rq = http.Request(method, Uri.parse('$base$path'))..headers.addAll(_hdr);
+    if (body != null) rq.body = jsonEncode(body);
+    final http.Response r;
+    try {
+      r = await http.Response.fromStream(await _h.send(rq).timeout(timeout)).timeout(timeout);
+    } on TimeoutException {
+      throw CpsException('Gerät antwortet nicht');
+    } on SocketException {
+      throw CpsException('Gerät nicht erreichbar – läuft der N8 Client dort?');
+    } on http.ClientException {
+      throw CpsException('Gerät nicht erreichbar – läuft der N8 Client dort?');
+    }
+    Map<String, dynamic> j;
+    try {
+      j = (jsonDecode(utf8.decode(r.bodyBytes)) as Map).cast<String, dynamic>();
+    } catch (_) {
+      throw CpsException('Unerwartete Antwort (${r.statusCode})');
+    }
+    if (r.statusCode >= 400) throw CpsException('${j['error'] ?? 'Fehler ${r.statusCode}'}');
+    return j;
+  }
+
+  Future<Map<String, dynamic>> readInfo() async => info = await _req('GET', '/cps/info', timeout: const Duration(seconds: 5));
+
+  /// Sitzung anfragen – am Gerät muss jemand „Erlauben“ wählen. true = fertig, false = PIN nötig (WLAN).
+  Future<bool> open(String name) async {
+    final j = await _req('POST', '/cps/session', body: {'name': name}, timeout: const Duration(seconds: 75));
+    if (j['token'] != null) {
+      token = '${j['token']}';
+      return true;
+    }
+    challenge = '${j['challenge']}';
+    return false;
+  }
+
+  Future<void> pin(String pin) async {
+    final j = await _req('POST', '/cps/pin', body: {'challenge': challenge, 'pin': pin.trim()});
+    token = '${j['token']}';
+  }
+
+  Future<Codeplug> read() async => Codeplug.decode(jsonEncode(await _req('GET', '/cps/codeplug')));
+
+  Future<Map<String, dynamic>> write(Codeplug cp) => _req('PUT', '/cps/codeplug', body: cp.toJson(withPassword: usb), timeout: const Duration(seconds: 40));
+
+  Future<void> undo() => _req('POST', '/cps/undo', timeout: const Duration(seconds: 40));
+
+  Future<void> learn(bool on) => _req('POST', '/cps/learn', body: {'on': on});
+
+  /// Gelernte Tasten ab Nummer [n] (wartet bis zu 15 s auf neue).
+  Future<(int, List<(int, String)>)> keys(int n) async {
+    final j = await _req('GET', '/cps/keys?n=$n', timeout: const Duration(seconds: 25));
+    return (
+      (j['n'] as num).toInt(),
+      [for (final k in (j['keys'] as List)) ((k['code'] as num).toInt(), '${k['source']}')],
+    );
+  }
+
+  Future<void> close() async {
+    try {
+      if (token != null) await _req('POST', '/cps/end', timeout: const Duration(seconds: 3));
+    } catch (_) {}
+    token = null;
+    _h.close();
+    onClose?.call();
+  }
+}

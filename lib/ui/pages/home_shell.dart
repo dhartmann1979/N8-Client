@@ -2,6 +2,7 @@
 // Immer die ganze Fensterbreite, symmetrische gleich hohe Blöcke.
 
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -22,6 +23,7 @@ import '../widgets/update_card.dart';
 import '../widgets/poc_panel.dart';
 import '../../core/poc_device.dart' show infoLevel, useMiniView;
 import 'mini_shell.dart';
+import 'cps_page.dart';
 
 class HomeShell extends StatefulWidget {
   final AppController app;
@@ -96,6 +98,8 @@ class _HomeShellState extends State<HomeShell> {
       const N8MenuItem('stats', 'Statistik', Icons.insights_outlined),
       if (admin) const N8MenuItem('admin', 'Verwalten', Icons.admin_panel_settings_outlined, admin: true),
       const N8MenuItem('settings', 'Einstellungen', Icons.settings_outlined),
+      // 1.40.0: Gerät programmieren (N8 CPS) – nur am Rechner, Geräte hängen per USB/WLAN dran
+      if (wide && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) const N8MenuItem('cps', 'Programmieren', Icons.developer_board),
       if (miniOk) const N8MenuItem('mini', 'Mini-Ansicht', Icons.smartphone_outlined),
     ];
     // Gewählten Reiter behalten; nur anzeigen, was es in dieser Breite gibt (Chat/Stationen stecken breit in „Funk“).
@@ -236,6 +240,8 @@ class _HomeShellState extends State<HomeShell> {
         body = SettingsPage(app, initial: app.settings.account.complete ? widget.initialSettings : 'account');
       case 'admin':
         body = AdminPage(app);
+      case 'cps':
+        body = CpsPage(app);
       case 'stats':
         body = StatsPage(app);
       case 'chat':
