@@ -42,28 +42,13 @@ class MainActivity : FlutterActivity() {
     /** Bluetooth-Profile (Freisprechen, Medien, LE-Audio) – nur Geräte mit verbundenem Audio-Profil zählen als aktiv */
     private val profiles = mutableMapOf<Int, android.bluetooth.BluetoothProfile>()
 
-    // Bekannte PTT-Broadcasts von PoC-Geräten (Inrico, Sonim, Runbo, Hytera, Caltta, BoxChip, Zello-kompatible …)
-    private val defaultDown = listOf(
-        "android.intent.action.PTT.down", "android.intent.action.PTT_DOWN", "android.intent.action.PTT_KEY_DOWN",
-        "android.intent.action.ptt.down", "android.intent.action.pttkey.down", "android.intent.action.PTT_BUTTON_DOWN",
-        "com.sonim.intent.action.PTT_KEY_DOWN", "com.runbo.ptt.key.down", "com.zello.ptt.down",
-        "com.android.action.ptt.down", "android.intent.action.side_key.keydown.PTT", "com.ptt.key.down",
-        "android.intent.action.DOWN_PTT_KEY", "com.hytera.ptt.down", "com.caltta.ptt.down"
-    )
-    private val defaultUp = listOf(
-        "android.intent.action.PTT.up", "android.intent.action.PTT_UP", "android.intent.action.PTT_KEY_UP",
-        "android.intent.action.ptt.up", "android.intent.action.pttkey.up", "android.intent.action.PTT_BUTTON_UP",
-        "com.sonim.intent.action.PTT_KEY_UP", "com.runbo.ptt.key.up", "com.zello.ptt.up",
-        "com.android.action.ptt.up", "android.intent.action.side_key.keyup.PTT", "com.ptt.key.up",
-        "android.intent.action.UP_PTT_KEY", "com.hytera.ptt.up", "com.caltta.ptt.up"
-    )
-    private var downActions = defaultDown
-    private var upActions = defaultUp
-    /** Nachrichten ohne Richtung im Namen: Richtung und Taste stecken in den Extras (KeyEvent bzw. keycode/action). */
-    private val neutralActions = listOf("com.meigsmart.meigkeyaccessibility.onkeyevent", "android.intent.action.PTT", "com.hytera.ptt")
-    /** PTT-Tastencodes (nur aktiv, wenn ein PoC-Gerät erkannt oder eingeschaltet ist). */
-    @Volatile private var pocKeys: Set<Int> = emptySet()
-    @Volatile private var pocLearn = false
+    // PTT-Nachrichten, -Tasten und Lern-Modus liegen seit 1.46.0 in PttHub (auch für Dienst/Empfänger im Hintergrund)
+    private var pocKeys: Set<Int>
+        get() = PttHub.pocKeys
+        set(v) { PttHub.saveKeys(this, v, PttHub.pttKeys) }
+    private var pocLearn: Boolean
+        get() = PttHub.pocLearn
+        set(v) { PttHub.pocLearn = v }
     /** Mini-Ansicht aktiv: Navigationstasten an die Oberfläche geben (ohne Touch bedienbar). */
     @Volatile private var miniKeys = false
     /** Tastenbelegung aus der CPS: Keycode → (kurz, lang). */
@@ -148,6 +133,7 @@ class MainActivity : FlutterActivity() {
                             m[code] = Pair(e["short"] as? String ?: "none", e["long"] as? String ?: "none")
                         }
                         keyMap = m
+                        PttHub.saveKeys(this, PttHub.pocKeys, m.filterValues { it.first == "ptt" || it.second == "ptt" }.keys)
                         encCw = call.argument<Int>("cw") ?: 0
                         encCcw = call.argument<Int>("ccw") ?: 0
                         encScroll = call.argument<Boolean>("scroll") ?: false
@@ -184,11 +170,23 @@ class MainActivity : FlutterActivity() {
                     "setPttActions" -> {
                         val d = call.argument<List<String>>("down") ?: emptyList()
                         val u = call.argument<List<String>>("up") ?: emptyList()
-                        downActions = (defaultDown + d).distinct()
-                        upActions = (defaultUp + u).distinct()
+                        PttHub.saveActions(this, d, u)
                         registerPtt()
                         result.success(true)
                     }
+                    // 1.46.0: PoC ohne Zello – PTT im Hintergrund, Bedienungshilfe, Autostart
+                    "takePendingPtt" -> result.success(PttHub.takePending())
+                    "pttBehaviour" -> {
+                        PttHub.saveBehaviour(this, call.argument<Boolean>("front") ?: true, call.argument<Boolean>("wake") ?: true, call.argument<Boolean>("boot") ?: false)
+                        result.success(pttState())
+                    }
+                    "pttState" -> result.success(pttState())
+                    "openAccessibility" -> result.success(runCatching {
+                        startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+                    }.getOrDefault(false))
+                    "openOverlay" -> result.success(runCatching {
+                        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+                    }.getOrDefault(false))
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) {
@@ -204,8 +202,15 @@ class MainActivity : FlutterActivity() {
                 events = null
             }
         })
+        PttHub.load(this)
+        PttHub.sink = { m -> emit(m) }
         registerPtt()
         registerBt()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        PttHub.resumed = true
     }
 
     private fun emit(m: Map<String, Any?>) {
@@ -215,41 +220,31 @@ class MainActivity : FlutterActivity() {
     // ------------------------------------------------------------ PoC-PTT
     private fun registerPtt() {
         pttReceiver?.let { runCatching { unregisterReceiver(it) } }
-        val f = IntentFilter()
-        (downActions + upActions + neutralActions).distinct().forEach { f.addAction(it) }
         val r = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, i: Intent?) {
-                val a = i?.action ?: return
-                if (a in downActions || a in upActions) {
-                    emit(mapOf("type" to "ptt", "down" to downActions.contains(a), "action" to a))
-                    return
-                }
-                // Richtung aus den Extras: KeyEvent oder keycode/action (0 = gedrückt, 1 = losgelassen)
-                val x = i.extras
-                val ke = keyEventOf(i)
-                val code = ke?.keyCode ?: listOf("keycode", "keyCode", "KEYCODE", "key_code", "code").firstNotNullOfOrNull { k ->
-                    x?.get(k)?.toString()?.toIntOrNull()
-                } ?: -1
-                val dirRaw = ke?.action?.toString() ?: listOf("action", "keyaction", "key_action", "event", "state", "down").firstNotNullOfOrNull { k ->
-                    x?.get(k)?.toString()
-                }
-                val down = when (dirRaw?.lowercase()) {
-                    "0", "down", "true", "pressed", "keydown" -> true
-                    "1", "up", "false", "released", "keyup" -> false
-                    else -> null
-                }
-                @Suppress("DEPRECATION")
-                val keys = x?.keySet()?.joinToString(",") { "$it=${x?.get(it)}" } ?: ""
-                if (pocLearn && code > 0) emit(mapOf("type" to "pockey", "code" to code, "action" to a))
-                if (down != null && (code < 0 || code in pocKeys)) {
-                    emit(mapOf("type" to "ptt", "down" to down, "action" to "$a${if (code > 0) " ($code)" else ""}"))
-                } else {
-                    emit(mapOf("type" to "pocraw", "action" to "$a [$keys]"))
-                }
+                if (i != null) PttHub.onBroadcast(this@MainActivity, i)
             }
         }
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(r, f, Context.RECEIVER_EXPORTED) else registerReceiver(r, f)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(r, PttHub.filter(), Context.RECEIVER_EXPORTED) else registerReceiver(r, PttHub.filter())
         pttReceiver = r
+    }
+
+    /** Zustand für die Einstellungen: Bedienungshilfe an?, darf nach vorne kommen?, Verhalten. */
+    private fun pttState(): Map<String, Any?> {
+        val enabled = runCatching {
+            (android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "")
+                .split(':').any { it.startsWith("$packageName/") && it.endsWith("PttAccessibilityService") }
+        }.getOrDefault(false)
+        return mapOf(
+            "service" to (PttHub.serviceOn || enabled),
+            "serviceRunning" to PttHub.serviceOn,
+            "overlay" to (Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this)),
+            "canFront" to PttHub.canStartFromBackground(this),
+            "front" to PttHub.front(this),
+            "wake" to PttHub.wake(this),
+            "boot" to PttHub.boot(this),
+            "keys" to PttHub.allKeys().sorted(),
+        )
     }
 
     // ------------------------------------------------------------ Bluetooth-Audio
@@ -778,11 +773,6 @@ class MainActivity : FlutterActivity() {
         return true
     }
 
-    @Suppress("DEPRECATION")
-    private fun keyEventOf(i: Intent): android.view.KeyEvent? =
-        if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_KEY_EVENT, android.view.KeyEvent::class.java)
-        else i.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
-
     // ------------------------------------------------------------ PoC-Tasten im Vordergrund
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         val code = event.keyCode
@@ -1225,6 +1215,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onPause() {
+        PttHub.resumed = false
         // Taste beim Wechsel in den Hintergrund nicht „hängen“ lassen
         if (pocDown >= 0) {
             emit(mapOf("type" to "ptt", "down" to false, "action" to "Taste $pocDown"))
@@ -1289,6 +1280,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        PttHub.resumed = false
+        PttHub.sink = null
         runCatching { ledSet(mapOf("backends" to listOf("sysfs", "input", "notify"), "argb" to 0, "sysfs" to ledLastSysfs.associateWith { 0 })) }
         spp.stop()
         runCatching {

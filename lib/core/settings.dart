@@ -197,6 +197,10 @@ class AppSettings {
   String pocUp = '';
   String pocMode = 'auto'; // PoC-Funkgerät: auto (erkennen), on (immer), off (nie)
   bool hidePttOnPoc = true; // PoC-Gerät: PTT-Schaltfläche ausblenden, das Gerät hat eine eigene PTT-Taste
+  // 1.46.0: PoC ohne Zello – was passiert, wenn die PTT-Taste gedrückt wird, während der Client nicht vorne ist
+  bool pttFront = true; // Client nach vorne holen (gesendet wird so oder so)
+  bool pttWake = true; // Client starten, wenn er gar nicht läuft (Taste noch gedrückt → senden, sobald verbunden)
+  bool bootStart = false; // nach dem Einschalten des Geräts starten (Home-App startet ohnehin)
   String pocKeys = ''; // zusätzliche PTT-Tastencodes (Android), durch Komma getrennt
   String infoLevel = 'auto'; // Informationsgrad kleiner Displays: auto, low, mid, high
   String miniView = 'auto'; // Mini-Ansicht mit Tastenbedienung (160×128, ELINK YM-258): auto, on, off
@@ -423,6 +427,9 @@ class AppSettings {
         'pocUp': pocUp,
         'pocMode': pocMode,
         'hidePttOnPoc': hidePttOnPoc,
+        'pttFront': pttFront,
+        'pttWake': pttWake,
+        'bootStart': bootStart,
         'pocKeys': pocKeys,
         'infoLevel': infoLevel,
         'miniView': miniView,
@@ -602,6 +609,9 @@ class AppSettings {
     pocUp = v('pocUp', '');
     pocMode = v('pocMode', 'auto');
     hidePttOnPoc = v('hidePttOnPoc', true);
+    pttFront = v('pttFront', true);
+    pttWake = v('pttWake', true);
+    bootStart = v('bootStart', false);
     pocKeys = v('pocKeys', '');
     infoLevel = v('infoLevel', 'auto');
     miniView = v('miniView', 'auto');

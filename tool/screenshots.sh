@@ -165,8 +165,19 @@ shot desktop-cps-uebernehmen 1440 900 N8_TAB=cps N8_CPS_PAGE=account N8_CPS_DIAL
 shot desktop-status-led     1440 900 N8_TAB=settings N8_SETTINGS=devled N8_POC=YM-258 N8_MINI=off
 shot handy-status-led        412 892 N8_TAB=settings N8_SETTINGS=devled N8_POC=1 N8_LED=rx
 shot desktop-cps-led        1440 900 N8_TAB=cps N8_CPS_PAGE=led N8_CPS_LEDSCAN=1
+# 1.46.0: Gerät einrichten (Zello ersetzen) und Fernwartung
+shot desktop-cps-einrichten   1440 900 N8_TAB=cps N8_CPS_PAGE=setup
+shot desktop-cps-eingerichtet 1440 900 N8_TAB=cps N8_CPS_PAGE=setup N8_SETUP_DONE=1
+shot desktop-cps-fernwartung  1440 900 N8_TAB=cps N8_CPS_PAGE=remote N8_REMOTE_LIVE=1 N8_REMOTE_IMG="$PWD/docs/screenshots/mini-ym258-funk.png"
+shot handy-poc-ptt-lang 412 2400 N8_POC=1 N8_TAB=settings N8_SETTINGS=keys
+convert "$OUT/handy-poc-ptt-lang.png" -crop 412x760+0+1090 +repage "$OUT/handy-poc-ptt-hintergrund.png"
 # 1.45.0: echte Displayauflösung (240×320 px mit Dichte 1,5 = 160×213 Punkte)
 shot poc-dichte-ohne-160x213  160 213
 shot poc-dichte-mit-160x213   160 213 N8_DISPLAY=240x320@240
 shot desktop-display-erkannt 1440 900 N8_DISPLAY=240x320@240 N8_POC=1 N8_TAB=settings N8_SETTINGS=display
 rm -rf "$HOME_DIR"
+# 1.47.0: Alle Einstellungen und Mini-Ansicht in der CPS
+shot desktop-cps-alle-darstellung 1440 900 N8_TAB=cps N8_CPS_PAGE=s_look
+shot desktop-cps-alle-audio       1440 900 N8_TAB=cps N8_CPS_PAGE=s_audio
+shot desktop-cps-mini             1440 900 N8_TAB=cps N8_CPS_PAGE=mini
+shot desktop-cps-mini-tx          1440 900 N8_TAB=cps N8_CPS_PAGE=mini N8_CPS_MINI=tx

@@ -4443,6 +4443,8 @@ class _PocDeviceBox extends StatelessWidget {
         await app.applyPocActions();
       }));
     }
+    // 1.46.0: Zustand der PTT-Bedienungshilfe (Vorführung: alles eingerichtet)
+    final pn = app.demo ? const {'service': true, 'canFront': true, 'overlay': true} : app.pttNative;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4491,6 +4493,54 @@ class _PocDeviceBox extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: N8Button('Startbildschirm wählen', icon: Icons.home_outlined, small: true, onPressed: app.openHomeSettings),
             ),
+          // 1.46.0: PoC ohne Zello – PTT-Taste im Hintergrund
+          const SizedBox(height: 10),
+          Text('PTT-Taste, wenn der Client nicht vorne ist', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: l.text)),
+          const SizedBox(height: 4),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            N8Chip(
+              pn['service'] == true ? 'Bedienungshilfe an' : 'Bedienungshilfe aus',
+              tone: pn['service'] == true ? N8Tone.ok : N8Tone.warn,
+              icon: Icons.accessibility_new,
+            ),
+            N8Chip(
+              pn['canFront'] == true ? 'Darf nach vorne kommen' : 'Kommt nicht von selbst nach vorne',
+              tone: pn['canFront'] == true ? N8Tone.ok : N8Tone.warn,
+              icon: Icons.open_in_new,
+            ),
+            if (app.pttWaiting) const N8Chip('PTT wartet auf Verbindung', tone: N8Tone.info, icon: Icons.hourglass_top),
+          ]),
+          const SizedBox(height: 4),
+          Text(
+            'Die Seitentaste sendet über den N8 Client – auch wenn eine andere App vorne ist oder der Client geschlossen '
+            'wurde (früher übernahm das oft Zello). Tastencodes erreicht der Client im Hintergrund nur über die '
+            'Bedienungshilfe „N8 Client – PTT-Taste“; Nachrichten der Firmware (z. B. com.zello.ptt.down) kommen immer an. '
+            'Am Rechner richtet „Programmieren › Gerät einrichten“ das per USB in einem Schritt ein.',
+            style: TextStyle(fontSize: 12.5, color: l.textDim),
+          ),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            N8Button('Bedienungshilfe öffnen', icon: Icons.accessibility_new, small: true, onPressed: () => app.openPttSetting('accessibility')),
+            if (pn['overlay'] != true)
+              N8Button('Über anderen Apps erlauben', icon: Icons.layers_outlined, small: true, onPressed: () => app.openPttSetting('overlay')),
+          ]),
+          N8Switch(
+            label: 'Bei PTT nach vorne holen',
+            help: 'Gesendet wird so oder so – an: der N8 Client erscheint dabei auf dem Display.',
+            value: s.pttFront,
+            onChanged: (v) => set(() => s.pttFront = v),
+          ),
+          N8Switch(
+            label: 'Geschlossenen Client mit PTT starten',
+            help: 'Läuft der Client gar nicht, startet ihn die PTT-Taste. Bleibt sie gedrückt, sendet er, sobald er verbunden ist.',
+            value: s.pttWake,
+            onChanged: (v) => set(() => s.pttWake = v),
+          ),
+          N8Switch(
+            label: 'Nach dem Einschalten starten (Autostart)',
+            help: app.homeDefault ? 'Als Startbildschirm startet der Client ohnehin mit dem Gerät.' : 'Startet den Client, sobald das Gerät hochgefahren ist.',
+            value: s.bootStart,
+            onChanged: (v) => set(() => s.bootStart = v),
+          ),
           // 1.41.0: Gerät programmieren (N8 CPS) über WLAN – USB geht immer
           N8Switch(
             label: 'Programmieren über WLAN erlauben',

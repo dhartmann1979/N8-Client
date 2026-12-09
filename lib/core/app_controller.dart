@@ -255,7 +255,10 @@ class AppController extends ChangeNotifier implements KeyHost {
         unawaited(refreshHome());
       }
       if (e is Map && e['type'] == 'install') _onInstallStatus('${e['status']}', '${e['message'] ?? ''}');
+      if (e is Map && e['type'] == 'pttService') unawaited(refreshPttState());
     };
+    if (Platform.isAndroid && !demo) unawaited(applyPttBehaviour().then((_) => _takePendingPtt()));
+    if (demo) unawaited(refreshPttState());
     if (Platform.isAndroid) {
       unawaited(updater.apkCheck('').then((c) {
         ownSigning = c;
@@ -276,6 +279,7 @@ class AppController extends ChangeNotifier implements KeyHost {
       if (_foreground) _maybeInstall();
       if (back) unawaited(refreshHome()); // z. B. nach der Auswahl der Home-App in den Android-Einstellungen
       if (back) _reFullscreen(); // 1.46.0: nach Home/anderen Apps Leisten wieder ausblenden
+      if (back && Platform.isAndroid && !demo) unawaited(refreshPttState()); // z. B. nach den Bedienungshilfen
       // zurück aus den Systemeinstellungen: Freigaben neu prüfen, ggf. Mikrofon neu öffnen
       if (back && !demo && BackgroundService.supported) {
         // zurück im Vordergrund: Vordergrunddienst prüfen – nur jetzt darf Android ihn mit Mikrofon neu starten
@@ -474,6 +478,79 @@ class AppController extends ChangeNotifier implements KeyHost {
 
   /// Startbildschirm: als Home-App angeboten (Alias an) bzw. tatsächlich als Standard gewählt.
   bool homeOffered = false, homeDefault = false;
+
+  // ------------------------------------------------------------ 1.46.0: PTT im Hintergrund (PoC ohne Zello)
+  /// Zustand der Android-Seite: service (Bedienungshilfe an), overlay, canFront, keys …
+  Map<String, dynamic> pttNative = {};
+  String? _pttWait; // PTT gedrückt, bevor die Verbindung stand – senden, sobald verbunden (wenn noch gedrückt)
+  DateTime? _pttWaitSince;
+  bool get pttWaiting => _pttWait != null;
+
+  Future<void> applyPttBehaviour() async {
+    try {
+      pttNative = await n8System.invokeMapMethod<String, dynamic>('pttBehaviour', {
+            'front': settings.pttFront,
+            'wake': settings.pttWake,
+            'boot': settings.bootStart,
+          }) ??
+          {};
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> refreshPttState() async {
+    if (demo) {
+      pttNative = {'service': true, 'serviceRunning': true, 'overlay': true, 'canFront': true, 'keys': activePocKeys};
+      notifyListeners();
+      return;
+    }
+    if (!Platform.isAndroid) return;
+    try {
+      pttNative = await n8System.invokeMapMethod<String, dynamic>('pttState') ?? {};
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> openPttSetting(String which) async {
+    if (!Platform.isAndroid || demo) return;
+    try {
+      await n8System.invokeMethod(which == 'overlay' ? 'openOverlay' : 'openAccessibility');
+    } catch (_) {}
+  }
+
+  /// Der Client wurde durch die PTT-Taste gestartet: ist sie noch gedrückt, senden, sobald verbunden.
+  Future<void> _takePendingPtt() async {
+    try {
+      final m = await n8System.invokeMapMethod<String, dynamic>('takePendingPtt') ?? {};
+      if (m['down'] == true) {
+        lastPocAction = '${m['action']}';
+        log.info('Client durch PTT-Taste gestartet ($lastPocAction)');
+        pttDown('poc');
+      }
+    } catch (_) {}
+  }
+
+  /// PTT gedrückt, aber (noch) nicht verbunden: merken, statt die Taste zu verlieren. true = gemerkt.
+  bool _rememberPtt(String source) {
+    if (source == 'screen' || source == 'vox' || source == 'gateway') return false;
+    final willConnect = frn.state != FrnState.offline || (settings.autoConnect && settings.account.complete);
+    if (!willConnect) return false;
+    _pttWait = source;
+    _pttWaitSince = DateTime.now();
+    log.info('PTT gedrückt – noch nicht verbunden, sendet sobald die Verbindung steht (Taste gedrückt halten)');
+    if (frn.state == FrnState.offline) unawaited(connect());
+    notifyListeners();
+    return true;
+  }
+
+  void _pttWaitOnline() {
+    final src = _pttWait;
+    final since = _pttWaitSince;
+    _pttWait = null;
+    if (src == null || since == null || pttActive) return;
+    if (DateTime.now().difference(since) > const Duration(seconds: 30)) return;
+    _startTx(src);
+  }
   bool _miniKeys = false;
 
   /// Akku (Statusleiste der Mini-Ansicht): Prozent, -1 = unbekannt.
@@ -830,6 +907,7 @@ class AppController extends ChangeNotifier implements KeyHost {
     await settings.save();
     radioSkin = RadioSkin.byId(settings.radioSkin);
     _applyAudioSettings();
+    if (Platform.isAndroid && !demo) unawaited(applyPttBehaviour());
     notifyListeners();
   }
 
@@ -1230,6 +1308,7 @@ class AppController extends ChangeNotifier implements KeyHost {
         if (e.state == FrnState.online) {
           _applyWakelock();
           _startHello();
+          if (_pttWait != null) Future<void>.delayed(const Duration(milliseconds: 600), _pttWaitOnline);
           unawaited(_updateBackground());
           try {
             frn.setStatus(settings.status);
@@ -1238,6 +1317,7 @@ class AppController extends ChangeNotifier implements KeyHost {
         if (e.state != FrnState.online) _stopHello();
         if (e.state == FrnState.offline) {
           _applyWakelock();
+          _pttWait = null;
           unawaited(background.stop());
           unawaited(_keepAwake(false));
         } else if (e.state != FrnState.online) {
@@ -1443,6 +1523,10 @@ class AppController extends ChangeNotifier implements KeyHost {
   }
 
   void pttUp(String source, {bool force = false}) {
+    if (_pttWait != null && (_pttWait == source || force)) {
+      _pttWait = null;
+      notifyListeners();
+    }
     final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' || source == 'gateway' || source == 'vox' ? PttMode.hold : settings.pttMode);
     if (!pttActive) return;
     if (!force && mode == PttMode.toggle) return;
@@ -1466,6 +1550,7 @@ class AppController extends ChangeNotifier implements KeyHost {
       return;
     }
     if (!frn.online) {
+      if (_rememberPtt(source)) return;
       log.warn('Senden nicht möglich: nicht mit einem FRN-Server verbunden');
       notifyListeners();
       return;

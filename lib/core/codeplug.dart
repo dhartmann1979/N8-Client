@@ -6,6 +6,8 @@
 
 import 'dart:convert';
 
+import 'settings_schema.dart';
+
 /// Funktionen, die eine Taste (kurz/lang) auslösen kann. Dieselben IDs nutzt die Mini-Ansicht.
 class KeyFunction {
   final String id, label, help;
@@ -93,13 +95,17 @@ class EncoderCfg {
 }
 
 /// Einstellungen, die ein Codeplug enthält (Schlüssel wie in AppSettings.toJson).
-const codeplugKeys = [
+const _baseKeys = [
   'account', 'servers', 'serverIndex', 'channels', 'homeChannel', 'keyMap', 'encoder', //
   'autoConnect', 'useBackup', 'n8Hello', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep',
-  'pocMode', 'hidePttOnPoc', 'pocKeys', 'miniView', 'miniLayout', 'fullscreen', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias', 'cpsWlan',
-  'updateWifiOnly',
+  'pocMode', 'hidePttOnPoc', 'pocKeys', 'miniView', 'fullscreen', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias', 'cpsWlan',
+  'updateWifiOnly', 'pttFront', 'pttWake', 'bootStart',
   'ledMode', 'ledOnlyPoc', 'ledTx', 'ledRx', 'ledIdle', 'ledConnect', 'ledOffline', 'ledIntents',
+  'miniLayout', // 1.47.0: Seiten und Widgets der Mini-Ansicht (lib/core/mini_layout.dart)
 ];
+
+/// Was ein Codeplug enthält: die Geräte-Einstellungen oben plus (1.47.0) alle Einstellungen aus [settingsSchema].
+final List<String> codeplugKeys = {..._baseKeys, ...schemaKeys}.toList();
 
 /// Codeplug-Datei / Übertragung. [settings] = Teilmenge von AppSettings.toJson, [password] nur, wenn mitgegeben.
 class Codeplug {
@@ -176,8 +182,15 @@ class Codeplug {
     }
     cmp('Tasten', ['keyMap', 'pocKeys']);
     cmp('Drehknopf', ['encoder']);
-    cmp('Anzeige', ['miniView', 'miniLayout', 'fullscreen', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias']);
-    cmp('System', ['autoConnect', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep', 'pocMode', 'hidePttOnPoc', 'cpsWlan', 'updateWifiOnly']);
+    cmp('Anzeige', ['miniView', 'fullscreen', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias']);
+    cmp('System', ['autoConnect', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep', 'pocMode', 'hidePttOnPoc', 'pttFront', 'pttWake', 'bootStart', 'cpsWlan', 'updateWifiOnly']);
+    cmp('Mini-Ansicht', ['miniLayout']);
+    // 1.47.0: übrige Einstellungen nach Gruppen der Seiten „Alle Einstellungen“
+    const shown = {'useBackup', 'n8Hello', 'pocKeys', 'miniView', 'fullscreen', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias', //
+      'autoConnect', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep', 'pocMode', 'hidePttOnPoc', 'pttFront', 'pttWake', 'bootStart', 'cpsWlan', 'updateWifiOnly'};
+    for (final g in settingsSchema) {
+      cmp(g.title, [for (final s in g.sections) for (final f in s.fields) if (!shown.contains(f.key)) f.key]);
+    }
     if (homeApp != other.homeApp) out['Startbildschirm'] = homeApp ? 'N8 Client als Home-App' : 'Home-App aus';
     return out;
   }
