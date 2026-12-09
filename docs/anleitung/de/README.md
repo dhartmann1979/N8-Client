@@ -158,6 +158,38 @@ dann sieht man auch die Rollen der anderen nicht mehr (die eigene schon).
 
 Admins sehen auf dem Server unter `/api/admin/n8hello` die letzten Meldungen mit Ergebnis; abgelehnte stehen im Ereignisprotokoll.
 
+### APRS-Position melden (ab 1.56.0)
+
+Läuft der N8-Client auf einem Gerät mit GPS (PoC-Funkgerät, Handy, Tablet, Laptop mit GPS-Maus), meldet er auf Wunsch
+deine Position ins APRS-Netz – zusammen mit dem **FRN-Raum**, dem **Server**, dem **Gerät** und der **Client-Version**.
+Einschalten unter *Einstellungen → Konto & Server → **APRS-Position*** (Standard: aus).
+
+![APRS-Position in den Einstellungen](bilder/desktop-aprs.webp)
+
+- **Server:** voreingestellt `aprs.die-n8schicht.de`, Port `14580` – jeder andere APRS-IS-Server geht auch.
+- **Rufzeichen:** kommt aus dem FRN-Konto. Nur ein gültiges Amateurfunk-Rufzeichen wird gemeldet. **SSID** automatisch
+  (Handy/PoC `-9`, Rechner `-10`) oder fest wählen. Den **Passcode** rechnet der Client selbst aus; nur eintragen, wenn
+  dein Server einen anderen verlangt.
+- **SmartBeaconing:** im Stand alle 30 Minuten, ab 90 km/h jede Minute, dazwischen passend zum Tempo – und in Kurven
+  zusätzlich. Die Werte stehen unter *SmartBeaconing* (aufklappen).
+- **Raumwechsel:** Wechselst du Raum oder Kanal, geht sofort eine neue Meldung mit dem neuen Raum raus.
+- **Datenschutz:** Die Position ist danach öffentlich (z. B. auf aprs.fi). Mit **Genauigkeit der Position** lässt sie sich auf
+  ~200 m bis ~100 km verschleiern. *Nur melden, solange mit FRN verbunden* ist Standard. Ungenaue Ortung über WLAN oder IP
+  (schlechter als ±50 m) wird nicht gesendet.
+- **Status:** Der Kasten unter dem Schalter zeigt GPS, Position, Server-Anmeldung (mit *bestätigt*, wenn der Passcode passt),
+  die letzte Meldung mit Grund und das gesendete Paket. **Jetzt melden** schickt sofort.
+
+![APRS-Position am Handy](bilder/handy-aprs.webp)
+
+**GPS je System:** Android liest direkt den GPS-Empfänger (auch ohne Google-Dienste). Beim ersten Einschalten fragt Android
+nach dem Standort, das bitte erlauben. iOS und macOS nutzen CoreLocation, Windows den Standortdienst (*Einstellungen →
+Datenschutz → Standort → Desktop-Apps* erlauben). Unter Linux muss **gpsd** laufen (`sudo apt install gpsd`), dann
+erkennt der Client den Empfänger selbst.
+
+Am Rechner lässt sich APRS für ein PoC-Gerät auch im CPS einstellen: *Programmieren → Alle Einstellungen → APRS & Position*.
+
+![APRS im CPS](bilder/desktop-cps-aprs.webp)
+
 ## 5. Verbinden und Funken
 
 ![Funk-Ansicht](bilder/03-verbinden.webp)

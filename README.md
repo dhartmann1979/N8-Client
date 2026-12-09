@@ -41,6 +41,7 @@ Jeder Einstellungs-Abschnitt und jede Seite lässt sich mit **⟲ Standard** auf
 | 🏠 **Räume** | Raum-Auswahl als **Dropdown** – links über der Stationsliste und direkt im Funkdisplay (Raumname antippen), Stationszahl je Raum (bei Servern mit ADN-FRN-Dashboard), ungelesene Nachrichten anderer Räume |
 | 👥 **Stationen** | Rufzeichen, Name, Ort, Band, Typ (PC/Gateway/Crosslink), Status, stumm geschaltet, wer gerade spricht; **Rolle (Owner, Raum-Owner, Admin)** und **N8-Abzeichen** für Stationen mit N8-Client – in der Liste und im Stations-Fenster sowie unter 🛡️ Verwalten (Server mit N8-Portal ab 2.46, zuverlässig ab 2.47.1); ob die Kennung angekommen ist, zeigt *Konto & Server* |
 | 🛡️ **Verwalten** | Für Admins/Owner: Stationen **stumm schalten / aufheben, sperren / entsperren**, **Admins vergeben / entziehen** (Owner, Raum-Owner und Admins; ab 1.34.0 mit Bestätigung oder klarer Fehlermeldung; ab 1.35.0 Abzeichen 👑 ⭐ 🛡️ nach der Admin-Liste des FRN-Servers), Zugangsliste und **Senderechte** pflegen, **Zugangs- und Senderechte-Kontrolle** ein/aus |
+| 🛰️ **APRS-Position** | Mit GPS meldet der Client die Position **smart** (SmartBeaconing: im Stand selten, in Fahrt und Kurven öfter) an APRS-IS – voreingestellt `aprs.die-n8schicht.de`, Server wählbar – mit **FRN-Raum, Server, Gerät und Version** als Status; SSID, Symbol, Kommentar, Passcode, Verschleierung der Position; GPS über Android-GPS (auch ohne Google-Dienste), CoreLocation, Windows-Standortdienst oder gpsd; Standard aus (ab 1.56.0) |
 | 🔑 **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort (im Schlüsselbund), Ort, Land, Band – und **Passwort anfordern** direkt beim FRN System Manager |
 | 🌐 **Konto & Server** | Unter *Benutzer & Zugang* auf einer Seite: mehrere **Server-Profile**, Port, **Backup-Server** mit automatischem Ausweichen, automatischer Neuaufbau der Verbindung, Passwort anfordern, System Manager |
 | 📻 **Funkgerät-Designs** | 7 Designs nach Vorbild echter Funkgeräte – N8 Nacht, Bernstein-LCD, Grün-LCD, OLED Schwarz, Feldfunk Oliv, Arktis Weiß, Röhre & Holz – mit Gehäusestruktur, Schrauben, Display-Einfassung, Glasreflexion und 7-Segment-Ziffern; Auswahl mit Vorschaubildern und Live-Vorschau |
@@ -283,6 +284,9 @@ Kommentierte Beschreibung im Kopf von [`lib/frn/frn_client.dart`](lib/frn/frn_cl
   (`/api/live`) gehen ausschließlich über **HTTPS mit geprüftem Zertifikat** – kein Rückfall auf HTTP, keine Umleitung auf
   Klartext, `http://`-Adressen werden auf `https://` hochgestuft. Das N8-Portal (ab 2.72) nimmt die Kennung über HTTP nicht an.
   Updates (GitHub) und Profilbilder (FreeRadioID.net) laufen ebenfalls über HTTPS.
+- **APRS** (ab 1.56.0, Standard aus): Position, Rufzeichen und Passcode gehen wie bei allen APRS-IS-Programmen im Klartext
+  über TCP an den eingestellten APRS-Server – die Position ist danach öffentlich. Ohne gültiges Amateurfunk-Rufzeichen
+  sendet der Client nichts.
 - **FRN selbst** ist ein unverschlüsseltes TCP-Protokoll (so vom Server vorgegeben) – Passwort und Chat gehen im Klartext
   über die Leitung. Das kann der Client nicht ändern.
 
