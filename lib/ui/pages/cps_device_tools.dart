@@ -342,7 +342,10 @@ class DeviceTools extends ChangeNotifier {
       'pid': after ? '4711\n' : '',
       'n8': '    versionName=1.52.0\n    runtime permissions:\n      android.permission.RECORD_AUDIO: granted=${after ? 'true' : 'false'}\n'
           '      android.permission.ACCESS_FINE_LOCATION: granted=${after ? 'true' : 'false'}\n'
-          '    enabledComponents:\n      de.dien8schicht.n8_client.HomeAlias\n',
+          '${after ? '      android.permission.INSTALL_PACKAGES: granted=true\n' : ''}'
+          '    enabledComponents:\n      de.dien8schicht.n8_client.HomeAlias\n'
+          'Hidden system packages:\n  Package [$n8Package] (1a2b):\n    codePath=/system/priv-app/N8Client\n', // 1.54.0
+      'root': 'A:0\nB:\nC:\n',
     };
     const recv = '  Non-Data Actions:\n      com.zello.ptt.down:\n        8a1c2f0 $n8Package/.PttReceiver filter 4b1\n'
         '        77de120 com.elink.keyservice/.PttForwarder filter 9c2\n      android.intent.action.PTT_DOWN:\n'
