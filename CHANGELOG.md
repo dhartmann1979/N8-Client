@@ -2,6 +2,19 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.59.0] – 2026-12-09
+
+### 📶 Mini-Ansicht: Statuszeile in Daniels Reihenfolge
+
+**Der Wunsch (Daniel, 09.12.2026):** „Statusleiste oben von links nach rechts: RX/TX/zZz, FRN, QRV, dann leer bis
+WiFi, Mobile, Akku und Uhrzeit.“
+
+- **Rechts jetzt von links nach rechts:** **WLAN · Mobilfunk · Akku · Uhrzeit** – die Uhr steht ganz rechts außen
+  (wie in 1.57.0 nur umgekehrt). Links unverändert **zZz/RX/TX · FRN-Balken · FRN · QRV/QRL/QRT**, dazwischen Lücke.
+- Das **Schloss** der Tastensperre steht jetzt links direkt hinter der Betriebsart statt vor der Uhr.
+- CPS-Vorschau (*Programmieren › Mini-Ansicht*) in derselben Reihenfolge; Anleitung 13.1 (④) und Screenshots angepasst,
+  Test prüft die neue Reihenfolge.
+
 ## [1.58.0] – 2026-12-09
 
 ### 🚦 Status-LED: Farben von Hand zuordnen, jede LED einzeln testen

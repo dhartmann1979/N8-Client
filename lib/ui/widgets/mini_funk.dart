@@ -3,7 +3,7 @@
 // MiniShell füllt [MiniFunkData] aus dem laufenden Client; „Gerät programmieren“ (N8 CPS) zeigt mit
 // [MiniFunkPreview] dieselbe Darstellung als Vorschau der gewählten Anordnung (Bereit / Empfang / Senden).
 //
-//   ┌ zZz ▮▮▮ FRN QRV ──── 14:05 ▭ 78% 4G▟ ◠ ┐  Statuszeile (blau): rechts Uhr, Akku, Mobilfunk, WLAN
+//   ┌ zZz ▮▮▮ FRN QRV ──── ◠ 4G▟ ▭ 78% 14:05 ┐  Statuszeile (blau): rechts WLAN, Mobilfunk, Akku, Uhr
 //   │ Server bzw. 3 Kanalname              3/12 │  Kanalzeile
 //   │ 3 DL1ABC                                  │  Sprecher groß
 //   │ Peter · Berlin                            │
@@ -255,18 +255,15 @@ class MiniStatusBar extends StatelessWidget {
           SizedBox(width: 3 * k),
           Text(d.qCode, style: mono.copyWith(color: d.status == 0 ? _ink : (d.status == 2 ? const Color(0xFFB00000) : const Color(0xFF7A4A00)))),
         ],
+        if (d.locked) ...[SizedBox(width: 3 * k), Icon(Icons.lock, size: 9 * k, color: _ink)],
       ],
     );
-    // 1.57.0: rechts in fester Reihenfolge Uhr, Akku, Mobilfunk, WLAN (Wunsch Daniel); links bleibt alles wie gehabt
+    // 1.59.0 (Daniel): links zZz/RX/TX · FRN · QRV (+ Schloss), dann Lücke, rechts WLAN · Mobilfunk · Akku · Uhrzeit
     final right = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (d.locked) ...[Icon(Icons.lock, size: 9 * k, color: _ink), SizedBox(width: 2 * k)],
-        if (layout.opt('clock')) ...[Text(_hhmm(d.now), style: mono), SizedBox(width: 3 * k)],
-        if (layout.opt('battery') && d.battery >= 0) ...[
-          _battery(),
-          SizedBox(width: 1.5 * k),
-          Text('${d.battery}%', style: mono.copyWith(fontSize: 8 * k)),
+        if (layout.opt('wifi') && d.wifi >= -1) ...[
+          SizedBox(width: 10 * k, height: 8 * k, child: CustomPaint(painter: SignalPainter.wifi(d.wifi, _ink))),
           SizedBox(width: 3 * k),
         ],
         if (layout.opt('cell') && d.cell >= 0) ...[
@@ -277,10 +274,13 @@ class MiniStatusBar extends StatelessWidget {
           SizedBox(width: 9 * k, height: 8 * k, child: CustomPaint(painter: SignalPainter.cell(d.cell, _ink))),
           SizedBox(width: 3 * k),
         ],
-        if (layout.opt('wifi') && d.wifi >= -1) ...[
-          SizedBox(width: 10 * k, height: 8 * k, child: CustomPaint(painter: SignalPainter.wifi(d.wifi, _ink))),
-          SizedBox(width: 1 * k),
+        if (layout.opt('battery') && d.battery >= 0) ...[
+          _battery(),
+          SizedBox(width: 1.5 * k),
+          Text('${d.battery}%', style: mono.copyWith(fontSize: 8 * k)),
+          SizedBox(width: 3 * k),
         ],
+        if (layout.opt('clock')) Text(_hhmm(d.now), style: mono),
       ],
     );
     return Container(

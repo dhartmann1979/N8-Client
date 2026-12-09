@@ -461,17 +461,17 @@ class MiniPreview extends StatelessWidget {
             Text('▂▄▆', style: _t(7, c: _acc)),
             const SizedBox(width: 3),
             if (tx) Text('TX', style: _t(7, c: _tx, w: FontWeight.w800)) else if (rx) Text('RX', style: _t(7, c: _rx, w: FontWeight.w800)),
-            // 1.57.0: rechts Uhr, Akku, Mobilfunk, WLAN – verkleinert sich statt überzulaufen
+            // 1.59.0: rechts WLAN, Mobilfunk, Akku, Uhr – verkleinert sich statt überzulaufen
             Expanded(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerRight,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (options['qcode'] != false) Text('QRV ', style: _t(7, c: _rx, w: FontWeight.w700)),
-                  if (options['clock'] != false) Text('01:45 ', style: _t(7, mono: true)),
-                  if (options['battery'] != false) Text('82% ', style: _t(7, mono: true)),
+                  if (options['wifi'] != false) ...[Icon(Icons.wifi, size: 8, color: _fg), const SizedBox(width: 2)],
                   if (options['cell'] != false) Text('4G▂▄▆ ', style: _t(7, mono: true)),
-                  if (options['wifi'] != false) Icon(Icons.wifi, size: 8, color: _fg),
+                  if (options['battery'] != false) Text('82% ', style: _t(7, mono: true)),
+                  if (options['clock'] != false) Text('01:45', style: _t(7, mono: true)),
                 ]),
               ),
             ),
