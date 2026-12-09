@@ -5,6 +5,8 @@
 // ohne Gerät testen. Hersteller-Profile bringen die passenden PTT-Nachrichten und Tastencodes mit – Schwerpunkt
 // Hytera (PNC-, PDC-, PTC- und P-Serie).
 
+import 'dart:math' as math;
+
 /// Profil eines PoC-Herstellers: bekannte PTT-Nachrichten (Broadcasts) und Tastencodes.
 class PocProfile {
   final String vendor;
@@ -56,7 +58,22 @@ const pocVendors = <String, PocProfile>{
   'senhaix': PocProfile('SenHaiX'),
   'zastone': PocProfile('Zastone'),
   'tid': PocProfile('TID'),
+  'elink': elinkProfile,
 };
+
+/// ELINK YM-258 (1.39.0): PoC-Funkgerät mit 1,77″-Farbdisplay 160×128 (quer), Tastenfeld ohne Touch. PTT kommt
+/// je nach Firmware als Tastencode (verbreitet 228/230/301) oder als Systemnachricht der Zello-kompatiblen Firmware.
+const elinkProfile = PocProfile(
+  'ELINK',
+  down: ['android.intent.action.PTT.down', 'android.intent.action.PTT_DOWN', 'com.android.action.ptt.down'],
+  up: ['android.intent.action.PTT.up', 'android.intent.action.PTT_UP', 'com.android.action.ptt.up'],
+  keys: [228, 230, 301, 381],
+  hint: 'ELINK YM-258: Display 160×128 ohne Touch – Bedienung über die Tasten (◀ ▶ Seiten, ▲ ▼ Auswahl, OK Menü). '
+      'Reagiert die PTT-Taste nicht, unter „Tastatur, Medientasten & PoC“ die Taste anlernen.',
+);
+
+/// Bekannte PoC-Geräte mit Mini-Display (Modellname → Anzeige), für die die Mini-Ansicht automatisch gilt.
+final _miniModel = RegExp(r'(?<![0-9a-z])YM[-_ ]?258(?![0-9a-z])', caseSensitive: false);
 
 /// Hytera-Modelle: PNC (PoC), PDC/PTC (Hybrid DMR/TETRA + LTE), P50/P60, MNC (Mobil-PoC), VM (Bodycam mit PTT).
 final _hyteraModel = RegExp(r'^(PNC|PDC|PTC|MNC|VM)\s?\d{3}|^P[56]0\b', caseSensitive: false);
@@ -80,11 +97,13 @@ const pocApps = <String, String>{
 
 class PocDetection {
   final bool isPoc;
+  /// Gerät mit bekanntem Mini-Display (z. B. ELINK YM-258, 160×128) – Mini-Ansicht mit Tastenbedienung.
+  final bool mini;
   final String vendor; // z. B. „Hytera“ oder leer
   final String model;
   final List<String> reasons; // woran erkannt (für die Einstellungen)
   final PocProfile? profile;
-  const PocDetection({required this.isPoc, this.vendor = '', this.model = '', this.reasons = const [], this.profile});
+  const PocDetection({required this.isPoc, this.mini = false, this.vendor = '', this.model = '', this.reasons = const [], this.profile});
 
   static const none = PocDetection(isPoc: false);
 
@@ -113,6 +132,12 @@ PocDetection detectPoc(Map<String, dynamic> m) {
   }
   // Hytera-Modelle auch ohne passenden Herstellereintrag (z. B. Geräte, die als „HYT“ oder ODM-Name melden)
   final hytModel = _hyteraModel.hasMatch(model) || _hyteraModel.hasMatch(device);
+  // ELINK YM-258 (meldet je nach Firmware „YM-258“, „ym_258“ oder „YM258“, Hersteller oft ODM-Name)
+  final mini = _miniModel.hasMatch(model) || _miniModel.hasMatch(device) || _miniModel.hasMatch(s('product'));
+  if (vendor.isEmpty && mini) {
+    profile = elinkProfile;
+    vendor = 'ELINK';
+  }
   if (vendor.isEmpty && (hytModel || hay.contains('hyt'))) {
     profile = hyteraProfile;
     vendor = 'Hytera';
@@ -123,6 +148,7 @@ PocDetection detectPoc(Map<String, dynamic> m) {
     reasons.add('Hersteller $vendor');
   }
   if (vendor == 'Hytera' && hytModel) reasons.add('Modell $model');
+  if (mini) reasons.add('Modell ${model.isEmpty ? device : model} (Display 160×128)');
   if (vendor.isEmpty && _pocModel.hasMatch(model)) {
     poc = true;
     reasons.add('Modellname $model');
@@ -146,7 +172,7 @@ PocDetection detectPoc(Map<String, dynamic> m) {
       profile = hyteraProfile;
     }
   }
-  return PocDetection(isPoc: poc, vendor: vendor, model: model, reasons: reasons, profile: profile);
+  return PocDetection(isPoc: poc, mini: mini, vendor: vendor, model: model, reasons: reasons, profile: profile);
 }
 
 /// Informationsgrad der Funkansicht auf kleinen Displays: 0 = knapp (Raum, Sprecher, Zeit), 1 = mittel
@@ -165,3 +191,14 @@ int infoLevel(double w, double h, String pref) {
   if (area < 200000 || (w < 380 && h < 560)) return 1; // 320×480, 480×320, 360×480
   return 2;
 }
+
+/// Mini-Display (1.39.0): Bildschirm, auf dem nur die Mini-Ansicht mit Tastenbedienung sinnvoll ist – z. B.
+/// 160×128 (ELINK YM-258) oder 128×160, auch bei niedriger Pixeldichte (213×171 logische Punkte).
+bool isMiniScreen(double w, double h) => math.min(w, h) <= 200 && math.max(w, h) <= 280;
+
+/// Mini-Ansicht verwenden? [pref] 'auto' (Mini-Display oder bekanntes Mini-Gerät), 'on', 'off'.
+bool useMiniView(double w, double h, String pref, {bool knownMini = false}) => switch (pref) {
+      'on' => true,
+      'off' => false,
+      _ => isMiniScreen(w, h) || knownMini,
+    };

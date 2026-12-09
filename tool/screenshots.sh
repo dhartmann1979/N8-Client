@@ -105,6 +105,18 @@ shot poc-hytera-senden-320x480 320 480 N8_POC=1 N8_DEMO_TX=1
 shot poc-hytera-quer-480x320  480 320 N8_POC=1
 shot poc-hytera-360x640       360 640 N8_POC=1
 shot desktop-poc-tasten      1440 900 N8_POC=1 N8_TAB=settings N8_SETTINGS=keys
+# 1.39.0: Mini-Ansicht 160×128 (ELINK YM-258), Tastenbedienung, Startbildschirm
+shot mini-ym258-funk      160 128 N8_POC=YM-258
+shot mini-ym258-senden    160 128 N8_POC=YM-258 N8_DEMO_TX=1
+shot mini-ym258-bereit    160 128 N8_POC=YM-258 N8_DEMO_IDLE=1
+shot mini-ym258-gehoert   160 128 N8_POC=YM-258 N8_MINI_PAGE=1
+shot mini-ym258-raeume    160 128 N8_POC=YM-258 N8_MINI_PAGE=2 N8_MINI_SEL=2
+shot mini-ym258-stationen 160 128 N8_POC=YM-258 N8_MINI_PAGE=3
+shot mini-ym258-menue     160 128 N8_POC=YM-258 N8_MINI_MENU=main
+shot mini-ym258-konto     160 128 N8_POC=YM-258 N8_MINI_MENU=konto
+shot mini-ym258-apps      160 128 N8_POC=YM-258 N8_MINI_MENU=apps
+shot mini-128x160         128 160
+shot desktop-poc-ym258    1440 900 N8_POC=YM-258 N8_MINI=off N8_TAB=settings N8_SETTINGS=keys
 shot handy-quer           892 412
 shot handy-bt             412 892 N8_DEMO_BTPTT=1
 shot handy-vu             412 892 N8_VIZ=vu

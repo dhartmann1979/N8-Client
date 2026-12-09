@@ -28,7 +28,7 @@ const Map<String, List<String>> resetSections = {
   'arrange': ['layouts', 'layoutGap'],
   'colors': ['preset', 'font'],
   'radiocontent': ['rcLeds', 'rcLast', 'rcBt', 'rcStats', 'rcLevel', 'radioStats'],
-  'display': ['uiScale', 'reduceEffects', 'screenOn', 'chatNotify', 'infoLevel'],
+  'display': ['uiScale', 'reduceEffects', 'screenOn', 'chatNotify', 'infoLevel', 'miniView'],
 };
 
 /// Seiten ohne eigene Blöcke → Einstellungen.

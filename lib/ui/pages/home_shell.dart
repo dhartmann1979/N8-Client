@@ -20,7 +20,8 @@ import '../widgets/perf_panel.dart';
 import '../widgets/layout_view.dart';
 import '../widgets/update_card.dart';
 import '../widgets/poc_panel.dart';
-import '../../core/poc_device.dart' show infoLevel;
+import '../../core/poc_device.dart' show infoLevel, useMiniView;
+import 'mini_shell.dart';
 
 class HomeShell extends StatefulWidget {
   final AppController app;
@@ -76,6 +77,17 @@ class _HomeShellState extends State<HomeShell> {
     final compact = size.width < 700 || size.height < 600;
     // PoC-Funkgeräte und kleine Displays (z. B. 240×320, 320×480, 480×640, Querformat mit wenig Höhe)
     final tiny = size.width < 380 || size.height < 560;
+    // 1.39.0: Mini-Display (z. B. ELINK YM-258, 160×128) – eigene Ansicht mit Tastenbedienung
+    final miniOk = useMiniView(size.width, size.height, app.settings.miniView, knownMini: app.poc.mini && app.settings.pocMode != 'off');
+    if (miniOk && !app.miniOff) {
+      return MiniShell(
+        app,
+        onFullView: (t) => setState(() {
+          app.miniOff = true;
+          this.tab = t;
+        }),
+      );
+    }
     final admin = app.frn.isAdmin;
     final items = <N8MenuItem>[
       const N8MenuItem('funk', 'Funk', Icons.podcasts_rounded),
@@ -84,6 +96,7 @@ class _HomeShellState extends State<HomeShell> {
       const N8MenuItem('stats', 'Statistik', Icons.insights_outlined),
       if (admin) const N8MenuItem('admin', 'Verwalten', Icons.admin_panel_settings_outlined, admin: true),
       const N8MenuItem('settings', 'Einstellungen', Icons.settings_outlined),
+      if (miniOk) const N8MenuItem('mini', 'Mini-Ansicht', Icons.smartphone_outlined),
     ];
     // Gewählten Reiter behalten; nur anzeigen, was es in dieser Breite gibt (Chat/Stationen stecken breit in „Funk“).
     final tab = items.any((i) => i.key == this.tab) ? this.tab : 'funk';
@@ -253,7 +266,14 @@ class _HomeShellState extends State<HomeShell> {
                   compact: compact,
                   tiny: tiny,
                   brand: brand,
-                  menu: N8Menu(items: items, active: tab, compact: compact, tiny: tiny, onSelect: (k) => setState(() => this.tab = k)),
+                  menu: N8Menu(items: items, active: tab, compact: compact, tiny: tiny, onSelect: (k) => setState(() {
+                    if (k == 'mini') {
+                      app.miniOff = false;
+                      this.tab = 'funk';
+                    } else {
+                      this.tab = k;
+                    }
+                  })),
                   actions: actions,
                   strip: strip,
                   stripRight: stripRight,
@@ -321,6 +341,8 @@ class _HomeShellState extends State<HomeShell> {
         if (this.tab == 'settings' && (settingsBackHandler?.call() ?? false)) return;
         if (this.tab != 'funk') {
           setState(() => this.tab = 'funk');
+        } else if (miniOk) {
+          setState(() => app.miniOff = false); // Mini-Display: zurück zur Mini-Ansicht
         } else {
           moveAppToBack();
         }

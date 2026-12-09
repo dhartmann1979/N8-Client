@@ -565,6 +565,7 @@ Der N8 Client passt sich an jede Bildschirmgröße an:
 | ab ca. 1180 px Breite | drei gleich hohe Spalten: Räume & Stationen · Funkdisplay und PTT · Chat; Statistik als eigener Reiter |
 | Tablet (ab 760 px) | Funkgerät und PTT links, Chat rechts; Stationen als eigener Reiter |
 | Handy | Reiter Funk, Chat, Stationen, Statistik; große PTT-Taste füllt den Platz unter dem Display |
+| Mini-Displays bis ca. 200×280, z. B. 160×128 (ELINK YM-258) | eigene **Mini-Ansicht** mit Seiten Funk, Gehört, Räume, Stationen – ganz ohne Touch bedienbar (siehe unten) |
 | PoC-Funkgeräte, sehr kleine Displays (unter 380 px Breite oder 560 px Höhe, z. B. 240×320, 320×480) | einzeilige Kopfzeile, kompaktes Display mit LEDs, Raum, Uhr, Akku der BT-Taste, Sprecher, Pegel und Zeit – der Rest des Bildschirms ist die PTT-Taste; im Querformat nebeneinander. Auf erkannten PoC-Funkgeräten statt der Taste Infos nach Displaygröße (siehe unten) |
 
 Auf kleinen Displays schaltet der Client die Glas-Unschärfe automatisch ab (*Darstellung → Oberfläche → Effekte reduzieren*, auch
@@ -612,6 +613,47 @@ Systemnachricht (`android.intent.action.PTT_DOWN`/`_UP`, `com.hytera.ptt.down`/`
 Hintergrund) oder als Tastencode **634** (seitliche PTT, z. B. P60). Das Hytera-Profil hört auf beides. Belegt die Hytera-App
 **HyTalk** die Taste fest, in HyTalk die PTT-Taste für andere Apps freigeben bzw. HyTalk beenden. Meldet ein Gerät die Taste
 anders: mit *Taste anlernen* den Code übernehmen oder den angezeigten Namen der Nachricht eintragen.
+
+**Mini-Ansicht 160×128 – ELINK YM-258 (ab 1.39.0):** Für PoC-Funkgeräte mit Mini-Display ohne Touch hat der Client eine
+eigene Ansicht. Sie gilt automatisch auf dem ELINK YM-258 und auf jedem Display bis etwa 200×280 Punkte (auch hochkant 128×160);
+fest einstellbar unter *Darstellung → Oberfläche → Mini-Ansicht* (Automatisch / Immer / Nie).
+
+![ELINK YM-258: Funk, Senden, Bereit, Gehört](bilder/13b-mini-ym258.webp)
+
+Vier Seiten – **Funk** (Sprecher groß mit Name, Ort, Pegel und Dauer; beim Senden „SENDET“ in Magenta; sonst „Bereit“ mit dem
+zuletzt Gehörten), **Gehört** (letzte Durchgänge), **Räume** und **Stationen**. Oben stehen Verbindung, Raum und Uhr, unten ein
+Tastenhinweis und die Seitenpunkte.
+
+| Taste | Wirkung |
+|---|---|
+| ◀ ▶ | Seite wechseln |
+| ▲ ▼ | Funk: Lautstärke · Listen und Menü: Auswahl |
+| OK | Funk: Menü · Räume: Raum wechseln · Menü: ausführen |
+| Menü / linker Softkey / # | Menü öffnen oder schließen |
+| Zurück / rechter Softkey | Menü schließen bzw. zur Funk-Seite |
+| 1 – 4 · ✱ · Anruftaste | Seite direkt · Betriebsart QRV → QRL → QRT · Verbinden |
+
+Gesendet wird mit der PTT-Taste des Geräts. Reagiert sie nicht, unter *PTT & Tasten → Tastatur, Medientasten & PoC* mit
+*Taste anlernen* den Code übernehmen (das ELINK-Profil hört schon auf 228, 230, 301 und 381).
+
+![ELINK YM-258: Räume, Stationen, Menü, FRN-Konto](bilder/13c-mini-ym258-menue.webp)
+
+**Erste Einrichtung ohne Touch:** Ohne Konto zeigt die Funk-Seite „Kein Konto“ – **OK** öffnet *FRN-Konto*. Mit ▲ ▼ ein Feld
+wählen (Rufzeichen, Name, E-Mail, Passwort, Ort - Locator, Land), **OK** öffnet die Texteingabe des Geräts, **OK** speichert und
+geht zum nächsten Feld, Zurück bricht ab. „Fertig › Verbinden“ verbindet. Später erreichbar über *Menü → FRN-Konto*. Für alle
+anderen Einstellungen gibt es *Menü → Volle Ansicht* (auf 160×128 sehr eng – am besten nur kurz nutzen; Zurück führt wieder in
+die Mini-Ansicht).
+
+**Als Startbildschirm (Home-App) einrichten:**
+1. *Menü → Als Startbildschirm* wählen (oder in der vollen Ansicht *PTT & Tasten → PoC-Funkgeräte → Als Startbildschirm
+   (Home-App) anbieten*).
+2. Android öffnet die Auswahl der Startbildschirm-App: **N8 Client** und **Immer** wählen. Bei manchen Geräten steht die
+   Auswahl unter *Einstellungen → Apps → Standard-Apps → Startbildschirm-App*.
+3. Fertig: Nach dem Einschalten und mit der Home-Taste erscheint direkt die Funk-Seite. Andere Apps öffnet *Menü → Apps*
+   (dort auch die Android-Einstellungen).
+
+Zurücknehmen: in den Android-Einstellungen eine andere Startbildschirm-App wählen und danach im Client *Startbildschirm aus*
+bzw. den Schalter ausschalten. Auf normalen Handys bietet sich der Client nie von selbst als Startbildschirm an.
 
 **Andere PoC-Geräte:** Inrico, Sonim, Runbo, Caltta, RugGear, Zello-kompatible … melden die seitliche PTT-Taste meist als
 Systemnachricht; die üblichen Namen kennt der Client. Geräte, deren PTT-Taste als normale Taste meldet, funktionieren auch mit

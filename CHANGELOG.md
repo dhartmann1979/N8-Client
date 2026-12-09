@@ -2,6 +2,65 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.39.0] – 2026-12-09
+
+### 📟 Mini-Ansicht 160×128 für das ELINK YM-258 – ohne Touch bedienbar, als Startbildschirm (Home-App) einrichtbar
+
+**Der Wunsch (Daniel, 08.12.2026):** Ein eigenes PoC-Layout für das ELINK YM-258 mit 160×128-Display, das sich als Home-App
+einrichten lässt.
+
+**Neue Mini-Ansicht** (`lib/ui/pages/mini_shell.dart`) – eigens für 160×128 quer gebaut, passt ohne Blättern und ohne Überlauf
+aufs Display. Vier Seiten statt Menüleiste:
+- **Funk:** Kopfzeile mit Verbindungspunkt, Raum, Betriebsart (nur QRL/QRT) und Uhr. Darunter groß der **Sprecher** (Rufzeichen,
+  Name · Ort, Pegel, Dauer), beim eigenen Senden magentafarben **SENDET** mit Zeit und Mikrofonpegel, sonst **Bereit** mit dem
+  zuletzt Gehörten, **QRL/QRT** gelb mit „PTT gesperrt“, **Getrennt/Verbinde …/Abgelehnt** bzw. **Kein Konto**.
+- **Gehört:** letzte Durchgänge mit Richtung (▲ gesendet / ▼ gehört), Dauer und Uhrzeit.
+- **Räume:** alle Räume mit Stationszahl, aktueller Raum markiert – **OK wechselt** den Raum.
+- **Stationen:** Stationen im Raum mit QTH, der aktuelle Sprecher markiert.
+- Fußzeile mit Tastenhinweis bzw. kurzer Rückmeldung („Lautstärke 80 %“, „Raum Technik“) und Seitenpunkten.
+
+**Bedienung nur mit Tasten** (Touch geht zusätzlich, Wischen wechselt die Seite):
+
+| Taste | Wirkung |
+|---|---|
+| ◀ ▶ | Seite wechseln (Funk · Gehört · Räume · Stationen) |
+| ▲ ▼ | Funk: Lautstärke ±10 % · Listen und Menü: Auswahl (die Liste rückt mit, Position „3/7“ oben rechts) |
+| OK | Funk: Menü · Räume: Raum wechseln · Menü: ausführen |
+| Menü / linker Softkey / # | Menü öffnen oder schließen |
+| Zurück / rechter Softkey | Menü schließen bzw. zurück zur Funk-Seite; als normale App auf der Funk-Seite: in den Hintergrund (Verbindung bleibt) |
+| 1 – 4 | Seite direkt · ✱ Betriebsart QRV → QRL → QRT · Anruftaste: Verbinden |
+
+Auf Android gibt `MainActivity` die Tasten (Steuerkreuz, OK/Enter, Softkeys, Menü, Zurück, Anruf/Auflegen, Ziffern, ✱, #)
+als Ereignis an die Mini-Ansicht weiter, nur solange sie offen ist. Die PTT-Taste wird vorher wie gewohnt als PoC-PTT ausgewertet;
+Lautstärketasten bleiben beim System.
+
+**Menü:** Verbinden/Trennen · Raum wechseln · Betriebsart · Lautstärke · Apps (wenn Startbildschirm) · Als Startbildschirm ·
+FRN-Konto · Volle Ansicht · Schließen.
+
+**FRN-Konto ohne Touch:** *Menü → FRN-Konto* (ohne Konto direkt mit OK auf der Funk-Seite) listet Rufzeichen, Name, E-Mail,
+Passwort, Ort - Locator und Land. OK öffnet das Feld mit der Texteingabe des Geräts (Mehrfachtipp), OK speichert und springt
+zum nächsten Feld, Zurück bricht ab. „Fertig › Verbinden“ verbindet sofort.
+
+**Als Startbildschirm (Home-App):**
+- Neuer, standardmäßig **abgeschalteter** Alias `HomeAlias` (Kategorie HOME/DEFAULT) – auf normalen Handys ändert sich nichts.
+- *Menü → Als Startbildschirm* bzw. *Einstellungen → PTT & Tasten → PoC-Funkgeräte → Als Startbildschirm (Home-App) anbieten*
+  schaltet ihn ein und öffnet die Auswahl der Home-App („N8 Client“ und „Immer“ wählen). Ausschalten zieht ihn zurück.
+- Ist der Client Startbildschirm, öffnet *Menü → Apps* alle anderen Apps (dazu Android-Einstellungen); die Home-Taste führt
+  zurück zur Funk-Seite, Zurück schickt den Client nicht mehr weg.
+- Die Activity läuft jetzt mit `launchMode="singleTask"`, damit Home immer dieselbe Instanz öffnet (keine zweite Verbindung).
+
+**Erkennung:** ELINK YM-258 wird am Modell erkannt (`YM-258`, `ym_258`, `YM258`, auch in Gerät/Produkt und bei ODM-Hersteller)
+und bekommt ein **ELINK-Profil** (Tastencodes 228/230/301/381, Zello-kompatible PTT-Nachrichten). Die Mini-Ansicht gilt
+**automatisch** auf dem YM-258 und auf jedem Display bis etwa 200×280 Punkte (also auch 160×128 bei niedriger Pixeldichte,
+128×160 hochkant). *Darstellung → Oberfläche → Mini-Ansicht*: Automatisch / Immer / Nie. In der vollen Ansicht führt der
+Menüpunkt „Mini-Ansicht“ bzw. Zurück wieder hinein.
+
+**Tests:** 6 neue (Erkennung YM-258 und Schreibweisen, Mini-Display-Regel, Mini-Ansicht 160×128/128×160/213×171 ohne Überlauf auf
+allen Seiten und im Menü, Raumwechsel mit Tasten, Konto ohne Touch). Insgesamt jetzt 86.
+
+**Hinweis:** Das YM-258 selbst lag nicht zum Test vor. Tastencodes und Ansicht sind nach den üblichen Werten solcher Geräte
+gebaut; reagiert eine Taste nicht, hilft *Taste anlernen*. Der Client braucht mindestens Android 7.
+
 ## [1.38.0] – 2026-12-08
 
 ### 📟 PoC-Funkgeräte erkennen, PTT-Schaltfläche ausblenden, Infos nach Displaygröße – Schwerpunkt Hytera

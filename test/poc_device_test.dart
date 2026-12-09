@@ -59,4 +59,36 @@ void main() {
     expect(infoLevel(412, 892, 'low'), 0);
     expect(infoLevel(412, 892, 'mid'), 1);
   });
+
+  test('ELINK YM-258 wird als Mini-Gerät erkannt (auch ODM-Hersteller und Schreibweisen)', () {
+    for (final m in [
+      {'manufacturer': 'ELINK', 'brand': 'ELINK', 'model': 'YM-258'},
+      {'manufacturer': 'alps', 'brand': 'alps', 'model': 'ym_258'},
+      {'manufacturer': 'MTK', 'model': 'X', 'device': 'YM258'},
+      {'manufacturer': 'MTK', 'model': 'X', 'product': 'ym_258_eea'},
+    ]) {
+      final d = detectPoc(m);
+      expect(d.isPoc, isTrue, reason: '$m');
+      expect(d.mini, isTrue, reason: '$m');
+    }
+    final e = detectPoc({'manufacturer': 'alps', 'model': 'YM-258'});
+    expect(e.vendor, 'ELINK');
+    expect(e.keys(), containsAll([228, 230]));
+    expect(e.reasons.join(' '), contains('160×128'));
+    // andere Modelle sind kein Mini-Gerät
+    expect(detectPoc({'manufacturer': 'Hytera', 'model': 'PNC380'}).mini, isFalse);
+    expect(detectPoc({'manufacturer': 'Foo', 'model': 'YM-2580X'}).mini, isFalse);
+  });
+
+  test('Mini-Ansicht nach Displaygröße und Einstellung', () {
+    expect(isMiniScreen(160, 128), isTrue);
+    expect(isMiniScreen(128, 160), isTrue);
+    expect(isMiniScreen(213, 171), isTrue); // 160×128 bei niedriger Pixeldichte
+    expect(isMiniScreen(240, 320), isFalse);
+    expect(isMiniScreen(320, 240), isFalse);
+    expect(useMiniView(412, 892, 'auto'), isFalse);
+    expect(useMiniView(412, 892, 'auto', knownMini: true), isTrue);
+    expect(useMiniView(160, 128, 'off'), isFalse);
+    expect(useMiniView(1440, 900, 'on'), isTrue);
+  });
 }

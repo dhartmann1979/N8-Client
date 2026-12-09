@@ -5,6 +5,8 @@ package de.dien8schicht.n8_client
 //  • PoC-Funkgeräte: PTT-Taste über Broadcast-Intents der Hersteller (auch im Hintergrund) und über Tastencodes
 //    (z. B. Hytera 634, im Vordergrund); Geräteerkennung über Hersteller, Eingabegeräte und PoC-Apps
 //  • Hintergrund: „Zurück“ schickt die App in den Hintergrund statt sie zu beenden
+//  • Mini-Ansicht (1.39.0, z. B. ELINK YM-258 mit 160×128): Tasten (Steuerkreuz, OK, Softkeys, Ziffern) gehen als
+//    Ereignis „navkey“ an die Oberfläche; Home-App (Startbildschirm) über den abschaltbaren Alias „HomeAlias“
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -58,6 +60,15 @@ class MainActivity : FlutterActivity() {
     /** PTT-Tastencodes (nur aktiv, wenn ein PoC-Gerät erkannt oder eingeschaltet ist). */
     @Volatile private var pocKeys: Set<Int> = emptySet()
     @Volatile private var pocLearn = false
+    /** Mini-Ansicht aktiv: Navigationstasten an die Oberfläche geben (ohne Touch bedienbar). */
+    @Volatile private var miniKeys = false
+    private val navKeys = mapOf(
+        19 to "up", 20 to "down", 21 to "left", 22 to "right", 23 to "ok", 66 to "ok", 160 to "ok",
+        1 to "softLeft", 2 to "softRight", 82 to "menu", 4 to "back", 111 to "back", 5 to "call", 6 to "end",
+        7 to "d0", 8 to "d1", 9 to "d2", 10 to "d3", 11 to "d4", 12 to "d5", 13 to "d6", 14 to "d7", 15 to "d8", 16 to "d9",
+        17 to "star", 18 to "pound"
+    )
+    private val homeAlias = "de.dien8schicht.n8_client.HomeAlias"
     private var pocDown = -1
 
     /** Kandidaten für die Erkennung einer PTT-Taste an den Eingabegeräten. */
@@ -111,6 +122,15 @@ class MainActivity : FlutterActivity() {
                         pocLearn = call.argument<Boolean>("on") ?: false
                         result.success(true)
                     }
+                    "setMiniKeys" -> {
+                        miniKeys = call.argument<Boolean>("on") ?: false
+                        result.success(true)
+                    }
+                    "homeState" -> result.success(homeState())
+                    "setHomeApp" -> result.success(setHomeApp(call.argument<Boolean>("on") ?: false))
+                    "openHomeSettings" -> result.success(openHomeSettings())
+                    "launcherApps" -> result.success(launcherApps())
+                    "launchApp" -> result.success(launchApp(call.argument<String>("package") ?: ""))
                     "setPttActions" -> {
                         val d = call.argument<List<String>>("down") ?: emptyList()
                         val u = call.argument<List<String>>("up") ?: emptyList()
@@ -731,7 +751,79 @@ class MainActivity : FlutterActivity() {
             }
             return true // nicht an Flutter weiterreichen (sonst doppelt als Tastatur-PTT)
         }
+        if (miniKeys) {
+            val name = navKeys[code]
+            if (name != null) {
+                if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                    emit(mapOf("type" to "navkey", "key" to name, "repeat" to event.repeatCount))
+                }
+                return true
+            }
+        }
         return super.dispatchKeyEvent(event)
+    }
+
+    // ------------------------------------------------------------ Home-App (Startbildschirm)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) emit(mapOf("type" to "home"))
+    }
+
+    private fun homeComponent() = android.content.ComponentName(this, homeAlias)
+
+    private fun homeState(): Map<String, Any?> {
+        val st = packageManager.getComponentEnabledSetting(homeComponent())
+        val home = packageManager.resolveActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), android.content.pm.PackageManager.MATCH_DEFAULT_ONLY
+        )
+        return mapOf(
+            "offered" to (st == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED),
+            "isDefault" to (home?.activityInfo?.packageName == packageName),
+            "current" to (home?.activityInfo?.packageName ?: ""),
+            "launchedAsHome" to (intent?.hasCategory(Intent.CATEGORY_HOME) == true),
+        )
+    }
+
+    /** Client als Startbildschirm anbieten (an) bzw. zurückziehen (aus); an → Auswahl des Startbildschirms öffnen. */
+    private fun setHomeApp(on: Boolean): Map<String, Any?> {
+        packageManager.setComponentEnabledSetting(
+            homeComponent(),
+            if (on) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            android.content.pm.PackageManager.DONT_KILL_APP
+        )
+        if (on) main.postDelayed({ openHomeSettings() }, 400)
+        return homeState()
+    }
+
+    private fun openHomeSettings(): Boolean {
+        val tries = listOf(
+            Intent(android.provider.Settings.ACTION_HOME_SETTINGS),
+            Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), // Auswahldialog, solange kein Standard gesetzt ist
+        )
+        for (i in tries) {
+            if (runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)) return true
+        }
+        return false
+    }
+
+    /** Startbare Apps (für die Mini-Ansicht als Startbildschirm), ohne den Client selbst. */
+    private fun launcherApps(): List<Map<String, String>> {
+        val pm = packageManager
+        return pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .filter { it.activityInfo.packageName != packageName }
+            .map { mapOf("label" to it.loadLabel(pm).toString(), "package" to it.activityInfo.packageName) }
+            .distinctBy { it["package"] }
+            .sortedBy { it["label"]?.lowercase() }
+    }
+
+    private fun launchApp(pkg: String): Boolean {
+        if (pkg == "settings") {
+            return runCatching { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+        }
+        val i = packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        return runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
     }
 
     override fun onPause() {

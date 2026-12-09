@@ -45,6 +45,9 @@ ann $S/desktop-update-paket.png $B/10-update-paket.webp "500,186,1062,216,1" "30
 montage $S/poc-240x320.png $S/poc-320x480.png $S/poc-senden-320x480.png $S/poc-quer-480x320.png -tile 4x1 -geometry +8+0 -background none $B/12-poc.webp
 montage $S/poc-hytera-240x320.png $S/poc-hytera-320x480.png $S/poc-hytera-senden-320x480.png $S/poc-hytera-360x640.png $S/poc-hytera-quer-480x320.png -tile 5x1 -geometry +8+0 -background none $B/12b-poc-hytera.webp
 ann $S/desktop-poc-tasten.png $B/07b-poc-tasten.webp "315,415,1390,475,1" "315,482,1390,572,2" "315,780,850,848,3"
+# 1.39.0: Mini-Ansicht 160×128 – doppelt so groß, scharfe Pixel
+montage $S/mini-ym258-funk.png $S/mini-ym258-senden.png $S/mini-ym258-bereit.png $S/mini-ym258-gehoert.png -filter point -tile 4x1 -geometry 320x256+8+0 -background none $B/13b-mini-ym258.webp
+montage $S/mini-ym258-raeume.png $S/mini-ym258-stationen.png $S/mini-ym258-menue.png $S/mini-ym258-konto.png -filter point -tile 4x1 -geometry 320x256+8+0 -background none $B/13c-mini-ym258-menue.webp
 convert $S/tablet.png -resize 70% -quality 82 $B/13-tablet.webp
 for f in handy-funk handy-chat handy-stationen handy-statistik handy-quer handy-bt handy-quer-bt handy-vu handy-oszi-senden handy-bt-spektrum handy-menue handy-einstellung-seite handy-update-bereit handy-update-paket handy-audio handy-darstellung handy-ptt handy-gateway; do convert $S/$f.png -quality 82 $B/$f.webp; done
 echo "Anleitungsbilder erzeugt."

@@ -225,6 +225,11 @@ class AppController extends ChangeNotifier {
         if (e['raw'] != null) sppLast = '${e['raw']}';
         notifyListeners();
       }
+      if (e is Map && e['type'] == 'navkey') onNavKey?.call('${e['key']}', e['repeat'] as int? ?? 0);
+      if (e is Map && e['type'] == 'home') {
+        onHomeKey?.call();
+        unawaited(refreshHome());
+      }
       if (e is Map && e['type'] == 'install') _onInstallStatus('${e['status']}', '${e['message'] ?? ''}');
     };
     if (Platform.isAndroid) {
@@ -245,6 +250,7 @@ class AppController extends ChangeNotifier {
       final back = !_foreground && st == AppLifecycleState.resumed;
       _foreground = st == AppLifecycleState.resumed;
       if (_foreground) _maybeInstall();
+      if (back) unawaited(refreshHome()); // z. B. nach der Auswahl der Home-App in den Android-Einstellungen
       // zurück aus den Systemeinstellungen: Freigaben neu prüfen, ggf. Mikrofon neu öffnen
       if (back && !demo && BackgroundService.supported) {
         // zurück im Vordergrund: Vordergrunddienst prüfen – nur jetzt darf Android ihn mit Mikrofon neu starten
@@ -304,6 +310,7 @@ class AppController extends ChangeNotifier {
     if (settings.btAudioRoute || settings.btMedia) await _applyBtRoute();
     if (settings.sppAddress.isNotEmpty) await btAudio.sppStart(settings.sppAddress);
     await detectPocDevice();
+    await refreshHome();
     _gatewayMonitor(); // VOX des Gateways: Mikrofon ist jetzt bereit
     notifyListeners();
   }
@@ -331,7 +338,13 @@ class AppController extends ChangeNotifier {
     if (demo) {
       final d = Platform.environment['N8_POC'] ?? '';
       if (d.isNotEmpty) {
-        poc = detectPoc({'manufacturer': 'Hytera', 'brand': 'Hytera', 'model': d == '1' ? 'PNC380' : d, 'pttKeys': [634]});
+        final elink = d.toLowerCase().contains('ym'); // N8_POC=YM-258 → ELINK mit 160×128
+        poc = detectPoc({
+          'manufacturer': elink ? 'ELINK' : 'Hytera',
+          'brand': elink ? 'ELINK' : 'Hytera',
+          'model': d == '1' ? 'PNC380' : d,
+          'pttKeys': [elink ? 228 : 634],
+        });
       }
       notifyListeners();
       return;
@@ -350,6 +363,91 @@ class AppController extends ChangeNotifier {
     await applyPocKeys();
     await applyPocActions();
     notifyListeners();
+  }
+
+  // ------------------------------------------------------------ Mini-Ansicht & Startbildschirm (1.39.0)
+  /// Taste aus der Mini-Ansicht (Android, Ereignis „navkey“): up, down, left, right, ok, back, menu, softLeft,
+  /// softRight, call, end, d0–d9, star, pound. [repeat] > 0 = gehalten.
+  void Function(String key, int repeat)? onNavKey;
+
+  /// Home-Taste gedrückt, während der Client Startbildschirm ist.
+  void Function()? onHomeKey;
+
+  /// In dieser Sitzung die volle Ansicht statt der Mini-Ansicht zeigen (Menü „Volle Ansicht“).
+  bool miniOff = false;
+
+  /// Startbildschirm: als Home-App angeboten (Alias an) bzw. tatsächlich als Standard gewählt.
+  bool homeOffered = false, homeDefault = false;
+  bool _miniKeys = false;
+
+  /// Mini-Ansicht meldet sich an/ab: Tasten des Geräts (Steuerkreuz, OK, Softkeys) an die Oberfläche geben.
+  Future<void> setMiniKeys(bool on) async {
+    if (_miniKeys == on || !Platform.isAndroid || demo) return;
+    _miniKeys = on;
+    try {
+      await n8System.invokeMethod('setMiniKeys', {'on': on});
+    } catch (_) {}
+  }
+
+  Future<void> refreshHome() async {
+    if (!Platform.isAndroid || demo) return;
+    try {
+      final m = await n8System.invokeMapMethod<String, dynamic>('homeState') ?? {};
+      homeOffered = m['offered'] == true;
+      homeDefault = m['isDefault'] == true;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// Client als Startbildschirm anbieten (öffnet danach die Auswahl der Home-App) bzw. zurückziehen.
+  Future<void> setHomeApp(bool on) async {
+    if (demo) {
+      homeOffered = on;
+      homeDefault = on;
+      notifyListeners();
+      return;
+    }
+    if (!Platform.isAndroid) return;
+    try {
+      final m = await n8System.invokeMapMethod<String, dynamic>('setHomeApp', {'on': on}) ?? {};
+      homeOffered = m['offered'] == true;
+      homeDefault = m['isDefault'] == true;
+      log.info(on ? 'Startbildschirm: N8 Client angeboten – Auswahl geöffnet' : 'Startbildschirm: N8 Client zurückgezogen');
+    } catch (e) {
+      log.warn('Startbildschirm: $e');
+    }
+    notifyListeners();
+  }
+
+  Future<void> openHomeSettings() async {
+    if (!Platform.isAndroid || demo) return;
+    try {
+      await n8System.invokeMethod('openHomeSettings');
+    } catch (_) {}
+  }
+
+  /// Startbare Apps (Name, Paket) – für das App-Menü der Mini-Ansicht, wenn der Client Startbildschirm ist.
+  Future<List<(String, String)>> launcherApps() async {
+    if (demo) return const [('Einstellungen', 'settings'), ('Kamera', 'cam'), ('Rechner', 'calc'), ('Zello', 'zello')];
+    if (!Platform.isAndroid) return const [];
+    try {
+      final l = await n8System.invokeListMethod<dynamic>('launcherApps') ?? const [];
+      return [
+        ('Android-Einstellungen', 'settings'),
+        for (final e in l.whereType<Map>()) ('${e['label']}', '${e['package']}'),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<bool> launchApp(String pkg) async {
+    if (!Platform.isAndroid || demo) return false;
+    try {
+      return await n8System.invokeMethod<bool>('launchApp', {'package': pkg}) ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> applyPocKeys() async {

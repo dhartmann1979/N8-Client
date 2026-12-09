@@ -195,6 +195,7 @@ class AppSettings {
   bool hidePttOnPoc = true; // PoC-Gerät: PTT-Schaltfläche ausblenden, das Gerät hat eine eigene PTT-Taste
   String pocKeys = ''; // zusätzliche PTT-Tastencodes (Android), durch Komma getrennt
   String infoLevel = 'auto'; // Informationsgrad kleiner Displays: auto, low, mid, high
+  String miniView = 'auto'; // Mini-Ansicht mit Tastenbedienung (160×128, ELINK YM-258): auto, on, off
 
   // System
   bool updateCheck = true;
@@ -379,6 +380,7 @@ class AppSettings {
         'hidePttOnPoc': hidePttOnPoc,
         'pocKeys': pocKeys,
         'infoLevel': infoLevel,
+        'miniView': miniView,
         'updateCheck': updateCheck,
         'lastUpdateCheck': lastUpdateCheck,
       };
@@ -528,6 +530,7 @@ class AppSettings {
     hidePttOnPoc = v('hidePttOnPoc', true);
     pocKeys = v('pocKeys', '');
     infoLevel = v('infoLevel', 'auto');
+    miniView = v('miniView', 'auto');
     updateCheck = v('updateCheck', true);
     lastUpdateCheck = v('lastUpdateCheck', '');
   }

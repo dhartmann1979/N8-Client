@@ -4162,6 +4162,24 @@ class _DisplayPartState extends State<_DisplayPart> {
           style: TextStyle(fontSize: 12, color: l.textDim),
         ),
         const SizedBox(height: 8),
+        Text('Mini-Ansicht (160×128, Tastenbedienung)', style: TextStyle(fontWeight: FontWeight.w600, color: l.text)),
+        const SizedBox(height: 6),
+        N8Seg<String>(
+          items: const [('auto', 'Automatisch'), ('on', 'Immer'), ('off', 'Nie')],
+          value: s.miniView,
+          onChanged: (v) => setState(() {
+            s.miniView = v;
+            widget.app.miniOff = false;
+            _save();
+          }),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Für PoC-Funkgeräte mit Mini-Display ohne Touch wie das ELINK YM-258: Funk, Gehört, Räume und Stationen als '
+          'Seiten, bedienbar mit ◀ ▶ ▲ ▼, OK und Menü-Taste. Automatisch bei Displays bis etwa 200×280 und beim YM-258.',
+          style: TextStyle(fontSize: 12, color: l.textDim),
+        ),
+        const SizedBox(height: 8),
         N8Switch(
           label: 'Bildschirm anlassen, solange verbunden',
           help: 'Nur Android/iOS. Aus (Standard): der Bildschirm darf ausgehen – der Client bleibt im Hintergrund aktiv.',
@@ -4335,6 +4353,8 @@ class _PocDeviceBox extends StatelessWidget {
         Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
           N8Chip(app.pocActive ? 'PoC-Modus aktiv' : 'PoC-Modus aus', tone: app.pocActive ? N8Tone.ok : N8Tone.idle, icon: Icons.settings_remote_outlined),
           if (p.hytera) const N8Chip('Hytera-Profil', tone: N8Tone.info, icon: Icons.verified_outlined),
+          if (p.mini) const N8Chip('Mini-Display 160×128', tone: N8Tone.info, icon: Icons.smartphone_outlined),
+          if (app.homeDefault) const N8Chip('Startbildschirm', tone: N8Tone.ok, icon: Icons.home_outlined),
         ]),
         const SizedBox(height: 6),
         Text(detected, style: TextStyle(fontSize: 12.5, color: l.textDim)),
@@ -4354,6 +4374,26 @@ class _PocDeviceBox extends StatelessWidget {
         if (p.profile != null && p.profile!.hint.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(p.profile!.hint, style: TextStyle(fontSize: 12.5, color: l.textDim)),
+        ],
+        if (Platform.isAndroid || app.demo) ...[
+          const SizedBox(height: 8),
+          N8Switch(
+            label: 'Als Startbildschirm (Home-App) anbieten',
+            help: app.homeDefault
+                ? 'Der N8 Client ist der Startbildschirm. Andere Apps öffnet die Mini-Ansicht über Menü → Apps.'
+                : 'Für reine Funkgeräte wie das ELINK YM-258: Nach dem Einschalten fragt Android, welche App der '
+                    'Startbildschirm sein soll – dort „N8 Client“ und „Immer“ wählen.',
+            value: app.homeOffered || app.homeDefault,
+            onChanged: (v) async {
+              await app.setHomeApp(v);
+              onChanged();
+            },
+          ),
+          if (app.homeOffered && !app.homeDefault && !app.demo)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: N8Button('Startbildschirm wählen', icon: Icons.home_outlined, small: true, onPressed: app.openHomeSettings),
+            ),
         ],
       ],
     );

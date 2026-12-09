@@ -75,6 +75,8 @@ void main() {
         app.latest = const ReleaseInfo('1.29.0', 'N8 Client 1.29.0', '', '$repoUrl/releases', {});
         app.updateStatus = 'Version 1.29.0 verfügbar – Update über ${pkg.hint.name}: ${pkg.hint.command}';
       }
+      final mini = env['N8_MINI']; // Vorführung Mini-Ansicht: on/off/auto
+      if (mini != null) app.settings.miniView = mini;
       if (env['N8_VOX'] == '1') app.settings.vox = true; // Vorführung Client-VOX
       // Vorführung Gateway: N8_MODE=gateway|crosslink, N8_GW=serial|cm108|vox, N8_GW_STATE=cos|ptt
       final mode = env['N8_MODE'];
