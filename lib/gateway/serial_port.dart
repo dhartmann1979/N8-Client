@@ -10,15 +10,6 @@ import 'package:ffi/ffi.dart';
 /// Steuerleitungen.
 enum SerialLine { rts, dtr, cts, dsr, dcd, ri }
 
-String serialLineName(SerialLine l) => switch (l) {
-      SerialLine.rts => 'RTS',
-      SerialLine.dtr => 'DTR',
-      SerialLine.cts => 'CTS',
-      SerialLine.dsr => 'DSR',
-      SerialLine.dcd => 'DCD',
-      SerialLine.ri => 'RI',
-    };
-
 /// Verfügbare serielle Schnittstellen (Pfad bzw. COMx).
 Future<List<String>> listSerialPorts() async {
   try {

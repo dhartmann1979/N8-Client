@@ -767,6 +767,28 @@ class _MeterPainter extends CustomPainter {
   bool shouldRepaint(_MeterPainter o) => o.db != db || o.peak != peak || o.bg != bg;
 }
 
+/// 1.66.0: Rufzeichen-Eingabe – nur Großbuchstaben, keine Leerzeichen. Cursor und Markierung bleiben erhalten,
+/// die Tastatur schaltet über [TextCapitalization.characters] gleich auf Großbuchstaben (sonst verdoppelten manche
+/// Android-Tastaturen beim Umwandeln die Buchstaben).
+class CallsignFormatter extends TextInputFormatter {
+  const CallsignFormatter();
+
+  /// Rufzeichen normieren (auch für Werte, die nicht über ein Eingabefeld kommen).
+  static String normalize(String v) => v.toUpperCase().replaceAll(RegExp(r'\s'), '');
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue o, TextEditingValue n) {
+    final t = normalize(n.text);
+    if (t == n.text) return n;
+    // Cursor um die entfernten Leerzeichen vor ihm verschieben
+    int at(int i) => i < 0 ? i : normalize(n.text.substring(0, i.clamp(0, n.text.length))).length;
+    return TextEditingValue(
+      text: t,
+      selection: TextSelection(baseOffset: at(n.selection.baseOffset), extentOffset: at(n.selection.extentOffset)),
+    );
+  }
+}
+
 /// Eingabefeld im Stil der N8-Anmeldung (.n8-inp).
 class N8Field extends StatefulWidget {
   final String label;
@@ -779,6 +801,9 @@ class N8Field extends StatefulWidget {
   final TextInputType? keyboard;
   final List<TextInputFormatter>? formatters;
   final bool mono;
+
+  /// Rufzeichen-Feld: nur Großbuchstaben (1.66.0).
+  final bool callsign;
   const N8Field({
     super.key,
     required this.label,
@@ -791,6 +816,7 @@ class N8Field extends StatefulWidget {
     this.keyboard,
     this.formatters,
     this.mono = false,
+    this.callsign = false,
   });
   @override
   State<N8Field> createState() => _N8FieldState();
@@ -824,7 +850,10 @@ class _N8FieldState extends State<N8Field> {
         onChanged: widget.onChanged,
         obscureText: widget.password && !_show,
         keyboardType: widget.keyboard,
-        inputFormatters: widget.formatters,
+        inputFormatters: [...?widget.formatters, if (widget.callsign) const CallsignFormatter()],
+        textCapitalization: widget.callsign ? TextCapitalization.characters : TextCapitalization.none,
+        autocorrect: !widget.callsign,
+        enableSuggestions: !widget.callsign,
         style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: l.text, fontFamily: widget.mono ? n8Mono : l.family),
         cursorColor: l.accent,
         decoration: InputDecoration(

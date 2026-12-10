@@ -30,6 +30,7 @@ import '../../frn/frn_client.dart';
 import '../../theme/n8_theme.dart';
 import '../widgets/mini_funk.dart';
 import '../widgets/mini_meter.dart';
+import '../widgets/n8_widgets.dart' show CallsignFormatter;
 
 /// Seiten der Mini-Ansicht.
 const miniPages = ['Funk', 'Gehört', 'Kanäle', 'Stationen', 'Info'];
@@ -82,6 +83,7 @@ class MiniShellState extends State<MiniShell> {
   int pinPos = 0;
   String lockHint = '';
   DateTime? _okDownAt;
+  DateTime? _quitAsk; // 1.66.0: „Beenden“ will eine zweite Bestätigung
   double lockHold = 0;
   int _wrong = 0;
   DateTime _blockedUntil = DateTime(0);
@@ -432,6 +434,20 @@ class MiniShellState extends State<MiniShell> {
     super.dispose();
   }
 
+  /// Beenden mit Rückfrage: erstes OK fragt, zweites OK innerhalb von 4 s beendet.
+  void _quit() {
+    final now = DateTime.now();
+    if (_quitAsk == null || now.difference(_quitAsk!) > const Duration(seconds: 4)) {
+      _quitAsk = now;
+      _say('Nochmal OK = Beenden');
+      return;
+    }
+    _quitAsk = null;
+    menu = null;
+    _say(app.homeDefault ? 'Trenne …' : 'Beende …');
+    unawaited(app.quit());
+  }
+
   void _say(String t) {
     toast = t;
     _toastAt = DateTime.now();
@@ -507,6 +523,9 @@ class MiniShellState extends State<MiniShell> {
           saver = _saverAfter > 0;
         }),
       _Item('Volle Ansicht', Icons.open_in_full, () => widget.onFullView('settings')),
+      // 1.66.0: Ohne Übersicht der letzten Apps (YM-258, Vollbild) ließ sich der Client sonst nicht schließen
+      if (app.canQuit)
+        _Item(app.homeDefault ? 'Beenden (nur trennen)' : 'Beenden', Icons.exit_to_app, _quit, color: N8Colors.red),
       _Item('Schließen', Icons.close, () => setState(() => menu = null)),
     ];
   }
@@ -541,7 +560,7 @@ class MiniShellState extends State<MiniShell> {
     final a = app.settings.account;
     switch (f) {
       case 'callsign':
-        a.callsign = v.trim().toUpperCase();
+        a.callsign = CallsignFormatter.normalize(v);
       case 'opName':
         a.opName = v.trim();
       case 'email':
@@ -1033,7 +1052,8 @@ class MiniShellState extends State<MiniShell> {
             it.label.startsWith('Sperre') ||
             it.label.startsWith('PIN') ||
             it.label.startsWith('Betriebsart') ||
-            it.label.startsWith('Lautstärke');
+            it.label.startsWith('Lautstärke') ||
+            it.label.startsWith('Beenden');
         if (!keep) menu = null;
         unawaited(
           Future.sync(it.run).then((_) {
@@ -1450,6 +1470,7 @@ class MiniShellState extends State<MiniShell> {
           obscureText: f.$1 == 'password',
           keyboardType: f.$1 == 'email' ? TextInputType.emailAddress : TextInputType.text,
           textCapitalization: f.$1 == 'callsign' ? TextCapitalization.characters : TextCapitalization.none,
+          inputFormatters: f.$1 == 'callsign' ? const [CallsignFormatter()] : null,
           style: TextStyle(fontFamily: n8Mono, fontSize: 11 * k, color: l.text),
           decoration: InputDecoration(
             isDense: true,

@@ -72,7 +72,7 @@ In **②** eintragen:
 
 | Feld | Beispiel | Hinweis |
 |---|---|---|
-| Rufzeichen | `DO1ABC` | wird automatisch großgeschrieben |
+| Rufzeichen | `DO1ABC` | nur Großbuchstaben – Kleinbuchstaben werden beim Tippen umgewandelt, Leerzeichen entfernt (auch im Mini-Konto und in der CPS) |
 | Name | `Daniel` | FRN zeigt „Rufzeichen, Name“ |
 | E-Mail | `daniel@example.org` | die E-Mail des FRN-Kontos |
 | FRN-Passwort | aus der FRN-E-Mail | liegt im Schlüsselbund (Windows, macOS, Android, iOS) |
@@ -994,6 +994,26 @@ so), **Geschlossenen Client mit PTT starten**, **Nach dem Einschalten starten (A
 
 **Startbildschirm (Home-App):** Ist der Client Startbildschirm, schickt „Zurück“ ihn nicht mehr in den Hintergrund – er bleibt
 stehen. Nach einem Update startet er wieder von selbst, wenn Autostart an ist.
+
+### 13.4 Client beenden (ab 1.66.0)
+
+„Zurück“ schickt den Client nur in den Hintergrund – die Verbindung bleibt, der Hintergrunddienst läuft weiter. Viele
+PoC-Funkgeräte haben keine Übersicht der letzten Apps zum Wegwischen (oder der Vollbildmodus blendet die Leisten aus). Dafür
+gibt es **Beenden** an drei Stellen:
+
+![Mini-Ansicht: Menü mit Beenden](bilder/13i-beenden.webp)
+
+
+- **Mini-Ansicht:** *Menü → Beenden* (vorletzter Eintrag, rot). Das erste OK fragt nach („Nochmal OK = Beenden“), ein zweites
+  OK innerhalb von 4 Sekunden beendet.
+- **Volle Ansicht (Android):** Knopf mit dem Ausgangs-Symbol oben rechts neben *Verbinden/Trennen*, mit Rückfrage.
+- **Benachrichtigung** „N8 Client verbunden …“: Knopf **Beenden** – geht auch, wenn eine andere App vorne ist.
+
+Beenden meldet vom FRN-Server ab, bricht ein laufendes Senden ab, stoppt Gateway, APRS, Bluetooth-Taste und den
+Hintergrunddienst und schließt das Fenster samt Eintrag in der App-Übersicht. Ist die Bedienungshilfe *PTT-Taste* an,
+bleibt nur sie im Speicher; steht **Geschlossenen Client mit PTT starten** an, öffnet die PTT-Taste den Client wieder.
+Ist der Client **Startbildschirm**, würde Android ihn sofort neu öffnen – dort heißt der Eintrag *Beenden (nur trennen)*:
+er meldet ab und beendet den Hintergrunddienst, bleibt aber sichtbar.
 
 ## 14. Statistik
 

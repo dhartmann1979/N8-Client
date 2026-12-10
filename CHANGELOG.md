@@ -2,6 +2,43 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.66.0] – 2026-12-10
+
+### ⏻ Beenden auf PoC-Funkgeräten, Rufzeichen nur in Großbuchstaben, Aufräumen
+
+**Der Fehler (Daniel, 10.12.2026):** „Auf manchen PoCs konnte der N8-Client nicht beendet werden.“
+
+**Ursache:** Der Client hatte keinen Befehl zum Beenden. „Zurück“ schickt ihn absichtlich nur in den Hintergrund
+(Verbindung bleibt), der Vordergrunddienst hält ihn am Leben, und geschlossen wurde er nur durch Wegwischen in der
+App-Übersicht. Genau die fehlt auf vielen PoC-Geräten: ELINK YM-258 hat weder Touch noch Übersichtstaste, auf
+Touch-PoCs blendet der Vollbildmodus die Navigationsleiste nach 2 s wieder aus, und als Startbildschirm tat „Zurück“
+gar nichts.
+
+- **Neu: Beenden** an drei Stellen –
+  - **Mini-Ansicht:** *Menü → Beenden* (rot, vor *Schließen*), mit Rückfrage „Nochmal OK = Beenden“ (4 s).
+  - **Volle Ansicht (Android):** Ausgangs-Knopf neben *Verbinden/Trennen*, mit Rückfrage.
+  - **Benachrichtigung** des Hintergrunddienstes: Knopf **Beenden** – auch wenn eine andere App vorne ist.
+- Beenden bricht Senden ab, meldet vom FRN-Server ab, stoppt Gateway, APRS, Bluetooth-Taste, Wachhalten und den
+  Vordergrunddienst, speichert die Einstellungen und schließt Fenster **und** Eintrag in der App-Übersicht
+  (`finishAndRemoveTask`). Läuft die Bedienungshilfe *PTT-Taste* nicht, endet auch der Prozess. Mit Bedienungshilfe
+  bleibt nur sie im Speicher – „Geschlossenen Client mit PTT starten“ funktioniert weiter.
+- **Startbildschirm (Home-App):** Android öffnet den Startbildschirm sofort wieder – dort heißt der Eintrag
+  *Beenden (nur trennen)*: abmelden und Dienst beenden, der Client bleibt sichtbar.
+
+**Rufzeichen nur in Großbuchstaben** (Wunsch Daniel): Alle Rufzeichen-Felder – Einstellungen › FRN-Konto, Passwort
+anfordern, Mini-Ansicht › FRN-Konto und CPS › FRN-Konto – wandeln jetzt beim Tippen in Großbuchstaben und entfernen
+Leerzeichen. Die Tastatur startet gleich in Großbuchstaben, Autokorrektur und Vorschläge sind aus. Der neue
+`CallsignFormatter` hält Cursor und Markierung an der richtigen Stelle; der alte Formatierer ließ manche
+Android-Tastaturen Buchstaben doppelt schreiben, und in der Mini-Ansicht und CPS stand das Rufzeichen beim Tippen noch
+klein da.
+
+**Aufräumen / Fehler:**
+- Beim Beenden der Steuerung liefen vier Zeitgeber weiter (Vollbild-Nachblenden, Audio-Route, Bluetooth-Nachlauf,
+  Mikrofontest) – werden jetzt gestoppt.
+- Toter Code entfernt (`serialLineName`, ungenutzter `UpperCaseFormatter`).
+- `flutter analyze` ohne Befund, 159 Tests (neu: `test/quit_test.dart`).
+- Anleitung: neuer Abschnitt 13.4 *Client beenden*, Rufzeichen-Hinweis in Abschnitt 2.
+
 ## [1.65.0] – 2026-12-10
 
 ### 🛰️ APRS: Rufzeichen aus dem FRN-Konto, Ortung über GPS, WLAN und Bluetooth, Standort einschalten

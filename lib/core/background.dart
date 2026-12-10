@@ -26,6 +26,11 @@ class _N8TaskHandler extends TaskHandler {
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {}
   @override
   void onNotificationPressed() => FlutterForegroundTask.launchApp();
+  // 1.66.0: Knopf „Beenden“ in der Benachrichtigung – die Oberfläche (Haupt-Isolate) beendet den Client
+  @override
+  void onNotificationButtonPressed(String id) {
+    if (id == BackgroundService.quitButton) FlutterForegroundTask.sendDataToMain(BackgroundService.quitButton);
+  }
 }
 
 class BackgroundService {
@@ -34,6 +39,24 @@ class BackgroundService {
   String error = '';
 
   static bool get supported => Platform.isAndroid;
+
+  /// Kennung des Benachrichtigungs-Knopfs „Beenden“ (1.66.0).
+  static const quitButton = 'n8_quit';
+  static const _buttons = [NotificationButton(id: quitButton, text: 'Beenden')];
+  void Function()? _onQuit;
+  void _onData(Object data) {
+    if (data == quitButton) _onQuit?.call();
+  }
+
+  /// „Beenden“ aus der Benachrichtigung an [onQuit] weiterleiten (einmal beim Start aufrufen).
+  void listenQuit(void Function() onQuit) {
+    if (!supported) return;
+    _onQuit = onQuit;
+    try {
+      FlutterForegroundTask.initCommunicationPort();
+      FlutterForegroundTask.addTaskDataCallback(_onData);
+    } catch (_) {}
+  }
 
   void _init() {
     if (_inited) return;
@@ -77,7 +100,7 @@ class BackgroundService {
         await FlutterForegroundTask.stopService();
       }
       if (await FlutterForegroundTask.isRunningService) {
-        await FlutterForegroundTask.updateService(notificationTitle: title, notificationText: text);
+        await FlutterForegroundTask.updateService(notificationTitle: title, notificationText: text, notificationButtons: _buttons);
         running = true;
         return;
       }
@@ -95,6 +118,7 @@ class BackgroundService {
         serviceTypes: types,
         notificationTitle: title,
         notificationText: text,
+        notificationButtons: _buttons,
         callback: n8ForegroundStart,
       );
       running = r is ServiceRequestSuccess;
@@ -118,7 +142,7 @@ class BackgroundService {
   Future<void> update(String title, String text) async {
     if (!supported || !running) return;
     try {
-      await FlutterForegroundTask.updateService(notificationTitle: title, notificationText: text);
+      await FlutterForegroundTask.updateService(notificationTitle: title, notificationText: text, notificationButtons: _buttons);
     } catch (_) {}
   }
 

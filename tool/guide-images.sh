@@ -49,6 +49,7 @@ ann $S/desktop-poc-tasten.png $B/07b-poc-tasten.webp "315,415,1390,475,1" "315,4
 # 1.39.0: Mini-Ansicht 160×128 – doppelt so groß, scharfe Pixel
 montage $S/mini-ym258-funk.png $S/mini-ym258-senden.png $S/mini-ym258-bereit.png $S/mini-ym258-gehoert.png -filter point -tile 4x1 -geometry 320x256+8+0 -background none $B/13b-mini-ym258.webp
 montage $S/mini-ym258-raeume.png $S/mini-ym258-stationen.png $S/mini-ym258-menue.png $S/mini-ym258-konto.png -filter point -tile 4x1 -geometry 320x256+8+0 -background none $B/13c-mini-ym258-menue.webp
+montage $S/mini-ym258-beenden.png -filter point -geometry 480x384+0+0 -background none $B/13i-beenden.webp
 montage $S/mini-ym258-kanal.png $S/mini-ym258-info.png $S/mini-ym258-qrl.png $S/mini-ym258-apps.png -filter point -tile 4x1 -geometry 320x256+8+0 -background none $B/13d-mini-ym258-kanal.webp
 # Display-Erklärung (1.48.0, N8-GD-88-Stil): Empfang dreifach vergrößert, Nummern ①–⑱ wie in der Anleitung (Kapitel 13.1); ④ = WLAN, Mobilfunk, Akku, Uhr (1.59.0); ②/③ = FRN-/QRV-Kästchen im Funkdisplay (1.63.0)
 convert $S/mini-ym258-funk.png -filter point -resize 300% -bordercolor '#1a1f33' -border 50 \

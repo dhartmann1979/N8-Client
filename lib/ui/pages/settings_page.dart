@@ -758,7 +758,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 icon: Icons.badge_outlined,
                 value: a.callsign,
                 hint: 'z. B. DO1ABC',
-                formatters: [UpperCaseFormatter()],
+                callsign: true,
                 onChanged: (v) {
                   a.callsign = v;
                   _save();
@@ -1174,11 +1174,6 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 }
 
-class UpperCaseFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue o, TextEditingValue n) => n.copyWith(text: n.text.toUpperCase());
-}
-
 // ------------------------------------------------------------------ Passwort anfordern
 class _PasswordRequest extends StatefulWidget {
   final AppController app;
@@ -1225,7 +1220,7 @@ class _PasswordRequestState extends State<_PasswordRequest> {
                     label: 'Rufzeichen',
                     icon: Icons.badge_outlined,
                     value: a.callsign,
-                    formatters: [UpperCaseFormatter()],
+                    callsign: true,
                     onChanged: (v) {
                       a.callsign = v;
                       save();

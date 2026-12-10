@@ -267,6 +267,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       if (e is Map && e['type'] == 'pttService') unawaited(refreshPttState());
     };
     if (Platform.isAndroid && !demo) unawaited(applyPttBehaviour().then((_) => _takePendingPtt()));
+    if (Platform.isAndroid && !demo) background.listenQuit(() => unawaited(quit())); // 1.66.0: „Beenden“ in der Benachrichtigung
     if (demo) unawaited(refreshPttState());
     if (Platform.isAndroid) {
       unawaited(updater.apkCheck('').then((c) {
@@ -2893,6 +2894,57 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
 
   bool get updateAvailable => latest != null && compareVersions(latest!.version, version) > 0;
 
+  // ------------------------------------------------------------ 1.66.0: Beenden
+  /// Läuft gerade „Beenden“?
+  bool quitting = false;
+
+  /// Beenden ist nur auf Android ein eigener Befehl: Dort hält der Vordergrunddienst die Verbindung, „Zurück“ schickt
+  /// den Client nur in den Hintergrund, und viele PoC-Funkgeräte haben keine Übersicht der letzten Apps (oder der
+  /// Vollbildmodus blendet sie aus) – ohne diesen Befehl ließ sich der Client dort nicht schließen.
+  bool get canQuit => Platform.isAndroid || (demo && (poc.isPoc || showQuit || Platform.environment['N8_QUIT'] == '1'));
+
+  /// Demo/Tests: „Beenden“ auch ohne Android zeigen.
+  bool showQuit = false;
+
+  /// Client vollständig beenden: Senden abbrechen, abmelden, Gateway/APRS/Bluetooth-Taste/Dienst stoppen, Fenster
+  /// schließen. Als Startbildschirm (Home-App) startet Android den Client sofort neu – dort wird nur getrennt und der
+  /// Dienst beendet; Rückgabe dann false.
+  Future<bool> quit() async {
+    if (quitting) return false;
+    quitting = true;
+    notifyListeners();
+    log.info(homeDefault ? 'Beenden: Client ist Startbildschirm – nur trennen' : 'Client wird beendet');
+    try {
+      await disconnect();
+    } catch (e) {
+      log.warn('Beenden: Trennen fehlgeschlagen ($e)');
+    }
+    await aprs.stop();
+    await gateway.stop();
+    if (settings.blePtt) await ble.stop();
+    await sleepGuard.set(false);
+    await background.stop();
+    await settings.save();
+    if (demo) {
+      quitting = false;
+      notifyListeners();
+      return true;
+    }
+    if (Platform.isAndroid) {
+      var closed = false;
+      try {
+        closed = await n8System.invokeMethod<bool>('quitApp', {'home': homeDefault}) ?? false;
+      } catch (_) {}
+      if (!closed) {
+        quitting = false;
+        notice('Getrennt – als Startbildschirm bleibt der N8 Client geöffnet.');
+        notifyListeners();
+      }
+      return closed;
+    }
+    exit(0);
+  }
+
   @override
   void dispose() {
     _voxTimer?.cancel();
@@ -2907,6 +2959,11 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     _cacheTimer?.cancel();
     _tick?.cancel();
     _installWait?.cancel();
+    // 1.66.0: diese Zeitgeber liefen nach dispose weiter (Vollbild, Audio-Route, BT-Nachlauf, Mithören)
+    _fsTimer?.cancel();
+    _routeDebounce?.cancel();
+    _btHang?.cancel();
+    _loopTimer?.cancel();
     _life?.dispose();
     unawaited(gateway.stop());
     unawaited(frn.dispose());

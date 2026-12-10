@@ -83,6 +83,7 @@ class MainActivity : FlutterActivity() {
             try {
                 when (call.method) {
                     "moveToBack" -> result.success(moveTaskToBack(true))
+                    "quitApp" -> result.success(quitApp(call.argument<Boolean>("home") ?: false))
                     "installApk" -> result.success(installApk(call.argument<String>("path") ?: ""))
                     "btLink" -> btLink(call.argument<Boolean>("on") ?: false, call.argument<String>("address") ?: "") { result.success(it) }
                     "bondedDevices" -> result.success(bondedDevices())
@@ -1234,6 +1235,25 @@ class MainActivity : FlutterActivity() {
         } ?: throw IllegalStateException("keine Taschenlampe")
         cm.setTorchMode(id, on)
         return on
+    }
+
+    // ------------------------------------------------------------ 1.66.0: Beenden
+    /**
+     * Client schließen (Dart hat schon getrennt und den Vordergrunddienst gestoppt). Fenster und Eintrag in der
+     * Übersicht entfernen; läuft die PTT-Bedienungshilfe nicht, auch den Prozess beenden. Als Startbildschirm
+     * würde Android den Client sofort wieder öffnen – dann nichts schließen (Rückgabe false).
+     */
+    private fun quitApp(home: Boolean): Boolean {
+        val isHome = home || runCatching { homeState()["isDefault"] == true }.getOrDefault(false)
+        if (isHome) return false
+        PttHub.sink = null
+        PttHub.resumed = false
+        main.post {
+            runCatching { finishAndRemoveTask() }
+            // Die Bedienungshilfe (PTT-Taste systemweit) lebt im selben Prozess – dann nur die Oberfläche schließen
+            if (!PttHub.serviceOn) main.postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 800)
+        }
+        return true
     }
 
     // ------------------------------------------------------------ Home-App (Startbildschirm)

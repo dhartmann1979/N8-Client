@@ -69,6 +69,27 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  Future<void> _askQuit() async {
+    final home = app.homeDefault;
+    final ok = await showN8Dialog<bool>(
+      context,
+      title: home ? 'Trennen?' : 'N8 Client beenden?',
+      body: (ctx) => Text(
+        home
+            ? 'Der N8 Client ist der Startbildschirm und bleibt deshalb geöffnet. Er meldet sich vom FRN-Server ab und '
+                  'beendet den Hintergrunddienst.'
+            : 'Meldet vom FRN-Server ab, beendet Hintergrunddienst, Gateway und APRS und schließt den Client. '
+                  'Ist „PTT startet den Client“ eingeschaltet, öffnet ihn die PTT-Taste wieder.',
+        style: TextStyle(color: N8Scope.of(context).textDim, height: 1.45),
+      ),
+      actions: (ctx) => [
+        N8Button('Abbrechen', onPressed: () => Navigator.pop(ctx, false)),
+        N8Button(home ? 'Trennen' : 'Beenden', icon: Icons.exit_to_app, kind: N8BtnKind.danger, onPressed: () => Navigator.pop(ctx, true)),
+      ],
+    );
+    if (ok == true) await app.quit();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
@@ -203,6 +224,15 @@ class _HomeShellState extends State<HomeShell> {
           );
 
     final actions = <Widget>[
+      // 1.66.0: Android/PoC – Client wirklich beenden (Zurück schickt ihn nur in den Hintergrund)
+      if (app.canQuit)
+        Tooltip(
+          message: app.homeDefault ? 'Trennen (Startbildschirm bleibt)' : 'N8 Client beenden',
+          child: SizedBox(
+            height: compact ? null : 36,
+            child: N8Button('', icon: Icons.exit_to_app, small: tiny, onPressed: app.quitting ? null : _askQuit),
+          ),
+        ),
       // Anordnung der Funk-Ansicht bearbeiten
       if (tab == 'funk' && cls != null)
         Tooltip(

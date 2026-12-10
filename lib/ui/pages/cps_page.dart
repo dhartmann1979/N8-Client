@@ -421,7 +421,7 @@ class _CpsPageState extends State<CpsPage> {
     return _scroll([
       _title(l, 'FRN-Konto', 'Anmeldung des Geräts beim FRN-Server. Am Gerät muss nichts getippt werden.',
           trailing: N8Button('Aus diesem Client übernehmen', icon: Icons.move_down, small: true, onPressed: _takeOver)),
-      _two(N8Field(label: 'Rufzeichen', value: '${a['callsign'] ?? ''}', mono: true, onChanged: (v) => set('callsign', v.toUpperCase())),
+      _two(N8Field(label: 'Rufzeichen', value: '${a['callsign'] ?? ''}', mono: true, callsign: true, onChanged: (v) => set('callsign', v)),
           N8Field(label: 'Name', value: '${a['opName'] ?? ''}', onChanged: (v) => set('opName', v))),
       _two(
         N8Field(label: 'E-Mail', value: '${a['email'] ?? ''}', onChanged: (v) => set('email', v)),
