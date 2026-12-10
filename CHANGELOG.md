@@ -2,6 +2,40 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.68.0] – 2026-12-10
+
+### 📡 Gerät programmieren: PoC-Geräte im Netz finden und am Handy programmieren
+
+**Der Wunsch (Daniel, 10.12.2026):** „PoC zum Bearbeiten automatisch im Netzwerk finden und auch am Smartphone
+Bearbeitungen zulassen.“
+
+- **Geräte im Netz finden statt IP abtippen:** „Verbinden“ sucht sofort nach N8-Clients im selben WLAN und zeigt sie als
+  Liste – eigener Gerätename (z. B. „Funk Auto“), Modell, IP-Adresse und Client-Version. Antippen → Verbinden.
+  - Weg 1, **UDP-Rundruf**: Der Rechner bzw. das Handy ruft „N8CPS?1“ an Port 47800 (UDP) in jedes eigene Netz. Jedes
+    Gerät, an dem *Programmieren über WLAN erlauben* an ist, antwortet in Millisekunden mit einer kurzen Beschreibung
+    (kein Konto, keine Einstellungen). Ist WLAN-Programmieren aus, schweigt das Gerät und bleibt unsichtbar.
+  - Weg 2, **Netz absuchen**: Gastnetze, Mesh-Systeme mit „Client-Isolation“ und iOS (ohne Apple-Multicast-Freigabe)
+    lassen Rundrufe oft nicht durch. Dann fragt der Client im eigenen /24-Netz jede Adresse nach `/cps/info` – nur in
+    privaten Netzen (10.x, 172.16–31.x, 192.168.x, 100.64–127.x), 48 gleichzeitig, wenige Sekunden.
+  - Android hält dafür eine **Multicast-Sperre** (`CHANGE_WIFI_MULTICAST_STATE`), solange WLAN-Programmieren an ist –
+    manche WLAN-Treiber verwerfen Rundrufe sonst im Ruhezustand.
+  - Die IP von Hand eingeben geht weiterhin („Adresse von Hand“).
+- **Programmieren am Smartphone und Tablet (Android/iOS):** Der Reiter **„Programmieren“** lässt sich jetzt auch am Handy
+  einschalten (*Einstellungen → Darstellung → Anzeige → Reiter „Programmieren“ zeigen*; am Rechner ist er immer da). Am
+  Handy geht es nur über **WLAN**, eigene schmale Ansicht:
+  - erst die **Übersicht** (Verbindungs-Karte mit „Suchen“/„Trennen“, darunter alle Seiten), dann die Seite – zurück mit
+    dem Pfeil oder der Zurück-Taste;
+  - oben **Vom Gerät lesen**, **Aufs Gerät schreiben** und ⋮ (Neu, Profile, Als Profil speichern, Aus diesem Client,
+    Tasten lernen);
+  - Kanäle als Karten, Felder untereinander, Status-LED, WLAN und Mini-Ansicht (Vorschau oben) passen aufs Handy;
+  - USB-Seiten (*Gerät einrichten*, *Fernwartung*, LED-Schnittstellen suchen) gibt es nur am Rechner.
+- **Sicherheit unverändert:** Jede Sitzung muss am Funkgerät mit **Erlauben** bestätigt werden, über WLAN zusätzlich mit
+  der **PIN** vom Display (3 Versuche, 3 Minuten). FRN- und WLAN-Kennwort gehen nie über WLAN – die überträgt nur der
+  Rechner per USB.
+- Anleitung 19 (Reiter), 19.1 (Verbinden, neues Bild 19b) und neu **19.15 Am Handy programmieren** (Bild 19t).
+  Vorführung: `N8_CPS_PHONE=1` (Handy-Ansicht ohne USB), `N8_CPS_LIST=1` (Übersicht), `N8_CPS_SCANNING=1`.
+- Tests: Rundruf-Antwort lesen/verwerfen, Rundruf erkennen, Absuch-Bereich, echter UDP-Rundruf gegen ein Testgerät.
+
 ## [1.67.0] – 2026-12-10
 
 ### 📟 Mini-Ansicht auf PoC: schneller Pegel, kein Rahmen, Schoner dunkel, Bluetooth und Standort oben

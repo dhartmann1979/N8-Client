@@ -160,6 +160,11 @@ shot desktop-cps-drehknopf   1440 900 N8_TAB=cps N8_CPS_PAGE=encoder
 shot desktop-cps-anzeige     1440 900 N8_TAB=cps N8_CPS_PAGE=display
 shot desktop-cps-system      1440 900 N8_TAB=cps N8_CPS_PAGE=system
 shot desktop-cps-verbinden   1440 900 N8_TAB=cps N8_CPS_PAGE=device N8_CPS_DIALOG=connect
+# 1.68.0: Geräte im Netz finden, Programmieren am Handy (N8_CPS_PHONE=1 = ohne USB wie unter Android/iOS)
+shot handy-cps-uebersicht    412 892 N8_TAB=cps N8_CPS_PHONE=1 N8_CPS_LIST=1
+shot handy-cps-verbinden     412 892 N8_TAB=cps N8_CPS_PHONE=1 N8_CPS_DIALOG=connect
+shot handy-cps-kanaele       412 892 N8_TAB=cps N8_CPS_PHONE=1 N8_CPS_PAGE=channels
+shot handy-cps-mini          412 892 N8_TAB=cps N8_CPS_PHONE=1 N8_CPS_PAGE=mini
 shot desktop-cps-lernen      1440 900 N8_TAB=cps N8_CPS_PAGE=keys N8_CPS_DIALOG=learn
 shot desktop-cps-schreiben   1440 900 N8_TAB=cps N8_CPS_PAGE=channels N8_CPS_DIALOG=write
 shot desktop-cps-profile     1440 900 N8_TAB=cps N8_CPS_PAGE=device N8_CPS_DIALOG=profiles
