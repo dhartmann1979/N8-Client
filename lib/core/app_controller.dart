@@ -1087,6 +1087,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   @override
   bool get mobileDevice => Platform.isAndroid || Platform.isIOS;
   @override
+  bool get pocDevice => poc.isPoc;
+  @override
   String get deviceLabel {
     final os = switch (platformKey) {
       'android' => 'Android',
@@ -3013,10 +3015,11 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       'c4': const StationExtra(role: 'owner', n8Version: '1.22.0', n8Os: 'linux', n8Mode: 'gateway'),
       'c6': const StationExtra(n8Version: '1.21.0', n8Os: 'ios', n8Mode: 'client'),
     };
-    // Screenshots APRS (N8_APRS=1): Meldung läuft mit GPS
-    if (Platform.environment['N8_APRS'] == '1') {
+    // Screenshots APRS (N8_APRS=1): Meldung läuft mit GPS; 1.64.0: N8_APRS=wlan (Position aus WLAN), =aus (Standort aus)
+    final aprsDemo = Platform.environment['N8_APRS'] ?? '';
+    if (aprsDemo.isNotEmpty) {
       settings.aprsOn = true;
-      aprs.loadDemo();
+      aprs.loadDemo(mode: aprsDemo);
     }
     helloOk = true;
     helloInfo = '🔒 Erkannt über https://frn.auf-der-nachtschicht.de (verschlüsselt) · 7 Stationen im Raum';

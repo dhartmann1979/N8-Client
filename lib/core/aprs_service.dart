@@ -5,7 +5,13 @@
 // GPS-Quellen: gpsd (Linux/macOS, 127.0.0.1:2947 – echte GPS-Empfänger, NMEA-Mäuse, Navi-Module), sonst der
 // Standortdienst des Systems (Android: direkt der GPS-Empfänger über den LocationManager – auch ohne Google-Dienste,
 // iOS/macOS: CoreLocation, Windows: Standortdienst, Linux: GeoClue). Positionen ungenauer als die eingestellte
-// Grenze (z. B. aus WLAN/IP-Ortung) werden nicht gemeldet.
+// Grenze werden nicht gemeldet.
+//
+// 1.64.0: Rufzeichen kommt aus dem FRN-Konto (oder eigenes Feld), auch Nicht-Amateurfunk-Kennungen für den
+// N8-Server. Ortung „auto“: zusätzlich WLAN/Bluetooth/Mobilfunk (Android: Fused-Ortung bzw. Netzwerk-Anbieter),
+// GPS-Positionen haben Vorrang. Ist der Standort aus, schaltet der Client ihn auf PoC-Geräten per Root ein
+// (inkl. WLAN-/Bluetooth-Suche), sonst öffnet „Standort einschalten“ die Systemeinstellung. Quellen, die beim Start
+// fehlen (gpsd, Standort aus), versucht der Dienst alle 20 s erneut.
 
 import 'dart:async';
 import 'dart:convert';
@@ -26,6 +32,7 @@ abstract class AprsHost {
   String get frnServer;
   String get deviceLabel; // „Android · Hytera PNC380“, „Windows“ …
   bool get mobileDevice;
+  bool get pocDevice; // 1.64.0: PoC-Funkgerät – dort darf der Client per Root den Standort einschalten
   void aprsChanged();
 }
 
@@ -38,6 +45,8 @@ class AprsService {
   String gpsState = 'aus';
   bool gpsOk = false;
   String gpsSource = '';
+  String fixSource = ''; // 1.64.0: „GPS“ oder „WLAN/Netz“
+  bool locationOff = false; // 1.64.0: Standortdienst des Geräts aus
   AprsFix? fix;
   String linkState = 'nicht verbunden';
   bool linkOk = false;
@@ -63,12 +72,32 @@ class AprsService {
 
   AppSettings get _s => host.settings;
 
-  /// Rufzeichen mit SSID, leer wenn kein gültiges Amateurfunk-Rufzeichen eingetragen ist.
+  StreamSubscription<Position>? _netSub;
+  AprsFix? _lastGps;
+  DateTime? _lastAttempt;
+  bool _starting = false, _rootTried = false;
+  String _startedMode = '';
+
+  String get server => _s.aprsServer.trim().isEmpty ? aprsDefaultServer : _s.aprsServer.trim();
+
+  /// 1.64.0: Rufzeichen-Quelle – eigenes Feld, sonst das FRN-Konto.
+  bool get callFromFrn => _s.aprsCall.trim().isEmpty;
+  AprsCall get call => aprsFrnCall(callFromFrn ? host.settings.account.callsign : _s.aprsCall);
+
+  /// Warum kein Rufzeichen gemeldet wird (leer = alles gut).
+  String get callProblem {
+    final c = call;
+    final where = callFromFrn ? 'im FRN-Konto' : 'als APRS-Rufzeichen';
+    if (c.isEmpty) return 'Kein brauchbares Rufzeichen $where eingetragen';
+    if (!c.ham && aprsPublicServer(server)) return '${c.call} ist kein Amateurfunk-Rufzeichen – $server nimmt nur echte Rufzeichen';
+    return '';
+  }
+
+  /// Rufzeichen mit SSID, leer wenn nichts gemeldet werden darf.
   String get source {
-    final base = aprsBaseCall(host.settings.account.callsign);
-    if (base.isEmpty) return '';
+    if (callProblem.isNotEmpty) return '';
     final ssid = _s.aprsSsid < 0 ? aprsAutoSsid(mobile: host.mobileDevice) : _s.aprsSsid;
-    return aprsCallWithSsid(base, ssid);
+    return aprsCallWithSsid(call.call, ssid);
   }
 
   int get passcode {
@@ -92,6 +121,11 @@ class AprsService {
   /// Nach Änderung von Einstellungen, Verbindung oder Raum aufrufen.
   void update() {
     if (demo) return;
+    // Rufzeichen nachgetragen bzw. Ortung umgestellt: neu starten
+    if (_running && wanted && (_tick == null && source.isNotEmpty || _startedMode.isNotEmpty && _startedMode != _s.aprsLocMode)) {
+      unawaited(stop().then((_) => update()));
+      return;
+    }
     if (wanted && !_running) {
       unawaited(_start());
     } else if (!wanted && _running) {
@@ -112,14 +146,66 @@ class AprsService {
     gpsState = 'Suche GPS …';
     host.aprsChanged();
     if (source.isEmpty) {
-      gpsState = 'Kein gültiges Amateurfunk-Rufzeichen im FRN-Konto – APRS meldet nichts';
+      gpsState = '$callProblem – APRS meldet nichts';
       gpsOk = false;
       host.aprsChanged();
       return;
     }
-    _tick = Timer.periodic(const Duration(seconds: 5), (_) => _check());
-    if ((Platform.isLinux || Platform.isMacOS) && await _startGpsd()) return;
-    await _startGeo();
+    _tick = Timer.periodic(const Duration(seconds: 5), (_) {
+      _check();
+      _retrySources();
+    });
+    await _startSources();
+  }
+
+  Future<void> _startSources() async {
+    if (_starting) return;
+    _starting = true;
+    _lastAttempt = DateTime.now();
+    _startedMode = _s.aprsLocMode;
+    try {
+      if ((Platform.isLinux || Platform.isMacOS) && await _startGpsd()) return;
+      await _startGeo();
+    } finally {
+      _starting = false;
+    }
+  }
+
+  /// Keine Quelle läuft (gpsd fehlte, Standort war aus, Freigabe fehlte): alle 20 s neu versuchen.
+  void _retrySources() {
+    if (!_running || _starting || _gpsd != null || _geoSub != null) return;
+    final t = _lastAttempt;
+    if (t != null && DateTime.now().difference(t).inSeconds < 20) return;
+    unawaited(_startSources());
+  }
+
+  /// 1.64.0: Standort einschalten – Root (PoC) schaltet GPS, Netzwerkortung und WLAN-/Bluetooth-Suche ein,
+  /// sonst öffnet sich die Standort-Einstellung des Systems ([interactive]). true = Standort ist jetzt an.
+  Future<bool> enableLocation({bool interactive = true}) async {
+    if (!Platform.isAndroid) {
+      if (interactive) await Geolocator.openLocationSettings().catchError((_) => false);
+      return false;
+    }
+    if (interactive || (!_rootTried && host.pocDevice)) {
+      _rootTried = true;
+      try {
+        final r = await Process.run('su', ['-c', aprsLocationOnCmd(scan: _s.aprsLocMode != 'gps')]).timeout(const Duration(seconds: 8));
+        if (r.exitCode == 0) log.info('APRS: Standort per Root eingeschaltet (GPS, Netz, WLAN-/Bluetooth-Suche)');
+      } catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      if (await Geolocator.isLocationServiceEnabled()) return true;
+    }
+    if (interactive) await Geolocator.openLocationSettings().catchError((_) => false);
+    return false;
+  }
+
+  /// Knopf „Standort einschalten“: einschalten bzw. Einstellung öffnen, danach sofort neu suchen.
+  Future<void> switchLocationOn() async {
+    final on = await enableLocation();
+    if (on && _running && _geoSub == null && _gpsd == null) {
+      _lastAttempt = null;
+      await _startSources();
+    }
   }
 
   Future<void> stop() async {
@@ -128,6 +214,11 @@ class AprsService {
     _tick = null;
     await _geoSub?.cancel();
     _geoSub = null;
+    await _netSub?.cancel();
+    _netSub = null;
+    _lastGps = null;
+    fixSource = '';
+    _startedMode = '';
     try {
       _gpsd?.destroy();
     } catch (_) {}
@@ -194,14 +285,16 @@ class AprsService {
       return;
     }
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
+      if (!await Geolocator.isLocationServiceEnabled() && !(_s.aprsAutoLoc && await enableLocation(interactive: false))) {
+        locationOff = true;
         gpsState = Platform.isAndroid || Platform.isIOS
-            ? 'Standort (GPS) ist am Gerät ausgeschaltet'
+            ? 'Standort ist am Gerät ausgeschaltet – „Standort einschalten“'
             : 'Kein GPS bzw. Standortdienst gefunden';
         gpsOk = false;
         host.aprsChanged();
         return;
       }
+      locationOff = false;
       var p = await Geolocator.checkPermission();
       if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
       if (p == LocationPermission.denied || p == LocationPermission.deniedForever) {
@@ -226,24 +319,23 @@ class AprsService {
       } else {
         ls = const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 0);
       }
-      gpsState = 'Warte auf GPS-Empfang …';
+      final net = _s.aprsLocMode != 'gps';
+      gpsState = net ? 'Suche Position (GPS, WLAN, Bluetooth) …' : 'Warte auf GPS-Empfang …';
       host.aprsChanged();
-      _geoSub = Geolocator.getPositionStream(locationSettings: ls).listen((pos) {
-        _onFix(AprsFix(
-          lat: pos.latitude,
-          lon: pos.longitude,
-          altM: pos.altitudeAccuracy > 0 || pos.altitude != 0 ? pos.altitude : null,
-          speedKmh: pos.speed < 0 ? 0 : pos.speed * 3.6,
-          course: pos.heading < 0 ? null : pos.heading,
-          accuracyM: pos.accuracy,
-          time: DateTime.now(),
-        ));
-      }, onError: (Object e) {
+      _geoSub = Geolocator.getPositionStream(locationSettings: ls).listen((pos) => _onFix(_fromPos(pos), net: !Platform.isAndroid && net),
+          onError: (Object e) {
         gpsState = 'GPS-Fehler: $e';
         gpsOk = false;
         host.aprsChanged();
       });
-      log.info('APRS: GPS über den Standortdienst des Systems');
+      if (Platform.isAndroid && net) {
+        // Ergänzung: Fused-Ortung (WLAN, Bluetooth, Mobilfunk – mit Google-Diensten) bzw. der Netzwerk-Anbieter
+        // des Systems. Fällt ohne Netzwerkortung still weg; GPS-Positionen haben Vorrang.
+        _netSub = Geolocator.getPositionStream(
+                locationSettings: AndroidSettings(accuracy: LocationAccuracy.medium, distanceFilter: 0, intervalDuration: const Duration(seconds: 10)))
+            .listen((pos) => _onFix(_fromPos(pos), net: true), onError: (_) {});
+      }
+      log.info('APRS: Ortung über den Standortdienst des Systems${net ? ' (GPS + WLAN/Bluetooth/Netz)' : ' (nur GPS)'}');
     } catch (e) {
       gpsState = 'Kein GPS verfügbar ($e)';
       gpsOk = false;
@@ -251,13 +343,27 @@ class AprsService {
     }
   }
 
-  void _onFix(AprsFix f) {
+  AprsFix _fromPos(Position pos) => AprsFix(
+        lat: pos.latitude,
+        lon: pos.longitude,
+        altM: pos.altitudeAccuracy > 0 || pos.altitude != 0 ? pos.altitude : null,
+        speedKmh: pos.speed < 0 ? 0 : pos.speed * 3.6,
+        course: pos.heading < 0 ? null : pos.heading,
+        accuracyM: pos.accuracy,
+        time: DateTime.now(),
+      );
+
+  /// [net] = Position aus WLAN/Bluetooth/Mobilfunk bzw. Mischortung des Systems.
+  void _onFix(AprsFix f, {bool net = false}) {
     if (!_running) return;
+    if (net && !aprsPreferNet(_lastGps, f)) return; // frische GPS-Position ist genauer
+    if (!net) _lastGps = f;
     fix = f;
+    fixSource = net ? (Platform.isAndroid ? 'WLAN/Netz' : 'System') : (_gpsd != null ? 'GPS (gpsd)' : 'GPS');
     final good = f.accuracyM <= _s.aprsMaxAccM;
     gpsOk = good;
     gpsState = good
-        ? 'GPS ok · ±${f.accuracyM.round()} m · ${f.speedKmh.round()} km/h'
+        ? '$fixSource ok · ±${f.accuracyM.round()} m · ${f.speedKmh.round()} km/h'
         : 'Position zu ungenau (±${f.accuracyM.round()} m, Grenze ${_s.aprsMaxAccM} m) – wird nicht gemeldet';
     host.aprsChanged();
     _check();
@@ -397,21 +503,33 @@ class AprsService {
   }
 
   /// Vorführung/Screenshots: feste Werte ohne GPS und Netz.
-  void loadDemo() {
+  void loadDemo({String mode = '1'}) {
     demo = true;
     _running = true;
     gpsSource = 'System';
+    fixSource = 'GPS';
     fix = AprsFix(lat: 52.2896, lon: 8.9144, altM: 46, speedKmh: 38, course: 92, accuracyM: 4, time: DateTime.now());
     gpsOk = true;
     gpsState = 'GPS ok · ±4 m · 38 km/h';
     linkOk = true;
     verified = true;
-    linkState = 'Angemeldet bei ${_s.aprsServer.isEmpty ? aprsDefaultServer : _s.aprsServer} (bestätigt)';
+    linkState = 'Angemeldet bei $server (bestätigt)';
     lastSentFix = fix;
     lastSentAt = DateTime.now().subtract(const Duration(seconds: 42));
     lastReason = 'Kurve';
     sent = 17;
     lastPacket = aprsPositionPacket(source: source.isEmpty ? 'DO1ADN-9' : source, fix: fix!, symbolChoice: _s.aprsSymbol, comment: _comment(), ambiguity: _s.aprsAmbiguity);
+    if (mode == 'wlan') {
+      fixSource = 'WLAN/Netz';
+      fix = AprsFix(lat: 52.2896, lon: 8.9144, speedKmh: 0, accuracyM: 18, time: DateTime.now());
+      gpsState = 'WLAN/Netz ok · ±18 m · 0 km/h';
+    } else if (mode == 'aus') {
+      fixSource = '';
+      fix = null;
+      gpsOk = false;
+      locationOff = true;
+      gpsState = 'Standort ist am Gerät ausgeschaltet – „Standort einschalten“';
+    }
   }
 
   void dispose() => unawaited(stop());

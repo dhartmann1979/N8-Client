@@ -7,7 +7,7 @@ const Map<String, List<String>> resetSections = {
   'server': ['autoConnect', 'useBackup', 'roomCountsFromDashboard', 'n8Hello', 'n8Portal'],
   'sysman': ['sysmanHost', 'sysmanPort'],
   'aprs': [
-    'aprsOn', 'aprsServer', 'aprsPort', 'aprsSsid', 'aprsPasscode', 'aprsSymbol', 'aprsComment', 'aprsRoom', 'aprsOnlyOnline', //
+    'aprsOn', 'aprsCall', 'aprsLocMode', 'aprsAutoLoc', 'aprsServer', 'aprsPort', 'aprsSsid', 'aprsPasscode', 'aprsSymbol', 'aprsComment', 'aprsRoom', 'aprsOnlyOnline', //
     'aprsAmbiguity', 'aprsMaxAccM', 'aprsSlowMin', 'aprsFastSec', 'aprsLowKmh', 'aprsHighKmh', 'aprsTurnDeg', 'aprsTurnSlope', 'aprsTurnSec',
   ],
   // Audio

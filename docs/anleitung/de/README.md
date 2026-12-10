@@ -167,19 +167,27 @@ Einschalten unter *Einstellungen → Konto & Server → **APRS-Position*** (Stan
 ![APRS-Position in den Einstellungen](bilder/desktop-aprs.webp)
 
 - **Server:** voreingestellt `aprs.die-n8schicht.de`, Port `14580` – jeder andere APRS-IS-Server geht auch.
-- **Rufzeichen:** kommt aus dem FRN-Konto. Nur ein gültiges Amateurfunk-Rufzeichen wird gemeldet. **SSID** automatisch
+- **Rufzeichen:** kommt aus dem FRN-Konto (ab 1.65.0 auch Kennungen wie `13DE123` – die gehen nur an den N8-Server, nie
+  ins weltweite APRS-IS). Soll APRS anders heißen, das Feld **APRS-Rufzeichen** ausfüllen. **SSID** automatisch
   (Handy/PoC `-9`, Rechner `-10`) oder fest wählen. Den **Passcode** rechnet der Client selbst aus; nur eintragen, wenn
   dein Server einen anderen verlangt.
+- **Ortung** (ab 1.65.0): *GPS + WLAN/Bluetooth/Mobilfunk* (Standard) nimmt drinnen oder beim Start die Position aus
+  WLAN, Bluetooth und Mobilfunk; sobald GPS empfangen wird, hat GPS Vorrang. *Nur GPS* meldet ausschließlich GPS.
+- **Standort einschalten** (ab 1.65.0): Ist der Standort am Gerät aus, schaltet ihn der Client auf PoC-Funkgeräten mit Root
+  selbst ein (dazu WLAN- und Bluetooth-Suche). Sonst steht im Status der Knopf **Standort einschalten**. In der
+  Fernwartung prüft *Standort an (GPS, WLAN- und Bluetooth-Ortung)* das Gerät und schaltet es per „Korrigieren“ ein.
 - **SmartBeaconing:** im Stand alle 30 Minuten, ab 90 km/h jede Minute, dazwischen passend zum Tempo – und in Kurven
   zusätzlich. Die Werte stehen unter *SmartBeaconing* (aufklappen).
 - **Raumwechsel:** Wechselst du Raum oder Kanal, geht sofort eine neue Meldung mit dem neuen Raum raus.
 - **Datenschutz:** Die Position ist danach öffentlich (z. B. auf aprs.fi). Mit **Genauigkeit der Position** lässt sie sich auf
-  ~200 m bis ~100 km verschleiern. *Nur melden, solange mit FRN verbunden* ist Standard. Ungenaue Ortung über WLAN oder IP
-  (schlechter als ±50 m) wird nicht gesendet.
+  ~200 m bis ~100 km verschleiern. *Nur melden, solange mit FRN verbunden* ist Standard. Ungenaue Positionen (schlechter als
+  ±50 m, einstellbar) werden nicht gesendet.
 - **Status:** Der Kasten unter dem Schalter zeigt GPS, Position, Server-Anmeldung (mit *bestätigt*, wenn der Passcode passt),
   die letzte Meldung mit Grund und das gesendete Paket. **Jetzt melden** schickt sofort.
 
 ![APRS-Position am Handy](bilder/handy-aprs.webp)
+
+![Standort aus: Knopf „Standort einschalten“](bilder/desktop-aprs-standort.webp)
 
 **GPS je System:** Android liest direkt den GPS-Empfänger (auch ohne Google-Dienste). Beim ersten Einschalten fragt Android
 nach dem Standort, das bitte erlauben. iOS und macOS nutzen CoreLocation, Windows den Standortdienst (*Einstellungen →
@@ -187,7 +195,7 @@ Datenschutz → Standort → Desktop-Apps* erlauben). Unter Linux muss **gpsd** 
 erkennt der Client den Empfänger selbst.
 
 **Am PoC-Funkgerät ohne Touch** (Mini-Ansicht, ab 1.62.0): *Menü → APRS* – an/aus, Jetzt melden, Genauigkeit und Raum
-senden direkt am Gerät, dazu GPS- und Server-Zustand.
+senden direkt am Gerät, dazu GPS- und Server-Zustand. Ab 1.65.0 auch **Ortung** und **Standort einschalten**.
 
 ![APRS im Menü der Mini-Ansicht](bilder/13k-mini-aprs.webp)
 
@@ -883,7 +891,7 @@ Oberfläche → Vollbild* oder am Rechner im Codeplug (*Programmieren*).
 | **Startbildschirm aus** | Angebot zurückziehen (nur solange er nicht gewählt ist) |
 | **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort, QTH und Land am Gerät eintragen |
 | **Berechtigungen** | ab 1.49.0: alle Prüfpunkte mit ✓ / ! (Mikrofon, Bluetooth, Benachrichtigungen, Akku-Optimierung, Updates installieren …). Erste Zeile **Alles beheben** bzw. **Neu prüfen**, OK auf einem Punkt behebt ihn (oder zeigt die Erklärung). Fehlen nötige Rechte, steht die Zahl im Eintrag („Berechtigungen (2!)“). |
-| **APRS: aus / an · GPS ok** | ab 1.62.0: Untermenü *APRS-Position* – **APRS melden** an/aus, **Jetzt melden**, **Genauigkeit** (genau → ~200 m → ~2 km → ~20 km → ~100 km), **Raum senden** an/aus; darunter Rufzeichen mit SSID, GPS, Position, Server-Anmeldung, letzte Meldung. Gelb, solange APRS an ist, aber noch kein GPS-Empfang da ist. Alles Weitere unter *APRS-Position melden* (Abschnitt 4). |
+| **APRS: aus / an · GPS ok** | ab 1.62.0: Untermenü *APRS-Position* – **APRS melden** an/aus, **Jetzt melden**, **Genauigkeit** (genau → ~200 m → ~2 km → ~20 km → ~100 km), **Raum senden** an/aus, **Ortung** (ab 1.65.0), **Standort einschalten** (nur wenn aus); darunter Rufzeichen mit SSID, GPS, Position, Server-Anmeldung, letzte Meldung. Gelb, solange APRS an ist, aber noch kein GPS-Empfang da ist. Alles Weitere unter *APRS-Position melden* (Abschnitt 4). |
 | **System & Update** | ab 1.49.0: oben **Auf Update prüfen** → bei neuer Version **Update laden x.y.z** → **Installieren x.y.z**; darunter Version, neueste Version, Prüfstatus, **Auto-Update** (OK schaltet an/aus), Gerät, Android-Version, Display, PoC-Erkennung, Akku, Berechtigungen. |
 | **Vollbild: Auto** | jedes OK schaltet Auto → Immer → Nie (Android-Leisten ausblenden, siehe *Vollbild*) |
 | **Schoner: 2 min** | ab 1.49.1: jedes OK die nächste Wartezeit (aus, 30 s … 10 min), siehe *Bildschirmschoner* |

@@ -13,6 +13,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'aprs.dart';
 import 'cps_client.dart';
 
 const zelloPackages = ['com.loudtalks', 'com.zello', 'com.zello.work', 'net.loudtalks'];
@@ -83,6 +84,19 @@ class DeviceReport {
 
   /// Empfänger der PTT-Nachrichten, die nicht der N8 Client sind (z. B. Reste der Firmware).
   List<(String, String)> get otherPttReceivers => [for (final r in pttReceivers) if (!r.$2.startsWith('$n8Package/')) r];
+
+  String? setting(String ns, String key) => settings.where((s) => s.ns == ns && s.key == key).firstOrNull?.value;
+
+  /// 1.64.0: Standort an (GPS/Netz) – location_mode bzw. (alte Geräte) location_providers_allowed.
+  bool get locationOn {
+    final m = setting('secure', 'location_mode');
+    if (m != null) return m != '0';
+    final p = setting('secure', 'location_providers_allowed');
+    return p == null || p.isNotEmpty;
+  }
+
+  /// WLAN- und Bluetooth-Suche für die Ortung (auch bei ausgeschaltetem WLAN/Bluetooth).
+  bool get scanForLocation => setting('global', 'wifi_scan_always_enabled') != '0' && setting('global', 'ble_scan_always_enabled') != '0';
 
   bool get silentInstall => n8Granted.contains('android.permission.INSTALL_PACKAGES');
   bool get micGranted => n8Granted.contains('android.permission.RECORD_AUDIO');
@@ -302,7 +316,14 @@ List<PermCheck> permissionChecks(DeviceReport r) {
       ]),
     PermCheck('location', 'Standort (WLAN-Suche)', 'Android liefert WLAN-Suchergebnisse nur mit Standort-Recht.',
         g.contains('android.permission.ACCESS_FINE_LOCATION') || r.sdk >= 31 && g.contains('android.permission.ACCESS_COARSE_LOCATION'),
-        ['pm grant $n8Package android.permission.ACCESS_FINE_LOCATION', 'pm grant $n8Package android.permission.ACCESS_COARSE_LOCATION'],
+        [
+          'pm grant $n8Package android.permission.ACCESS_FINE_LOCATION',
+          'pm grant $n8Package android.permission.ACCESS_COARSE_LOCATION',
+          if (r.sdk >= 29) 'pm grant $n8Package android.permission.ACCESS_BACKGROUND_LOCATION',
+        ],
+        required: false),
+    PermCheck('gps', 'Standort an (GPS, WLAN- und Bluetooth-Ortung)', 'Für die APRS-Positionsmeldung: GPS plus Ortung über WLAN und Bluetooth.',
+        r.locationOn && r.scanForLocation, [aprsLocationOnCmd()],
         required: false),
     PermCheck('ptt', 'PTT-Taste systemweit (Bedienungshilfe)', 'Seitentaste sendet, auch wenn der Client nicht vorne ist.', r.pttServiceOn,
         steps['ptt'] ?? const []),

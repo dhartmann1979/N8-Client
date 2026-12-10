@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:n8_client/core/aprs.dart';
+import 'package:n8_client/core/device_setup.dart';
 import 'package:n8_client/core/settings.dart';
 import 'package:n8_client/core/settings_reset.dart';
 import 'package:n8_client/core/settings_schema.dart';
@@ -73,5 +74,44 @@ void main() {
       expect(schemaField(k), isNotNull, reason: k);
     }
     expect(resetPage('account'), contains('aprsOn'));
+  });
+
+  test('1.64.0: Rufzeichen aus dem FRN-Konto', () {
+    expect(aprsFrnCall('DO1ADN, Daniel').call, 'DO1ADN');
+    expect(aprsFrnCall('DO1ADN, Daniel').ham, isTrue);
+    final cb = aprsFrnCall('13DE123, Daniel');
+    expect(cb.call, '13DE123');
+    expect(cb.ham, isFalse);
+    expect(aprsFrnCall('13-DE-123').call, '13DE123');
+    expect(aprsFrnCall('Daniel').isEmpty, isTrue);
+    expect(aprsFrnCall('1234').isEmpty, isTrue);
+    expect(aprsFrnCall('13DE12345678').isEmpty, isTrue);
+    expect(aprsCallWithSsid('13DE123', 9), '13DE123-9');
+    expect(aprsCallWithSsid('13DE1234', 9), '13DE1234'); // APRS-IS: höchstens 9 Zeichen
+    expect(aprsPublicServer('rotate.aprs2.net'), isTrue);
+    expect(aprsPublicServer('euro.aprs2.net'), isTrue);
+    expect(aprsPublicServer('aprs.die-n8schicht.de'), isFalse);
+  });
+
+  test('1.64.0: GPS hat Vorrang vor WLAN/Netz, Standort einschalten', () {
+    final t = DateTime(2026, 12, 10, 12);
+    AprsFix f(double acc, int sec) => AprsFix(lat: 52, lon: 8, speedKmh: 0, accuracyM: acc, time: t.add(Duration(seconds: sec)));
+    expect(aprsPreferNet(null, f(40, 0)), isTrue);
+    expect(aprsPreferNet(f(5, 0), f(40, 10)), isFalse);
+    expect(aprsPreferNet(f(5, 0), f(40, 45)), isTrue); // GPS veraltet (drinnen)
+    expect(aprsPreferNet(f(80, 0), f(30, 5)), isTrue); // Netz genauer
+    final cmd = aprsLocationOnCmd();
+    expect(cmd, contains('location_mode 3'));
+    expect(cmd, contains('wifi_scan_always_enabled 1'));
+    expect(cmd, contains('ble_scan_always_enabled 1'));
+    expect(aprsLocationOnCmd(scan: false), isNot(contains('wifi_scan')));
+    final r = DeviceReport()
+      ..props = {'ro.build.version.sdk': '30'}
+      ..settings = [const SettingRef('secure', 'location_mode', '0'), const SettingRef('global', 'wifi_scan_always_enabled', '0')];
+    final gps = permissionChecks(r).firstWhere((c) => c.id == 'gps');
+    expect(gps.ok, isFalse);
+    expect(gps.fix.single, aprsLocationOnCmd());
+    r.settings = [const SettingRef('secure', 'location_mode', '3')];
+    expect(permissionChecks(r).firstWhere((c) => c.id == 'gps').ok, isTrue);
   });
 }

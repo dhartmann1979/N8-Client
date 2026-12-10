@@ -679,8 +679,11 @@ class MiniShellState extends State<MiniShell> {
       _Row('Jetzt melden', '', icon: Icons.send_rounded, color: s.aprsOn && a.gpsOk ? _green : l.textDim),
       _Row('Genauigkeit', _ambig[s.aprsAmbiguity.clamp(0, 4)], dimLeft: true),
       _Row('Raum senden', s.aprsRoom ? 'an' : 'aus', dimLeft: true),
-      _Row('Rufzeichen', a.source.isEmpty ? 'kein gültiges' : a.source, dimLeft: true, color: a.source.isEmpty ? N8Colors.amber : null),
-      if (s.aprsOn) _Row('GPS', !(a.wanted || app.demo) ? 'wartet auf FRN' : (a.gpsOk && f != null ? 'ok ±${f.accuracyM.round()} m ${f.speedKmh.round()} km/h' : a.gpsState), dimLeft: true, color: a.gpsOk ? null : N8Colors.amber),
+      _Row('Ortung', s.aprsLocMode == 'gps' ? 'nur GPS' : 'GPS+WLAN+BT', dimLeft: true),
+      if (s.aprsOn && a.locationOff) _Row('Standort einschalten', '', icon: Icons.location_on_outlined, color: N8Colors.amber),
+      _Row('Rufzeichen', a.source.isNotEmpty ? a.source : (a.call.isEmpty ? 'fehlt im FRN-Konto' : 'nur N8-Server'),
+          dimLeft: true, color: a.source.isEmpty ? N8Colors.amber : null),
+      if (s.aprsOn) _Row(a.fixSource.isEmpty ? 'Ortung' : a.fixSource, !(a.wanted || app.demo) ? 'wartet auf FRN' : (a.gpsOk && f != null ? 'ok ±${f.accuracyM.round()} m ${f.speedKmh.round()} km/h' : a.gpsState), dimLeft: true, color: a.gpsOk ? null : N8Colors.amber),
       if (s.aprsOn && f != null) _Row('Position', '${aprsLat(f.lat).trim()} ${aprsLon(f.lon).trim()}', dimLeft: true, mono: true),
       if (s.aprsOn) _Row('Server', a.linkState, dimLeft: true, color: a.linkOk && a.verified ? null : l.textDim),
       if (s.aprsOn) _Row('Gemeldet', a.lastSentAt == null ? ago : '$ago · ${a.sent}×', dimLeft: true),
@@ -717,6 +720,15 @@ class MiniShellState extends State<MiniShell> {
         s.aprsRoom = !s.aprsRoom;
         app.aprsSettingsChanged();
         _say('Raum senden ${s.aprsRoom ? 'an' : 'aus'}');
+      case 4:
+        s.aprsLocMode = s.aprsLocMode == 'gps' ? 'auto' : 'gps';
+        app.aprsSettingsChanged();
+        _say(s.aprsLocMode == 'gps' ? 'Ortung nur GPS' : 'Ortung GPS, WLAN und Bluetooth');
+      case 5 when s.aprsOn && app.aprs.locationOff:
+        _say('Standort wird eingeschaltet …');
+        unawaited(app.aprs.switchLocationOn().then((_) {
+          if (mounted) setState(() => _say(app.aprs.locationOff ? 'Standort bitte am Gerät einschalten' : 'Standort an'));
+        }));
     }
   }
 

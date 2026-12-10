@@ -2,6 +2,34 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.65.0] – 2026-12-10
+
+### 🛰️ APRS: Rufzeichen aus dem FRN-Konto, Ortung über GPS, WLAN und Bluetooth, Standort einschalten
+
+**Der Wunsch (Daniel, 10.12.2026):** „APRS Rufzeichen von FRN übernehmen und GPS einschalten inkl. Bluetooth und WiFi
+Positionierung.“
+
+- **Rufzeichen aus dem FRN-Konto:** APRS übernimmt das Rufzeichen aus *Konto & Server → FRN-Konto* („DO1ABC, Daniel“ →
+  `DO1ABC`). Neu sind auch **Nicht-Amateurfunk-Kennungen** wie `13DE123` (CB/PMR) – sie gehen an den APRS-Server der
+  N8schicht, aber nie an Server des weltweiten APRS-IS-Netzes (`*.aprs2.net`, `rotate.aprs.net` …), dort bleibt es bei
+  echten Rufzeichen. SSID passt sich an (APRS-IS: höchstens 9 Zeichen). Neues Feld **APRS-Rufzeichen** (leer = aus dem
+  FRN-Konto) für einen abweichenden Namen.
+- **Ortung GPS + WLAN/Bluetooth/Mobilfunk** (neue Auswahl *Ortung*, Standard): Android nimmt zusätzlich zum GPS-Empfänger
+  die Mischortung des Systems (Fused-Ortung mit WLAN, Bluetooth und Mobilfunk, ohne Google-Dienste der Netzwerk-Anbieter).
+  Eine höchstens 30 s alte GPS-Position hat immer Vorrang; drinnen ohne GPS-Empfang meldet der Client die WLAN-Position.
+  iOS, macOS und Windows mischen ohnehin selbst. *Nur GPS* schaltet die Ergänzung ab. Der Status zeigt die Quelle
+  (*GPS*, *GPS (gpsd)*, *WLAN/Netz*).
+- **Standort einschalten:** Ist der Standort am Gerät aus, schaltet der Client ihn auf PoC-Funkgeräten mit Root selbst ein –
+  GPS, Netzwerkortung sowie WLAN- und Bluetooth-Suche für die Ortung (Schalter *Standort bei Bedarf einschalten*, Standard
+  an). Sonst erscheint der Knopf **Standort einschalten** (Einstellungen und Mini-Menü), der die Standort-Einstellung öffnet.
+- **Kein Neustart mehr nötig:** Fehlt beim Start die Quelle (Standort aus, gpsd nicht gestartet, Freigabe fehlt), versucht
+  der Client es alle 20 s erneut. Rufzeichen nachgetragen oder Ortung umgestellt → APRS startet von selbst neu.
+- **Fernwartung (Programmieren):** neuer Check *Standort an (GPS, WLAN- und Bluetooth-Ortung)* mit „Korrigieren“ per ADB;
+  der Standort-Check erteilt ab Android 10 auch *Standort im Hintergrund* (für den Start als Home-App).
+- **Mini-Menü → APRS:** neue Zeilen **Ortung** (GPS+WLAN+BT ↔ nur GPS) und – wenn der Standort aus ist – **Standort
+  einschalten**; die Rufzeichen-Zeile sagt, warum nicht gemeldet wird.
+- CPS: *APRS & Position* um APRS-Rufzeichen, Ortung und Standort-Automatik ergänzt; ⟲ Standard setzt sie zurück.
+
 ## [1.63.0] – 2026-12-10
 
 ### 📶 Mini-Ansicht: FRN und QRV zurück ins Funkdisplay, Symbole am Akku ausgerichtet, dB-Meter

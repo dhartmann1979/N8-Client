@@ -12,6 +12,8 @@
     <!-- Standort: bis Android 11 für Bluetooth-Suche, ab 1.56.0 für die APRS-Positionsmeldung (nur wenn eingeschaltet) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- 1.64.0: APRS auf PoC-Geräten (Client startet als Home-App im Hintergrund); wird nur per Fernwartung erteilt -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

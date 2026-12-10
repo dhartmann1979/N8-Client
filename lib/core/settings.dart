@@ -86,6 +86,9 @@ class AppSettings {
 
   // APRS (1.56.0): GPS-Position smart an APRS-IS melden – Standard aus (Datenschutz)
   bool aprsOn = false;
+  String aprsCall = ''; // 1.64.0: leer = Rufzeichen aus dem FRN-Konto übernehmen
+  String aprsLocMode = 'auto'; // 1.64.0: auto = GPS + WLAN/Bluetooth/Mobilfunk-Ortung, gps = nur GPS
+  bool aprsAutoLoc = true; // 1.64.0: Standort bei Bedarf einschalten (Android, mit Root bzw. Systemdialog)
   String aprsServer = 'aprs.die-n8schicht.de';
   int aprsPort = 14580;
   int aprsSsid = -1; // -1 = automatisch (Handy/PoC 9, Rechner 10), 0 = ohne
@@ -437,6 +440,9 @@ class AppSettings {
         'autoUpdate': autoUpdate,
         'updateWifiOnly': updateWifiOnly,
         'aprsOn': aprsOn,
+        'aprsCall': aprsCall,
+        'aprsLocMode': aprsLocMode,
+        'aprsAutoLoc': aprsAutoLoc,
         'aprsServer': aprsServer,
         'aprsPort': aprsPort,
         'aprsSsid': aprsSsid,
@@ -638,6 +644,9 @@ class AppSettings {
     autoUpdate = v('autoUpdate', true);
     updateWifiOnly = v('updateWifiOnly', true);
     aprsOn = v('aprsOn', false);
+    aprsCall = v('aprsCall', '');
+    aprsLocMode = v('aprsLocMode', 'auto');
+    aprsAutoLoc = v('aprsAutoLoc', true);
     aprsServer = v('aprsServer', 'aprs.die-n8schicht.de');
     aprsPort = v('aprsPort', 14580);
     aprsSsid = v('aprsSsid', -1);

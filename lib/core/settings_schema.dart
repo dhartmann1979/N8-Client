@@ -64,7 +64,10 @@ final List<SGroup> settingsSchema = [
   SGroup('s_aprs', 'APRS & Position', 'GPS-Position smart an APRS melden – mit FRN-Raum, Gerät und Version.', [
     SSection('aprs', 'APRS-Positionsmeldung', [
       const SField.toggle('aprsOn', 'Position an APRS melden',
-          help: 'Nur mit GPS und gültigem Amateurfunk-Rufzeichen. Die Position ist danach öffentlich (z. B. auf aprs.fi) sichtbar.'),
+          help: 'Rufzeichen kommt aus dem FRN-Konto. Die Position ist danach öffentlich (z. B. auf aprs.fi) sichtbar.'),
+      const SField('aprsCall', 'APRS-Rufzeichen', SKind.text, help: 'Leer = aus dem FRN-Konto übernehmen.'),
+      SField('aprsLocMode', 'Ortung', SKind.choice, options: _opts('auto=GPS + WLAN/Bluetooth/Mobilfunk|gps=Nur GPS')),
+      const SField.toggle('aprsAutoLoc', 'Standort bei Bedarf einschalten', help: 'Schaltet GPS und WLAN-/Bluetooth-Suche ein (PoC mit Root), sonst öffnet sich die Standort-Einstellung.', android: true),
       const SField('aprsServer', 'APRS-IS-Server', SKind.text, help: 'Voreingestellt: aprs.die-n8schicht.de'),
       const SField('aprsPort', 'Port', SKind.integer, min: 1, max: 65535),
       SField('aprsSsid', 'SSID', SKind.choice,

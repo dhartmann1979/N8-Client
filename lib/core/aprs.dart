@@ -31,8 +31,34 @@ String aprsBaseCall(String raw) {
   return _callRe.hasMatch(c) ? c : '';
 }
 
+/// 1.64.0: Rufzeichen aus dem FRN-Konto für APRS. [ham] = gültiges Amateurfunk-Rufzeichen. Andere FRN-Kennungen
+/// (z. B. CB „13DE123“) werden bereinigt übernommen – sie gehen nur an eigene Server wie den der N8schicht,
+/// nie ins weltweite APRS-IS (siehe [aprsPublicServer]).
+class AprsCall {
+  final String call;
+  final bool ham;
+  const AprsCall(this.call, this.ham);
+  bool get isEmpty => call.isEmpty;
+}
+
+AprsCall aprsFrnCall(String raw) {
+  final ham = aprsBaseCall(raw);
+  if (ham.isNotEmpty) return AprsCall(ham, true);
+  final first = raw.trim().toUpperCase().split(RegExp(r'[\s,;]')).first;
+  final c = first.replaceAll(RegExp(r'[^A-Z0-9]'), '');
+  // APRS-IS: höchstens 9 Zeichen, Buchstaben und Ziffern gemischt (keine reinen Namen oder Nummern)
+  if (c.length < 3 || c.length > 9 || !c.contains(RegExp(r'[0-9]')) || !c.contains(RegExp(r'[A-Z]'))) return const AprsCall('', false);
+  return AprsCall(c, false);
+}
+
+/// Server des weltweiten APRS-IS-Netzes (dort nur echte Amateurfunk-Rufzeichen).
+bool aprsPublicServer(String host) {
+  final h = host.trim().toLowerCase();
+  return RegExp(r'(^|\.)(aprs2\.net|aprs\.net|aprs-is\.net|firenet\.us|aprs\.fi)$').hasMatch(h) || h.startsWith('rotate.aprs');
+}
+
 /// Rufzeichen mit SSID: ssid 0 = ohne Zusatz, 1…15 = „-N“.
-String aprsCallWithSsid(String base, int ssid) => ssid <= 0 || ssid > 15 ? base : '$base-$ssid';
+String aprsCallWithSsid(String base, int ssid) => ssid <= 0 || ssid > 15 || base.length + (ssid > 9 ? 3 : 2) > 9 ? base : '$base-$ssid';
 
 /// SSID für „automatisch“: Handy/PoC unterwegs (9 = mobil), Rechner 10 (Internet/Echolink/FRN-Gateways).
 int aprsAutoSsid({required bool mobile}) => mobile ? 9 : 10;
@@ -230,3 +256,19 @@ double distanceM(double lat1, double lon1, double lat2, double lon2) {
   final a = math.pow(math.sin(dLat / 2), 2) + math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.pow(math.sin(dLon / 2), 2);
   return 2 * r * math.asin(math.sqrt(a.toDouble()));
 }
+
+/// 1.64.0: Shell-Befehle (Root bzw. „adb shell“), die den Standort einschalten – GPS und Netzwerkortung, dazu
+/// WLAN- und Bluetooth-Suche für die Ortung (auch wenn WLAN/Bluetooth selbst aus sind). Unbekannte Befehle einer
+/// Firmware schlagen still fehl.
+String aprsLocationOnCmd({bool scan = true}) => [
+      'settings put secure location_mode 3',
+      'settings put secure location_providers_allowed +gps',
+      'settings put secure location_providers_allowed +network',
+      'cmd location set-location-enabled true',
+      if (scan) 'settings put global wifi_scan_always_enabled 1',
+      if (scan) 'settings put global ble_scan_always_enabled 1',
+    ].map((c) => '$c >/dev/null 2>&1').join('; ');
+
+/// 1.64.0: Netzwerk-Position nehmen? Nein, solange eine höchstens 30 s alte GPS-Position mindestens so genau ist.
+bool aprsPreferNet(AprsFix? gps, AprsFix net) =>
+    gps == null || net.time.difference(gps.time).inSeconds > 30 || net.accuracyM < gps.accuracyM;

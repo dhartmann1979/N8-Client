@@ -1,4 +1,7 @@
 // Einstellungen „APRS-Position“ (1.56.0): GPS-Position smart an APRS-IS melden – Konto & Server.
+// 1.64.0: Rufzeichen aus dem FRN-Konto (oder eigenes), Ortung GPS + WLAN/Bluetooth/Mobilfunk, Standort einschalten.
+
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,7 +44,8 @@ class _AprsSettingsState extends State<AprsSettings> {
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
     final s = app.settings;
-    final base = aprsBaseCall(s.account.callsign);
+    final a = app.aprs;
+    final frnCall = aprsFrnCall(s.account.callsign);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
         padding: const EdgeInsets.all(12),
@@ -57,7 +61,7 @@ class _AprsSettingsState extends State<AprsSettings> {
             child: Text(
               'Mit GPS meldet der N8-Client deine Position „smart“ ins APRS-Netz: im Stand selten, in Fahrt und in Kurven öfter – '
               'zusammen mit FRN-Raum, Gerät und Version. Die Position ist danach öffentlich sichtbar (z. B. auf aprs.fi). '
-              'Nur mit gültigem Amateurfunk-Rufzeichen. Standard: aus.',
+              'Das Rufzeichen kommt aus deinem FRN-Konto. Standard: aus.',
               softWrap: true,
               style: TextStyle(fontSize: 12.5, height: 1.45, color: l.text),
             ),
@@ -67,9 +71,9 @@ class _AprsSettingsState extends State<AprsSettings> {
       const SizedBox(height: 12),
       N8Switch(
         label: 'GPS-Position an APRS melden',
-        help: base.isEmpty
-            ? 'Im FRN-Konto steht kein gültiges Amateurfunk-Rufzeichen – APRS bleibt stumm.'
-            : 'Meldet als ${app.aprs.source.isEmpty ? base : app.aprs.source} an ${s.aprsServer.isEmpty ? aprsDefaultServer : s.aprsServer}.',
+        help: a.callProblem.isNotEmpty
+            ? '${a.callProblem} – APRS bleibt stumm.'
+            : 'Meldet als ${a.source} an ${a.server}${a.callFromFrn ? ' (Rufzeichen aus dem FRN-Konto)' : ''}.',
         value: s.aprsOn,
         onChanged: (v) => _set(() => s.aprsOn = v),
       ),
@@ -79,6 +83,32 @@ class _AprsSettingsState extends State<AprsSettings> {
       ],
       const SizedBox(height: 14),
       _grid([
+        N8Field(
+          label: 'APRS-Rufzeichen (leer = aus FRN-Konto)',
+          icon: Icons.badge_outlined,
+          value: s.aprsCall,
+          hint: frnCall.isEmpty ? 'z. B. DO1ABC' : frnCall.call,
+          help: frnCall.isEmpty
+              ? 'Im FRN-Konto steht kein brauchbares Rufzeichen – hier eintragen.'
+              : frnCall.ham
+                  ? 'Aus dem FRN-Konto: ${frnCall.call}. Nur ausfüllen, wenn APRS anders heißen soll.'
+                  : 'Aus dem FRN-Konto: ${frnCall.call} (kein Amateurfunk-Rufzeichen – geht nur an den N8-Server, nicht an aprs2.net).',
+          formatters: [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9/\-]'))],
+          onChanged: (v) {
+            s.aprsCall = v.trim().toUpperCase();
+            app.aprsSettingsChanged();
+          },
+        ),
+        N8Select<String>(
+          label: 'Ortung',
+          value: s.aprsLocMode,
+          items: const [
+            ('auto', 'GPS + WLAN/Bluetooth/Mobilfunk'),
+            ('gps', 'Nur GPS'),
+          ],
+          help: 'WLAN, Bluetooth und Mobilfunk helfen drinnen und beim Start; GPS hat immer Vorrang.',
+          onChanged: (v) => _set(() => s.aprsLocMode = v ?? 'auto'),
+        ),
         N8Field(
           label: 'APRS-IS-Server',
           icon: Icons.dns_outlined,
@@ -162,6 +192,14 @@ class _AprsSettingsState extends State<AprsSettings> {
         value: s.aprsRoom,
         onChanged: (v) => _set(() => s.aprsRoom = v),
       ),
+      if (Platform.isAndroid || app.demo)
+        N8Switch(
+          label: 'Standort bei Bedarf einschalten',
+          help: 'Ist der Standort aus, schaltet der Client GPS sowie WLAN- und Bluetooth-Suche ein (PoC-Funkgeräte mit Root). '
+              'Sonst öffnet „Standort einschalten“ die Einstellung.',
+          value: s.aprsAutoLoc,
+          onChanged: (v) => _set(() => s.aprsAutoLoc = v),
+        ),
       N8Switch(
         label: 'Nur melden, solange mit FRN verbunden',
         help: 'Aus: auch ohne FRN-Verbindung melden (GPS läuft dann, solange der Client läuft).',
@@ -175,7 +213,7 @@ class _AprsSettingsState extends State<AprsSettings> {
         min: 5,
         max: 500,
         divisions: 99,
-        help: 'Ortung per WLAN oder IP ist ungenau – so geht nur echtes GPS raus.',
+        help: 'WLAN-Ortung liegt meist bei 15–60 m, Mobilfunk bei mehreren 100 m. Ungenaueres wird nicht gemeldet.',
         onChanged: (v) => setState(() => s.aprsMaxAccM = v.round()),
         onChangeEnd: (_) => app.aprsSettingsChanged(),
       ),
@@ -248,7 +286,7 @@ class _AprsSettingsState extends State<AprsSettings> {
         if (waiting)
           row(Icons.pause_circle_outline, false, 'Zustand', 'Wartet auf die FRN-Verbindung')
         else ...[
-          row(Icons.satellite_alt_outlined, a.gpsOk, 'GPS${a.gpsSource.isEmpty ? '' : ' (${a.gpsSource})'}', a.gpsState),
+          row(Icons.satellite_alt_outlined, a.gpsOk, a.fixSource.isEmpty ? 'Ortung' : a.fixSource, a.gpsState),
           if (f != null)
             row(Icons.place_outlined, a.gpsOk, 'Position',
                 '${aprsLat(f.lat).trim()} ${aprsLon(f.lon).trim()}${f.altM == null ? '' : ' · ${f.altM!.round()} m'}'
@@ -259,9 +297,10 @@ class _AprsSettingsState extends State<AprsSettings> {
           if (a.lastPacket.isNotEmpty) row(Icons.code, true, 'Paket', a.lastPacket, mono: true),
         ],
         const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: N8Button('Jetzt melden',
+        Wrap(spacing: 10, runSpacing: 8, children: [
+          if (a.locationOff)
+            N8Button('Standort einschalten', icon: Icons.location_on_outlined, small: true, onPressed: () => a.switchLocationOn()),
+          N8Button('Jetzt melden',
               icon: Icons.send_rounded,
               small: true,
               onPressed: a.fix == null || !a.gpsOk
@@ -272,7 +311,7 @@ class _AprsSettingsState extends State<AprsSettings> {
                       ScaffoldMessenger.maybeOf(context)
                           ?.showSnackBar(SnackBar(content: Text(ok ? 'Position an APRS gemeldet' : 'Nicht gemeldet: ${a.linkState}')));
                     }),
-        ),
+        ]),
       ]),
     );
   }
