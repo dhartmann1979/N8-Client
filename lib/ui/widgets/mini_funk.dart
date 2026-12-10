@@ -198,6 +198,9 @@ TextStyle _gd(double k, double size, {Color color = Colors.white, FontWeight wei
 
 const _ink = Color(0xFF06101E);
 
+/// Höhe aller Symbole rechts in der Statuszeile (WLAN, Mobilfunk, Akku) – gleiche Ober- und Unterkante.
+const double _iconH = 7;
+
 /// Blaue Statuszeile wie am N8-GD-88.
 class MiniStatusBar extends StatelessWidget {
   final MiniFunkData d;
@@ -231,17 +234,7 @@ class MiniStatusBar extends StatelessWidget {
             style: mono.copyWith(color: chipFg, fontSize: 8.5 * k, fontWeight: FontWeight.w900),
           ),
         ),
-        SizedBox(width: 2.5 * k),
-        // 1.61.0 (Daniel): FRN und Betriebsart als Kästchen (Badges) mit fester Größe
-        _badge('FRN', _ink, GdColors.blue),
-        if (layout.opt('qcode')) ...[
-          SizedBox(width: 2 * k),
-          _badge(
-            d.qCode,
-            d.status == 0 ? const Color(0xFF0B5A2A) : (d.status == 2 ? const Color(0xFFB00000) : const Color(0xFF7A4A00)),
-            Colors.white,
-          ),
-        ],
+        // 1.63.0 (Daniel): FRN und QRV stehen wieder als Kästchen im Funkdisplay (MiniFunkBody), nicht hier
         if (d.locked) ...[SizedBox(width: 3 * k), Icon(Icons.lock, size: 9 * k, color: _ink)],
       ],
     );
@@ -250,29 +243,37 @@ class MiniStatusBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (layout.opt('wifi') && d.wifi >= -1) ...[
-          SizedBox(width: 10 * k, height: 8 * k, child: CustomPaint(painter: SignalPainter.wifi(d.wifi, _ink))),
+          // 1.63.0 (Daniel): alle Symbole rechts so hoch wie der Akku (7 px) und auf dessen Mitte ausgerichtet
+          SizedBox(width: 10 * k, height: _iconH * k, child: CustomPaint(painter: SignalPainter.wifi(d.wifi, _ink))),
           SizedBox(width: 3 * k),
         ],
         if (layout.opt('cell') && d.cell >= 0) ...[
           // Netzart mit fester Breite (auch leer), damit ein Wechsel 4G → 3G nichts verschiebt
           SizedBox(
             width: 10 * k,
+            height: _iconH * k,
             child: Text(d.cellGen, maxLines: 1, softWrap: false, textAlign: TextAlign.right,
-                style: mono.copyWith(fontSize: 7.5 * k, fontWeight: FontWeight.w900)),
+                style: mono.copyWith(fontSize: 7 * k, fontWeight: FontWeight.w900, height: 1)),
           ),
           SizedBox(width: .8 * k),
-          SizedBox(width: 9 * k, height: 8 * k, child: CustomPaint(painter: SignalPainter.cell(d.cell, _ink))),
+          SizedBox(width: 9 * k, height: _iconH * k, child: CustomPaint(painter: SignalPainter.cell(d.cell, _ink))),
           SizedBox(width: 3 * k),
         ],
         if (layout.opt('battery') && d.battery >= 0) ...[
+          // 1.63.0 (Daniel): Akkusymbol und Prozent als eine Einheit – Zahl dicht am Symbol, linksbündig, gleiche Mitte.
+          // Feste Breite für „100%“ bleibt, der freie Platz liegt rechts vor der Uhr, damit sich nichts verschiebt.
           _battery(),
-          SizedBox(width: 1.5 * k),
-          // feste Breite für „100%“, damit sich bei 9 % / 78 % / 100 % nichts verschiebt
+          SizedBox(width: .8 * k),
           SizedBox(
-            width: 19 * k,
-            child: Text('${d.battery}%', maxLines: 1, softWrap: false, textAlign: TextAlign.right, style: mono.copyWith(fontSize: 8 * k)),
+            width: 18 * k,
+            height: _iconH * k,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text('${d.battery}%', maxLines: 1, softWrap: false,
+                  style: mono.copyWith(fontSize: 8 * k, height: 1, letterSpacing: -.2 * k)),
+            ),
           ),
-          SizedBox(width: 3 * k),
+          SizedBox(width: 2 * k),
         ],
         if (layout.opt('clock')) Text(_hhmm(d.now), style: mono),
       ],
@@ -302,21 +303,6 @@ class MiniStatusBar extends StatelessWidget {
     );
   }
 
-  /// 1.61.0: Kästchen in der Statuszeile (FRN, QRV/QRL/QRT) – immer gleich groß.
-  Widget _badge(String t, Color bg, Color fg) => Container(
-    width: 19 * k,
-    height: 11 * k,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(2 * k)),
-    child: Text(
-      t,
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.clip,
-      style: TextStyle(fontFamily: n8Mono, fontSize: 8 * k, fontWeight: FontWeight.w900, color: fg, height: 1),
-    ),
-  );
-
   Widget _battery() {
     final p = d.battery.clamp(0, 100);
     final c = d.charging ? const Color(0xFF0B7A33) : (p <= 15 ? const Color(0xFFB00000) : _ink);
@@ -325,7 +311,7 @@ class MiniStatusBar extends StatelessWidget {
       children: [
         Container(
           width: 13 * k,
-          height: 7 * k,
+          height: _iconH * k,
           padding: EdgeInsets.all(1 * k),
           decoration: BoxDecoration(
             border: Border.all(color: _ink, width: .9 * k),
@@ -463,14 +449,21 @@ class MiniFunkBody extends StatelessWidget {
         ],
       ),
       if (s.detail.isNotEmpty) _line(s.detail, Colors.white, size: 9, weight: FontWeight.w700),
-      if (s.badges.isNotEmpty) ...[
-        SizedBox(height: 1 * k),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const NeverScrollableScrollPhysics(),
-          child: Row(children: [for (final b in s.badges) _badge(b)]),
+      // 1.63.0 (Daniel): FRN und Betriebsart als Kästchen zurück ins Funkdisplay – immer vorn in der Kästchenzeile.
+      // Die Zeile ist in Ruhe, Empfang und Senden immer da, damit sich die Seite beim Wechsel nicht verschiebt.
+      SizedBox(height: 1 * k),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        child: Row(
+          children: [
+            _badge(const MiniBadge('FRN', fg: GdColors.blue)),
+            if (layout.opt('qcode'))
+              _badge(MiniBadge(d.qCode, fg: d.status == 0 ? GdColors.green : (d.status == 2 ? GdColors.red : GdColors.amber))),
+            for (final b in s.badges) _badge(b),
+          ],
         ),
-      ],
+      ),
     ];
   }
 

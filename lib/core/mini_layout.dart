@@ -31,10 +31,10 @@ const miniFunkDefault = ['channel', 'speaker', 'meter', 'lastHeard'];
 const miniOptionDefaults = <String, Object>{
   'clock': true, // Uhr in der Statuszeile
   'battery': true, // Akku in der Statuszeile
-  'qcode': true, // Betriebsart (QRV/QRL/QRT) in der Statuszeile
+  'qcode': true, // Betriebsart (QRV/QRL/QRT) als Kästchen im Funkdisplay (1.63.0)
   'cell': true, // 1.57.0: Mobilfunk-Empfang in der Statuszeile (nur mit SIM)
   'wifi': true, // 1.57.0: WLAN-Empfang in der Statuszeile (nur bei eingeschaltetem WLAN)
-  'meterScale': 's', // 's' = S1…S9+40, 'db' = dBFS
+  'meterScale': 'db', // 'db' = dBFS (Standard ab 1.63.0, Wunsch Daniel), 's' = Voice-Pegel in Stufen 1…9+40
   'peak': true, // Spitzenwert-Marke am Pegel
   'saver': 120, // 1.49.1: Bildschirmschoner nach so vielen Sekunden Ruhe ohne Taste, 0 = aus
   'saverStyle': 'clock', // 'clock' = große Uhr, 'zzz' = wanderndes zZz, 'black' = schwarz
@@ -67,7 +67,8 @@ class MiniPage {
 }
 
 class MiniLayout {
-  static const version = 1;
+  // 2 (1.63.0): Pegel standardmäßig in dB – ältere Layouts werden einmalig umgestellt
+  static const version = 2;
   List<MiniPage> pages;
   Map<String, Object> options;
   MiniLayout(this.pages, this.options);
@@ -110,7 +111,9 @@ class MiniLayout {
         final v = jo[e.key];
         if (v != null && v.runtimeType == e.value.runtimeType) o[e.key] = v as Object;
       }
-      if (o['meterScale'] != 's' && o['meterScale'] != 'db') o['meterScale'] = 's';
+      if (o['meterScale'] != 's' && o['meterScale'] != 'db') o['meterScale'] = 'db';
+      // 1.63.0 (Daniel): „S-Meter auf PoC ist dann ein dB-Meter“ – gespeicherte Layouts vor v2 auf dB umstellen
+      if (((j['v'] as num?) ?? 1) < 2) o['meterScale'] = 'db';
       if (!miniSaverStyles.containsKey(o['saverStyle'])) o['saverStyle'] = 'clock';
       if ((o['saver'] as int) < 0) o['saver'] = 0;
       if (!miniLockModes.containsKey(o['lock'])) o['lock'] = 'off';

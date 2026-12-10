@@ -2,6 +2,31 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.63.0] – 2026-12-10
+
+### 📶 Mini-Ansicht: FRN und QRV zurück ins Funkdisplay, Symbole am Akku ausgerichtet, dB-Meter
+
+**Der Wunsch (Daniel, 10.12.2026):** „Die Statusleiste FRN und QRV als Badges zurück ins Funkdisplay und dann die Symbole
+rechts an die Akkuanzeige ausrichten.“
+
+- **FRN** und die Betriebsart (**QRV** grün, **QRL** gelb, **QRT** rot) stehen wieder als Kästchen **im Funkdisplay** –
+  immer vorn in der Kästchenzeile unter Name und Detailzeile, davor nichts, dahinter Gerät/Band/Land beim Empfang bzw.
+  Stationen und TOT beim Senden. Die Kästchenzeile ist in Ruhe, Empfang und Senden immer da, FRN und QRV stehen
+  deshalb in allen Zuständen an derselben Stelle.
+- **Statuszeile** links nur noch der Zustand **zZz/RX/TX** (fest groß wie in 1.61.0) und bei Tastensperre das Schloss.
+- **Symbole rechts:** WLAN-Fächer, Mobilfunk (Netzart und Balken) und Akku sind jetzt gleich hoch (7 px wie die
+  Akkuanzeige) und sitzen auf derselben Mitte; vorher waren WLAN und Mobilfunk höher als der Akku.
+- **Akku und Prozent als eine Einheit** (Wunsch Daniel: „Akkusymbol und % stimmiger zusammen legen“): die Zahl steht
+  jetzt dicht und linksbündig am Akkusymbol, gleich hoch und auf derselben Mitte; die feste Breite für „100%“ bleibt,
+  der freie Platz liegt rechts vor der Uhr.
+- **dB-Meter statt Stufen** (Wunsch Daniel: „S-Meter auf PoC ist dann ein dB-Meter“): Der Pegel der Mini-Ansicht zeigt
+  den Empfang jetzt standardmäßig in **dBFS** (Skala −60 −40 −20 0, Wert z. B. „−9 dB“, Kennung **dB**). FRN überträgt
+  keine Feldstärke, der Pegel kommt aus dem Audiosignal – dB ist die ehrliche Einheit. Gespeicherte Mini-Layouts werden
+  einmalig umgestellt (Layout-Version 2); die Stufen-Anzeige *Voice-Pegel (1…9+)* bleibt in der CPS wählbar.
+- CPS › Mini-Ansicht: Schalter heißt jetzt „QRV-Kästchen“; die einfache Vorschau der Listen-Seiten zeigt die
+  Statuszeile wie am Gerät (ohne QRV und alte Balken).
+- Anleitung 13.1 (②, ③, ④, ⑧, ⑫, ⑮ und Bild mit Nummern), 19.14 und die Screenshots der Mini-Ansicht erneuert.
+
 ## [1.62.0] – 2026-12-10
 
 ### 🛰️ APRS im Menü der Mini-Ansicht (PoC ohne Touch)

@@ -39,7 +39,15 @@ void main() {
     expect(l.pages.length, 5);
     expect(l.opt('clock'), isFalse);
     expect(l.opt('battery'), isTrue); // falscher Typ → Standard
-    expect(l.options['meterScale'], 's');
+    expect(l.options['meterScale'], 'db');
+  });
+
+  test('1.63.0: Pegel standardmäßig dB, alte Layouts (v1) werden umgestellt, v2 behält die Wahl', () {
+    expect(MiniLayout.defaults().options['meterScale'], 'db');
+    expect(MiniLayout.fromJson({'v': 1, 'options': {'meterScale': 's'}}).options['meterScale'], 'db');
+    expect(MiniLayout.fromJson({'options': {'meterScale': 's'}}).options['meterScale'], 'db');
+    expect(MiniLayout.fromJson({'v': 2, 'options': {'meterScale': 's'}}).options['meterScale'], 's');
+    expect(MiniLayout.defaults().toJson()['v'], 2);
   });
 
   test('S-Meter aus dBFS: S1 = −66, 6 dB je Stufe, S9 = −18, darüber +dB', () {
@@ -98,7 +106,7 @@ void main() {
     expect(painters.map((c) => (c.painter! as SignalPainter).isWifi), [true, false]);
     final wifiX = t.getTopLeft(find.byWidget(painters.first)).dx;
     expect(wifiX < gen && gen < akku && akku < clock, isTrue);
-    // QRV nur noch einmal (Statuszeile), nicht mehr als Kästchen
+    // QRV nur einmal (1.63.0: als Kästchen im Funkdisplay)
     expect(find.text('QRV'), findsOneWidget);
     // ausgeschaltet: weder Mobilfunk noch WLAN
     lay.options['cell'] = false;
@@ -106,6 +114,37 @@ void main() {
     await t.pumpWidget(MaterialApp(home: Center(child: MiniFunkPreview(layout: lay.toJson(), state: MiniDemoState.idle))));
     expect(find.text('4G'), findsNothing);
     expect(t.widgetList<CustomPaint>(find.byType(CustomPaint)).where((c) => c.painter is SignalPainter), isEmpty);
+  });
+
+  testWidgets('1.63.0: FRN/QRV als Kästchen im Funkdisplay, ruhig zwischen zZz/RX/TX; Symbole rechts am Akku ausgerichtet', (t) async {
+    final lay = MiniLayout.defaults();
+    Offset? frnPos;
+    for (final st in MiniDemoState.values) {
+      await t.pumpWidget(MaterialApp(home: Center(child: MiniFunkPreview(layout: lay.toJson(), state: st))));
+      await t.pump();
+      expect(t.takeException(), isNull);
+      final frn = find.text('FRN');
+      expect(frn, findsOneWidget);
+      // nicht in der Statuszeile, sondern im Funkdisplay
+      expect(find.descendant(of: find.byType(MiniStatusBar), matching: frn), findsNothing);
+      expect(find.descendant(of: find.byType(MiniFunkBody), matching: frn), findsOneWidget);
+      expect(find.descendant(of: find.byType(MiniFunkBody), matching: find.text('QRV')), findsOneWidget);
+      final p = t.getTopLeft(frn);
+      frnPos ??= p;
+      expect(p, frnPos, reason: 'FRN-Kästchen springt im Zustand $st');
+    }
+    // WLAN, Mobilfunk und Akku gleich hoch und auf derselben Mitte
+    final bar = find.byType(MiniStatusBar);
+    final painters = find.descendant(
+      of: bar,
+      matching: find.byWidgetPredicate((w) => w is CustomPaint && w.painter is SignalPainter),
+    );
+    final akku = find.descendant(of: bar, matching: find.byWidgetPredicate((w) => w is Container && w.constraints?.maxWidth == 13));
+    final rects = [for (final e in painters.evaluate()) t.getRect(find.byWidget(e.widget)), t.getRect(akku.first)];
+    for (final r in rects) {
+      expect(r.height, closeTo(rects.last.height, .01));
+      expect(r.center.dy, closeTo(rects.last.center.dy, .01));
+    }
   });
 
   testWidgets('Seiten in der Reihenfolge aus der CPS, ausgeblendete werden übersprungen', (t) async {

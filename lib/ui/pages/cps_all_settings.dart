@@ -252,12 +252,12 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
                   const SizedBox(height: 10),
                   const SectionHeader('Statusleiste & Anzeige', icon: Icons.linear_scale),
                   Wrap(spacing: 18, children: [
-                    for (final (k, t) in const [('clock', 'Uhr'), ('battery', 'Akku'), ('cell', 'Mobilfunk'), ('wifi', 'WLAN'), ('qcode', 'QRV/QRL/QRT'), ('peak', 'Spitzenwert am Pegel')])
+                    for (final (k, t) in const [('clock', 'Uhr'), ('battery', 'Akku'), ('cell', 'Mobilfunk'), ('wifi', 'WLAN'), ('qcode', 'QRV-Kästchen'), ('peak', 'Spitzenwert am Pegel')])
                       SizedBox(width: 180, child: N8Switch(label: t, value: opts[k] != false, onChanged: (v) => _put((y) => (y['options'] as Map)[k] = v))),
                   ]),
                   N8Seg<String>(
-                    items: const [('s', 'Voice-Pegel (1…9+)'), ('db', 'dB-Skala')],
-                    value: '${opts['meterScale'] ?? 's'}',
+                    items: const [('db', 'dB-Meter'), ('s', 'Voice-Pegel (1…9+)')],
+                    value: '${opts['meterScale'] ?? 'db'}',
                     onChanged: (v) => _put((y) => (y['options'] as Map)['meterScale'] = v),
                   ),
                   // 1.49.1: Bildschirmschoner – Wartezeit und Stil; die Vorschau rechts wechselt auf „Schoner“
@@ -458,16 +458,13 @@ class MiniPreview extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 3),
           color: const Color(0xFF0C1A2C),
           child: Row(children: [
-            Text('▂▄▆', style: _t(7, c: _acc)),
-            const SizedBox(width: 3),
-            if (tx) Text('TX', style: _t(7, c: _tx, w: FontWeight.w800)) else if (rx) Text('RX', style: _t(7, c: _rx, w: FontWeight.w800)),
+            if (tx) Text('TX', style: _t(7, c: _tx, w: FontWeight.w800)) else if (rx) Text('RX', style: _t(7, c: _rx, w: FontWeight.w800)) else Text('zZz', style: _t(7, c: _acc, w: FontWeight.w800)),
             // 1.59.0: rechts WLAN, Mobilfunk, Akku, Uhr – verkleinert sich statt überzulaufen
             Expanded(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerRight,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (options['qcode'] != false) Text('QRV ', style: _t(7, c: _rx, w: FontWeight.w700)),
                   if (options['wifi'] != false) ...[Icon(Icons.wifi, size: 8, color: _fg), const SizedBox(width: 2)],
                   if (options['cell'] != false) Text('4G▂▄▆ ', style: _t(7, mono: true)),
                   if (options['battery'] != false) Text('82% ', style: _t(7, mono: true)),
@@ -519,7 +516,7 @@ class MiniPreview extends StatelessWidget {
           ),
         );
       case 'meter':
-        final v = (options['meterScale'] == 'db');
+        final v = (options['meterScale'] != 's');
         final level = state == 'idle' ? 0 : (state == 'tx' ? 9 : 12);
         return Container(
           height: 13,
