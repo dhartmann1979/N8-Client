@@ -34,6 +34,8 @@ const miniOptionDefaults = <String, Object>{
   'qcode': true, // Betriebsart (QRV/QRL/QRT) als Kästchen im Funkdisplay (1.63.0)
   'cell': true, // 1.57.0: Mobilfunk-Empfang in der Statuszeile (nur mit SIM)
   'wifi': true, // 1.57.0: WLAN-Empfang in der Statuszeile (nur bei eingeschaltetem WLAN)
+  'bt': true, // 1.67.0: Bluetooth-Zeichen, solange Bluetooth benutzt wird
+  'gps': true, // 1.67.0: Standort-Zeichen, solange der Standort abgefragt wird (APRS)
   'meterScale': 'db', // 'db' = dBFS (Standard ab 1.63.0, Wunsch Daniel), 's' = Voice-Pegel in Stufen 1…9+40
   'peak': true, // Spitzenwert-Marke am Pegel
   'saver': 120, // 1.49.1: Bildschirmschoner nach so vielen Sekunden Ruhe ohne Taste, 0 = aus

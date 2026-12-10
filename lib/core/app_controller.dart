@@ -782,6 +782,28 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   @override
   void toggleConnect() => frn.state == FrnState.offline ? unawaited(connect()) : unawaited(disconnect());
 
+  /// 1.67.0: Bluetooth in Benutzung (Audio-Gerät aktiv, BLE-PTT-Taste verbunden) – Zeichen in der Mini-Statuszeile.
+  /// Vorführung: N8_BT=1.
+  bool get miniBtActive => demo ? Platform.environment['N8_BT'] == '1' : (btAudio.active || (settings.blePtt && ble.connected));
+
+  /// 1.67.0: Standort für die Mini-Statuszeile: 0 = nicht in Benutzung, 1 = sucht, 2 = Position da. Vorführung: N8_GPS=1|2.
+  int get miniGps {
+    final env = demo ? int.tryParse(Platform.environment['N8_GPS'] ?? '') : null;
+    if (env != null) return env.clamp(0, 2);
+    return aprs.locating ? (aprs.gpsOk ? 2 : 1) : 0;
+  }
+
+  /// 1.67.0: Fensterhelligkeit (Android) – 0…1, < 0 = wie im System. Für den Bildschirmschoner der Mini-Ansicht.
+  double screenDim = -1;
+  Future<void> setScreenBrightness(double level) async {
+    if (screenDim == level) return;
+    screenDim = level;
+    if (!Platform.isAndroid || demo) return;
+    try {
+      await n8System.invokeMethod<bool>('brightness', {'level': level});
+    } catch (_) {}
+  }
+
   @override
   Future<void> toggleTorch() async {
     if (!Platform.isAndroid || demo) return;

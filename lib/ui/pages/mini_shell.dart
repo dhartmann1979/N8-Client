@@ -421,6 +421,7 @@ class MiniShellState extends State<MiniShell> {
   @override
   void dispose() {
     _tick?.cancel();
+    unawaited(app.setScreenBrightness(-1));
     // nur abmelden, wenn keine neuere Mini-Ansicht übernommen hat
     if (app.onNavKey == _nav) {
       app.onNavKey = null;
@@ -1165,6 +1166,11 @@ class MiniShellState extends State<MiniShell> {
   // ------------------------------------------------------------ Darstellung
   @override
   Widget build(BuildContext context) {
+    // 1.67.0 (Daniel): Bildschirmschoner an → Beleuchtung auf 10 %, sonst wieder wie im System
+    final dim = saver && _quiet && pinSet == null;
+    if ((app.screenDim >= 0) != dim) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => app.setScreenBrightness(dim ? .1 : -1));
+    }
     final l = N8Scope.of(context);
     final size = MediaQuery.sizeOf(context);
     // Maßstab: 160×128 = 1, größere Mini-Displays (z. B. 213×171 bei niedriger Pixeldichte) wachsen mit
@@ -1411,6 +1417,8 @@ class MiniShellState extends State<MiniShell> {
       cell: app.signal.cell,
       cellGen: app.signal.gen,
       wifi: app.signal.wifi,
+      bt: app.miniBtActive,
+      gps: app.miniGps,
       chNum: !zone && ci >= 0 ? '${ci + 1}' : null,
       chLabel: zone ? s.server.label : (pre ? _chs[ci].label : app.currentRoom),
       chAmber: pre,

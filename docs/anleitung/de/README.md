@@ -725,7 +725,7 @@ Fußzeile „OK Menü * Status“), ab **1.49.1** steht in Ruhe **zZz**, der Peg
 | ① | **Zustand** | **zZz** (blau auf schwarz, nichts los), **RX** (grün, jemand spricht), **TX** (rot, du sendest); getrennt **AUS**, beim Verbinden **···**. Seit 1.61.0 ein Kästchen mit fester Größe – beim Wechsel verschiebt sich nichts. |
 | ② | **FRN** | Netz-Kennung als Kästchen **im Funkdisplay**, immer vorn in der Kästchenzeile ⑧ (ab 1.63.0; 1.61.0 oben in der Statuszeile). Ob der Client verbunden ist, zeigt ① (getrennt **AUS**, beim Verbinden **···**). |
 | ③ | **Betriebsart** | Kästchen im Funkdisplay direkt hinter FRN (ab 1.63.0): **QRV** grün, **QRL** gelb (nur hören), **QRT** rot (stumm); ✱ schaltet um. FRN und Betriebsart stehen in Ruhe, Empfang und Senden immer an derselben Stelle. Ein **Schloss** oben hinter ① = Tastensperre an. |
-| ④ | **WLAN, Mobilfunk, Akku, Uhr** | rechts von links nach rechts (ab 1.59.0, Uhr ganz rechts): **WLAN** als Fächer (0–4 Bögen) – nur wenn WLAN eingeschaltet ist, durchgestrichen = nicht verbunden –, **Mobilfunk** mit Netzart (2G–5G) und vier Balken – nur mit SIM-Karte –, **Akku** mit Prozent dicht daneben (ab 1.63.0 eine Einheit; rot ab 15 %, grün beim Laden), **Uhrzeit** des Geräts. WLAN, Mobilfunk, Akku und Uhr stehen ab 1.64.0 mit gleichen Abständen in einer Reihe, alle Symbole gleich hoch, auf ganze Pixel gezeichnet (die Android-Statusleiste ist im Vollbild ausgeblendet). Jedes Element lässt sich unter *Programmieren › Mini-Ansicht* abschalten. |
+| ④ | **WLAN, Mobilfunk, Akku, Uhr** | rechts von links nach rechts (ab 1.59.0, Uhr ganz rechts): ab 1.67.0 zuerst **Standort** (Nadel, gefüllt = Position da, hohl = sucht – nur solange APRS den Standort abfragt) und **Bluetooth** (ᛒ, nur solange ein BT-Gerät benutzt wird), dann **WLAN** als Fächer (0–4 Bögen) – nur wenn WLAN eingeschaltet ist, durchgestrichen = nicht verbunden –, **Mobilfunk** mit Netzart (2G–5G) und vier Balken – nur mit SIM-Karte –, **Akku** mit Prozent dicht daneben (ab 1.63.0 eine Einheit; rot ab 15 %, grün beim Laden), **Uhrzeit** des Geräts. WLAN, Mobilfunk, Akku und Uhr stehen ab 1.64.0 mit gleichen Abständen in einer Reihe, alle Symbole gleich hoch, auf ganze Pixel gezeichnet (die Android-Statusleiste ist im Vollbild ausgeblendet). Jedes Element lässt sich unter *Programmieren › Mini-Ansicht* abschalten. |
 | ⑤ | **Kanalzeile** | blaue Kanalnummer und Kanal (Raum). In Ruhe steht hier der **Server**, weil der Kanal groß darunter steht; bei der Kanalwahl gelb. |
 | ⑥ | **Hauptanzeige** | Empfang: **Rufzeichen** des Sprechers; Senden: **dein Rufzeichen**; Ruhe: **Nummer und Kanalname**; Kanalwahl: gewählter Kanal in Gelb. |
 | ⑦ | **Detailzeile** | Empfang: Name und QTH; Senden: „→ Kanal“; Ruhe: Stationen im Kanal; Kanalwahl: Server. |
@@ -733,7 +733,7 @@ Fußzeile „OK Menü * Status“), ab **1.49.1** steht in Ruhe **zZz**, der Peg
 | ⑨ | **Zustand in Worten** | **Empfang** (grün), **SPRICHT** (rot), **PTT gesperrt** (gelb), **KANALWAHL** (gelb), **OFFLINE**/**VERBINDE**, **EINRICHTEN** (kein Konto). In Ruhe frei – dort steht ggf. der **Hinweis**: „Update 1.50.0 · Menü›System“ oder „! Mikrofon · Menü“ (gelb). |
 | ⑩ | **Zusatzzeile** | Empfang: wann die Station heute zuletzt zu hören war und wie oft; Senden: Restzeit („2:47 übrig von 3:00“); Kanalwahl: „wechselt gleich“ bzw. „OK wechseln · Zurück nein“. |
 | ⑪ | **Zuletzt** | die zuletzt gehörte andere Station mit Name und „vor 2 min“; noch niemand: „Noch keine Rufe gehört“. |
-| ⑫ | **dB-Meter / MIC** | Empfang: **dB** – Pegel der Sprache in dBFS (ab 1.63.0 Standard, Skala −60 −40 −20 0, grün, laut gelb/rot; wahlweise Voice-Pegel **VP** mit Skala 1 3 5 7 9 +40), weiße Marke = Spitzenwert der letzten Sekunde. Senden: **MIC** mit Skala −30 … 0 dB – **blau** gut, **gelb** laut, **rot** übersteuert. |
+| ⑫ | **dB-Meter / MIC** | Empfang: **dB** – Pegel der Sprache in dBFS (ab 1.63.0 Standard, ab 1.67.0 mit schnellerem Abfall, Skala −60 −40 −20 0, grün, laut gelb/rot; wahlweise Voice-Pegel **VP** mit Skala 1 3 5 7 9 +40), weiße Marke = Spitzenwert der letzten Sekunde. Senden: **MIC** mit Skala −30 … 0 dB – **blau** gut, **gelb** laut, **rot** übersteuert. |
 | ⑬ | **Kanalposition** | Kanal x von y („1/5“). |
 | ⑭ | **Dauer** | Dauer des laufenden Durchgangs (Empfang oder Senden). |
 | ⑮ | **Pegelwert** | Empfang in dBFS (z. B. **−9 dB**, ohne Signal „–“), beim Senden **−12 dB**; mit Skala *Voice-Pegel* (am Rechner) als Stufe (z. B. **9+9**). |
@@ -801,7 +801,7 @@ Einstellung **miniLayout** im Codeplug, die Vorschau dort zeigt genau die Darste
 
 - **Seiten:** Gehört, Kanäle, Stationen und Info lassen sich ausblenden und umsortieren; *Funk* ist immer die erste Seite.
   ◀ ▶ und die Zifferntasten 1–5 folgen der eingestellten Reihenfolge, ausgeblendete Seiten werden übersprungen.
-- **Optionen:** WLAN, Mobilfunk (ab 1.57.0), Akku und Uhr in der Statuszeile, QRV-Kästchen im Funkdisplay, **dB-Meter** (dBFS, Standard ab 1.63.0) oder **Voice-Pegel** (Stufen), **Spitzenwert-Marke**, **Bildschirmschoner** (Wartezeit und Stil, siehe unten).
+- **Optionen:** Standort und Bluetooth (ab 1.67.0), WLAN, Mobilfunk (ab 1.57.0), Akku und Uhr in der Statuszeile, QRV-Kästchen im Funkdisplay, **dB-Meter** (dBFS, Standard ab 1.63.0) oder **Voice-Pegel** (Stufen), **Spitzenwert-Marke**, **Bildschirmschoner** (Wartezeit und Stil, siehe unten).
 - Passen zu viele Module nicht aufs Display, verkleinert die Ansicht den Inhalt, statt etwas abzuschneiden.
 
 ![Stand 1.48.0: Kanalwahl, QRL mit schwachem Akku, eigene Anordnung mit dB-Skala und Feld H, Info](bilder/13i-mini-gd88.webp)
@@ -810,7 +810,8 @@ Einstellung **miniLayout** im Codeplug, die Vorschau dort zeigt genau die Darste
 
 Nach einer einstellbaren Zeit **in Ruhe ohne Taste** (kein Empfang, nicht senden, kein Menü offen) wechselt die Mini-Ansicht
 auf einen schwarzen Schoner. Empfang, Senden und **jede Taste** wecken sofort; die weckende Taste löst nichts aus – du
-wechselst also nicht versehentlich den Kanal. Uhr und zZz wandern jede Minute ein Stück, damit nichts einbrennt.
+wechselst also nicht versehentlich den Kanal. Uhr und zZz wandern jede Minute ein Stück, damit nichts einbrennt. **Ab 1.67.0** stellt der
+Schoner die **Beleuchtung auf 10 %** (nur für den N8 Client, Android); beim Aufwecken gilt wieder die Helligkeit des Systems.
 
 | Stil | Anzeige |
 |---|---|

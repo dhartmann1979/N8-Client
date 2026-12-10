@@ -147,6 +147,27 @@ void main() {
     }
   });
 
+  testWidgets('1.67.0: Standort und Bluetooth nur bei Benutzung, vor WLAN, abschaltbar', (t) async {
+    final lay = MiniLayout.defaults();
+    Future<List<GlyphPainter>> glyphs(MiniFunkData d) async {
+      await t.pumpWidget(MaterialApp(home: Center(child: SizedBox(width: 160, child: MiniStatusBar(d, layout: lay)))));
+      return [for (final c in t.widgetList<CustomPaint>(find.byType(CustomPaint))) if (c.painter is GlyphPainter) c.painter! as GlyphPainter];
+    }
+    final base = MiniFunkData.demo(MiniDemoState.idle);
+    MiniFunkData with_(bool bt, int gps) => MiniFunkData(
+      hdrState: base.hdrState, battery: base.battery, now: base.now, cell: base.cell, cellGen: base.cellGen, wifi: base.wifi,
+      bt: bt, gps: gps, speaker: base.speaker, chLabel: base.chLabel,
+    );
+    expect(await glyphs(with_(false, 0)), isEmpty);
+    final g = await glyphs(with_(true, 1));
+    expect(g.map((p) => p.kind), ['gps', 'bt']);
+    expect(g.first.fix, isFalse);
+    expect((await glyphs(with_(false, 2))).single.fix, isTrue);
+    lay.options['bt'] = false;
+    lay.options['gps'] = false;
+    expect(await glyphs(with_(true, 2)), isEmpty);
+  });
+
   testWidgets('Seiten in der Reihenfolge aus der CPS, ausgeblendete werden übersprungen', (t) async {
     t.view.physicalSize = const Size(160, 128);
     t.view.devicePixelRatio = 1;

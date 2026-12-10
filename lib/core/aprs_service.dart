@@ -58,6 +58,9 @@ class AprsService {
   int sent = 0;
 
   bool _running = false;
+
+  /// 1.67.0: Standort wird gerade abgefragt (GPS/Netz-Ortung oder gpsd) – für das Zeichen in der Mini-Statuszeile.
+  bool get locating => demo ? _running : (_running && (_geoSub != null || _netSub != null || _gpsd != null));
   bool demo = false;
   StreamSubscription<Position>? _geoSub;
   Socket? _gpsd;

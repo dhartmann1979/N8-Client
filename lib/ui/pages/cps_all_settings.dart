@@ -252,7 +252,7 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
                   const SizedBox(height: 10),
                   const SectionHeader('Statusleiste & Anzeige', icon: Icons.linear_scale),
                   Wrap(spacing: 18, children: [
-                    for (final (k, t) in const [('clock', 'Uhr'), ('battery', 'Akku'), ('cell', 'Mobilfunk'), ('wifi', 'WLAN'), ('qcode', 'QRV-Kästchen'), ('peak', 'Spitzenwert am Pegel')])
+                    for (final (k, t) in const [('clock', 'Uhr'), ('battery', 'Akku'), ('cell', 'Mobilfunk'), ('wifi', 'WLAN'), ('bt', 'Bluetooth'), ('gps', 'Standort (GPS)'), ('qcode', 'QRV-Kästchen'), ('peak', 'Spitzenwert am Pegel')])
                       SizedBox(width: 180, child: N8Switch(label: t, value: opts[k] != false, onChanged: (v) => _put((y) => (y['options'] as Map)[k] = v))),
                   ]),
                   N8Seg<String>(

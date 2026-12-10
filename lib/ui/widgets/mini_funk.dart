@@ -69,6 +69,8 @@ class MiniFunkData {
   final int cell;
   final String cellGen;
   final int wifi;
+  final bool bt; // 1.67.0: Bluetooth in Benutzung (Headset, PTT-Taste, SPP)
+  final int gps; // 1.67.0: 0 = Standort nicht in Benutzung, 1 = sucht, 2 = Position ok
   // Kanalzeile
   final String? chNum;
   final String chLabel;
@@ -94,6 +96,8 @@ class MiniFunkData {
     this.cell = -1,
     this.cellGen = '',
     this.wifi = -2,
+    this.bt = false,
+    this.gps = 0,
     this.chNum,
     required this.chLabel,
     this.chAmber = false,
@@ -120,6 +124,8 @@ class MiniFunkData {
         cell: 3,
         cellGen: '4G',
         wifi: 3,
+        bt: true,
+        gps: 2,
         chNum: '3',
         chLabel: 'Allgemein',
         chPos: '3/12',
@@ -148,6 +154,8 @@ class MiniFunkData {
         cell: 3,
         cellGen: '4G',
         wifi: 3,
+        bt: true,
+        gps: 2,
         chNum: '3',
         chLabel: 'Allgemein',
         chPos: '3/12',
@@ -176,6 +184,8 @@ class MiniFunkData {
         cell: 3,
         cellGen: '4G',
         wifi: 3,
+        bt: true,
+        gps: 2,
         chLabel: 'N8 FRN-Server',
         chPos: '3/12',
         fixedLevel: -80,
@@ -244,6 +254,11 @@ class MiniStatusBar extends StatelessWidget {
     // derselben Schrift (Prozent und Uhr gleich groß), Zeichnungen auf ganze Pixel gerundet (scharf auf 160×128).
     final txt = mono.copyWith(fontSize: 8 * k, height: 1, fontWeight: FontWeight.w800);
     final items = <Widget>[
+      // 1.67.0 (Daniel): Standort und Bluetooth nur, solange sie benutzt werden – vor WLAN
+      if (layout.opt('gps') && d.gps > 0)
+        SizedBox(width: 6 * k, height: _iconH * k, child: CustomPaint(painter: GlyphPainter.gps(d.gps == 2, _ink))),
+      if (layout.opt('bt') && d.bt)
+        SizedBox(width: 6 * k, height: _iconH * k, child: CustomPaint(painter: GlyphPainter.bt(_ink))),
       if (layout.opt('wifi') && d.wifi >= -1)
         SizedBox(width: 9 * k, height: _iconH * k, child: CustomPaint(painter: SignalPainter.wifi(d.wifi, _ink))),
       if (layout.opt('cell') && d.cell >= 0)
@@ -379,6 +394,59 @@ class SignalPainter extends CustomPainter {
   bool shouldRepaint(SignalPainter old) => old.level != level || old.isWifi != isWifi || old.color != color;
 }
 
+/// 1.67.0: kleine Zeichen der Statuszeile – Bluetooth-Rune und Standort-Nadel (gefüllt = Position da, hohl = sucht),
+/// auf ganze Pixel gezeichnet wie die Empfangsanzeigen.
+class GlyphPainter extends CustomPainter {
+  final String kind;
+  final bool fix;
+  final Color color;
+  const GlyphPainter.bt(this.color) : kind = 'bt', fix = true;
+  const GlyphPainter.gps(this.fix, this.color) : kind = 'gps';
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final sw = (h / 8).roundToDouble().clamp(1.0, 100.0);
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = sw
+      ..strokeCap = StrokeCap.square
+      ..strokeJoin = StrokeJoin.miter;
+    if (kind == 'bt') {
+      // ᛒ: senkrechter Strich, rechts zwei Spitzen, links die gekreuzten Schrägen
+      final x = (w / 2).floorToDouble() + sw / 2, t = sw / 2, b = h - sw / 2, r = w - sw / 2, l = sw / 2;
+      final q1 = h * .28, q3 = h * .72;
+      canvas.drawPath(
+        Path()
+          ..moveTo(l, q1)
+          ..lineTo(r, q3)
+          ..lineTo(x, b)
+          ..lineTo(x, t)
+          ..lineTo(r, q1)
+          ..lineTo(l, q3),
+        p,
+      );
+      return;
+    }
+    // Standort-Nadel: Kopf als Kreis, Spitze unten
+    final cx = w / 2, rr = w / 2 - sw / 2, cy = rr + sw / 2;
+    final path = Path()
+      ..addArc(Rect.fromCircle(center: Offset(cx, cy), radius: rr), 2.6, 4.2)
+      ..lineTo(cx, h - sw / 2)
+      ..close();
+    if (fix) {
+      canvas.drawPath(path, Paint()..color = color);
+      canvas.drawCircle(Offset(cx, cy), (rr * .4).clamp(.5, 100), Paint()..color = GdColors.blue);
+    } else {
+      canvas.drawPath(path, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(GlyphPainter o) => o.kind != kind || o.fix != fix || o.color != color;
+}
+
 String _hhmm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
 /// Inhalt der Funk-Seite im Stil des Display-Entwurfs (1.49.0): durchgehend Monospace, oben Kanalgruppe mit Position,
@@ -495,7 +563,9 @@ class MiniFunkBody extends StatelessWidget {
         color: GdColors.panel.withValues(alpha: .55),
         border: Border(top: BorderSide(color: GdColors.blue.withValues(alpha: .8), width: 1)),
       ),
-      child: m,
+      // 1.67.0: eigene Zeichenebene – der Pegel malt bis zu 60× je Sekunde nur sich selbst neu, nicht das ganze
+      // Display (auf schwachen PoC-Geräten der Hauptgrund für eine träge Anzeige)
+      child: RepaintBoundary(child: m),
     );
   }
 
