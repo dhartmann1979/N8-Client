@@ -4647,7 +4647,7 @@ class DeviceLedBox extends StatelessWidget {
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             N8Button('LED testen (alle Farben)', icon: Icons.play_arrow_rounded, small: true, kind: N8BtnKind.primary, onPressed: led.testing != null ? null : () => led.cycle()),
-            for (final m in const ['sysfs', 'input', 'notify', 'broadcast'])
+            for (final m in [if (led.probe.firmware.isNotEmpty) 'firmware', 'sysfs', 'input', 'notify', 'broadcast'])
               N8Button('nur ${ledModeLabel(m)}', icon: Icons.science_outlined, small: true, onPressed: led.testing != null ? null : () => led.test(const LedSpec('red', 'blink'), mode: m, seconds: 4)),
             N8Button('Gerät neu prüfen', icon: Icons.refresh, small: true, onPressed: led.runProbe),
           ]),
@@ -4687,6 +4687,24 @@ class DeviceLedBox extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text('Letzte Rückmeldung: ${res.map((e) => '${ledModeLabel(e.key)}: ${e.value}').join(' · ')}', style: TextStyle(fontSize: 12, color: l.textDim)),
               ],
+              // 1.69.0: warum eine andere Farbe leuchten kann (Kernel-Trigger, Laden, Display an)
+              if (led.probed)
+                for (final h in led.hints)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Icon(Icons.info_outline, size: 15, color: Color(0xFFFFB020)),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text(h, style: TextStyle(fontSize: 12, color: l.text, height: 1.3))),
+                    ]),
+                  ),
+              const SizedBox(height: 8),
+              N8Button('Diagnose kopieren', icon: Icons.copy_rounded, small: true, onPressed: !led.probed
+                  ? null
+                  : () {
+                      Clipboard.setData(ClipboardData(text: led.diagnoseText()));
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('LED-Diagnose kopiert – z. B. in eine Nachricht einfügen.')));
+                    }),
             ]),
           ),
           const SizedBox(height: 8),

@@ -962,12 +962,33 @@ LED* die echte Farbe wählen: *Rot*, *Grün*, *Blau*, *Weiß/einfarbig* oder *ni
 Die Zuordnung gilt sofort und steht als `ledMap` auch im Codeplug. *Zuletzt geschrieben* zeigt, was der Client zuletzt an
 die LED geschickt hat.
 
+**ELINK-Geräte (YM-258 u. a., ab 1.69.0):** Hier schaltet die **Firmware** die LED selbst – Rot beim Laden, Grün bei
+vollem Akku. Der Client nimmt deshalb automatisch den Weg *Funkgerät-Firmware (ELINK)* und meldet ihr Senden, Empfang und
+Verbindung (`android.ptt.send.start/over`, `android.ptt.recv.start/over`, `android.ptt.online/offline`). Die Firmware zeigt
+dann **Rot beim Senden und Grün beim Empfang**, danach wieder ihre eigene Anzeige. Die Farben und Muster der Tabelle oben
+gelten dort nicht – die bestimmt die Firmware. **Am Ladekabel** leuchtet die LED in Ruhe und nach dem Senden rot – das ist
+die Lade-Anzeige der Firmware, kein Fehler; beim Empfang wird sie trotzdem grün. Ohne Kabel ist sie in Ruhe aus.
+
+**Rot, obwohl Grün eingestellt ist? (ab 1.69.0)** Häufigste Ursache ist die **Lade-Anzeige**: Viele Geräte lassen die rote
+LED vom Kernel steuern (Trigger `battery-charging`), solange ein Kabel steckt – etwa beim Programmieren per USB. Die
+Diagnose zeigt das jetzt direkt an den LEDs (*Kernel: battery-charging*) und darunter als Hinweis:
+
+![Hinweise in der LED-Diagnose](bilder/13g-led-hinweise.webp)
+
+① Hinweis, warum eine andere Farbe leuchten kann: Kernel-Trigger an einer LED, Gerät lädt (die Benachrichtigungs-LED wird
+dann oft von der roten Lade-LED überdeckt) oder Benachrichtigungs-LED bei eingeschaltetem Display. Darf der Client den
+Trigger selbst lösen, macht er das beim Einschalten der Status-LED und gibt ihn beim Ausschalten zurück. Sonst am Rechner
+*Programmieren → Gerät & Wartung → Fernwartung → Rechte-Check → Status-LED freigeben* (19.12, Root über USB).
+② **Diagnose kopieren** legt alle Angaben (LEDs, Rechte, Trigger, Zuordnung, zuletzt geschrieben, Rückmeldungen, Hinweise)
+als Text in die Zwischenablage – zum Einfügen in eine Nachricht.
+
 | Weg | Wie | Wann er geht |
 |---|---|---|
 | LED-Treiber (sysfs) | schreibt in `/sys/class/leds/…/brightness` | wenn die Firmware die Dateien für Apps freigibt (bei einfachen PoC-Geräten häufig, bei Markenhandys selten) |
 | Tasten-/Eingabe-LED | Leuchten an Eingabegeräten | ab Android 12, wenn das Tastenfeld LEDs meldet |
 | Benachrichtigungs-LED | stille Benachrichtigung mit Lichtfarbe | Geräte mit Benachrichtigungs-LED; meist nur bei dunklem Display |
 | Hersteller-Nachricht | Systemnachricht an die Firmware | wenn man ihren Namen kennt – siehe 19.7a *LED-Schnittstellen suchen* |
+| Funkgerät-Firmware (ELINK) | PTT-Nachrichten `android.ptt.*` an die ELINK-Firmware, die selbst Rot/Grün schaltet | ELINK-Geräte (YM-258, YM-N58, XW-792) – dort automatisch (ab 1.69.0) |
 
 **Gut zu wissen:** Android gibt Apps offiziell keinen Zugriff auf die Geräte-LED; ob es klappt, entscheidet die Firmware.
 Leuchtet beim Test nichts, am Rechner unter *Programmieren → Status-LED* per USB **LED-Schnittstellen suchen**. Die
@@ -1557,6 +1578,8 @@ braucht, und zeigt sie mit ✓ (in Ordnung), ✗ (fehlt, nötig) oder ⚠ (fehlt
 | Akku-Optimierung aus | Client wird nicht beendet | `dumpsys deviceidle whitelist +…` |
 | Im Hintergrund laufen | keine Hintergrund-Sperre | `appops … RUN_ANY_IN_BACKGROUND allow` |
 | Updates installieren – empfohlen | Selbst-Update | `appops … REQUEST_INSTALL_PACKAGES allow` |
+| Updates ohne Rückfrage – empfohlen | Selbst-Update ohne Bestätigung (System-App) | System-Kopie auffrischen (Root) |
+| Status-LED freigeben – empfohlen (ab 1.69.0, nicht bei ELINK) | Client schaltet die LED selbst, keine rote Lade-Anzeige dazwischen | Root: Trigger `none`, Rechte `0666` für `brightness`/`trigger`, dauerhaft über `/system/etc/init/n8-led.rc` |
 | Startbildschirm – empfohlen | Home-Taste, Einschalten | wie „Gerät einrichten“ |
 | Client läuft | – | `am start` |
 
@@ -1749,6 +1772,8 @@ Bluetooth-PTT-Taste verwenden.
 | PoC-Funkgerät zeigt „! Mikrofon · Menü“, obwohl Senden geht | Bis 1.52.0 wertete der Client die globale Mikrofon-Stummschaltung von Android als Fehler. PoC-Geräte wie das YM-258 setzen sie außerhalb des Sendens immer. Ab 1.53.0 gilt nur noch die Freigabe; die Stummschaltung steht als Hinweis unter *Berechtigungen → Mikrofon*. |
 | PoC-Gerät: Status-LED bleibt dunkel | *PTT & Tasten → Status-LED des Geräts → Gerät neu prüfen*: Steht bei allen LEDs ✗ und „keine Benachrichtigungs-LED“, sperrt die Firmware die LED für Apps. Dann am Rechner *Programmieren → Status-LED → LED-Schnittstellen suchen (USB)* und eine gefundene Nachricht übernehmen. Die Benachrichtigungs-LED leuchtet bei vielen Geräten nur bei dunklem Display. |
 | PoC-Gerät: Status-LED zeigt die falsche Farbe (z. B. rot beim Empfang) | *PTT & Tasten → Status-LED des Geräts → Diagnose*: jede LED mit 🔦 testen und bei *Farbe dieser LED* die echte Farbe einstellen (ab 1.58.0, 13.2). Leuchtet nur Rot, hat das Gerät nur eine rote LED oder die Firmware schaltet selbst – Diagnose-Text schicken. |
+| YM-258/ELINK: LED rot beim Empfang | Ab 1.69.0 meldet der Client der ELINK-Firmware Senden/Empfang, sie schaltet dann selbst Rot/Grün (*Ansteuerung: Automatisch* oder *Funkgerät-Firmware (ELINK)*). Diagnose zeigt „Funkgerät-Firmware: ELINK“. |
+| PoC-Gerät: LED leuchtet rot, solange das Kabel steckt | Lade-Anzeige des Kernels (Trigger `battery-charging`). Diagnose zeigt *Kernel: …* (13.2). Freigeben am Rechner: *Fernwartung → Rechte-Check → Status-LED freigeben* (ab 1.69.0, Root über USB) – danach schaltet nur noch der Client die LED. Bei SELinux „Enforcing“ geht das nicht; dann bleibt die Benachrichtigungs-LED. |
 | Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |
 | Bluetooth-Taste wird nicht gefunden | Taste einschalten und ggf. aus der Kopplung einer anderen App lösen; unter Android „Geräte in der Nähe“ erlauben. Im System gekoppelte BLE-Tasten stehen mit „gekoppelt“ oben in der Liste. Klassische Mikrofone (SPP) unter *Lautsprechermikrofon mit PTT* wählen. |
 | Gateway: Funkgerät wird nicht getastet | Gateway → Status → **PTT testen**. Bleibt es stumm: andere Leitung (RTS/DTR) bzw. anderen GPIO wählen oder **PTT umkehren**; unter Linux System → Berechtigungen (Gruppe `dialout` bzw. udev-Regel). |

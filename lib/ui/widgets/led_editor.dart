@@ -174,12 +174,14 @@ class LedEditor extends StatelessWidget {
         items: ledModes,
         onChanged: (v) => set('ledMode', v ?? 'auto'),
         help: switch (mode) {
-          'auto' => 'Nimmt den ersten Weg, der am Gerät geht: LED-Treiber → Tasten-LED → Benachrichtigungs-LED. '
+          'auto' => 'Nimmt den ersten Weg, der am Gerät geht: Funkgerät-Firmware (ELINK) → LED-Treiber → Tasten-LED → Benachrichtigungs-LED. '
               'Hersteller-Nachrichten gehen zusätzlich raus, wenn welche eingetragen oder gefunden sind.',
           'sysfs' => 'Schreibt direkt in /sys/class/leds. Geht nur, wenn die Firmware das für Apps erlaubt.',
           'input' => 'LEDs am Tastenfeld/Eingabegerät (ab Android 12).',
           'notify' => 'Benachrichtigungs-LED über eine stille Benachrichtigung. Viele Geräte zeigen sie nur bei dunklem Display.',
           'broadcast' => 'Nur Systemnachrichten an die Hersteller-Firmware (Vorlagen unten).',
+          'firmware' => 'ELINK-Geräte (YM-258 u. a.): Der Client meldet der Firmware Senden, Empfang und Verbindung, sie schaltet '
+              'selbst Rot (Senden) und Grün (Empfang). Farben und Muster bestimmt die Firmware.',
           _ => 'Der Client lässt die LED in Ruhe.',
         },
       ),
@@ -230,7 +232,7 @@ class LedNodeRow extends StatelessWidget {
       _ => LedSpec.off,
     };
     final info = Text(
-      '${node.writable ? '✓' : '✗'} ${node.path}  (max ${node.max})',
+      '${node.writable ? '✓' : '✗'} ${node.path}  (max ${node.max})${node.kernelDriven && !node.name.contains('backlight') ? '  · Kernel: ${node.trigger}' : ''}',
       style: TextStyle(fontSize: 11.5, fontFamily: n8Mono, color: node.writable ? l.text : l.textFaint),
     );
     if (!node.assignable || onAssign == null) {

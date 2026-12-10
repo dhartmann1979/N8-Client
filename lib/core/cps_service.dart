@@ -339,7 +339,13 @@ class CpsService {
           await app.led.runProbe();
           return send(200, {
             'text': app.led.describe(),
-            'sysfs': [for (final n in app.led.probe.nodes) {'name': n.name, 'path': n.path, 'max': n.max, 'write': n.writable, 'value': n.value}],
+            'sysfs': [
+              for (final n in app.led.probe.nodes)
+                {'name': n.name, 'path': n.path, 'max': n.max, 'write': n.writable, 'value': n.value, 'trigger': n.trigger, 'trigWrite': n.triggerWritable}
+            ],
+            'charging': app.led.probe.charging,
+            'hints': app.led.hints, // 1.69.0
+            'diagnose': app.led.diagnoseText(),
             'input': app.led.probe.inputLights,
             'notifyLed': app.led.probe.notifyKnown ? app.led.probe.notifyLed : null,
             'actions': app.led.probe.actions,

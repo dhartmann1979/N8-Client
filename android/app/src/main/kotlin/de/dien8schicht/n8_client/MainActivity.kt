@@ -1084,7 +1084,13 @@ class MainActivity : FlutterActivity() {
                 true
             }.getOrDefault(false)
             val value = runCatching { b.readText().trim().toInt() }.getOrDefault(0)
-            nodes.add(mapOf("name" to d.name, "path" to d.absolutePath, "max" to max, "value" to value, "read" to b.canRead(), "write" to write))
+            // 1.69.0: Kernel-Trigger (z. B. „battery-charging“) – solange einer aktiv ist, schaltet der Kernel die LED selbst.
+            val t = java.io.File(d, "trigger")
+            val trigger = ledTriggerOf(t)
+            nodes.add(mapOf(
+                "name" to d.name, "path" to d.absolutePath, "max" to max, "value" to value, "read" to b.canRead(), "write" to write,
+                "trigger" to trigger, "trigWrite" to t.canWrite(),
+            ))
         }
         val input = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= 31) input.addAll(ledInputNames())
@@ -1094,7 +1100,35 @@ class MainActivity : FlutterActivity() {
         val found = actions.filter { a ->
             runCatching { packageManager.queryBroadcastReceivers(Intent(a), 0).isNotEmpty() }.getOrDefault(false)
         }
-        return mapOf("sdk" to Build.VERSION.SDK_INT, "sysfs" to nodes, "input" to input, "notifyLed" to notifyLed, "actions" to found)
+        val bm = getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
+        val charging = if (Build.VERSION.SDK_INT >= 23) bm?.isCharging else null
+        return mapOf(
+            "sdk" to Build.VERSION.SDK_INT, "sysfs" to nodes, "input" to input, "notifyLed" to notifyLed, "actions" to found,
+            "charging" to charging,
+            "maker" to Build.MANUFACTURER, "model" to "${Build.MODEL} ${Build.DEVICE}", // 1.69.0: feste Firmware-Wege (ELINK)
+        )
+    }
+
+    /// Aktiver Trigger einer LED („[none] battery-charging …“ → „none“), leer = unbekannt.
+    private fun ledTriggerOf(f: java.io.File): String = runCatching {
+        Regex("\\[([^\\]]+)\\]").find(f.readText())?.groupValues?.get(1) ?: ""
+    }.getOrDefault("")
+
+    private val ledTriggerSaved = mutableMapOf<String, String>() // LED-Ordner → Trigger vor der Übernahme
+
+    /// 1.69.0: LED vom Kernel-Trigger lösen (sonst überschreibt z. B. die Lade-Anzeige die Farbe des Clients).
+    private fun ledTakeOver(path: String) {
+        if (ledTriggerSaved.containsKey(path)) return
+        val t = java.io.File(path, "trigger")
+        val cur = ledTriggerOf(t)
+        if (cur.isEmpty() || cur == "none") return
+        if (runCatching { t.writeText("none"); true }.getOrDefault(false)) ledTriggerSaved[path] = cur
+    }
+
+    /// Übernommene LEDs wieder an den Kernel zurückgeben (Status-LED aus).
+    private fun ledRelease() {
+        for ((p, trig) in ledTriggerSaved) runCatching { java.io.File(p, "trigger").writeText(trig) }
+        ledTriggerSaved.clear()
     }
 
     @android.annotation.TargetApi(31)
@@ -1185,11 +1219,17 @@ class MainActivity : FlutterActivity() {
                     "sysfs" -> {
                         if (sysfs.isEmpty()) throw IllegalStateException("keine schaltbare LED")
                         ledLastSysfs = sysfs.keys.toList()
-                        val w = { on: Boolean ->
-                            for ((p, v) in sysfs) java.io.File(p, "brightness").writeText(if (on) "$v" else "0")
+                        if (args["release"] == true) {
+                            for (p in sysfs.keys) runCatching { java.io.File(p, "brightness").writeText("0") }
+                            ledRelease()
+                        } else {
+                            for (p in sysfs.keys) ledTakeOver(p)
+                            val w = { on: Boolean ->
+                                for ((p, v) in sysfs) java.io.File(p, "brightness").writeText(if (on) "$v" else "0")
+                            }
+                            w(true)
+                            toggles.add(w)
                         }
-                        w(true)
-                        toggles.add(w)
                         "ok"
                     }
                     "input" -> {
@@ -1207,6 +1247,15 @@ class MainActivity : FlutterActivity() {
                     }
                     "notify" -> {
                         ledNotify(argb, onMs, offMs)
+                        "ok"
+                    }
+                    "firmware" -> {
+                        // 1.69.0: ELINK-Firmware (YM-258): LED über ihre PTT-Nachrichten (android.ptt.send/recv.start/over …)
+                        for (a in (args["fw"] as? List<*>) ?: emptyList<Any>()) {
+                            val i = Intent("$a")
+                            i.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES or Intent.FLAG_RECEIVER_FOREGROUND)
+                            sendBroadcast(i)
+                        }
                         "ok"
                     }
                     "broadcast" -> {

@@ -118,4 +118,42 @@ void main() {
     final ok = buildReport(splitSections('$dump      android.permission.INSTALL_PACKAGES: granted=true\n'), '');
     expect(permissionChecks(ok).firstWhere((p) => p.id == 'silent').ok, isTrue);
   });
+
+  test('1.69.0: Status-LED freigeben (Rechte, Trigger, SELinux, Root)', () {
+    final (leds, se, rc) = parseSysLeds('L:red:644:644:battery-charging\nL:green:666:666:none\nL:lcd-backlight:644:644:none\nSE:Permissive\n');
+    expect(leds.map((l) => l.name), ['red', 'green', 'lcd-backlight']);
+    expect(se, 'Permissive');
+    expect(rc, isFalse);
+    final r = buildReport({
+      'leds': 'L:red:644:644:battery-charging\nL:green:666:666:none\nL:lcd-backlight:644:644:none\nSE:Permissive\n',
+      'root': 'A:0\n',
+      'props': '[ro.build.version.sdk]: [27]\n',
+    }, '');
+    expect(r.statusLeds.map((l) => l.name), ['red', 'green']);
+    expect(r.ledsFree, isFalse);
+    final c = permissionChecks(r).firstWhere((c) => c.id == 'led');
+    expect(c.fixable, isTrue);
+    expect(c.fix.single, contains('echo none > /sys/class/leds/red/trigger'));
+    expect(c.fix.single, contains('chmod 0666 /sys/class/leds/red/brightness'));
+    expect(c.fix.single, contains('/system/etc/init/n8-led.rc'));
+    expect(c.fix.single, isNot(contains('lcd-backlight')));
+    // frei, mit Startdatei
+    final ok = buildReport({'leds': 'L:red:666:666:none\nL:green:666:666:none\nSE:Permissive\nRC:1\n', 'root': 'A:0\n'}, '');
+    expect(ok.ledsFree, isTrue);
+    expect(permissionChecks(ok).firstWhere((c) => c.id == 'led').ok, isTrue);
+    // SELinux erzwingt → kein Korrigieren
+    final se2 = buildReport({'leds': 'L:red:666:666:none\nSE:Enforcing\n', 'root': 'A:0\n'}, '');
+    expect(permissionChecks(se2).firstWhere((c) => c.id == 'led').fixable, isFalse);
+    // ohne Status-LED keine Prüfung
+    expect(permissionChecks(buildReport({'leds': 'L:lcd-backlight:644:644:none\n'}, '')).any((c) => c.id == 'led'), isFalse);
+  });
+
+  test('1.69.0: auf ELINK-Geräten keine LED-Freigabe (Firmware schaltet selbst)', () {
+    final r = buildReport({
+      'props': '[ro.product.manufacturer]: [ELINK]\n[ro.product.model]: [YM-258]\n',
+      'leds': 'L:red:644:644:none\nL:green:644:644:battery-full\nSE:Permissive\n',
+      'root': 'A:0\n',
+    }, '');
+    expect(permissionChecks(r).any((c) => c.id == 'led'), isFalse);
+  });
 }

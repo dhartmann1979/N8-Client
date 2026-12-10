@@ -15,6 +15,7 @@ import 'dart:typed_data';
 
 import 'aprs.dart';
 import 'cps_client.dart';
+import 'device_led.dart';
 
 const zelloPackages = ['com.loudtalks', 'com.zello', 'com.zello.work', 'net.loudtalks'];
 const n8Home = '$n8Package/.HomeAlias';
@@ -60,6 +61,15 @@ class DeviceReport {
   bool homeAliasEnabled = false;
   String n8SystemPath = ''; // 1.55.0: Kopie in /system (z. B. /system/priv-app/N8Client), leer = normale App
   String root = ''; // 1.55.0: Root-Zugang über ADB: adbd (adb root), su0 („su 0 …“), su (-c), leer = keiner
+  List<SysLed> leds = []; // 1.69.0: LEDs unter /sys/class/leds (Rechte, Trigger)
+  String selinux = ''; // Enforcing / Permissive / leer
+  bool ledRc = false; // /system/etc/init/n8-led.rc vorhanden (Freigabe bleibt nach Neustart)
+
+  /// Status-LEDs (ohne Display-Beleuchtung, Blitz, Tasten …).
+  List<SysLed> get statusLeds => [for (final l in leds) if (ledChannelOf(l.name).isNotEmpty) l];
+
+  /// Der Client darf alle Status-LEDs selbst schalten (Rechte für alle, kein Kernel-Trigger, SELinux lässt es zu).
+  bool get ledsFree => statusLeds.every((l) => l.othersWrite && (l.trigger.isEmpty || l.trigger == 'none' || l.trigOthersWrite)) && selinux != 'Enforcing';
   List<String> errors = [];
 
   String get model => props['ro.product.model'] ?? '';
@@ -271,6 +281,10 @@ DeviceReport buildReport(Map<String, String> sec, String receivers) {
   r.homeAliasEnabled = pk.$3;
   r.n8SystemPath = parseSystemPath(sec['n8'] ?? '');
   r.root = parseRoot(sec['root'] ?? '');
+  final leds = parseSysLeds(sec['leds'] ?? '');
+  r.leds = leds.$1;
+  r.selinux = leds.$2;
+  r.ledRc = leds.$3;
   r.pttReceivers = parsePttReceivers(receivers);
   return r;
 }
@@ -279,6 +293,63 @@ DeviceReport buildReport(Map<String, String> sec, String receivers) {
 Map<String, String> parseAppops(String out) => {
       for (final m in RegExp(r'^\s*([A-Z_]+):\s*(\w+)', multiLine: true).allMatches(out)) m[1]!: m[2]!,
     };
+
+// ------------------------------------------------------------------ 1.67.0: Status-LED freigeben
+
+/// Eine LED unter /sys/class/leds, gelesen per ADB: Rechte der brightness-/trigger-Datei (oktal) und aktiver Trigger.
+class SysLed {
+  final String name, mode, trigMode, trigger;
+  const SysLed(this.name, this.mode, this.trigMode, this.trigger);
+  static bool _w(String m) => m.isNotEmpty && const {'2', '3', '6', '7'}.contains(m[m.length - 1]);
+  bool get othersWrite => _w(mode);
+  bool get trigOthersWrite => _w(trigMode);
+}
+
+/// Sammelbefehl-Abschnitt „leds“: Zeilen `L:<name>:<rechte>:<trigger-rechte>:<trigger>`, `SE:<getenforce>`, `RC:1`.
+(List<SysLed>, String, bool) parseSysLeds(String out) {
+  final leds = <SysLed>[];
+  var se = '';
+  var rc = false;
+  for (final line in out.split('\n')) {
+    final t = line.trim();
+    if (t.startsWith('L:')) {
+      final p = t.substring(2).split(':');
+      if (p.length >= 4 && p[0].isNotEmpty) leds.add(SysLed(p[0], p[1], p[2], p.sublist(3).join(':')));
+    } else if (t.startsWith('SE:')) {
+      se = t.substring(3).trim();
+    } else if (t == 'RC:1') {
+      rc = true;
+    }
+  }
+  return (leds, se, rc);
+}
+
+/// Shell-Befehl für den Abschnitt „leds“.
+const ledScanScript = r'echo "##leds"; for d in /sys/class/leds/*; do [ -e "$d/brightness" ] || continue; '
+    r't=$(sed -n "s/.*\[\([^]]*\)\].*/\1/p" "$d/trigger" 2>/dev/null); '
+    r'echo "L:${d##*/}:$(stat -c %a "$d/brightness" 2>/dev/null):$(stat -c %a "$d/trigger" 2>/dev/null):$t"; done; '
+    r'echo "SE:$(getenforce 2>/dev/null)"; [ -f /system/etc/init/n8-led.rc ] && echo RC:1; true';
+
+/// Root-Befehl: Status-LEDs für den Client freigeben (Trigger lösen, Rechte 0666) – sofort und dauerhaft über
+/// /system/etc/init/n8-led.rc (nach jedem Start). Die Lade-Anzeige der Firmware über diese LEDs entfällt damit.
+String ledUnlock(List<String> names) {
+  final files = [for (final n in names) for (final f in const ['brightness', 'trigger']) '/sys/class/leds/$n/$f'];
+  final rc = [
+    '# N8 Client: Status-LEDs für die App freigeben (Gerät & Wartung → Berechtigungs-Check)',
+    'on property:sys.boot_completed=1',
+    for (final n in names) '    write /sys/class/leds/$n/trigger none',
+    for (final f in files) '    chmod 0666 $f',
+  ];
+  return [
+    for (final n in names) 'echo none > /sys/class/leds/$n/trigger 2>/dev/null',
+    'chmod 0666 ${files.join(' ')} 2>/dev/null',
+    '(mount -o rw,remount /system || mount -o rw,remount /) 2>/dev/null',
+    'printf "%s\\n" ${rc.map(shq).join(' ')} > /system/etc/init/n8-led.rc && chmod 644 /system/etc/init/n8-led.rc && '
+        'chown 0:0 /system/etc/init/n8-led.rc; restorecon /system/etc/init/n8-led.rc 2>/dev/null',
+    '(mount -o ro,remount /system || mount -o ro,remount /) 2>/dev/null',
+    'sync; echo "Status-LED freigegeben"',
+  ].join('; ');
+}
 
 // ------------------------------------------------------------------ 1.52.0: Berechtigungs-Check (Fernwartung)
 
@@ -354,6 +425,22 @@ List<PermCheck> permissionChecks(DeviceReport r) {
             ? const []
             : [asRoot(r.root, systemCopyRefresh(r.n8SystemPath))],
         required: false),
+    // 1.69.0: ELINK-Firmware schaltet die LED selbst über PTT-Nachrichten – dort nichts freigeben
+    if (r.statusLeds.isNotEmpty && ledFirmwareOf(r.manufacturer, '${r.model} ${r.props['ro.product.device'] ?? ''}').isEmpty)
+      PermCheck(
+          'led',
+          'Status-LED freigeben',
+          r.ledsFree
+              ? 'Der Client darf die Status-LED (${r.statusLeds.map((l) => l.name).join(', ')}) selbst schalten${r.ledRc ? ' – auch nach jedem Neustart' : ''}.'
+              : r.selinux == 'Enforcing'
+                  ? 'SELinux sperrt die LED-Dateien für Apps – der Client nutzt dann die Benachrichtigungs-LED (meist nur bei dunklem Display).'
+                  : r.root.isEmpty
+                      ? 'Die LED-Dateien sind für Apps gesperrt oder der Kernel steuert sie selbst (z. B. Lade-Anzeige). Zum Freigeben wird Root über ADB gebraucht.'
+                      : 'Die LED-Dateien sind für Apps gesperrt oder der Kernel steuert sie selbst (z. B. rote Lade-Anzeige). „Korrigieren“ gibt sie frei '
+                          '– sofort und nach jedem Neustart (/system/etc/init/n8-led.rc). Die Lade-Anzeige der Firmware über diese LED entfällt dann.',
+          r.ledsFree,
+          r.ledsFree || r.selinux == 'Enforcing' || r.root.isEmpty ? const [] : [asRoot(r.root, ledUnlock([for (final l in r.statusLeds) l.name]))],
+          required: false),
     PermCheck('home', 'Startbildschirm (Home-App)', 'Home-Taste und Einschalten führen in den Client.', r.homeIsN8,
         steps['home'] ?? const [], required: false),
     PermCheck('running', 'Client läuft', 'Der N8 Client ist am Gerät gestartet.', r.running, ['am start -n $n8Main']),
@@ -432,6 +519,7 @@ class DeviceAdb {
       'echo "##pid"; pidof $n8Package 2>/dev/null',
       'echo "##n8"; dumpsys package $n8Package',
       'echo "##root"; echo "A:\$(id -u)"; echo "B:\$(su 0 id -u 2>/dev/null)"; echo "C:\$(su -c "id -u" 2>/dev/null)"',
+      ledScanScript,
     ].join('; ');
     final all = await sh(script, timeout: const Duration(seconds: 40));
     String recv = '';

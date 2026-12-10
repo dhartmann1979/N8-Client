@@ -64,15 +64,23 @@ class LedController extends ChangeNotifier {
   /// Gerät prüfen: welche LEDs gibt es, welche sind beschreibbar, welche Hersteller-Nachrichten haben Empfänger.
   Future<LedProbe> runProbe() async {
     if (demo) {
+      final elink = (Platform.environment['N8_POC'] ?? '').contains('258'); // wie am echten YM-258 (10.12. ausgelesen)
+      final hints = Platform.environment['N8_LED_HINTS'] == '1';
       probe = LedProbe.fromJson({
-        'sdk': 30,
+        'sdk': elink ? 27 : 30,
         'sysfs': [
-          {'name': 'red', 'path': '/sys/class/leds/red', 'max': 255, 'write': true},
-          {'name': 'green', 'path': '/sys/class/leds/green', 'max': 255, 'write': true},
+          {
+            'name': 'red', 'path': '/sys/class/leds/red', 'max': 255, 'write': !elink, 'value': elink ? 1 : 0,
+            if (hints && !elink) ...{'trigger': 'battery-charging', 'trigWrite': false},
+            if (elink) 'trigger': 'none',
+          },
+          {'name': 'green', 'path': '/sys/class/leds/green', 'max': 255, 'write': !elink, if (elink) 'trigger': 'battery-full'},
           {'name': 'lcd-backlight', 'path': '/sys/class/leds/lcd-backlight', 'max': 255, 'write': false},
         ],
         'notifyLed': true,
         'actions': const <String>[],
+        if (elink) ...{'maker': 'ELINK', 'model': 'YM-258 ym_258'},
+        if (hints) 'charging': true,
       });
     } else if (Platform.isAndroid) {
       try {
@@ -100,8 +108,42 @@ class LedController extends ChangeNotifier {
       if (p.inputLights.isNotEmpty) 'Eingabe-LEDs: ${p.inputLights.join(', ')}',
       if (p.notifyKnown) p.notifyLed ? 'Benachrichtigungs-LED vorhanden' : 'keine Benachrichtigungs-LED gemeldet',
       if (p.actions.isNotEmpty) 'Hersteller-Nachrichten mit Empfänger: ${p.actions.join(', ')}',
+      if (p.charging == true) 'lädt gerade',
+      if (p.firmware.isNotEmpty) 'Funkgerät-Firmware: ${p.firmware == 'elink' ? 'ELINK (Nachrichten android.ptt.*)' : p.firmware}',
     ];
     return parts.join(' · ');
+  }
+
+  String _fwKind = ''; // 1.69.0: zuletzt an die Firmware gemeldeter Zustand (tx/rx/idle/offline)
+
+  /// Nachrichten an die Funkgerät-Firmware für den Wechsel zum Zustand [st]. Beim Ausschalten nur „Ende“ melden.
+  List<String> _fwStep(String st, LedSpec spec, {bool release = false}) {
+    final next = release ? (_fwKind == 'offline' ? 'offline' : 'idle') : ledFirmwareKind(st, spec);
+    final out = elinkTransition(_fwKind, next);
+    _fwKind = next;
+    return out;
+  }
+
+  /// 1.69.0: Hinweise, warum eine andere Farbe leuchten kann (Kernel-Trigger, Laden, Display an).
+  List<String> get hints => ledHints(eff, backends.isEmpty ? ledBackends(_settings().ledMode == 'off' ? 'auto' : _settings().ledMode, eff, hasIntents: intents.isNotEmpty || probe.actions.isNotEmpty) : backends);
+
+  /// 1.69.0: Vollständige Diagnose als Text (zum Kopieren und Weitergeben).
+  String diagnoseText() {
+    final p = eff;
+    final s = _settings();
+    return [
+      'N8 Client – Status-LED-Diagnose (${DateTime.now().toIso8601String().substring(0, 19)})',
+      'Ansteuerung: ${s.ledMode} · Wege: ${backends.isEmpty ? '–' : backends.join('+')} · Android-SDK ${p.sdk}',
+      describe(),
+      for (final n in p.nodes)
+        '${n.writable ? '✓' : '✗'} ${n.path} max=${n.max} wert=${n.value} trigger=${n.trigger.isEmpty ? '?' : n.trigger}'
+            '${n.triggerWritable ? ' (lösbar)' : ''} farbe=${n.channel.isEmpty ? '-' : n.channel}${n.assigned != null ? ' (von Hand)' : ''}',
+      if (s.ledMap.isNotEmpty) 'Zuordnung: ${s.ledMap}',
+      if (lastDesc.isNotEmpty) 'Zuletzt geschrieben: $lastDesc',
+      if (results.isNotEmpty) 'Rückmeldung: ${results.entries.map((e) => '${e.key}: ${e.value}').join(' · ')}',
+      if (lastError != null) 'Fehler: $lastError',
+      for (final h in hints) 'Hinweis: $h',
+    ].join('\n');
   }
 
   /// Zustand übernehmen (vom AppController bei jeder Änderung).
@@ -113,7 +155,7 @@ class LedController extends ChangeNotifier {
         _active = false;
         state = st;
         shown = LedSpec.off;
-        unawaited(_write(const ['sysfs', 'input', 'notify'], 'off', LedSpec.off, force: true));
+        unawaited(_write(const ['sysfs', 'input', 'notify', 'firmware'], 'off', LedSpec.off, force: true, release: true));
       }
       state = st;
       return;
@@ -144,7 +186,7 @@ class LedController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _write(List<String> be, String st, LedSpec spec, {bool force = false}) async {
+  Future<void> _write(List<String> be, String st, LedSpec spec, {bool force = false, bool release = false}) async {
     if (be.isEmpty) return;
     final list = [...intents, for (final a in probe.actions) if (!intents.any((i) => i.action == a)) LedIntent.tryParse(ledIntentSuggestion(a))!];
     final args = <String, dynamic>{
@@ -157,10 +199,14 @@ class LedController extends ChangeNotifier {
         ...sysfsLevels(eff.nodes, spec),
       },
       'intents': [if (be.contains('broadcast')) for (final i in list) i.resolve(st, spec)],
+      if (be.contains('firmware')) 'fw': _fwStep(st, spec, release: release), // 1.69.0: ELINK-Nachrichten
+      if (release) 'release': true, // 1.69.0: Kernel-Trigger zurückgeben
     };
     lastWrite = DateTime.now();
     final sys = (args['sysfs'] as Map<String, int>).entries.map((e) => '${e.key.split('/').last}=${e.value}').join(' ');
-    lastDesc = '$st → $spec über ${be.join('+')}${be.contains('sysfs') && sys.isNotEmpty ? ' ($sys)' : ''}';
+    final fw = (args['fw'] as List<String>?) ?? const [];
+    lastDesc = '$st → $spec über ${be.join('+')}${be.contains('sysfs') && sys.isNotEmpty ? ' ($sys)' : ''}'
+        '${fw.isEmpty ? '' : ' (${fw.map((a) => a.split('.').skip(2).join('.')).join(', ')})'}';
     if (demo || !Platform.isAndroid) {
       results = {for (final b in be) b: 'ok'};
       return;

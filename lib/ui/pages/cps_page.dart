@@ -1001,6 +1001,7 @@ class _CpsPageState extends State<CpsPage> {
 
   // ---- Status-LED (1.44.0)
   String ledProbeText = '';
+  List<String> ledHintList = const []; // 1.69.0
   List<LedNode> ledNodes = [];
   List<(String, String)>? ledFound; // (Aktion, Empfänger) aus „LED-Schnittstellen suchen“
   List<(String, String)> ledLs = [];
@@ -1041,6 +1042,15 @@ class _CpsPageState extends State<CpsPage> {
               padding: const EdgeInsets.only(top: 4),
               child: Text('Farbe passt nicht? Mit 🔦 jede LED einzeln einschalten und ihr die echte Farbe zuordnen, dann aufs Gerät schreiben.',
                   style: TextStyle(fontSize: 12, color: l.textDim)),
+            ),
+          for (final h in ledHintList)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.info_outline, size: 15, color: Color(0xFFFFB020)),
+                const SizedBox(width: 6),
+                Expanded(child: Text(h, style: TextStyle(fontSize: 12, color: l.text, height: 1.3))),
+              ]),
             ),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -1114,6 +1124,7 @@ class _CpsPageState extends State<CpsPage> {
       setState(() {
         ledProbeText = app.led.describe();
         ledNodes = app.led.probe.nodes;
+        ledHintList = app.led.hints;
       });
       return;
     }
@@ -1124,6 +1135,7 @@ class _CpsPageState extends State<CpsPage> {
       setState(() {
         ledProbeText = '${j['text'] ?? ''}';
         ledNodes = p.nodes;
+        ledHintList = [for (final h in (j['hints'] as List? ?? const [])) '$h'];
       });
     } catch (e) {
       _say('$e', warn: true);

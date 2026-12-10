@@ -73,7 +73,7 @@ convert $S/desktop-cps-profile.png -crop 640x520+400+190 +repage -quality 82 $B/
 convert $S/desktop-cps-uebernehmen.png -crop 640x420+400+240 +repage -quality 82 $B/19i-cps-uebernehmen.webp
 convert $S/desktop-cps-lernen.png -crop 640x520+400+190 +repage -quality 82 $B/19j-cps-lernen.webp
 # 1.44.0: Status-LED
-ann $S/desktop-status-led.png $B/13f-status-led.webp "316,196,790,226,1" "318,240,1388,320,2" "318,376,1388,764,3" "318,800,1388,840,4"
+ann $S/desktop-status-led.png $B/13f-status-led.webp "316,194,852,224,1" "318,238,1388,332,2" "318,388,1388,778,3" "318,790,1388,856,4"
 ann $S/desktop-cps-led.png $B/19k-cps-led.webp "53,576,255,612,1" "301,416,817,840,2" "850,288,1385,510,3" "1044,592,1278,620,4" "850,632,1385,742,5"
 # 1.46.0: Zello ersetzen – PTT im Hintergrund, Gerät einrichten, Fernwartung
 ann $S/handy-poc-ptt-hintergrund.png $B/13h-ptt-hintergrund.webp "40,298,246,368,1" "40,512,218,542,2" "40,546,380,716,3"
@@ -81,6 +81,8 @@ ann $S/desktop-cps-einrichten.png $B/19l-cps-einrichten.webp "304,248,1398,320,1
 convert $S/desktop-cps-eingerichtet.png -crop 1130x520+290+330 +repage -quality 82 $B/19m-cps-eingerichtet.webp
 ann $S/desktop-cps-fernwartung.png $B/19n-cps-fernwartung.webp "318,370,520,404,1" "314,420,1074,828,2" "1104,355,1398,502,3" "1104,518,1398,840,4"
 # 1.49.0: Berechtigungs-Check
+convert $S/desktop-status-led-hinweise.png -crop 1100x255+300+990 +repage /tmp/n8-led-hinweise.png
+ann /tmp/n8-led-hinweise.png $B/13g-led-hinweise.webp "26,150,1092,198,1" "28,201,184,234,2"
 convert $S/desktop-cps-rechte.png -crop 312x400+1094+350 +repage -quality 82 $B/19r-cps-rechte.webp
 convert $S/desktop-cps-rechte-ok.png -crop 312x400+1094+328 +repage -quality 82 $B/19s-cps-rechte-ok.webp
 echo "Anleitungsbilder erzeugt."

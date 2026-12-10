@@ -2,6 +2,56 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.69.0] – 2026-12-10
+
+### 🚦 Status-LED fertig: ELINK-Firmware schaltet Rot/Grün, Lade-Anzeige erkannt, Diagnose zum Kopieren
+
+**Der Wunsch (Daniel, 10.12.2026):** „Die LED-Steuerung fertig machen.“ Offen war seit 1.44.0: Am YM-258 leuchtete die LED
+beim Empfang **rot statt grün**. Häufigste Ursache auf PoC-Geräten: Die rote LED gehört dem **Kernel** – ein Trigger wie
+`battery-charging` schaltet sie, solange ein Kabel steckt (z. B. beim Programmieren per USB), und übermalt jede Farbe des
+Clients. Wer die Benachrichtigungs-LED nutzt, sieht beim Laden ebenfalls meist nur die rote Lade-LED.
+
+**Die Ursache am YM-258** (aus der Firmware-Sicherung gelesen, 10.12.): Die **ELINK-Firmware schaltet die LED selbst**.
+Ein Empfänger in `system_server` setzt Rot beim Laden (und nach dem Einschalten), Grün bei vollem Akku – und hört auf die
+PTT-Nachrichten `android.ptt.send.start/over`, `android.ptt.recv.start/over` sowie `android.ptt.online/offline`. Schrieb der
+Client selbst Grün in den LED-Treiber, blieb das Rot der Firmware stehen.
+
+**Neuer Weg „Funkgerät-Firmware (ELINK)“** – auf ELINK-Geräten (YM-258, YM-N58, XW-792) automatisch: Der Client meldet der
+Firmware Senden, Empfang und Verbindung mit genau diesen Nachrichten, statt selbst an der LED zu schalten. Die Firmware zeigt
+dann **Rot beim Senden, Grün beim Empfang** und danach wieder ihre Bereitschafts- bzw. Lade-Anzeige. Ohne Root, ohne
+Freigabe. Erkennung über Hersteller/Modell (Prüfung meldet `maker`/`model`), Ansteuerung fest wählbar unter *Ansteuerung*.
+
+**Neu am Gerät** (*Einstellungen → PTT & Tasten → Status-LED des Geräts → Diagnose*):
+
+- **Kernel-Trigger erkannt:** Jede LED zeigt ihren aktiven Trigger (*Kernel: battery-charging*). Darf der Client ihn lösen,
+  stellt er ihn beim Einschalten der Status-LED auf `none` und gibt ihn beim Ausschalten zurück – die Lade-Anzeige kommt dann
+  wieder.
+- **Hinweise, warum eine andere Farbe leuchtet:** Kernel-Trigger, Gerät lädt (Lade-LED überdeckt die Benachrichtigungs-LED),
+  Benachrichtigungs-LED nur bei dunklem Display – mit dem Weg, wie man es behebt.
+- **Diagnose kopieren:** alle Angaben (LEDs mit Rechten, Wert, Trigger, Zuordnung, zuletzt geschrieben, Rückmeldungen,
+  Hinweise) als Text in die Zwischenablage. Die Prüfung meldet jetzt auch, ob das Gerät lädt.
+
+**Neu am Rechner** (*Programmieren → Gerät & Wartung → Fernwartung → Rechte-Check*):
+
+- **Status-LED freigeben** (empfohlen): liest per ADB Rechte, Trigger und SELinux-Modus aller Status-LEDs. *Korrigieren*
+  (Root über USB) stellt den Trigger auf `none`, gibt `brightness`/`trigger` für Apps frei (`0666`) und legt
+  `/system/etc/init/n8-led.rc` an, damit das nach jedem Neustart gilt. Displaybeleuchtung, Blitz und Tasten-LEDs bleiben
+  unberührt. Bei SELinux „Enforcing“ wird nichts geändert – dann bleibt die Benachrichtigungs-LED. Auf ELINK-Geräten entfällt die
+  Prüfung – dort schaltet die Firmware.
+- Die CPS-Seite *Status-LED → Am Gerät prüfen* zeigt dieselben Hinweise; `GET /cps/led` liefert Trigger, `charging`,
+  `hints` und den Diagnose-Text.
+
+**Am echten YM-258 geprüft (10.12., per USB):** Die Nachrichten sind nicht geschützt – jede App darf sie senden. Gemessen an
+den LED-Werten: Empfang → Grün (Rot aus), Senden → Rot, Ende → aus. **Hängt das Gerät am Ladekabel, zeigt die Firmware in
+Ruhe und nach dem Senden Rot (Lade-Anzeige)** – das war das „Rot“, das man sah. Beim Empfang wird es auch dann grün. Die
+LED-Dateien gehören `system` (0644), der Client konnte dort ohnehin nicht schreiben; Grün hat den Kernel-Trigger
+`battery-full`. Sichtprüfung der Farben mit dem Auge steht noch aus.
+
+**Technisch:** Kotlin `ledProbe` liefert `trigger`/`trigWrite` je LED und `charging`, `ledSet` löst Trigger
+(`ledTakeOver`) und gibt sie mit `release` zurück. Dart: `LedNode.trigger/kernelDriven`, `LedProbe.charging`, `ledHints()`,
+`LedController.hints/diagnoseText()`; `device_setup.dart`: `SysLed`, `parseSysLeds`, `ledScanScript`, `ledUnlock`,
+Prüfung `led` in `permissionChecks`; ELINK: `elinkLedActions`, `ledFirmwareOf`, `elinkTransition`, Weg `firmware` (Kotlin
+sendet `fw`-Nachrichten). Demo `N8_LED_HINTS=1`, `N8_POC=YM-258`. Tests: 169.
 ## [1.68.0] – 2026-12-10
 
 ### 📡 Gerät programmieren: PoC-Geräte im Netz finden und am Handy programmieren

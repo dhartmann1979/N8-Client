@@ -346,6 +346,9 @@ class DeviceTools extends ChangeNotifier {
           '    enabledComponents:\n      de.dien8schicht.n8_client.HomeAlias\n'
           'Hidden system packages:\n  Package [$n8Package] (1a2b):\n    codePath=/system/priv-app/N8Client\n', // 1.55.0
       'root': 'A:0\nB:\nC:\n',
+      'leds': after // 1.69.0
+          ? 'L:red:666:666:none\nL:green:666:666:none\nL:lcd-backlight:644:644:backlight\nSE:Permissive\nRC:1\n'
+          : 'L:red:644:644:battery-charging\nL:green:644:644:none\nL:lcd-backlight:644:644:backlight\nSE:Permissive\n',
     };
     const recv = '  Non-Data Actions:\n      com.zello.ptt.down:\n        8a1c2f0 $n8Package/.PttReceiver filter 4b1\n'
         '        77de120 com.elink.keyservice/.PttForwarder filter 9c2\n      android.intent.action.PTT_DOWN:\n'

@@ -127,4 +127,51 @@ void main() {
     expect(p.mapped({'lcd-backlight': 'g'}).usable.map((n) => n.name), isNot(contains('lcd-backlight')));
     expect(formatLedMap({'red': 'g', 'green': 'r'}), 'red=g, green=r');
   });
+
+  test('1.69.0: Kernel-Trigger und Laden werden als Hinweis erklärt', () {
+    final p = LedProbe.fromJson({
+      'sysfs': [
+        {'name': 'red', 'path': '/sys/class/leds/red', 'write': true, 'trigger': 'battery-charging', 'trigWrite': false},
+        {'name': 'green', 'path': '/sys/class/leds/green', 'write': true, 'trigger': 'none', 'trigWrite': true},
+        {'name': 'lcd-backlight', 'path': '/sys/class/leds/lcd-backlight', 'trigger': 'backlight'},
+      ],
+      'charging': true,
+    });
+    expect(p.charging, isTrue);
+    expect(p.nodes.first.kernelDriven, isTrue);
+    expect(p.nodes[1].kernelDriven, isFalse);
+    // Zuordnung von Hand behält Trigger und Laden
+    final m = p.mapped({'red': 'g'});
+    expect(m.nodes.first.trigger, 'battery-charging');
+    expect(m.charging, isTrue);
+    final h = ledHints(p, const ['sysfs']);
+    expect(h, hasLength(1)); // nur „red“ (Display-Beleuchtung zählt nicht), Laden stört sysfs nicht
+    expect(h.first, contains('battery-charging'));
+    expect(h.first, contains('Status-LED freigeben'));
+    final n = ledHints(LedProbe.fromJson({'charging': true}), const ['notify']);
+    expect(n.any((x) => x.contains('lädt')), isTrue);
+    expect(n.any((x) => x.contains('dunklem Display')), isTrue);
+    expect(ledHints(LedProbe.fromJson({'charging': false}), const ['sysfs']), isEmpty);
+  });
+
+  test('1.69.0: ELINK-Firmware schaltet die LED über PTT-Nachrichten', () {
+    expect(ledFirmwareOf('ELINK', 'YM-258 ym_258'), 'elink');
+    expect(ledFirmwareOf('alps', 'ym_258'), 'elink');
+    expect(ledFirmwareOf('Hytera', 'PNC380'), '');
+    final p = LedProbe.fromJson({
+      'maker': 'ELINK', 'model': 'YM-258 ym_258',
+      'sysfs': [{'name': 'red', 'path': '/sys/class/leds/red', 'write': true}],
+    });
+    expect(ledBackends('auto', p, hasIntents: false), ['firmware']); // nicht gegen die Firmware per sysfs anschreiben
+    expect(ledBackends('sysfs', p, hasIntents: false), ['sysfs']);
+    expect(ledHints(p, const ['firmware']).first, contains('ELINK'));
+    expect(elinkTransition('', 'rx'), ['android.ptt.recv.start']);
+    expect(elinkTransition('rx', 'tx'), ['android.ptt.recv.over', 'android.ptt.send.start']);
+    expect(elinkTransition('tx', 'idle'), ['android.ptt.send.over', 'android.ptt.online']);
+    expect(elinkTransition('idle', 'idle'), isEmpty);
+    expect(elinkTransition('idle', 'offline'), ['android.ptt.offline']);
+    expect(ledFirmwareKind('connecting', LedSpec.off), 'offline');
+    expect(ledFirmwareKind('test', const LedSpec('green', 'on')), 'rx');
+    expect(ledFirmwareKind('test', const LedSpec('red', 'blink')), 'tx');
+  });
 }

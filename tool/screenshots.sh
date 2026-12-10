@@ -172,6 +172,7 @@ shot desktop-cps-uebernehmen 1440 900 N8_TAB=cps N8_CPS_PAGE=account N8_CPS_DIAL
 # 1.44.0: Status-LED des Geräts
 shot desktop-status-led     1440 900 N8_TAB=settings N8_SETTINGS=devled N8_POC=YM-258 N8_MINI=off
 shot handy-status-led        412 892 N8_TAB=settings N8_SETTINGS=devled N8_POC=1 N8_LED=rx
+shot desktop-status-led-hinweise 1440 1900 N8_TAB=settings N8_SETTINGS=devled N8_POC=YM-258 N8_MINI=off N8_LED_HINTS=1
 shot desktop-cps-led        1440 900 N8_TAB=cps N8_CPS_PAGE=led N8_CPS_LEDSCAN=1
 # 1.46.0: Gerät einrichten (Zello ersetzen) und Fernwartung
 shot desktop-cps-einrichten   1440 900 N8_TAB=cps N8_CPS_PAGE=setup

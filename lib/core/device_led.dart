@@ -59,6 +59,7 @@ const ledModes = <(String, String)>[
   ('input', 'Tasten-/Eingabe-LED'),
   ('notify', 'Benachrichtigungs-LED'),
   ('broadcast', 'Hersteller-Nachricht'),
+  ('firmware', 'Funkgerät-Firmware (ELINK)'),
   ('off', 'Aus'),
 ];
 
@@ -129,9 +130,18 @@ class LedNode {
 
   /// Von Hand zugeordneter Farbkanal (Einstellung „ledMap“): r/g/b/w, „-“ = nicht benutzen, null = automatisch.
   final String? assigned;
-  const LedNode(this.name, this.path, {this.max = 255, this.writable = false, this.value = 0, this.assigned});
 
-  LedNode withAssigned(String? a) => LedNode(name, path, max: max, writable: writable, value: value, assigned: a);
+  /// 1.69.0: aktiver Kernel-Trigger (z. B. „battery-charging“, „none“), leer = unbekannt, und ob der Client ihn lösen darf.
+  final String trigger;
+  final bool triggerWritable;
+  const LedNode(this.name, this.path,
+      {this.max = 255, this.writable = false, this.value = 0, this.assigned, this.trigger = '', this.triggerWritable = false});
+
+  LedNode withAssigned(String? a) => LedNode(name, path,
+      max: max, writable: writable, value: value, assigned: a, trigger: trigger, triggerWritable: triggerWritable);
+
+  /// Der Kernel schaltet diese LED gerade selbst (Lade-Anzeige, Herzschlag …).
+  bool get kernelDriven => trigger.isNotEmpty && trigger != 'none';
 
   /// Darf von Hand zugeordnet und einzeln getestet werden (nie Display-Beleuchtung, Blitz, Vibration, Speicherkarte).
   bool get assignable => writable && !_never.hasMatch(name);
@@ -145,6 +155,8 @@ class LedNode {
         max: (j['max'] as num?)?.toInt() ?? 255,
         writable: j['write'] == true,
         value: (j['value'] as num?)?.toInt() ?? 0,
+        trigger: '${j['trigger'] ?? ''}',
+        triggerWritable: j['trigWrite'] == true,
       );
 
   /// Farbkanal: von Hand zugeordnet, sonst aus dem Namen. r/g/b/w – leer = nicht benutzen (Hintergrundbeleuchtung …).
@@ -344,6 +356,15 @@ class LedProbe {
   final bool notifyKnown; // ob die Angabe vorlag
   final List<String> actions; // gefundene Hersteller-Aktionen (mit Empfänger)
   final int sdk;
+
+  /// 1.69.0: Gerät lädt gerade (null = unbekannt) – viele Firmwares zeigen dann die rote Lade-LED.
+  final bool? charging;
+
+  /// 1.69.0: Hersteller/Modell (Build.MANUFACTURER/MODEL/DEVICE) – für feste Firmware-Wege.
+  final String maker, model;
+
+  /// Firmware, die die LED selbst über PTT-Nachrichten schaltet („elink“), leer = keine bekannte.
+  String get firmware => ledFirmwareOf(maker, model);
   const LedProbe({
     this.nodes = const [],
     this.inputLights = const [],
@@ -351,6 +372,9 @@ class LedProbe {
     this.notifyKnown = false,
     this.actions = const [],
     this.sdk = 0,
+    this.charging,
+    this.maker = '',
+    this.model = '',
   });
 
   static const none = LedProbe();
@@ -362,6 +386,9 @@ class LedProbe {
         notifyKnown: j['notifyLed'] is bool,
         actions: [for (final e in (j['actions'] as List? ?? const [])) '$e'],
         sdk: (j['sdk'] as num?)?.toInt() ?? 0,
+        charging: j['charging'] is bool ? j['charging'] as bool : null,
+        maker: '${j['maker'] ?? ''}',
+        model: '${j['model'] ?? ''}',
       );
 
   List<LedNode> get usable => usableNodes(nodes);
@@ -376,8 +403,74 @@ class LedProbe {
           notifyKnown: notifyKnown,
           actions: actions,
           sdk: sdk,
+          charging: charging,
+          maker: maker,
+          model: model,
         );
 }
+
+// ------------------------------------------------------------------ 1.69.0: LED über die Funkgerät-Firmware (ELINK)
+
+/// ELINK-PoC-Firmware (YM-258 u. a.): Ein Empfänger in system_server (simplelock.BootCompletedReceiver) schaltet die LED
+/// selbst – Rot beim Senden, Grün beim Empfang, Lade-Anzeige dazwischen. Er hört auf diese Nachrichten (am echten YM-258
+/// aus der Firmware gelesen, 10.12.2026). Er ist dynamisch registriert, die Vorlagen-Suche findet ihn deshalb nicht.
+const elinkLedActions = {
+  'txStart': 'android.ptt.send.start',
+  'txEnd': 'android.ptt.send.over',
+  'rxStart': 'android.ptt.recv.start',
+  'rxEnd': 'android.ptt.recv.over',
+  'online': 'android.ptt.online',
+  'offline': 'android.ptt.offline',
+};
+
+/// Firmware, die die LED selbst schaltet: „elink“ für ELINK-Geräte (YM-258, YM-N58, XW-792), sonst leer.
+String ledFirmwareOf(String maker, String model) {
+  final m = '$maker $model'.toLowerCase();
+  if (m.contains('elink') || RegExp(r'ym[_\- ]?(258|n58)|xw[_\- ]?792').hasMatch(m)) return 'elink';
+  return '';
+}
+
+/// Grober Zustand für die Firmware: tx, rx, idle (verbunden) oder offline. Tests/Aus nach Farbe.
+String ledFirmwareKind(String state, LedSpec spec) => switch (state) {
+      'tx' || 'rx' || 'idle' || 'offline' => state,
+      'connecting' => 'offline',
+      _ => spec.isOff ? 'idle' : (spec.color == 'green' ? 'rx' : (spec.color == 'red' || spec.color == 'orange' ? 'tx' : 'idle')),
+    };
+
+/// Nachrichten für den Wechsel [prev] → [next] (tx/rx/idle/offline, leer = unbekannt).
+List<String> elinkTransition(String prev, String next) {
+  final a = elinkLedActions;
+  return [
+    if (prev == 'tx' && next != 'tx') a['txEnd']!,
+    if (prev == 'rx' && next != 'rx') a['rxEnd']!,
+    if (next == 'tx' && prev != 'tx') a['txStart']!,
+    if (next == 'rx' && prev != 'rx') a['rxStart']!,
+    if (next == 'idle' && prev != 'idle') a['online']!,
+    if (next == 'offline' && prev != 'offline') a['offline']!,
+  ];
+}
+
+/// 1.69.0: Hinweise, warum die LED eine andere Farbe zeigen kann als eingestellt (z. B. Rot beim Empfang).
+List<String> ledHints(LedProbe p, List<String> backends) => [
+      if (backends.contains('firmware'))
+        'Die LED schaltet die Firmware des Funkgeräts (${p.firmware == 'elink' ? 'ELINK' : p.firmware}): Rot beim Senden, Grün beim Empfang, '
+            'sonst ihre eigene Anzeige. Farben und Muster unten gelten nur für die anderen Wege.',
+      if (backends.contains('firmware') && p.charging == true)
+        'Das Gerät lädt: Die Firmware lässt die LED dann in Ruhe und nach dem Senden rot leuchten (Lade-Anzeige) – '
+            'beim Empfang wird sie trotzdem grün. Ohne Kabel ist sie in Ruhe aus.',
+      if (!backends.contains('firmware'))
+      for (final n in p.nodes)
+        if (n.kernelDriven && !_never.hasMatch(n.name))
+          n.triggerWritable
+              ? '„${n.name}“ schaltet der Kernel selbst (Trigger ${n.trigger}) – der Client löst ihn beim Einschalten der Status-LED.'
+              : '„${n.name}“ schaltet der Kernel selbst (Trigger ${n.trigger}) und der Client darf das nicht ändern – '
+                  'am Rechner unter Gerät & Wartung → Berechtigungs-Check „Status-LED freigeben“ (Root über USB).',
+      if (p.charging == true && !backends.contains('sysfs') && !backends.contains('input') && !backends.contains('firmware'))
+        'Das Gerät lädt: viele Firmwares zeigen dann ihre rote Lade-LED statt der Benachrichtigungs-LED. '
+            'Zum Prüfen das Ladekabel abziehen.',
+      if (backends.contains('notify') && !backends.contains('sysfs'))
+        'Die Benachrichtigungs-LED leuchtet bei den meisten Geräten nur bei dunklem Display.',
+    ];
 
 /// Welche Wege benutzt werden. Automatisch: sysfs, sonst Eingabe-LED, sonst Benachrichtigungs-LED.
 /// Hersteller-Nachrichten gehen zusätzlich raus, wenn Vorlagen eingetragen oder gefunden sind.
@@ -385,11 +478,13 @@ List<String> ledBackends(String mode, LedProbe p, {required bool hasIntents}) {
   switch (mode) {
     case 'off':
       return const [];
-    case 'sysfs' || 'input' || 'notify' || 'broadcast':
+    case 'sysfs' || 'input' || 'notify' || 'broadcast' || 'firmware':
       return [mode];
   }
   final out = <String>[];
-  if (p.usable.isNotEmpty) {
+  if (p.firmware.isNotEmpty) {
+    out.add('firmware'); // 1.69.0: die Firmware schaltet die LED ohnehin selbst – nicht dagegen anschreiben
+  } else if (p.usable.isNotEmpty) {
     out.add('sysfs');
   } else if (p.inputLights.isNotEmpty) {
     out.add('input');
