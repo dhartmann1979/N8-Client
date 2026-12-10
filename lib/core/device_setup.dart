@@ -64,6 +64,15 @@ class DeviceReport {
   List<SysLed> leds = []; // 1.69.0: LEDs unter /sys/class/leds (Rechte, Trigger)
   String selinux = ''; // Enforcing / Permissive / leer
   bool ledRc = false; // /system/etc/init/n8-led.rc vorhanden (Freigabe bleibt nach Neustart)
+  bool keyRc = false; // 1.71.0: /system/etc/init/n8-keylight.rc vorhanden
+
+  /// 1.71.0: Tastenbeleuchtung (button-backlight) und – für das gelbe Hinweis-Blinken – Rot/Grün.
+  SysLed? get buttonLed => leds.where((l) => l.name == 'button-backlight').firstOrNull;
+  List<SysLed> get keyLightLeds => [?buttonLed, for (final l in leds) if (l.name == 'red' || l.name == 'green') l];
+  bool get keyLightFree => keyLightLeds.isNotEmpty && keyLightLeds.every((l) => l.othersWrite) && selinux != 'Enforcing';
+
+  /// 1.71.0: Benachrichtigungszugriff des Clients (gelbe Hinweis-LED).
+  bool get notifyListenerOn => settings.any((s) => s.ns == 'secure' && s.key == 'enabled_notification_listeners' && s.value.contains(n8Package));
 
   /// Status-LEDs (ohne Display-Beleuchtung, Blitz, Tasten …).
   List<SysLed> get statusLeds => [for (final l in leds) if (ledChannelOf(l.name).isNotEmpty) l];
@@ -285,6 +294,7 @@ DeviceReport buildReport(Map<String, String> sec, String receivers) {
   r.leds = leds.$1;
   r.selinux = leds.$2;
   r.ledRc = leds.$3;
+  r.keyRc = (sec['leds'] ?? '').contains('KRC:1');
   r.pttReceivers = parsePttReceivers(receivers);
   return r;
 }
@@ -328,7 +338,7 @@ class SysLed {
 const ledScanScript = r'echo "##leds"; for d in /sys/class/leds/*; do [ -e "$d/brightness" ] || continue; '
     r't=$(sed -n "s/.*\[\([^]]*\)\].*/\1/p" "$d/trigger" 2>/dev/null); '
     r'echo "L:${d##*/}:$(stat -c %a "$d/brightness" 2>/dev/null):$(stat -c %a "$d/trigger" 2>/dev/null):$t"; done; '
-    r'echo "SE:$(getenforce 2>/dev/null)"; [ -f /system/etc/init/n8-led.rc ] && echo RC:1; true';
+    r'echo "SE:$(getenforce 2>/dev/null)"; [ -f /system/etc/init/n8-led.rc ] && echo RC:1; [ -f /system/etc/init/n8-keylight.rc ] && echo KRC:1; true';
 
 /// Root-Befehl: Status-LEDs für den Client freigeben (Trigger lösen, Rechte 0666) – sofort und dauerhaft über
 /// /system/etc/init/n8-led.rc (nach jedem Start). Die Lade-Anzeige der Firmware über diese LEDs entfällt damit.
@@ -350,6 +360,28 @@ String ledUnlock(List<String> names) {
     'sync; echo "Status-LED freigegeben"',
   ].join('; ');
 }
+
+/// 1.71.0: Root-Befehl: Tastenbeleuchtung (und Rot/Grün fürs Hinweis-Blinken) für den Client beschreibbar machen –
+/// sofort und nach jedem Start über /system/etc/init/n8-keylight.rc. Trigger bleiben, wie sie sind: die ELINK-Firmware
+/// zeigt Senden/Empfang/Laden weiter selbst an.
+String keyLightUnlock(List<String> names) {
+  final files = [for (final n in names) '/sys/class/leds/$n/brightness'];
+  final rc = [
+    '# N8 Client: Tastenbeleuchtung und Hinweis-LED für die App freigeben (Gerät & Wartung → Berechtigungs-Check)',
+    'on property:sys.boot_completed=1',
+    for (final f in files) '    chmod 0666 $f',
+  ];
+  return [
+    'chmod 0666 ${files.join(' ')} 2>/dev/null',
+    '(mount -o rw,remount /system || mount -o rw,remount /) 2>/dev/null',
+    'printf "%s\\n" ${rc.map(shq).join(' ')} > /system/etc/init/n8-keylight.rc && chmod 644 /system/etc/init/n8-keylight.rc && '
+        'chown 0:0 /system/etc/init/n8-keylight.rc; restorecon /system/etc/init/n8-keylight.rc 2>/dev/null',
+    '(mount -o ro,remount /system || mount -o ro,remount /) 2>/dev/null',
+    'sync; echo "Tastenlicht freigegeben"',
+  ].join('; ');
+}
+
+const n8NotifyListener = '$n8Package/$n8Package.N8NotifyListener';
 
 // ------------------------------------------------------------------ 1.52.0: Berechtigungs-Check (Fernwartung)
 
@@ -441,6 +473,33 @@ List<PermCheck> permissionChecks(DeviceReport r) {
           r.ledsFree,
           r.ledsFree || r.selinux == 'Enforcing' || r.root.isEmpty ? const [] : [asRoot(r.root, ledUnlock([for (final l in r.statusLeds) l.name]))],
           required: false),
+    // 1.71.0: Tastenbeleuchtung (glimmen beim Laden, an + ausfaden bei Taste) und gelbes Hinweis-Blinken
+    if (r.buttonLed != null)
+      PermCheck(
+          'keylight',
+          'Tastenlicht & Hinweis-LED freigeben',
+          r.keyLightFree
+              ? 'Der Client darf die Tastenbeleuchtung${r.keyLightLeds.length > 1 ? ' und Rot/Grün' : ''} selbst schalten${r.keyRc ? ' – auch nach jedem Neustart' : ''}.'
+              : r.selinux == 'Enforcing'
+                  ? 'SELinux sperrt die LED-Dateien für Apps – Tastenlicht und Hinweis-LED bleiben bei der Firmware.'
+                  : r.root.isEmpty
+                      ? 'Die Tastenbeleuchtung ist für Apps gesperrt. Zum Freigeben wird Root über ADB gebraucht.'
+                      : 'Die Tastenbeleuchtung ist für Apps gesperrt. „Korrigieren“ gibt sie (und Rot/Grün fürs gelbe Hinweis-Blinken) frei '
+                          '– sofort und nach jedem Neustart (/system/etc/init/n8-keylight.rc). Senden/Empfang/Laden zeigt die Firmware weiter selbst.',
+          r.keyLightFree,
+          r.keyLightFree || r.selinux == 'Enforcing' || r.root.isEmpty
+              ? const []
+              : [asRoot(r.root, keyLightUnlock([for (final l in r.keyLightLeds) l.name]))],
+          required: false),
+    if (r.buttonLed != null || r.statusLeds.isNotEmpty)
+      PermCheck('notifyled', 'Benachrichtigungszugriff (Hinweis-LED)',
+          'Bei ungelesenen Benachrichtigungen blinkt die Status-LED gelb. Der Client zählt nur, er liest keine Inhalte.',
+          r.notifyListenerOn, ['cmd notification allow_listener $n8NotifyListener'],
+          required: false),
+    if (r.buttonLed != null)
+      PermCheck('brightness', 'Display-Helligkeit einstellen', 'Helligkeit aus dem Mini-Menü gilt fürs ganze Gerät.',
+        op('WRITE_SETTINGS') || r.n8SystemPath.isNotEmpty, ['appops set $n8Package WRITE_SETTINGS allow'],
+        required: false),
     PermCheck('home', 'Startbildschirm (Home-App)', 'Home-Taste und Einschalten führen in den Client.', r.homeIsN8,
         steps['home'] ?? const [], required: false),
     PermCheck('running', 'Client läuft', 'Der N8 Client ist am Gerät gestartet.', r.running, ['am start -n $n8Main']),

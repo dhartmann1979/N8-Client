@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="n8_ptt_service_label">N8 Client – PTT-Taste</string>
+    <string name="n8_notify_service_label">N8 Client – Benachrichtigungs-LED</string>
     <string name="n8_ptt_service_desc">Die PTT-Taste des Funkgeräts sendet über den N8 Client – auch wenn eine andere App vorne ist oder der Client im Hintergrund läuft. Der Dienst wertet nur die PTT-Taste aus und liest keine Bildschirminhalte.</string>
 </resources>

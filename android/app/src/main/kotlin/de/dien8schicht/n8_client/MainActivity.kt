@@ -150,6 +150,15 @@ class MainActivity : FlutterActivity() {
                     "cpsMulticast" -> result.success(cpsMulticast(call.argument<Boolean>("on") ?: false))
                     // 1.67.0: Beleuchtung nur für dieses Fenster (Bildschirmschoner 10 %); -1 = wieder wie im System
                     "brightness" -> result.success(setBrightness(call.argument<Double>("level") ?: -1.0))
+                    // 1.71.0: Systemhelligkeit (0…255, gilt auch außerhalb des Clients) und Tastenbeleuchtung
+                    "sysBrightness" -> result.success(sysBrightness(call.argument<Int>("value") ?: -1))
+                    "keyLight" -> {
+                        @Suppress("UNCHECKED_CAST")
+                        val m = (call.arguments as? Map<String, Any?>) ?: emptyMap()
+                        if (m.isNotEmpty()) KeyLight.configure(this, m) else KeyLight.start(this)
+                        if (m["dim"] is Boolean) KeyLight.screenDim(m["dim"] as Boolean)
+                        result.success(KeyLight.state())
+                    }
                     "ledProbe" -> result.success(ledProbe(call.argument<List<String>>("actions") ?: emptyList()))
                     "ledSet" -> {
                         @Suppress("UNCHECKED_CAST")
@@ -285,6 +294,20 @@ class MainActivity : FlutterActivity() {
         window.attributes = lp
         true
     }.getOrDefault(false)
+
+    /** 1.71.0: Systemhelligkeit lesen (value < 0) oder setzen. Braucht WRITE_SETTINGS (System-App/appops), sonst nur lesen. */
+    private fun sysBrightness(value: Int): Map<String, Any?> {
+        val cr = contentResolver
+        val can = Build.VERSION.SDK_INT < 23 || android.provider.Settings.System.canWrite(this)
+        var ok = false
+        if (value >= 0 && can) ok = runCatching {
+            android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE,
+                android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+            android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, value.coerceIn(1, 255))
+        }.getOrDefault(false)
+        val cur = runCatching { android.provider.Settings.System.getInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS) }.getOrDefault(-1)
+        return mapOf("value" to cur, "canWrite" to can, "ok" to ok)
+    }
 
     private fun emit(m: Map<String, Any?>) {
         main.post { events?.success(m) }
@@ -691,6 +714,7 @@ class MainActivity : FlutterActivity() {
             "datasaver" -> if (Build.VERSION.SDK_INT >= 24) Intent(android.provider.Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, pkg)
                            else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
             "battery" -> Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            "notifyAccess" -> Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS") // 1.71.0
             else -> Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
         }
         return try {
@@ -883,6 +907,7 @@ class MainActivity : FlutterActivity() {
     // ------------------------------------------------------------ PoC-Tasten im Vordergrund
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         val code = event.keyCode
+        if (event.action == android.view.KeyEvent.ACTION_DOWN) KeyLight.key() // 1.71.0: Tastenbeleuchtung
         if (pocLearn && event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
             code != android.view.KeyEvent.KEYCODE_BACK && code != android.view.KeyEvent.KEYCODE_HOME) {
             emit(mapOf("type" to "pockey", "code" to code, "action" to "KEY $code"))

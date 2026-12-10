@@ -2,6 +2,44 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.71.0] – 2026-12-11
+
+### 💡 Tastenbeleuchtung, gelbe Hinweis-LED und Display-Menü (YM-258)
+
+**Der Wunsch (Daniel, 10.12.2026):** „Das Laden auf der Tastenbeleuchtung anzeigen und in den Displayeinstellungen soll im
+Minimenü auch Helligkeit einstellbar sein. Beim Laden soll die Tastaturbeleuchtung glimmen und wenn er fertig ist mit laden
+durchleuchten. Ansonsten geht sie bei Tastendruck an und faded dann aus, auch wenn das Display dunkler oder aus geht.“ Dazu:
+„Benachrichtigungen werden an der LED mit Grün+Rot = Gelb blinkend dargestellt“ und „Bildschirmschoner-Helligkeit soll auch
+einstellbar sein“.
+
+**Am echten YM-258 ausgelesen (USB, 10.12.):** Die Tastenbeleuchtung (`/sys/class/leds/button-backlight`) hängt an einem
+einfachen GPIO (`gpio-leds`) – **nur an oder aus**, kein Dimmen in Hardware. Heute schaltet die ELINK-Firmware sie bei jedem
+Tastendruck über `android.elink.OPEN_BUTTONLIGHT` → Qmmi → Licht-HAL für etwa 4 Sekunden an und dann hart aus. Der Kernel
+meldet „Akku voll“ schon bei 49 %.
+
+- **Tastenlicht-Dienst** (`KeyLight.kt`): eigener Thread, der die Tastenbeleuchtung in Software taktet (100 Hz, Gamma 2,2):
+  - **Laden → glimmen**, **voll (100 %) → durchleuchten** (Ladestand statt Kernel-„voll“),
+  - **Taste → voll an**, nach der **Nachleuchtzeit** (3–30 s, Standard 5 s) weiches **Ausfaden**,
+  - **Display dunkel (Schoner) oder aus → sofort ausfaden**,
+  - Licht-Art **Pulsieren** als Ausweich (kein schnelles Takten), falls das Glimmen sichtbar flackert,
+  - Tastendrücke kommen aus der Activity und aus der Bedienungshilfe *PTT-Taste* (auch wenn eine andere App vorne ist),
+  - in Ruhe lässt der Dienst die Firmware in Ruhe; hält er einen Zustand (Laden, Nachleuchten), setzt er ihn durch.
+- **Hinweis-LED gelb** (`N8NotifyListener.kt`): Bei ungelesenen, wegwischbaren Benachrichtigungen (alle Apps, laufende
+  Anzeigen wie die FRN-Verbindung zählen nicht) blinken **Rot + Grün zusammen** (0,4 s an, 1,6 s aus). Senden/Empfang hat
+  Vorrang. Gezählt wird nur, Inhalte werden nicht gelesen.
+- **Mini-Menü „Display“**: Helligkeit (System oder 10–100 %, setzt die Systemhelligkeit – als System-App bzw. mit
+  `WRITE_SETTINGS`), Schoner, Schoner-Stil, **Schoner-Helligkeit** (1–50 %, bisher fest 10 %), Vollbild, Tastenlicht,
+  Licht-Art, Nachleuchten, Ladezustand, Hinweis-LED. Vollbild und Schoner sind aus dem Hauptmenü dorthin umgezogen.
+- **CPS-Rechte-Check** (Fernwartung) – drei neue, empfohlene Prüfungen auf Geräten mit Tastenbeleuchtung:
+  **Tastenlicht & Hinweis-LED freigeben** (Root: `chmod 0666` für `button-backlight`, `red`, `green`, dauerhaft über
+  `/system/etc/init/n8-keylight.rc`; Trigger und Firmware-Anzeige bleiben), **Benachrichtigungszugriff**
+  (`cmd notification allow_listener`) und **Display-Helligkeit einstellen** (`appops … WRITE_SETTINGS allow`).
+- Einstellungen in `miniLayout.options` (Codeplug/CPS): `bright`, `saverBright`, `keyLight`, `keyStyle`, `keyAfter`, `ledNotify`.
+- Anleitung 13.1 *Display, Tastenlicht und Hinweis-LED* (neues Bild 13l), Menü-Tabelle, 19.12 und Fehlerbehebung ergänzt.
+- Tests: 171 (Display-Menü, Rechte-Check Tastenlicht).
+
+**Am Gerät noch mit dem Auge prüfen:** ob das Glimmen ruhig aussieht (sonst *Licht-Art → Pulsieren*) und das gelbe Blinken.
+
 ## [1.70.0] – 2026-12-10
 
 ### 🔋 Mini-Ansicht: Akku-Anzeige live

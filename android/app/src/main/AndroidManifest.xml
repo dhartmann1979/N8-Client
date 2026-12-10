@@ -35,6 +35,8 @@
          „Über anderen Apps einblenden“ setzt „Programmieren › Gerät einrichten“ per USB, sonst der Nutzer) -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- 1.71.0: Display-Helligkeit im Mini-Menü (System-App bzw. appops WRITE_SETTINGS) -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <!-- nur Android 7–9: APK zusätzlich unter „Downloads“ ablegen (Neuinstallation bei anderem Signierschlüssel) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
@@ -107,6 +109,16 @@
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/n8_ptt_service" />
+        </service>
+        <!-- 1.71.0: Benachrichtigungen zählen (Status-LED blinkt gelb) – liest keine Inhalte -->
+        <service
+            android:name=".N8NotifyListener"
+            android:label="@string/n8_notify_service_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
         <!-- 1.46.0: PTT-Nachrichten der Firmware, auch wenn der Client nicht läuft (Zello-kompatibel) -->
         <receiver android:name=".PttReceiver" android:exported="true">

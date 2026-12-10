@@ -156,4 +156,32 @@ void main() {
     }, '');
     expect(permissionChecks(r).any((c) => c.id == 'led'), isFalse);
   });
+
+  test('1.71.0: Tastenlicht & Hinweis-LED freigeben, Benachrichtigungszugriff, Helligkeit', () {
+    final r = buildReport({
+      'props': '[ro.product.manufacturer]: [ELINK]\n[ro.product.model]: [YM-258]\n',
+      'leds': 'L:red:644:644:none\nL:green:644:644:battery-full\nL:button-backlight:644:644:none\nL:lcd-backlight:644:644:none\nSE:Permissive\n',
+      'root': 'A:0\n',
+      'sec': 'enabled_notification_listeners=\n',
+    }, '');
+    expect(r.buttonLed?.name, 'button-backlight');
+    expect(r.keyLightLeds.map((l) => l.name), ['button-backlight', 'red', 'green']);
+    final checks = permissionChecks(r);
+    final k = checks.firstWhere((c) => c.id == 'keylight');
+    expect(k.ok, isFalse);
+    expect(k.fix.single, contains('chmod 0666 /sys/class/leds/button-backlight/brightness /sys/class/leds/red/brightness'));
+    expect(k.fix.single, contains('/system/etc/init/n8-keylight.rc'));
+    expect(k.fix.single, isNot(contains('trigger'))); // Firmware-Anzeige bleibt
+    expect(checks.firstWhere((c) => c.id == 'notifyled').fix.single, contains('allow_listener $n8NotifyListener'));
+    expect(checks.any((c) => c.id == 'brightness'), isTrue);
+    final ok = buildReport({
+      'leds': 'L:red:666:644:none\nL:green:666:644:none\nL:button-backlight:666:644:none\nSE:Permissive\nKRC:1\n',
+      'sec': 'enabled_notification_listeners=$n8NotifyListener\n',
+    }, '');
+    expect(ok.keyRc, isTrue);
+    expect(permissionChecks(ok).firstWhere((c) => c.id == 'keylight').ok, isTrue);
+    expect(permissionChecks(ok).firstWhere((c) => c.id == 'notifyled').ok, isTrue);
+    // ohne Tastenbeleuchtung keine Prüfung
+    expect(permissionChecks(buildReport({'leds': 'L:red:666:666:none\n'}, '')).any((c) => c.id == 'keylight'), isFalse);
+  });
 }

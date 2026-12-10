@@ -122,7 +122,11 @@ shot mini-ym258-konto     160 128 N8_POC=YM-258 N8_MINI_MENU=konto
 shot mini-ym258-apps      160 128 N8_POC=YM-258 N8_MINI_MENU=apps
 shot mini-ym258-aprs      160 128 N8_POC=YM-258 N8_MINI_MENU=aprs N8_APRS=aus
 shot mini-ym258-aprs-menue 160 128 N8_POC=YM-258 N8_MINI_MENU=main N8_MINI_SEL=9 N8_APRS=1
-shot mini-ym258-beenden  160 128 N8_POC=YM-258 N8_MINI_MENU=main N8_MINI_SEL=16
+shot mini-ym258-beenden  160 128 N8_POC=YM-258 N8_MINI_MENU=main N8_MINI_SEL=14
+# 1.71.0: Display-Menü (Helligkeit, Schoner-Helligkeit, Tastenlicht, Hinweis-LED)
+shot mini-ym258-display-eintrag 160 128 N8_POC=YM-258 N8_MINI_MENU=main N8_MINI_SEL=11
+shot mini-ym258-display   160 128 N8_POC=YM-258 N8_MINI_MENU=display N8_CHARGE=1
+shot mini-ym258-display-2 160 128 N8_POC=YM-258 N8_MINI_MENU=display N8_CHARGE=1 N8_MINI_SEL=8
 shot mini-ym258-module    160 128 N8_POC=YM-258 N8_MINI_WIDGETS=channel,speaker,meter,today N8_MINI_SCALE=s
 shot mini-128x160         128 160
 shot mini-ym258-gross     480 384 N8_POC=YM-258 N8_DEMO_IDLE=1

@@ -424,6 +424,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         });
       }
       unawaited(cps.start()); // nur mit N8_CPS_SERVE=1 (Prüfung am Rechner)
+      unawaited(applyKeyLight());
       notifyListeners();
       return;
     }
@@ -442,6 +443,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     await applyPocKeys();
     await applyPocActions();
     await applyKeyMap();
+    unawaited(applyKeyLight());
+    unawaited(applyBrightness());
     unawaited(cps.start());
     notifyListeners();
   }
@@ -650,6 +653,14 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     notifyListeners();
   }
 
+  /// 1.71.0: Benachrichtigungszugriff (für die gelb blinkende Hinweis-LED).
+  Future<void> openNotifyAccess() async {
+    if (!Platform.isAndroid || demo) return;
+    try {
+      await n8System.invokeMethod('openSettings', {'kind': 'notifyAccess'});
+    } catch (_) {}
+  }
+
   Future<void> openHomeSettings() async {
     if (!Platform.isAndroid || demo) return;
     try {
@@ -803,6 +814,52 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     return aprs.locating ? (aprs.gpsOk ? 2 : 1) : 0;
   }
 
+  // ------------------------------------------------------------ 1.71.0: Display-Helligkeit, Tastenlicht, Benachrichtigungs-LED
+
+  /// Zustand der Tastenbeleuchtung vom Gerät (available, notifyLeds, charging, full, level, notifyCount, listener).
+  Map<String, dynamic> keyLight = const {};
+
+  /// Einstellungen der Tastenbeleuchtung ans Gerät geben (beim Start und nach jeder Änderung im Display-Menü).
+  Future<void> applyKeyLight({bool? busy, bool? dim}) async {
+    if (demo) {
+      // Vorführung: N8_CHARGE=1 (lädt) | full (voll)
+      final c = Platform.environment['N8_CHARGE'] ?? '';
+      keyLight = {'available': true, 'notifyLeds': true, 'listener': true, 'charging': c.isNotEmpty, 'full': c == 'full'};
+      return;
+    }
+    if (!Platform.isAndroid) return;
+    final o = settings.miniLayout.options;
+    try {
+      keyLight = Map<String, dynamic>.from(await n8System.invokeMethod<Map>('keyLight', {
+            'enabled': o['keyLight'] != false,
+            'style': '${o['keyStyle'] ?? 'glow'}',
+            'afterMs': ((o['keyAfter'] as int?) ?? 5) * 1000,
+            'notify': o['ledNotify'] != false,
+            'busy': ?busy,
+            'dim': ?dim,
+          }) ??
+          {});
+    } catch (_) {}
+  }
+
+  bool _klBusy = false;
+  void _keyLightBusy(bool b) {
+    if (b == _klBusy) return;
+    _klBusy = b;
+    unawaited(applyKeyLight(busy: b));
+  }
+
+  /// Display-Helligkeit in % (0 = wie im System). Setzt die Systemhelligkeit (gilt dann auch außerhalb des Clients);
+  /// darf der Client das nicht, gilt sie nur im Client-Fenster.
+  Future<void> applyBrightness() async {
+    final v = (settings.miniLayout.options['bright'] as int?) ?? 0;
+    if (!Platform.isAndroid || demo || v <= 0) return;
+    try {
+      final r = Map<String, dynamic>.from(await n8System.invokeMethod<Map>('sysBrightness', {'value': (v * 255 / 100).round()}) ?? {});
+      if (r['ok'] != true && screenDim < 0) await n8System.invokeMethod<bool>('brightness', {'level': v / 100});
+    } catch (_) {}
+  }
+
   /// 1.67.0: Fensterhelligkeit (Android) – 0…1, < 0 = wie im System. Für den Bildschirmschoner der Mini-Ansicht.
   double screenDim = -1;
   Future<void> setScreenBrightness(double level) async {
@@ -811,6 +868,12 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     if (!Platform.isAndroid || demo) return;
     try {
       await n8System.invokeMethod<bool>('brightness', {'level': level});
+      // 1.71.0: Display dunkel → Tastenlicht ausfaden; zurück → eigene Helligkeit wieder anwenden
+      if (level >= 0) {
+        unawaited(applyKeyLight(dim: true));
+      } else {
+        unawaited(applyBrightness());
+      }
     } catch (_) {}
   }
 
@@ -2087,6 +2150,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   void _syncBt() {
     final tx = pttActive, rx = talker != null;
     unawaited(ble.setLed(tx ? 'tx' : (rx ? 'rx' : 'off')));
+    _keyLightBusy(tx || rx);
     led.update(
       tx: tx,
       rx: rx,

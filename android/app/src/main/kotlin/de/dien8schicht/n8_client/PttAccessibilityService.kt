@@ -19,11 +19,13 @@ class PttAccessibilityService : AccessibilityService() {
         PttHub.load(this)
         PttHub.serviceOn = true
         PttHub.ensureAppReceiver(this)
+        KeyLight.start(this)
         PttHub.sink?.invoke(mapOf("type" to "pttService", "on" to true))
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
+        if (event.action == KeyEvent.ACTION_DOWN) KeyLight.key() // 1.71.0: Tastenbeleuchtung auch außerhalb des Clients
         if (code !in PttHub.allKeys()) return false
         // Client vorne: die Activity wertet selbst aus (kurz/lang, Lernen …) – außer eine Taste, die wir schon halten
         if (PttHub.resumed && code !in held) return false

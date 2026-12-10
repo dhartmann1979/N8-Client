@@ -811,7 +811,8 @@ Einstellung **miniLayout** im Codeplug, die Vorschau dort zeigt genau die Darste
 Nach einer einstellbaren Zeit **in Ruhe ohne Taste** (kein Empfang, nicht senden, kein Menü offen) wechselt die Mini-Ansicht
 auf einen schwarzen Schoner. Empfang, Senden und **jede Taste** wecken sofort; die weckende Taste löst nichts aus – du
 wechselst also nicht versehentlich den Kanal. Uhr und zZz wandern jede Minute ein Stück, damit nichts einbrennt. **Ab 1.67.0** stellt der
-Schoner die **Beleuchtung auf 10 %** (nur für den N8 Client, Android); beim Aufwecken gilt wieder die Helligkeit des Systems.
+Schoner die **Beleuchtung auf 10 %** (nur für den N8 Client, Android); beim Aufwecken gilt wieder die eingestellte Helligkeit.
+**Ab 1.71.0** ist die Schoner-Helligkeit im *Menü → Display → Schoner-Hell.* einstellbar (1, 5, 10, 20, 30 oder 50 %).
 
 | Stil | Anzeige |
 |---|---|
@@ -819,11 +820,49 @@ Schoner die **Beleuchtung auf 10 %** (nur für den N8 Client, Android); beim Auf
 | **zZz** | nur ein wanderndes „zZz“ |
 | **Schwarz** | ganz dunkel |
 
-Wartezeit: **aus, 30 s, 1, 2 (Standard), 5 oder 10 min**. Einstellen am Gerät im *Menü → Schoner: 2 min* (jedes OK die
-nächste Zeit) und *Schoner-Stil: Uhr*, am Rechner unter *Programmieren → Mini-Ansicht → Bildschirmschoner* – dort zeigt die
+Wartezeit: **aus, 30 s, 1, 2 (Standard), 5 oder 10 min**. Einstellen am Gerät im *Menü → Display → Schoner* (jedes OK die
+nächste Zeit) und *Schoner-Stil*, am Rechner unter *Programmieren → Mini-Ansicht → Bildschirmschoner* – dort zeigt die
 Vorschau rechts mit **Schoner** genau das Bild des Geräts.
 
 ![Bildschirmschoner: Uhr und zZz](bilder/13j-mini-schoner.webp)
+
+#### Display, Tastenlicht und Hinweis-LED (ab 1.71.0)
+
+![Mini-Ansicht: Menü Display](bilder/13l-mini-display.webp)
+
+Im *Menü → Display* liegt alles, was das Display und die Beleuchtung betrifft. Jedes OK schaltet eine Zeile weiter:
+
+| Zeile | Wirkung |
+|---|---|
+| **Helligkeit** | **System** (Standard, wie in Android eingestellt) oder 10 … 100 %. Gilt für das ganze Gerät, wenn der Client die Systemhelligkeit ändern darf (System-App oder Rechte-Check *Display-Helligkeit einstellen*), sonst nur im Client. |
+| **Schoner / Schoner-Stil** | wie bisher, siehe *Bildschirmschoner* |
+| **Schoner-Hell.** | Helligkeit, solange der Schoner läuft: 1, 5, **10** (Standard), 20, 30 oder 50 % |
+| **Vollbild** | Auto → Immer → Nie (siehe *Vollbild*) |
+| **Tastenlicht** | an (Standard) / aus – der Client steuert die Tastenbeleuchtung selbst (siehe unten) |
+| **Licht-Art** | **Glimmen** (Standard): schwaches Glimmen und weiches Ausfaden · **Pulsieren**: kein schnelles Takten, beim Laden langsames Blinken, nach dem Nachleuchten hart aus |
+| **Nachleuchten** | wie lange das Tastenlicht nach dem letzten Tastendruck voll leuchtet: 3, **5**, 10, 20 oder 30 s, danach faded es aus |
+| **Laden** | nur beim Laden: zeigt „lädt · glimmt“ bzw. „voll · leuchtet“ |
+| **Hinweis-LED** | **gelb blinkt** (Standard) / aus – bei ungelesenen Benachrichtigungen blinken Rot und Grün zusammen (gelb) |
+
+**Tastenbeleuchtung:**
+- **Laden:** Die Tastenbeleuchtung **glimmt**, solange das Kabel steckt. Ist der Akku **voll (100 %)**, leuchtet sie durch.
+  (Der Kernel des YM-258 meldet „voll“ schon ab ca. 50 % – der Client zählt deshalb nur den Ladestand.)
+- **Taste:** Jeder Tastendruck schaltet sie voll an. Nach der Nachleuchtzeit faded sie aus – sofort, sobald das Display
+  dunkler wird (Schoner) oder ausgeht.
+- Die Tastenbeleuchtung des YM-258 kennt nur **an oder aus**. Glimmen und Faden entstehen, indem der Client sie sehr schnell
+  ein- und ausschaltet (100-mal pro Sekunde). Flackert das sichtbar, *Licht-Art → Pulsieren* wählen.
+- Ohne Client-Steuerung schaltet die ELINK-Firmware das Licht bei jedem Tastendruck für etwa 4 Sekunden an. Das bleibt so,
+  solange der Client das Tastenlicht nicht selbst hält (z. B. bei Tastendruck in einer anderen App).
+
+**Hinweis-LED:** Liegt eine **ungelesene Benachrichtigung** vor (z. B. verpasster Anruf, SMS, Nachricht einer anderen App),
+blinkt die Status-LED **gelb** (Rot + Grün zusammen, 0,4 s an, 1,6 s aus). Laufende Anzeigen wie die FRN-Verbindung zählen
+nicht. Beim Senden und Empfang hat die Anzeige für Senden/Empfang Vorrang. Der Client zählt nur die Benachrichtigungen, er
+liest keine Inhalte.
+
+**Einmal freigeben (Rechner, USB):** *Programmieren → Gerät & Wartung → Fernwartung → Rechte-Check*:
+**Tastenlicht & Hinweis-LED freigeben** (Root, dauerhaft über `/system/etc/init/n8-keylight.rc`),
+**Benachrichtigungszugriff (Hinweis-LED)** und **Display-Helligkeit einstellen** – jeweils *korrigieren* (19.12). Fehlt
+etwas, steht es gelb im Display-Menü („Tastenlicht gesperrt“, „Hinweise: Zugriff fehlt“ – OK öffnet die Android-Einstellung).
 
 #### Sperrbildschirm (ab 1.50.0)
 
@@ -894,9 +933,7 @@ Oberfläche → Vollbild* oder am Rechner im Codeplug (*Programmieren*).
 | **Berechtigungen** | ab 1.49.0: alle Prüfpunkte mit ✓ / ! (Mikrofon, Bluetooth, Benachrichtigungen, Akku-Optimierung, Updates installieren …). Erste Zeile **Alles beheben** bzw. **Neu prüfen**, OK auf einem Punkt behebt ihn (oder zeigt die Erklärung). Fehlen nötige Rechte, steht die Zahl im Eintrag („Berechtigungen (2!)“). |
 | **APRS: aus / an · GPS ok** | ab 1.62.0: Untermenü *APRS-Position* – **APRS melden** an/aus, **Jetzt melden**, **Genauigkeit** (genau → ~200 m → ~2 km → ~20 km → ~100 km), **Raum senden** an/aus, **Ortung** (ab 1.65.0), **Standort einschalten** (nur wenn aus); darunter Rufzeichen mit SSID, GPS, Position, Server-Anmeldung, letzte Meldung. Gelb, solange APRS an ist, aber noch kein GPS-Empfang da ist. Alles Weitere unter *APRS-Position melden* (Abschnitt 4). |
 | **System & Update** | ab 1.49.0: oben **Auf Update prüfen** → bei neuer Version **Update laden x.y.z** → **Installieren x.y.z**; darunter Version, neueste Version, Prüfstatus, **Auto-Update** (OK schaltet an/aus), Gerät, Android-Version, Display, PoC-Erkennung, Akku, Berechtigungen. |
-| **Vollbild: Auto** | jedes OK schaltet Auto → Immer → Nie (Android-Leisten ausblenden, siehe *Vollbild*) |
-| **Schoner: 2 min** | ab 1.49.1: jedes OK die nächste Wartezeit (aus, 30 s … 10 min), siehe *Bildschirmschoner* |
-| **Schoner-Stil: Uhr** | ab 1.49.1: Uhr → zZz → Schwarz |
+| **Display** | ab 1.71.0: Untermenü mit **Helligkeit** (System → 10 … 100 %), **Schoner**, **Schoner-Stil**, **Schoner-Hell.**, **Vollbild** (Auto → Immer → Nie), **Tastenlicht**, **Licht-Art**, **Nachleuchten** und **Hinweis-LED** – siehe *Display, Tastenlicht und Hinweis-LED* |
 | **Sperre: aus** | ab 1.50.0: jedes OK aus → OK lang → PIN (beim ersten Mal PIN festlegen), siehe *Sperrbildschirm* |
 | **PIN ändern** | ab 1.50.0, nur bei Sperre PIN: neue 4-stellige PIN festlegen |
 | **Jetzt sperren** | ab 1.50.0, nur mit Sperre: sofort sperren |
@@ -1580,6 +1617,9 @@ braucht, und zeigt sie mit ✓ (in Ordnung), ✗ (fehlt, nötig) oder ⚠ (fehlt
 | Updates installieren – empfohlen | Selbst-Update | `appops … REQUEST_INSTALL_PACKAGES allow` |
 | Updates ohne Rückfrage – empfohlen | Selbst-Update ohne Bestätigung (System-App) | System-Kopie auffrischen (Root) |
 | Status-LED freigeben – empfohlen (ab 1.69.0, nicht bei ELINK) | Client schaltet die LED selbst, keine rote Lade-Anzeige dazwischen | Root: Trigger `none`, Rechte `0666` für `brightness`/`trigger`, dauerhaft über `/system/etc/init/n8-led.rc` |
+| Tastenlicht & Hinweis-LED freigeben – empfohlen (ab 1.71.0, Geräte mit Tastenbeleuchtung) | Tastenlicht glimmt beim Laden, faded nach Tastendruck aus; Status-LED blinkt gelb bei Benachrichtigungen | Root: Rechte `0666` für `brightness` von `button-backlight`, `red`, `green` (Trigger bleiben), dauerhaft über `/system/etc/init/n8-keylight.rc` |
+| Benachrichtigungszugriff (Hinweis-LED) – empfohlen (ab 1.71.0) | gelbes Blinken bei ungelesenen Benachrichtigungen | `cmd notification allow_listener …/.N8NotifyListener` |
+| Display-Helligkeit einstellen – empfohlen (ab 1.71.0) | Helligkeit aus dem Mini-Menü gilt fürs ganze Gerät | `appops … WRITE_SETTINGS allow` (System-App: schon erlaubt) |
 | Startbildschirm – empfohlen | Home-Taste, Einschalten | wie „Gerät einrichten“ |
 | Client läuft | – | `am start` |
 
@@ -1773,6 +1813,8 @@ Bluetooth-PTT-Taste verwenden.
 | PoC-Gerät: Status-LED bleibt dunkel | *PTT & Tasten → Status-LED des Geräts → Gerät neu prüfen*: Steht bei allen LEDs ✗ und „keine Benachrichtigungs-LED“, sperrt die Firmware die LED für Apps. Dann am Rechner *Programmieren → Status-LED → LED-Schnittstellen suchen (USB)* und eine gefundene Nachricht übernehmen. Die Benachrichtigungs-LED leuchtet bei vielen Geräten nur bei dunklem Display. |
 | PoC-Gerät: Status-LED zeigt die falsche Farbe (z. B. rot beim Empfang) | *PTT & Tasten → Status-LED des Geräts → Diagnose*: jede LED mit 🔦 testen und bei *Farbe dieser LED* die echte Farbe einstellen (ab 1.58.0, 13.2). Leuchtet nur Rot, hat das Gerät nur eine rote LED oder die Firmware schaltet selbst – Diagnose-Text schicken. |
 | YM-258/ELINK: LED rot beim Empfang | Ab 1.69.0 meldet der Client der ELINK-Firmware Senden/Empfang, sie schaltet dann selbst Rot/Grün (*Ansteuerung: Automatisch* oder *Funkgerät-Firmware (ELINK)*). Diagnose zeigt „Funkgerät-Firmware: ELINK“. |
+| YM-258: Tastenlicht glimmt nicht beim Laden / geht nach 4 s hart aus | Tastenlicht ist für den Client noch gesperrt (*Menü → Display* zeigt „Tastenlicht gesperrt“). Am Rechner *Fernwartung → Rechte-Check → Tastenlicht & Hinweis-LED freigeben* (ab 1.71.0, Root über USB). Flackert das Glimmen, *Menü → Display → Licht-Art → Pulsieren*. |
+| YM-258: LED blinkt nicht gelb bei Benachrichtigungen | *Menü → Display* zeigt „Hinweise: Zugriff fehlt“ → OK und *N8 Client – Benachrichtigungs-LED* erlauben, oder am Rechner *Rechte-Check → Benachrichtigungszugriff*. Außerdem muss *Tastenlicht & Hinweis-LED freigeben* erledigt sein. |
 | PoC-Gerät: LED leuchtet rot, solange das Kabel steckt | Lade-Anzeige des Kernels (Trigger `battery-charging`). Diagnose zeigt *Kernel: …* (13.2). Freigeben am Rechner: *Fernwartung → Rechte-Check → Status-LED freigeben* (ab 1.69.0, Root über USB) – danach schaltet nur noch der Client die LED. Bei SELinux „Enforcing“ geht das nicht; dann bleibt die Benachrichtigungs-LED. |
 | Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |
 | Bluetooth-Taste wird nicht gefunden | Taste einschalten und ggf. aus der Kopplung einer anderen App lösen; unter Android „Geräte in der Nähe“ erlauben. Im System gekoppelte BLE-Tasten stehen mit „gekoppelt“ oben in der Liste. Klassische Mikrofone (SPP) unter *Lautsprechermikrofon mit PTT* wählen. |

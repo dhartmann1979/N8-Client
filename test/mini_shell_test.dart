@@ -374,4 +374,43 @@ void main() {
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
   });
+
+  testWidgets('1.71.0: Display-Menü – Helligkeit, Schoner-Helligkeit, Tastenlicht, Hinweis-LED', (t) async {
+    final (app, key) = await pump(t, const Size(160, 128));
+    final st = key.currentState!;
+    final o = app.settings.miniLayout.options;
+    st.key('menu');
+    await t.pump();
+    final labels = st.menuLabels();
+    expect(labels, contains('Display'));
+    expect(labels.any((e) => e.startsWith('Schoner') || e.startsWith('Vollbild')), isFalse); // jetzt unter Display
+    st.sel = labels.indexOf('Display');
+    st.key('ok');
+    await t.pump();
+    expect(st.menu, 'display');
+    Future<void> pick(int row) async {
+      st.sel = row;
+      st.key('ok');
+      await t.pump();
+    }
+
+    await pick(0); // Helligkeit: System → 10 %
+    expect(o['bright'], 10);
+    await pick(3); // Schoner-Helligkeit 10 → 20 %
+    expect(o['saverBright'], 20);
+    expect(o['keyLight'], isTrue);
+    await pick(6); // Licht-Art Glimmen → Pulsieren (Zeile 5 = Tastenlicht, 4 = Vollbild)
+    expect(o['keyStyle'], 'pulse');
+    await pick(7); // Nachleuchten 5 → 10 s
+    expect(o['keyAfter'], 10);
+    await pick(5); // Tastenlicht aus
+    expect(o['keyLight'], isFalse);
+    await pick(6); // jetzt Hinweis-LED (Licht-Art/Nachleuchten ausgeblendet)
+    expect(o['ledNotify'], isFalse);
+    st.key('back');
+    await t.pump();
+    expect(st.menu, 'main');
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
 }

@@ -122,6 +122,7 @@ class MiniShellState extends State<MiniShell> {
       if (m == 'apps') unawaited(_openApps());
       if (m == 'konto') _openKonto();
       if (m == 'aprs') menu = 'aprs'; // 1.62.0 (mit N8_APRS=1)
+      if (m == 'display') menu = 'display'; // 1.71.0
       if (m == 'edit') _startEdit('callsign');
       if (m == 'wlan') {
         menu = 'wlan';
@@ -502,16 +503,8 @@ class MiniShellState extends State<MiniShell> {
         openSystem,
         color: app.updateAvailable ? N8Colors.amber : null,
       ),
-      if (Platform.isAndroid || app.demo)
-        _Item('Vollbild: ${const {'auto': 'Auto', 'on': 'Immer', 'off': 'Nie'}[app.settings.fullscreen]}', Icons.fullscreen, () {
-          final s = app.settings;
-          s.fullscreen = const {'auto': 'on', 'on': 'off', 'off': 'auto'}[s.fullscreen]!;
-          unawaited(s.save());
-          unawaited(app.applyFullscreen(app.wantFullscreen(true)));
-          _say('Vollbild ${const {'auto': 'automatisch', 'on': 'immer', 'off': 'aus'}[s.fullscreen]}');
-        }),
-      _Item('Schoner: ${miniSaverLabel(_saverAfter)}', Icons.bedtime_outlined, _cycleSaver),
-      _Item('Schoner-Stil: ${miniSaverStyles[app.settings.miniLayout.options['saverStyle']] ?? 'Uhr'}', Icons.palette_outlined, _cycleSaverStyle),
+      // 1.71.0 (Daniel): Helligkeit, Schoner, Vollbild, Tastenlicht und Benachrichtigungs-LED unter „Display“
+      _Item('Display', Icons.brightness_6_outlined, openDisplay),
       // 1.50.0: Sperrbildschirm (sperrt mit dem Schoner und beim Ausschalten des Displays)
       _Item('Sperre: ${miniLockModes[_lockMode]}', Icons.lock_outline, _cycleLock),
       if (_lockMode == 'pin')
@@ -622,7 +615,7 @@ class MiniShellState extends State<MiniShell> {
   }
 
   /// Untermenüs, aus denen ◀ bzw. Zurück ins Hauptmenü führt.
-  bool get _sub => const {'apps', 'konto', 'wlan', 'perm', 'system', 'aprs'}.contains(menu);
+  bool get _sub => const {'apps', 'konto', 'wlan', 'perm', 'system', 'aprs', 'display'}.contains(menu);
 
   // ------------------------------------------------------------ 1.49.0: Berechtigungen
   void openPerm() {
@@ -750,6 +743,96 @@ class MiniShellState extends State<MiniShell> {
         unawaited(app.aprs.switchLocationOn().then((_) {
           if (mounted) setState(() => _say(app.aprs.locationOff ? 'Standort bitte am Gerät einschalten' : 'Standort an'));
         }));
+    }
+  }
+
+  // ------------------------------------------------------------ 1.71.0: Display (Helligkeit, Schoner, Tastenlicht, LED)
+  void openDisplay() => setState(() {
+    menu = 'display';
+    sel = 0;
+    top = 0;
+  });
+
+  Map<String, Object> get _opt => app.settings.miniLayout.options;
+
+  List<_Row> _displayRows(N8Look l) {
+    final o = _opt;
+    final kl = app.keyLight;
+    final keyOn = o['keyLight'] != false;
+    final charge = kl['charging'] == true ? (kl['full'] == true ? 'voll · leuchtet' : 'lädt · ${o['keyStyle'] == 'pulse' ? 'pulsiert' : 'glimmt'}') : '';
+    return [
+      _Row('Helligkeit', miniBrightLabel((o['bright'] as int?) ?? 0), icon: Icons.brightness_6_outlined),
+      _Row('Schoner', miniSaverLabel(_saverAfter), icon: Icons.bedtime_outlined),
+      _Row('Schoner-Stil', miniSaverStyles[o['saverStyle']] ?? 'Uhr', dimLeft: true),
+      _Row('Schoner-Hell.', '${o['saverBright'] ?? 10} %', dimLeft: true),
+      if (Platform.isAndroid || app.demo)
+        _Row('Vollbild', const {'auto': 'Auto', 'on': 'Immer', 'off': 'Nie'}[app.settings.fullscreen]!, icon: Icons.fullscreen),
+      _Row('Tastenlicht', keyOn ? 'an' : 'aus', icon: Icons.keyboard_outlined, color: keyOn ? _green : null),
+      if (keyOn) _Row('Licht-Art', miniKeyStyles[o['keyStyle']] ?? 'Glimmen', dimLeft: true),
+      if (keyOn) _Row('Nachleuchten', '${o['keyAfter'] ?? 5} s', dimLeft: true),
+      if (keyOn && charge.isNotEmpty) _Row('Laden', charge, dimLeft: true),
+      _Row('Hinweis-LED', o['ledNotify'] != false ? 'gelb blinkt' : 'aus', icon: Icons.notifications_outlined,
+          color: o['ledNotify'] != false ? N8Colors.amber : null),
+      if (Platform.isAndroid && kl.isNotEmpty && kl['available'] != true)
+        const _Row('Tastenlicht gesperrt', 'CPS › Rechte', dimLeft: true, color: N8Colors.amber),
+      if (Platform.isAndroid && o['ledNotify'] != false && kl.isNotEmpty && kl['listener'] != true)
+        const _Row('Hinweise', 'Zugriff fehlt', dimLeft: true, color: N8Colors.amber),
+    ];
+  }
+
+  void _displayOk() {
+    final rows = _displayRows(N8Scope.of(context));
+    if (sel >= rows.length) return;
+    final o = _opt;
+    final s = app.settings;
+    void save() => unawaited(s.save());
+    switch (rows[sel].left) {
+      case 'Helligkeit':
+        o['bright'] = miniNextStep(miniBrightSteps, (o['bright'] as int?) ?? 0);
+        save();
+        if (o['bright'] == 0) {
+          unawaited(app.setScreenBrightness(-1));
+        } else {
+          unawaited(app.applyBrightness());
+        }
+        _say('Helligkeit ${miniBrightLabel(o['bright'] as int)}');
+      case 'Schoner':
+        _cycleSaver();
+      case 'Schoner-Stil':
+        _cycleSaverStyle();
+      case 'Schoner-Hell.':
+        o['saverBright'] = miniNextStep(miniSaverBrightSteps, (o['saverBright'] as int?) ?? 10);
+        save();
+        _say('Schoner-Helligkeit ${o['saverBright']} %');
+      case 'Vollbild':
+        s.fullscreen = const {'auto': 'on', 'on': 'off', 'off': 'auto'}[s.fullscreen]!;
+        save();
+        unawaited(app.applyFullscreen(app.wantFullscreen(true)));
+        _say('Vollbild ${const {'auto': 'automatisch', 'on': 'immer', 'off': 'aus'}[s.fullscreen]}');
+      case 'Tastenlicht':
+        o['keyLight'] = o['keyLight'] == false;
+        save();
+        unawaited(app.applyKeyLight());
+        _say('Tastenlicht ${o['keyLight'] == true ? 'an' : 'aus'}');
+      case 'Licht-Art':
+        final ks = miniKeyStyles.keys.toList();
+        o['keyStyle'] = ks[(ks.indexOf('${o['keyStyle']}') + 1) % ks.length];
+        save();
+        unawaited(app.applyKeyLight());
+        _say('Tastenlicht ${miniKeyStyles[o['keyStyle']]}');
+      case 'Nachleuchten':
+        o['keyAfter'] = miniNextStep(miniKeyAfterSteps, (o['keyAfter'] as int?) ?? 5);
+        save();
+        unawaited(app.applyKeyLight());
+        _say('Nachleuchten ${o['keyAfter']} s');
+      case 'Hinweis-LED':
+        o['ledNotify'] = o['ledNotify'] == false;
+        save();
+        unawaited(app.applyKeyLight());
+        _say(o['ledNotify'] == true ? 'Benachrichtigung: LED blinkt gelb' : 'Benachrichtigungs-LED aus');
+      case 'Hinweise':
+        unawaited(app.openNotifyAccess());
+        _say('Benachrichtigungszugriff für N8 Client erlauben');
     }
   }
 
@@ -956,6 +1039,7 @@ class MiniShellState extends State<MiniShell> {
     if (menu == 'perm') return app.permissions.length + 1;
     if (menu == 'system') return _systemRows(N8Scope.of(context)).length;
     if (menu == 'aprs') return _aprsRows(N8Scope.of(context)).length;
+    if (menu == 'display') return _displayRows(N8Scope.of(context)).length;
     return switch (page) {
       1 => _heard().length,
       2 => _chs.length,
@@ -1050,6 +1134,7 @@ class MiniShellState extends State<MiniShell> {
             it.label.startsWith('Berechtigungen') ||
             it.label.startsWith('System') ||
             it.label.startsWith('APRS') ||
+            it.label == 'Display' ||
             it.label.startsWith('Schoner') ||
             it.label.startsWith('Sperre') ||
             it.label.startsWith('PIN') ||
@@ -1089,6 +1174,10 @@ class MiniShellState extends State<MiniShell> {
     }
     if (menu == 'aprs') {
       _aprsOk();
+      return;
+    }
+    if (menu == 'display') {
+      _displayOk();
       return;
     }
     if (menu == 'apps') {
@@ -1167,10 +1256,12 @@ class MiniShellState extends State<MiniShell> {
   // ------------------------------------------------------------ Darstellung
   @override
   Widget build(BuildContext context) {
-    // 1.67.0 (Daniel): Bildschirmschoner an → Beleuchtung auf 10 %, sonst wieder wie im System
+    // 1.67.0 (Daniel): Bildschirmschoner an → Beleuchtung dunkler, sonst wieder wie eingestellt
+    // 1.71.0: Schoner-Helligkeit im Display-Menü einstellbar (Standard 10 %)
     final dim = saver && _quiet && pinSet == null;
     if ((app.screenDim >= 0) != dim) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => app.setScreenBrightness(dim ? .1 : -1));
+      final sb = ((_opt['saverBright'] as int?) ?? 10) / 100;
+      WidgetsBinding.instance.addPostFrameCallback((_) => app.setScreenBrightness(dim ? sb : -1));
     }
     final l = N8Scope.of(context);
     final size = MediaQuery.sizeOf(context);
@@ -1245,6 +1336,7 @@ class MiniShellState extends State<MiniShell> {
                                     'perm' => 'Berechtigungen',
                                     'system' => 'System & Update',
                                     'aprs' => 'APRS-Position',
+                                    'display' => 'Display',
                                     _ => 'Menü',
                                   })
                                 : _page(l, k, tx)),
@@ -1518,6 +1610,8 @@ class MiniShellState extends State<MiniShell> {
       rows.addAll(_systemRows(l));
     } else if (menu == 'aprs') {
       rows.addAll(_aprsRows(l));
+    } else if (menu == 'display') {
+      rows.addAll(_displayRows(l));
     } else if (menu == 'konto') {
       for (final f in _fields) {
         final v = _get(f.$1);
