@@ -125,8 +125,9 @@ class _HomeShellState extends State<HomeShell> {
       const N8MenuItem('stats', 'Statistik', Icons.insights_outlined),
       if (admin) const N8MenuItem('admin', 'Verwalten', Icons.admin_panel_settings_outlined, admin: true),
       const N8MenuItem('settings', 'Einstellungen', Icons.settings_outlined),
-      // 1.40.0: Gerät programmieren (N8 CPS) – nur am Rechner, Geräte hängen per USB/WLAN dran
-      if (wide && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) const N8MenuItem('cps', 'Programmieren', Icons.developer_board),
+      // 1.40.0: Gerät programmieren (N8 CPS) – am Rechner per USB/WLAN; 1.68.0 auch am Handy/Tablet (nur WLAN),
+      // nicht auf dem PoC-Gerät selbst (kleines Display)
+      if (!tiny && ((wide && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) || app.settings.cpsTab || (app.demo && Platform.environment['N8_CPS_PHONE'] == '1'))) const N8MenuItem('cps', 'Programmieren', Icons.developer_board),
       if (miniOk) const N8MenuItem('mini', 'Mini-Ansicht', Icons.smartphone_outlined),
     ];
     // Gewählten Reiter behalten; nur anzeigen, was es in dieser Breite gibt (Chat/Stationen stecken breit in „Funk“).

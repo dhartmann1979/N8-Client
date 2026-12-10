@@ -26,6 +26,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- 1.43.0: WLAN einrichten (SSID/Kennwort vom Rechner über „Programmieren“, Netze suchen) -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- 1.51.0: Selbst-Update ohne Rückfrage – wirkt nur als privilegierte System-App (/system/priv-app mit
          privapp-permissions-Freigabe, z. B. YM-258 mit N8-Firmware); auf normalen Geräten wird sie nie erteilt. -->

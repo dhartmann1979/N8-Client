@@ -2,7 +2,10 @@
 // Codeplug vom Gerät lesen, bearbeiten, aufs Gerät schreiben; als Profil (.n8cp) speichern; FRN-Daten aus diesem
 // Client übernehmen. Verbindung per USB (ADB) oder WLAN, jede Sitzung wird am Gerät bestätigt.
 //
-// Vorführung/Screenshots (N8_DEMO=1): N8_CPS_PAGE=<Seite> (led: N8_CPS_LEDSCAN=1 zeigt eine Beispiel-Suche), N8_CPS_DIALOG=connect|write|learn|profiles|takeover, N8_CPS_KEY=<Index>.
+// 1.68.0: Geräte im Netz finden (cps_discovery.dart) und schmale Ansicht fürs Smartphone (Android/iOS, nur WLAN):
+// erst die Übersicht der Seiten, dann die Seite – wie die Einstellungen am Handy.
+//
+// Vorführung/Screenshots (N8_DEMO=1): N8_CPS_PHONE=1 (wie am Handy: ohne USB), N8_CPS_LIST=1 (Handy: Übersicht), N8_CPS_PAGE=<Seite> (led: N8_CPS_LEDSCAN=1 zeigt eine Beispiel-Suche), N8_CPS_DIALOG=connect|write|learn|profiles|takeover, N8_CPS_KEY=<Index>.
 
 import 'dart:async';
 import 'dart:io';
@@ -15,6 +18,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/app_controller.dart';
 import '../../core/codeplug.dart';
 import '../../core/cps_client.dart';
+import '../../core/cps_discovery.dart';
 import '../../core/device_led.dart';
 import '../../core/settings.dart';
 import '../../core/settings_schema.dart';
@@ -56,6 +60,17 @@ class _CpsPageState extends State<CpsPage> {
   List<WifiNet>? wNets;
   String wSsid = '', wPass = '', wSec = 'wpa', wMsg = '';
   bool wHidden = false, wBusy = false, wMsgBad = false;
+
+  /// Schmale Ansicht (Handy) – Tabellen werden zu Karten, Felder untereinander.
+  bool narrow = false;
+
+  /// USB/ADB gibt es nur am Rechner – am Handy (Android/iOS) wird nur über WLAN programmiert.
+  late final bool desk = (Platform.isLinux || Platform.isWindows || Platform.isMacOS) && env['N8_CPS_PHONE'] != '1';
+
+  /// Schmale Ansicht (Handy): Übersicht der Seiten statt Baum daneben.
+  late bool listOpen = env['N8_CPS_LIST'] == '1' || (env['N8_CPS_PAGE'] == null && !app.demo);
+
+  List<TreeGroup> get _groups => desk ? groups : [for (final g in groups) if (g.key != 'tools') g];
 
   static const groups = [
     TreeGroup('dev', 'Gerät', Icons.developer_board, [
@@ -113,7 +128,7 @@ class _CpsPageState extends State<CpsPage> {
         ..['preset'] = 'ocean'
         ..['rogerBeep'] = true
         ..['txGainDb'] = 6.0;
-      link = CpsLink('http://127.0.0.1:0', usb: true, label: 'ELINK YM-258')..info = cp.device;
+      link = CpsLink('http://127.0.0.1:0', usb: desk, label: 'ELINK YM-258')..info = cp.device;
       profileName = 'YM-258 Auto';
       dirty = true;
       wState = const WifiState(enabled: true, ssid: 'Shack', ip: '192.168.178.57', freq: 2437, rssi: -58, level: 3, linkMbps: 65, sdk: 27, saved: ['Shack', 'Auto-Hotspot']);
@@ -184,9 +199,188 @@ class _CpsPageState extends State<CpsPage> {
 
   String get _model => '${link?.info['model'] ?? cp.device['model'] ?? ''}';
 
+  void _select(String k) {
+    setState(() {
+      page = k;
+      listOpen = false;
+    });
+    if (k == 'wifi' && wNets == null && !wBusy) unawaited(_wifiLoad(scan: true));
+    if (k == 'setup' || k == 'remote') _toolsOpen(k);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
+    return LayoutBuilder(builder: (context, c) {
+      narrow = c.maxWidth < 760;
+      return narrow ? _narrow(l) : _wide(l);
+    });
+  }
+
+  // ------------------------------------------------------------ Handy (1.68.0)
+  String get _pageLabel {
+    for (final g in _groups) {
+      for (final i in g.items) {
+        if (i.key == page) return i.label;
+      }
+    }
+    return 'Gerät & Verbindung';
+  }
+
+  IconData get _pageIcon {
+    for (final g in _groups) {
+      for (final i in g.items) {
+        if (i.key == page) return i.icon;
+      }
+    }
+    return Icons.developer_board;
+  }
+
+  Widget _narrow(N8Look l) {
+    final on = link != null;
+    Widget act(IconData i, String tip, VoidCallback? f, {bool primary = false}) => Tooltip(
+          message: tip,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: f,
+              child: Container(
+                width: 42,
+                height: 40,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  gradient: primary && f != null ? l.accentGradient : null,
+                  border: Border.all(color: l.glassBorder),
+                ),
+                child: Icon(i, size: 20, color: f == null ? l.textFaint : (primary ? Colors.white : l.text)),
+              ),
+            ),
+          ),
+        );
+    final more = PopupMenuButton<String>(
+      tooltip: 'Mehr',
+      position: PopupMenuPosition.under,
+      color: l.light ? Colors.white : const Color(0xFF1A2030),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: l.glassBorder)),
+      enabled: !busy,
+      onSelected: (v) => switch (v) {
+        'new' => _new(),
+        'profiles' => _profiles(),
+        'save' => _saveProfile(),
+        'take' => _takeOver(),
+        'learn' => _learn(null),
+        _ => null,
+      },
+      itemBuilder: (_) => [
+        for (final (k, t, i, en) in [
+          ('new', 'Neu', Icons.note_add_outlined, true),
+          ('profiles', 'Profile', Icons.folder_open_outlined, true),
+          ('save', 'Als Profil speichern', Icons.save_outlined, true),
+          ('take', 'Aus diesem Client', Icons.move_down, true),
+          ('learn', 'Tasten lernen', Icons.touch_app_outlined, on),
+        ])
+          PopupMenuItem(
+            value: k,
+            enabled: en,
+            child: Row(children: [Icon(i, size: 18, color: l.textDim), const SizedBox(width: 10), Text(t, style: TextStyle(color: en ? l.text : l.textFaint))]),
+          ),
+      ],
+      child: Container(
+        width: 42,
+        height: 40,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: l.glassBorder)),
+        child: Icon(Icons.more_vert, size: 20, color: l.text),
+      ),
+    );
+    final head = Row(children: [
+      Expanded(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() => listOpen = !listOpen),
+            child: Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: l.glassBorder)),
+              child: Row(children: [
+                Icon(listOpen ? Icons.menu_open : Icons.chevron_left, size: 20, color: l.textDim),
+                const SizedBox(width: 6),
+                if (!listOpen) ...[Icon(_pageIcon, size: 17, color: l.accent), const SizedBox(width: 6)],
+                Expanded(
+                  child: Text(listOpen ? 'Gerät programmieren' : _pageLabel,
+                      overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(width: 6),
+      act(Icons.download_outlined, 'Vom Gerät lesen', busy || !on ? null : _read),
+      const SizedBox(width: 6),
+      act(Icons.upload_outlined, 'Aufs Gerät schreiben', busy || !on ? null : _write, primary: true),
+      const SizedBox(width: 6),
+      more,
+    ]);
+    final body = listOpen
+        ? ListView(padding: EdgeInsets.zero, children: [
+            _connCard(l),
+            const SizedBox(height: 10),
+            Glass(
+              padding: const EdgeInsets.all(8),
+              radius: 18,
+              child: N8Tree(
+                groups: _groups,
+                open: const {'dev', 'frn', 'hw', 'tools', 'sys', 'all'},
+                active: page,
+                onToggle: (_) {},
+                onSelect: _select,
+              ),
+            ),
+          ])
+        : Glass(radius: 18, padding: const EdgeInsets.fromLTRB(14, 14, 14, 14), child: _page(l));
+    return PopScope(
+      canPop: listOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !listOpen) setState(() => listOpen = true);
+      },
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        head,
+        const SizedBox(height: 8),
+        Expanded(child: body),
+        const SizedBox(height: 6),
+        _statusBar(l),
+      ]),
+    );
+  }
+
+  /// Handy: Verbindungs-Karte oben in der Übersicht.
+  Widget _connCard(N8Look l) {
+    final on = link != null;
+    return Glass(
+      radius: 18,
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      child: Row(children: [
+        Icon(on ? Icons.wifi : Icons.wifi_find, color: on ? toneColor(N8Tone.ok) : l.textDim),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(on ? link!.label : 'Kein Gerät verbunden', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
+            Text(on ? 'WLAN · N8 Client ${link!.info['version'] ?? ''}' : 'Geräte im selben WLAN werden automatisch gesucht.',
+                style: TextStyle(fontSize: 12, color: l.textDim)),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        N8Button(on ? 'Trennen' : 'Suchen', icon: on ? Icons.link_off : Icons.search, small: true, kind: on ? N8BtnKind.normal : N8BtnKind.primary,
+            onPressed: busy ? null : (on ? _disconnect : _connect)),
+      ]),
+    );
+  }
+
+  // ------------------------------------------------------------ Rechner
+  Widget _wide(N8Look l) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _toolbar(l),
       const SizedBox(height: 10),
@@ -199,15 +393,11 @@ class _CpsPageState extends State<CpsPage> {
               radius: 18,
               child: SingleChildScrollView(
                 child: N8Tree(
-                  groups: groups,
+                  groups: _groups,
                   open: open,
                   active: page,
                   onToggle: (k) => setState(() => open.contains(k) ? open.remove(k) : open.add(k)),
-                  onSelect: (k) {
-                    setState(() => page = k);
-                    if (k == 'wifi' && wNets == null && !wBusy) unawaited(_wifiLoad(scan: true));
-                    if (k == 'setup' || k == 'remote') _toolsOpen(k);
-                  },
+                  onSelect: _select,
                 ),
               ),
             ),
@@ -234,21 +424,21 @@ class _CpsPageState extends State<CpsPage> {
       N8Button('Aufs Gerät schreiben', icon: Icons.upload_outlined, small: true, kind: N8BtnKind.primary, onPressed: busy || !on ? null : _write),
       N8Button('Tasten lernen', icon: Icons.touch_app_outlined, small: true, onPressed: busy || !on ? null : () => _learn(null)),
       sep(),
-      N8Button(on ? 'Trennen' : 'Verbinden', icon: on ? Icons.link_off : Icons.usb, small: true, onPressed: busy ? null : (on ? _disconnect : _connect)),
+      N8Button(on ? 'Trennen' : 'Verbinden', icon: on ? Icons.link_off : (desk ? Icons.usb : Icons.wifi_find), small: true, onPressed: busy ? null : (on ? _disconnect : _connect)),
     ]);
   }
 
   Widget _statusBar(N8Look l) {
     final on = link != null;
     final txt = on
-        ? 'Verbunden über ${link!.usb ? 'USB' : 'WLAN'} · ${link!.label} · N8 Client ${link!.info['version'] ?? ''}'
+        ? (narrow ? '${link!.usb ? 'USB' : 'WLAN'} · ${link!.label}' : 'Verbunden über ${link!.usb ? 'USB' : 'WLAN'} · ${link!.label} · N8 Client ${link!.info['version'] ?? ''}')
         : 'Kein Gerät verbunden';
     return Row(children: [
       Icon(Icons.circle, size: 9, color: toneColor(on ? N8Tone.ok : N8Tone.idle)),
       const SizedBox(width: 8),
       Flexible(child: Text(busy ? status : txt, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: l.textDim))),
       const Spacer(),
-      if (profileName.isNotEmpty) Text('Profil: $profileName   ', style: TextStyle(fontSize: 12, color: l.textFaint)),
+      if (profileName.isNotEmpty && !narrow) Text('Profil: $profileName   ', style: TextStyle(fontSize: 12, color: l.textFaint)),
       if (dirty) Text('Nicht geschrieben', style: TextStyle(fontSize: 12, color: N8Colors.amber)),
     ]);
   }
@@ -310,7 +500,9 @@ class _CpsPageState extends State<CpsPage> {
 
   Widget _two(Widget a, Widget b) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 14), Expanded(child: b)]),
+        child: narrow
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 10), b])
+            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 14), Expanded(child: b)]),
       );
 
   Widget _gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 10), child: w);
@@ -345,9 +537,9 @@ class _CpsPageState extends State<CpsPage> {
     final i = link?.info ?? cp.device;
     return _scroll([
       _title(l, 'Gerät & Verbindung', 'Welches Gerät programmiert wird und wie der Client es erreicht.'),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: Glass(
+      Flex(direction: narrow ? Axis.vertical : Axis.horizontal, crossAxisAlignment: narrow ? CrossAxisAlignment.stretch : CrossAxisAlignment.start, children: [
+        _flex(
+          Glass(
             blur: false,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const SectionHeader('Gerät', icon: Icons.developer_board),
@@ -377,20 +569,22 @@ class _CpsPageState extends State<CpsPage> {
             ]),
           ),
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Glass(
+        const SizedBox(width: 16, height: 12),
+        _flex(
+          Glass(
             blur: false,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const SectionHeader('Verbindung', icon: Icons.usb),
-              _way(l, Icons.usb, 'USB-Kabel (ADB)', 'Empfohlen. Geht ohne WLAN, auch bei der Ersteinrichtung. Am Gerät einmal USB-Debugging einschalten.'),
-              _way(l, Icons.wifi, 'WLAN', 'Gerät und Rechner im selben Netz; am Gerät „Programmieren über WLAN“ erlauben. Das Gerät zeigt eine PIN. Das FRN-Kennwort geht nie über WLAN.'),
+              SectionHeader('Verbindung', icon: desk ? Icons.usb : Icons.wifi),
+              if (desk) _way(l, Icons.usb, 'USB-Kabel (ADB)', 'Empfohlen. Geht ohne WLAN, auch bei der Ersteinrichtung. Am Gerät einmal USB-Debugging einschalten.'),
+              _way(l, Icons.wifi_find, 'WLAN', desk
+                  ? 'Gerät und Rechner im selben Netz; am Gerät „Programmieren über WLAN“ erlauben. Geräte im Netz werden automatisch gefunden. Das Gerät zeigt eine PIN. Das FRN-Kennwort geht nie über WLAN.'
+                  : 'Funkgerät und Handy im selben WLAN; am Funkgerät „Programmieren über WLAN“ erlauben. Geräte werden automatisch gefunden, das Funkgerät zeigt eine PIN. '
+                      'FRN- und WLAN-Kennwort gehen nie über WLAN – die überträgt der Rechner per USB.'),
               _way(l, Icons.insert_drive_file_outlined, 'Profil (.n8cp)', 'Ohne Gerät vorbereiten, sichern und für weitere Geräte wiederverwenden.'),
               const SizedBox(height: 8),
-              Row(children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
                 N8Button(link == null ? 'Verbinden …' : 'Trennen', icon: link == null ? Icons.link : Icons.link_off, small: true, kind: N8BtnKind.primary,
                     onPressed: busy ? null : (link == null ? _connect : _disconnect)),
-                const SizedBox(width: 8),
                 if (link != null) N8Button('Letzten Stand zurückholen', icon: Icons.undo, small: true, onPressed: busy ? null : _undo),
               ]),
             ]),
@@ -399,6 +593,9 @@ class _CpsPageState extends State<CpsPage> {
       ]),
     ]);
   }
+
+  /// Breit: teilt sich die Zeile; schmal: volle Breite untereinander.
+  Widget _flex(Widget w) => narrow ? w : Expanded(child: w);
 
   Widget _way(N8Look l, IconData icon, String t, String sub) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
@@ -501,7 +698,7 @@ class _CpsPageState extends State<CpsPage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _title(l, 'Kanäle (Räume)', 'Wie Speicherplätze am Funkgerät: Drehknopf und Kanaltasten schalten durch diese Liste. '
           'Leer = alle Räume des aktuellen Servers.'),
-      _head(l, [('NR.', 46), ('NAME (max. 12)', null), ('SERVER', 190), ('RAUM', null), ('ÜBERSPR.', 80), ('HEIM', 50), ('', 96)]),
+      if (!narrow) _head(l, [('NR.', 46), ('NAME (max. 12)', null), ('SERVER', 190), ('RAUM', null), ('ÜBERSPR.', 80), ('HEIM', 50), ('', 96)]),
       Expanded(
         child: ListView(children: [
           if (list.isEmpty)
@@ -509,6 +706,9 @@ class _CpsPageState extends State<CpsPage> {
               padding: const EdgeInsets.all(18),
               child: Text('Noch keine Kanäle. „Räume vom Server holen“ füllt die Liste.', style: TextStyle(color: l.textDim)),
             ),
+          if (narrow)
+            for (final (i, c) in list.indexed) _channelCard(l, list, i, c, home, put)
+          else
           for (final (i, c) in list.indexed)
             Container(
               key: ValueKey('ch$i${c.room}'),
@@ -564,6 +764,60 @@ class _CpsPageState extends State<CpsPage> {
         ]),
       ),
     ]);
+  }
+
+  /// Handy: ein Kanal als Karte (Name, Heimkanal, Server, Raum, Überspringen).
+  Widget _channelCard(N8Look l, List<Channel> list, int i, Channel c, int home, VoidCallback put) {
+    final servers = cp.servers;
+    return Container(
+      key: ValueKey('chn$i${c.room}'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(10, 6, 4, 8),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: l.glassBorder)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          SizedBox(width: 30, child: Text('${i + 1}'.padLeft(2, '0'), style: TextStyle(fontFamily: n8Mono, fontWeight: FontWeight.w800, color: c.skip ? l.textFaint : l.accent))),
+          Expanded(child: _cell(l, c.name, (v) { c.name = v; put(); }, max: 12, hint: 'Name (max. 12)')),
+          IconButton(
+            tooltip: 'Heimkanal',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => s('homeChannel', i),
+            icon: Icon(home == i ? Icons.home : Icons.home_outlined, size: 20, color: home == i ? l.accent : l.textFaint),
+          ),
+          IconButton(
+            tooltip: 'nach oben',
+            visualDensity: VisualDensity.compact,
+            onPressed: i == 0 ? null : () => edit(() => cp.channels = list..insert(i - 1, list.removeAt(i))),
+            icon: const Icon(Icons.arrow_upward, size: 17),
+          ),
+          IconButton(
+            tooltip: 'entfernen',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => edit(() => cp.channels = list..removeAt(i)),
+            icon: Icon(Icons.close, size: 17, color: l.textDim),
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Row(children: [
+          const SizedBox(width: 30),
+          Expanded(
+            child: _MiniSelect<int>(
+              value: c.server.clamp(0, servers.isEmpty ? 0 : servers.length - 1),
+              items: [for (final (si, sv) in servers.indexed) (si, '${sv['name'] ?? sv['host']}')],
+              onChanged: (v) { c.server = v; put(); },
+            ),
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Row(children: [
+          const SizedBox(width: 30),
+          Expanded(child: _cell(l, c.room, (v) { c.room = v; put(); }, hint: 'Raum')),
+          const SizedBox(width: 6),
+          Text('Übersp.', style: TextStyle(fontSize: 11.5, color: l.textDim)),
+          Switch(value: c.skip, onChanged: (v) { c.skip = v; put(); }),
+        ]),
+      ]),
+    );
   }
 
   Future<void> _fetchRooms() async {
@@ -627,7 +881,7 @@ class _CpsPageState extends State<CpsPage> {
       _title(l, 'Tasten', 'Jede Taste bekommt eine Funktion für kurzes und langes Drücken (ab 0,8 s). Tasten ohne Eintrag behalten ihre normale Aufgabe.'),
       Expanded(
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (sketch) ...[
+          if (sketch && !narrow) ...[
             SizedBox(width: 280, child: DeviceSketch(keys: list, selected: selKey, channel: cp.channels.isEmpty ? '' : cp.channels.first.label, onSelect: (i) => setState(() => selKey = i))),
             const SizedBox(width: 16),
           ],
@@ -841,11 +1095,13 @@ class _CpsPageState extends State<CpsPage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _title(l, 'Status-LED', 'Farbe und Muster der Geräte-LED je Zustand – wie bei Handfunkgeräten: rot senden, grün empfangen.'),
       Expanded(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(flex: 10, child: SingleChildScrollView(child: editor)),
-          const SizedBox(width: 16),
-          Expanded(flex: 11, child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: check))),
-        ]),
+        child: narrow
+            ? ListView(children: [editor, const SizedBox(height: 16), ...check])
+            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(flex: 10, child: SingleChildScrollView(child: editor)),
+                const SizedBox(width: 16),
+                Expanded(flex: 11, child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: check))),
+              ]),
       ),
     ]);
   }
@@ -1063,9 +1319,9 @@ class _CpsPageState extends State<CpsPage> {
           trailing: N8Button('Aktualisieren', icon: Icons.refresh, small: true, onPressed: link == null || wBusy ? null : () => _wifiLoad(scan: true))),
       if (link == null)
         _gap(Text('Erst unter „Gerät & Verbindung“ mit dem Gerät verbinden – am besten per USB.', style: TextStyle(color: l.textDim))),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: Glass(
+      Flex(direction: narrow ? Axis.vertical : Axis.horizontal, crossAxisAlignment: narrow ? CrossAxisAlignment.stretch : CrossAxisAlignment.start, children: [
+        _flex(
+          Glass(
             blur: false,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const SectionHeader('Am Gerät', icon: Icons.developer_board),
@@ -1091,9 +1347,9 @@ class _CpsPageState extends State<CpsPage> {
             ]),
           ),
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Glass(
+        const SizedBox(width: 16, height: 12),
+        _flex(
+          Glass(
             blur: false,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const SectionHeader('Netz einrichten', icon: Icons.wifi_password),
@@ -1136,6 +1392,9 @@ class _CpsPageState extends State<CpsPage> {
         Text(link == null ? '' : '„Aktualisieren“ sucht Netze (dauert bis 10 s).', style: TextStyle(color: l.textDim))
       else if (nets.isEmpty)
         Text('Keine Netze gefunden. Ist am Gerät der Standort erlaubt? Android liefert ohne Standort-Berechtigung keine Suchergebnisse.',
+            style: TextStyle(color: l.textDim))
+      else if (narrow)
+        Text('${nets.length} Netze in Reichweite – die Liste mit Signal und Kanal zeigt der Rechner (WLAN einrichten geht nur per USB).',
             style: TextStyle(color: l.textDim))
       else ...[
         _head(l, [('', 28), ('SSID', null), ('Band', 70), ('Kanal', 44), ('Sicherheit', 120), ('Signal', 70), ('', 150)]),
@@ -1329,20 +1588,34 @@ class _CpsPageState extends State<CpsPage> {
   }
 
   // ---- Verbinden
+  /// Zuletzt im Netz gefundene Geräte (bleiben bis zur nächsten Suche stehen).
+  List<FoundDevice> found = [];
+
+  static const demoFound = [
+    FoundDevice(ip: '192.168.178.57', model: 'YM-258', label: 'ELINK YM-258', alias: 'Funk Auto', version: '1.68.0', poc: true),
+    FoundDevice(ip: '192.168.178.63', model: 'PNC380', label: 'Hytera PNC380', version: '1.68.0', poc: true),
+    FoundDevice(ip: '192.168.178.71', model: 'T320', label: 'Inrico T320', version: '1.66.0', poc: true, via: 'scan'),
+  ];
+
   Future<void> _connect() async {
     List<AdbDevice> usb = [];
     String? adb;
     String scanNote = '';
     String ip = '';
-    bool scanning = true;
+    bool scanning = desk;
+    bool netScan = true;
+    CpsDiscovery? disc;
     if (app.demo) {
       usb = const [AdbDevice('0A41C7', 'device', 'YM-258'), AdbDevice('R58M31XY', 'unauthorized', 'SM A515F')];
       adb = '/usr/bin/adb';
       scanning = false;
-      ip = '192.168.1.64';
+      netScan = env['N8_CPS_SCANNING'] == '1';
+      found = netScan ? [demoFound.first] : demoFound;
+      ip = '';
     }
 
     Future<void> scan(void Function(VoidCallback) set) async {
+      if (!desk) return;
       set(() => scanning = true);
       try {
         adb = await findAdb(custom: adbPath);
@@ -1354,34 +1627,58 @@ class _CpsPageState extends State<CpsPage> {
       set(() => scanning = false);
     }
 
+    // 1.68.0: Geräte im Netz suchen – die Liste füllt sich, sobald ein Gerät antwortet
+    var alive = true;
+    Future<void> netFind(void Function(VoidCallback) set) async {
+      disc?.stop();
+      void safe(VoidCallback f) {
+        if (alive) set(f);
+      }
+
+      final d = disc = CpsDiscovery();
+      safe(() {
+        netScan = true;
+        found = [];
+      });
+      d.onFoundList = () => safe(() => found = d.found);
+      final list = await d.run();
+      if (disc != d) return;
+      found = list;
+      safe(() => netScan = false);
+    }
+
     var started = false;
     if (!mounted) return;
-    await _dialog('Mit Gerät verbinden', Icons.usb, (l, set) {
+    await _dialog('Mit Gerät verbinden', desk ? Icons.usb : Icons.wifi_find, (l, set) {
       if (!started && !app.demo) {
         started = true;
         unawaited(scan(set));
+        unawaited(netFind(set));
       }
-      Widget row(String name, String sub, N8Tone tone, String chip, VoidCallback? go) => Container(
+      Widget row(String name, String sub, N8Tone tone, String chip, VoidCallback? go, {IconData? icon}) => Container(
             margin: const EdgeInsets.only(bottom: 6),
             padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: l.glassBorder)),
             child: Row(children: [
+              if (icon != null) ...[Icon(icon, size: 20, color: l.textDim), const SizedBox(width: 10)],
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(name, style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
+                  Text(name, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
                   Text(sub, style: TextStyle(fontSize: 12, color: l.textDim, fontFamily: n8Mono)),
                 ]),
               ),
-              N8Chip(chip, small: true, tone: tone),
-              const SizedBox(width: 8),
-              N8Button('Verbinden', icon: Icons.link, small: true, kind: N8BtnKind.primary, onPressed: go),
+              if (chip.isNotEmpty) ...[N8Chip(chip, small: true, tone: tone), const SizedBox(width: 8)],
+              narrow
+                  ? IconButton.filled(tooltip: 'Verbinden', onPressed: go, icon: const Icon(Icons.link, size: 20))
+                  : N8Button('Verbinden', icon: Icons.link, small: true, kind: N8BtnKind.primary, onPressed: go),
             ]),
           );
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      final usbPart = <Widget>[
         SectionHeader('USB', icon: Icons.usb, trailing: scanning ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : null),
         for (final d in usb)
           row(d.model.isEmpty ? 'Android-Gerät' : d.model, 'USB · ${d.serial}', d.ready ? N8Tone.ok : N8Tone.warn, d.stateText,
               d.ready ? () {
+                disc?.stop();
                 Navigator.pop(context);
                 _openUsb(adb!, d);
               } : null),
@@ -1398,21 +1695,55 @@ class _CpsPageState extends State<CpsPage> {
         ],
         Align(alignment: Alignment.centerLeft, child: N8Button('Neu suchen', icon: Icons.refresh, small: true, onPressed: scanning ? null : () => scan(set))),
         const SizedBox(height: 12),
-        const SectionHeader('WLAN', icon: Icons.wifi),
+      ];
+      final netPart = <Widget>[
+        SectionHeader(narrow ? 'Im Netz' : 'Im Netz gefunden (WLAN)', icon: Icons.wifi_find,
+            trailing: netScan ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : null),
+        for (final d in found)
+          row(d.title, d.detail, d.poc ? N8Tone.info : N8Tone.plain, d.poc && !narrow ? 'PoC' : '', () {
+            disc?.stop();
+            Navigator.pop(context);
+            _openWlan(d.ip, port: d.port, label: d.name);
+          }, icon: d.poc ? Icons.settings_input_antenna : Icons.smartphone),
+        if (!netScan && found.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text('Kein Gerät gefunden. Am Gerät muss „Programmieren über WLAN erlauben“ an sein (System), und es muss im selben WLAN sein. '
+                'Gastnetze lassen Geräte oft nicht miteinander sprechen.', style: TextStyle(fontSize: 12.5, color: N8Colors.amber)),
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: N8Button(netScan ? 'Suche läuft …' : 'Neu suchen', icon: Icons.refresh, small: true, onPressed: netScan || app.demo ? null : () => netFind(set)),
+        ),
+        const SizedBox(height: 12),
+        Text('Adresse von Hand', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: l.textDim)),
+        const SizedBox(height: 4),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(child: N8Field(label: 'IP-Adresse des Geräts', hint: 'z. B. 192.168.1.64', value: ip, mono: true, onChanged: (v) => ip = v.trim())),
           const SizedBox(width: 8),
-          N8Button('Verbinden', icon: Icons.link, small: true, kind: N8BtnKind.primary, onPressed: () {
+          N8Button('Verbinden', icon: Icons.link, small: true, onPressed: () {
             if (ip.isEmpty) return;
+            disc?.stop();
             Navigator.pop(context);
             _openWlan(ip);
           }),
         ]),
+      ];
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (desk) ...usbPart,
+        ...netPart,
         const SizedBox(height: 10),
-        Text('Am Gerät erscheint „Gerät programmieren?“ – „Erlauben“ wählen und OK drücken. Über WLAN zeigt das Gerät dazu eine PIN.',
+        Text(
+            desk
+                ? 'Am Gerät erscheint „Gerät programmieren?“ – „Erlauben“ wählen und OK drücken. Über WLAN zeigt das Gerät dazu eine PIN.'
+                : 'Am Funkgerät erscheint „Gerät programmieren?“ – „Erlauben“ wählen, dann die PIN vom Display hier eingeben. '
+                    'FRN- und WLAN-Kennwort gehen nie über WLAN; dafür das Gerät am Rechner per USB programmieren.',
             style: TextStyle(fontSize: 12.5, color: l.textDim)),
       ]);
     });
+    alive = false;
+    disc?.stop();
+    disc = null;
   }
 
   Future<void> _openUsb(String adbPath, AdbDevice d) async {
@@ -1450,14 +1781,14 @@ class _CpsPageState extends State<CpsPage> {
     }
   }
 
-  Future<void> _openWlan(String ip) async {
+  Future<void> _openWlan(String ip, {int port = 47800, String? label}) async {
     if (app.demo) return;
     setState(() {
       busy = true;
-      status = 'Verbinde mit $ip …';
+      status = 'Verbinde mit ${label ?? ip} …';
     });
     try {
-      final ln = CpsLink('http://$ip:47800', usb: false, label: ip);
+      final ln = CpsLink('http://$ip:$port', usb: false, label: label == null ? ip : '$label ($ip)');
       await ln.readInfo();
       await _session(ln);
     } catch (e) {

@@ -1272,7 +1272,7 @@ In der Statusleiste oben steht im Gateway-Betrieb **Gateway** mit dem Zustand: I
 
 ## 19. Gerät programmieren (N8 CPS)
 
-*Ab 1.41.0, nur am Rechner (Windows, macOS, Linux).* Wie mit der Programmier-Software (CPS) eines Funkgeräts richtest du
+*Ab 1.41.0 am Rechner (Windows, macOS, Linux), ab 1.68.0 auch am Handy und Tablet (Android/iOS, nur über WLAN – siehe 19.15).* Wie mit der Programmier-Software (CPS) eines Funkgeräts richtest du
 hier ein Android-Gerät mit N8 Client ein – vor allem PoC-Funkgeräte ohne Touch wie das **ELINK YM-258**: FRN-Konto, Server,
 **Kanäle**, **Tastenbelegung**, **Drehknopf** und Systemeinstellungen. Ablauf wie am Funkgerät: **vom Gerät lesen →
 bearbeiten → aufs Gerät schreiben**. Fertige Einstellungen speicherst du als **Profil** und spielst sie auf weitere Geräte.
@@ -1281,7 +1281,7 @@ bearbeiten → aufs Gerät schreiben**. Fertige Einstellungen speicherst du als 
 
 | Nr. | Bereich | Bedeutung |
 |---|---|---|
-| ① | **Programmieren** | Reiter im Hauptmenü (nur am Rechner im breiten Fenster) |
+| ① | **Programmieren** | Reiter im Hauptmenü (am Rechner im breiten Fenster; am Handy einschaltbar, 19.15) |
 | ② | **Werkzeugleiste** | **Neu** (leerer Codeplug mit Standardwerten) · **Profile** (gespeicherte laden/löschen) · **Als Profil speichern** · **Aus diesem Client** (FRN-Daten dieses Rechners übernehmen) · **Vom Gerät lesen** · **Aufs Gerät schreiben** · **Tasten lernen** · **Verbinden / Trennen** |
 | ③ | **Seiten** | Gerät & Verbindung · WLAN · FRN-Konto · Server · Kanäle · Tasten · Drehknopf & Kanalwechsel · Status-LED · Anzeige · Mini-Ansicht · System · **Alle Einstellungen** (19.13) |
 | ④ | **Einstellungen der Seite** | wie unten beschrieben |
@@ -1302,8 +1302,13 @@ bearbeiten → aufs Gerät schreiben**. Fertige Einstellungen speicherst du als 
    ist) und schaltet das Display ein. Dann wartet er bis zu 25 Sekunden, bis der Programmier-Dienst antwortet. Ist der
    Client nicht installiert oder älter als 1.41, sagt der Client das.
 
-**WLAN (③):** Gerät und Rechner im selben Netz. Vorher am Gerät **„Programmieren über WLAN erlauben“** einschalten (Seite
-*System* per USB, oder direkt am Gerät in der vollen Ansicht unter *PTT & Tasten → PoC-Funkgeräte*). IP-Adresse des Geräts eingeben → **Verbinden**.
+**WLAN – Geräte im Netz (③, ab 1.68.0):** Gerät und Rechner im selben Netz. Vorher am Gerät **„Programmieren über WLAN
+erlauben“** einschalten (Seite *System* per USB, oder direkt am Gerät in der vollen Ansicht unter *PTT & Tasten →
+PoC-Funkgeräte*). Beim Öffnen von **Verbinden** sucht der Client sofort: Er ruft per UDP-Rundruf (Port 47800) ins Netz,
+jedes Gerät mit erlaubtem WLAN-Programmieren antwortet; bleibt das stumm (Gastnetz, Mesh mit Client-Isolation), fragt er
+anschließend jede Adresse im eigenen Netz ab. Die Liste zeigt **Gerätename** (Seite *Gerät*), Modell, IP-Adresse und
+Client-Version – **Verbinden** daneben. Geräte mit ausgeschaltetem WLAN-Programmieren erscheinen absichtlich nicht.
+Findet die Suche nichts, die IP-Adresse unter **Adresse von Hand (④)** eingeben → **Verbinden**.
 
 **Bestätigung am Gerät – immer:** Auf dem Gerät erscheint **„Gerät programmieren?“** mit dem Namen des Rechners.
 **Ablehnen** ist vorausgewählt; mit ◀ ▶ auf **Erlauben** gehen und OK drücken – oder ab 1.45.0 direkt die **linke
@@ -1621,6 +1626,27 @@ Gruppen, bevor es schreibt. Profile (.n8cp) enthalten alle diese Einstellungen.
 ![Vorschau beim Senden](bilder/19q-cps-mini-senden.webp)
 
 Ältere Clients übergehen die Anordnung; unbekannte Bausteine (aus einer neueren CPS) lässt das Gerät einfach weg.
+
+### 19.15 Am Handy programmieren (ab 1.68.0)
+
+![Programmieren am Handy: Übersicht, Geräte im Netz, Kanäle](bilder/19t-cps-handy.webp)
+
+Am Smartphone oder Tablet (Android, iOS) programmierst du PoC-Geräte **über WLAN** – praktisch unterwegs oder im Auto,
+wenn kein Rechner dabei ist.
+
+1. Reiter einschalten: *Einstellungen → Darstellung → Anzeige → **Reiter „Programmieren“ zeigen***. Danach steht
+   🛠 **Programmieren** im Hauptmenü. (Auf dem PoC-Gerät selbst gibt es den Reiter nicht.)
+2. Handy und Funkgerät ins **selbe WLAN** (oder das Funkgerät in den Hotspot des Handys). Am Funkgerät muss
+   „Programmieren über WLAN erlauben“ an sein.
+3. **Übersicht** (links im Bild): oben die Verbindungs-Karte → **Suchen**. Die gefundenen Geräte erscheinen nach und nach
+   (Mitte); antippen.
+4. Am Funkgerät **Erlauben**, dann die **PIN** vom Display am Handy eingeben. Der Codeplug wird gelesen.
+5. Seite in der Übersicht wählen, bearbeiten (rechts: Kanäle als Karten), oben **⤒ Aufs Gerät schreiben**. **‹** bzw. die
+   Zurück-Taste führt zurück zur Übersicht. Unter **⋮**: Neu, Profile, Als Profil speichern, Aus diesem Client, Tasten
+   lernen.
+
+Nicht am Handy: alles, was USB braucht – **FRN-Kennwort** und **WLAN-Kennwort** übertragen (gehen nie über WLAN),
+*Gerät einrichten*, *Fernwartung* und die Suche nach LED-Schnittstellen. Das erledigt der Rechner per Kabel.
 
 ## Auf dem Handy
 

@@ -10,6 +10,8 @@
 // • WLAN einrichten (1.43.0): GET /cps/wifi[?scan=1] liefert Zustand (und Netze in Reichweite), POST /cps/wifi verbindet
 //   mit SSID/Kennwort, DELETE /cps/wifi?ssid=… vergisst ein Netz. Ändern nur über USB – das WLAN-Kennwort geht wie das
 //   FRN-Kennwort nie über WLAN, und über WLAN würde die Sitzung beim Netzwechsel ohnehin abreißen.
+// • Im Netz finden (1.68.0): Ist WLAN erlaubt, antwortet das Gerät auf den UDP-Rundruf „N8CPS?1“ (Port 47800, UDP)
+//   mit einer kurzen Beschreibung (cps_discovery.dart). Ist WLAN aus, schweigt es – und bleibt unsichtbar.
 
 import 'dart:async';
 import 'dart:convert';
@@ -36,6 +38,7 @@ class CpsService {
   CpsService(this.app);
 
   HttpServer? _srv;
+  RawDatagramSocket? _udp;
   bool _wlan = false;
   final _rnd = math.Random.secure();
   final _sessions = <String, _Session>{};
@@ -68,11 +71,13 @@ class CpsService {
     final old = _srv;
     _srv = null;
     await old?.close(force: true);
+    await _udpStop();
     if (!wlan) _sessions.removeWhere((_, v) => v.remote);
     try {
       _srv = await HttpServer.bind(wlan ? InternetAddress.anyIPv4 : InternetAddress.loopbackIPv4, cpsPort, shared: true);
       _wlan = wlan;
       _srv!.listen(_handle, onError: (_) {});
+      if (wlan) await _udpStart();
       app.log.info('Gerät programmieren: bereit auf Port $cpsPort (${wlan ? 'USB und WLAN' : 'nur USB'})');
     } catch (e) {
       app.log.warn('Gerät programmieren: Port $cpsPort belegt ($e) – neuer Versuch in 5 s');
@@ -87,7 +92,49 @@ class CpsService {
     _restart = Timer(const Duration(milliseconds: 1500), () => unawaited(start()));
   }
 
+  /// 1.68.0: Auf den Rundruf der Geräte-Suche antworten (nur, wenn „Programmieren über WLAN“ an ist).
+  Future<void> _udpStart() async {
+    try {
+      final u = _udp = await RawDatagramSocket.bind(InternetAddress.anyIPv4, cpsPort, reuseAddress: true);
+      u.broadcastEnabled = true;
+      u.listen((ev) {
+        if (ev != RawSocketEvent.read) return;
+        final dg = u.receive();
+        if (dg == null || dg.address.isLoopback) return;
+        if (!probeMatches(dg.data)) return;
+        try {
+          u.send(utf8.encode(jsonEncode(announce())), dg.address, dg.port);
+        } catch (_) {}
+      });
+      if (Platform.isAndroid) unawaited(n8System.invokeMethod('cpsMulticast', {'on': true}).catchError((_) => null));
+    } catch (e) {
+      app.log.warn('Gerät programmieren: Suche im Netz nicht möglich ($e)');
+    }
+  }
+
+  Future<void> _udpStop() async {
+    final u = _udp;
+    _udp = null;
+    if (u == null) return;
+    u.close();
+    if (Platform.isAndroid) unawaited(n8System.invokeMethod('cpsMulticast', {'on': false}).catchError((_) => null));
+  }
+
+  /// Ist das ein Rundruf der Geräte-Suche? (öffentlich für Tests)
+  static bool probeMatches(List<int> data) => data.length <= 64 && String.fromCharCodes(data).trim().startsWith('N8CPS?');
+
+  /// Antwort auf den Rundruf: nur, was zum Auswählen nötig ist (kein Konto, keine Einstellungen).
+  Map<String, dynamic> announce() {
+    final i = info();
+    return {
+      'n8cps': 1,
+      'port': cpsPort,
+      for (final k in ['app', 'version', 'vendor', 'model', 'label', 'poc', 'mini', 'alias', 'wlan']) k: i[k],
+    };
+  }
+
   Future<void> stop() async {
+    await _udpStop();
     _retry?.cancel();
     _restart?.cancel();
     await _srv?.close(force: true);
