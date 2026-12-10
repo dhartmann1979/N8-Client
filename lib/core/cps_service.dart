@@ -192,7 +192,9 @@ class CpsService {
     if (pin.isNotEmpty) app.notice('PIN für den Rechner: $pin');
     app.refresh();
     if (!Platform.isAndroid || app.demo) return;
-    unawaited(n8System.invokeMethod('cpsPin', {'pin': pin}).catchError((_) => null));
+    // 1.72.0 (Daniel: „PIN nicht lesbar auf dem Mini-Display“): Die Mini-Ansicht zeigt die PIN selbst bildschirmfüllend,
+    // der Android-Dialog passt auf 160×128 nicht – nativ dann nur Display wecken und den Client nach vorn holen.
+    unawaited(n8System.invokeMethod('cpsPin', {'pin': pin, 'dialog': !app.miniShellOpen}).catchError((_) => null));
   }
 
   Future<bool> _ask(String title, String text) async {

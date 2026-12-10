@@ -729,8 +729,8 @@ Fußzeile „OK Menü * Status“), ab **1.49.1** steht in Ruhe **zZz**, der Peg
 | ⑤ | **Kanalzeile** | blaue Kanalnummer und Kanal (Raum). In Ruhe steht hier der **Server**, weil der Kanal groß darunter steht; bei der Kanalwahl gelb. |
 | ⑥ | **Hauptanzeige** | Empfang: **Rufzeichen** des Sprechers; Senden: **dein Rufzeichen**; Ruhe: **Nummer und Kanalname**; Kanalwahl: gewählter Kanal in Gelb. |
 | ⑦ | **Detailzeile** | Empfang: Name und QTH; Senden: „→ Kanal“; Ruhe: Stationen im Kanal; Kanalwahl: Server. |
-| ⑧ | **Kästchen** | Immer zuerst **FRN** ② und die **Betriebsart** ③, dahinter: Empfang: Gerät (z. B. *PC Only*, *Android*), Band, Land; Senden: Stationen im Kanal und Sendezeitbegrenzung (*TOT 3:00*); Ruhe: *SPERRE*, wenn die Tastensperre an ist. Die Lautstärke steht nicht mehr im Display. |
-| ⑨ | **Zustand in Worten** | **Empfang** (grün), **SPRICHT** (rot), **PTT gesperrt** (gelb), **KANALWAHL** (gelb), **OFFLINE**/**VERBINDE**, **EINRICHTEN** (kein Konto). In Ruhe frei – dort steht ggf. der **Hinweis**: „Update 1.50.0 · Menü›System“ oder „! Mikrofon · Menü“ (gelb). |
+| ⑧ | **Kästchen** | Immer zuerst **FRN** ② und die **Betriebsart** ③, dahinter: Empfang: Gerät (z. B. *PC Only*, *Android*), Band, Land; Senden: Stationen im Kanal (ab 1.72.0 ohne eigenes TOT-Kästchen – die Restzeit steht in ⑩); Ruhe: *SPERRE*, wenn die Tastensperre an ist. Ohne Verbindung sind FRN und Betriebsart grau (ab 1.72.0). Die Lautstärke steht nicht mehr im Display. |
+| ⑨ | **Zustand in Worten** | **Empfang** (grün), **SPRICHT** (rot), **KANALWAHL** (gelb); in Ruhe ab 1.72.0 **Bereit · PTT frei** (grün), **PTT gesperrt** (gelb), **QRL · nur hören** (gelb) oder **QRT · stumm** (rot); ohne Verbindung, was zu tun ist (siehe *Alle Zustände auf einen Blick*). Darüber ggf. der **Hinweis** in Gelb: „Update 1.72.0 · Menü›System“ oder „! Mikrofon · Menü“. |
 | ⑩ | **Zusatzzeile** | Empfang: wann die Station heute zuletzt zu hören war und wie oft; Senden: Restzeit („2:47 übrig von 3:00“); Kanalwahl: „wechselt gleich“ bzw. „OK wechseln · Zurück nein“. |
 | ⑪ | **Zuletzt** | die zuletzt gehörte andere Station mit Name und „vor 2 min“; noch niemand: „Noch keine Rufe gehört“. |
 | ⑫ | **dB-Meter / MIC** | Empfang: **dB** – Pegel der Sprache in dBFS (ab 1.63.0 Standard, ab 1.67.0 mit schnellerem Abfall, Skala −60 −40 −20 0, grün, laut gelb/rot; wahlweise Voice-Pegel **VP** mit Skala 1 3 5 7 9 +40), weiße Marke = Spitzenwert der letzten Sekunde. Senden: **MIC** mit Skala −30 … 0 dB – **blau** gut, **gelb** laut, **rot** übersteuert. |
@@ -738,6 +738,28 @@ Fußzeile „OK Menü * Status“), ab **1.49.1** steht in Ruhe **zZz**, der Peg
 | ⑭ | **Dauer** | Dauer des laufenden Durchgangs (Empfang oder Senden). |
 | ⑮ | **Pegelwert** | Empfang in dBFS (z. B. **−9 dB**, ohne Signal „–“), beim Senden **−12 dB**; mit Skala *Voice-Pegel* (am Rechner) als Stufe (z. B. **9+9**). |
 | ⑯–⑱ | **Fußzeile** | Funk-Seite: **OK Menü  * Status**, rechts die Seite („1/5“). Andere Seiten: Menü · Seitenname · Funk. Menü: Wählen · Zurück. Kurze Rückmeldungen erscheinen in der Mitte 3 s lang in Gelb. |
+
+#### Alle Zustände auf einen Blick (ab 1.72.0)
+
+Auf Wunsch von Daniel („alle Zustände des Funkdisplays auf ordentliche, professionelle Darstellung und Informationsgehalt
+prüfen“) sagt das Funkdisplay seit 1.72.0 in jedem Zustand, **was los ist** und **was zu tun ist** – ohne doppelte Angaben.
+
+![Funkdisplay: alle zwölf Zustände](bilder/13j-mini-zustaende.webp)
+
+| Zustand | ① | Groß ⑥ | Detail ⑦ | Zustand ⑨ / Zusatz ⑩ |
+|---|---|---|---|---|
+| Ruhe | zZz | Kanalnummer + Name | Stationen im Kanal | **Bereit · PTT frei** (grün) |
+| Empfang | RX | Rufzeichen | Name · QTH | **Empfang** + Dauer, „zuletzt … · 4× heute“ |
+| Senden | TX | dein Rufzeichen | → Kanal | **SPRICHT** + Dauer, „2:47 übrig von 3:00“ |
+| QRL | zZz | Kanal | Stationen | **QRL · nur hören** (gelb), „✱ Betriebsart wechseln“ |
+| QRT | zZz | Kanal | Stationen | **QRT · stumm** (rot), „✱ Betriebsart wechseln“ |
+| Kanalwahl | zZz | gewählter Kanal (gelb) | Server | **KANALWAHL**, „wechselt gleich“ |
+| Verbinden | ··· | **Verbinde …** | Serveradresse | **Bitte warten …** |
+| Anmeldung | ··· | **Anmeldung** | Serveradresse | **Rufzeichen wird geprüft** |
+| Getrennt | AUS | **Getrennt** | Nicht verbunden | **Anruf-Taste: verbinden** |
+| Abgelehnt | AUS | **Abgelehnt** (rot) | Zugang abgelehnt | **Anruf-Taste: verbinden**, „Konto prüfen: Menü › FRN-Konto“ |
+| Kein Konto | AUS | **Kein Konto** | Rufzeichen fehlt | **OK › Menü › FRN-Konto** |
+| Update | zZz | Kanal | Stationen | gelbe Zeile „Update x.y.z · Menü›System“ über dem Zustand |
 
 **Was ist der Voice-Pegel (VP)?** FRN überträgt keine Feldstärke, ein S-Meter gibt es also nicht. Wie beim N8-GD-88 zeigt
 der Client stattdessen den **Pegel der empfangenen Sprache** in S-Meter-ähnlichen Stufen: 1 = −66 dBFS, je Stufe 6 dB,
@@ -1373,7 +1395,9 @@ Findet die Suche nichts, die IP-Adresse unter **Adresse von Hand (④)** eingebe
 Softtaste** (Erlauben) bzw. **rechte Softtaste**/Zurück (Ablehnen). Die Anfrage schaltet das Display ein, erscheint auch
 über dem Sperrbildschirm und holt den Client nach vorn, wenn er im Hintergrund lief. Danach meldet das Gerät kurz
 „Gerät programmieren: … verbunden“, nach dem Schreiben „Einstellungen vom Rechner übernommen“. Über WLAN zeigt der Dialog zusätzlich eine
-**6-stellige PIN** (schon im Titel der Anfrage). Ab 1.47.1 steht sie nach „Erlauben“ zusätzlich **groß im Display**, bis du sie am Rechner eingegeben hast (3 Versuche, 3 Minuten gültig; auch in der Mini-Ansicht unter *Info*). Ohne Bestätigung kommt niemand an die Einstellungen.
+**6-stellige PIN** (schon im Titel der Anfrage). Ab 1.47.1 steht sie nach „Erlauben“ zusätzlich **groß im Display**, bis du sie am Rechner eingegeben hast (3 Versuche, 3 Minuten gültig; auch in der Mini-Ansicht unter *Info*). **Ab 1.72.0** zeigt die Mini-Ansicht (160×128) die PIN bildschirmfüllend mit großen Ziffern in Kästchen statt im Android-Dialog, der auf das kleine Display nicht passte; *Zurück* blendet sie aus. Ohne Bestätigung kommt niemand an die Einstellungen.
+
+![YM-258: PIN fürs Programmieren über WLAN](bilder/19u-mini-pin.webp)
 Das **FRN-Kennwort** wird nur über USB gelesen und geschrieben – nie über WLAN. Eine Sitzung endet nach 10 Minuten ohne
 Zugriff oder mit **Trennen**.
 
@@ -1795,7 +1819,7 @@ Bluetooth-PTT-Taste verwenden.
 | Meldung / Problem | Lösung |
 |---|---|
 | Programmieren: „Der N8 Client auf dem Gerät antwortet nicht“ | Am Gerät N8 Client ab 1.41 installiert und einmal geöffnet? Display entsperren, Kabel neu stecken, *Neu suchen*. Ab 1.45.0 holt der Rechner den Client selbst nach vorn und wartet bis zu 25 s. Steht „am Gerät USB-Debugging erlauben“ in der Liste, am Gerät die USB-Debugging-Abfrage mit OK bestätigen. |
-| Programmieren über WLAN: keine PIN auf dem Gerät | Ab 1.47.1 (auf dem Gerät) steht die PIN nach „Erlauben“ groß im Display und in der Mini-Ansicht unter *Info*. Ältere Versionen zeigen sie nur im Titel bzw. Text der Anfrage – vor „Erlauben“ ablesen. Ohne PIN geht es per USB-Kabel. |
+| Programmieren über WLAN: keine PIN auf dem Gerät / PIN nicht lesbar | Ab 1.72.0 steht die PIN in der Mini-Ansicht bildschirmfüllend. Ab 1.47.1 (auf dem Gerät) steht die PIN nach „Erlauben“ groß im Display und in der Mini-Ansicht unter *Info*. Ältere Versionen zeigen sie nur im Titel bzw. Text der Anfrage – vor „Erlauben“ ablesen. Ohne PIN geht es per USB-Kabel. |
 | Programmieren: „Am Gerät abgelehnt“, obwohl niemand etwas gedrückt hat | Die Anfrage am Gerät wartet 60 Sekunden und lehnt dann ab. Am Gerät *Erlauben* wählen (◀ ▶ + OK oder linke Softtaste). |
 | Kleines PoC-Gerät zeigt die falsche Ansicht | *Darstellung → Oberfläche* zeigt, welche Auflösung das System meldet und welche Ansicht daraus folgt. Mit *Mini-Ansicht: Immer/Nie* bzw. *Informationsgrad* fest einstellen. |
 | „FRN-Anmeldung abgelehnt: E-Mail oder Passwort falsch“ | E-Mail und Passwort genau wie in der FRN-E-Mail eintragen; Rufzeichen und Name müssen zum Konto passen. |

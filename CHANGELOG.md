@@ -2,6 +2,31 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.72.0] – 2026-12-11
+
+### 📟 Funkdisplay: alle Zustände aufgeräumt + PIN lesbar
+
+**Der Wunsch (Daniel, 10.12.2026):** „Optisch einmal komplett alle Zustände des Funkdisplays prüfen auf ordentlich hübsche,
+professionelle Darstellung und Informationsgehalt.“ Dazu der Praxisfehler: „PIN-Nummer ist nicht lesbar auf dem MiniDisplay
+für Fernwartung.“
+
+Alle zwölf Zustände wurden einzeln gerendert und durchgesehen (Anleitung 13.1, *Alle Zustände auf einen Blick*, Bild 13j):
+
+- **Ruhe** zeigt jetzt **„Bereit · PTT frei“** (grün) statt einer leeren Zeile; bei Tastensperre **„PTT gesperrt“**.
+- **QRL / QRT** werden erklärt: **„QRL · nur hören“** (gelb), **„QRT · stumm“** (rot), darunter „✱ Betriebsart wechseln“.
+- **Verbinden / Anmeldung:** groß „Verbinde …“ bzw. „Anmeldung“, darunter die Serveradresse, Zustand „Bitte warten …“
+  bzw. „Rufzeichen wird geprüft“ – der Servername steht nicht mehr doppelt da.
+- **Getrennt / Abgelehnt:** „Nicht verbunden“ bzw. „Zugang abgelehnt“ (rot), Zustand **„Anruf-Taste: verbinden“**,
+  bei Ablehnung zusätzlich „Konto prüfen: Menü › FRN-Konto“.
+- **Kein Konto:** „Rufzeichen fehlt“, Zustand **„OK › Menü › FRN-Konto“** statt „EINRICHTEN“; Kopf zeigt **AUS**.
+- **Ohne Verbindung** sind die Kästchen FRN und QRV grau – farbig nur, wenn sie auch stimmen.
+- **Senden:** das TOT-Kästchen ist weg – die Restzeit („2:47 übrig von 3:00“) steht schon darunter.
+- **Update-Hinweis** als gelbe Zeile über dem Zustand.
+- **PIN fürs Programmieren über WLAN:** Der Android-Dialog passte nicht auf 160×128 – die Mini-Ansicht zeigt die PIN jetzt
+  selbst **bildschirmfüllend** (je Ziffer ein Kästchen, Dreiergruppen, weckt auch aus dem Schoner), *Zurück* blendet sie aus.
+  Auf größeren Displays bleibt der Dialog.
+- Vorführung/Screenshots: `N8_MINI_STATE=offline|connecting|login|rejected|noaccount`, `N8_CPS_PIN=482915`.
+
 ## [1.71.0] – 2026-12-11
 
 ### 💡 Tastenbeleuchtung, gelbe Hinweis-LED und Display-Menü (YM-258)

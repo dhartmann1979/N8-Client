@@ -787,6 +787,56 @@ class MiniSaver extends StatelessWidget {
   }
 }
 
+/// 1.72.0 (Daniel: „PIN nicht lesbar auf dem Mini-Display“): PIN für „Gerät programmieren“ über WLAN
+/// bildschirmfüllend – je Ziffer ein Kästchen in großer, kontrastreicher Schrift, in Dreiergruppen wie am Rechner.
+class MiniPinScreen extends StatelessWidget {
+  final String pin;
+  final double k;
+  const MiniPinScreen({super.key, required this.pin, this.k = 1});
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = pin.split('');
+    Widget box(String d) => Container(
+      width: 20 * k,
+      height: 30 * k,
+      margin: EdgeInsets.symmetric(horizontal: 1.5 * k),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: const Color(0xFF0E2236),
+        border: Border.all(color: GdColors.blue, width: k),
+        borderRadius: BorderRadius.circular(2 * k),
+      ),
+      child: Text(d, style: _gd(k, 22, color: Colors.white, weight: FontWeight.w700, mono: true)),
+    );
+    return ColoredBox(
+      color: Colors.black,
+      child: SizedBox.expand(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('PROGRAMMIEREN', style: _gd(k, 9, color: GdColors.blue, weight: FontWeight.w700, mono: true)),
+            SizedBox(height: 2 * k),
+            Text('PIN am Rechner eingeben', style: _gd(k, 8, color: Colors.white, mono: true)),
+            SizedBox(height: 8 * k),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < ds.length; i++) ...[
+                  if (i > 0 && i % 3 == 0) SizedBox(width: 6 * k),
+                  box(ds[i]),
+                ],
+              ],
+            ),
+            SizedBox(height: 8 * k),
+            Text('Zurück: ausblenden', style: _gd(k, 7.5, color: GdColors.dim, mono: true)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// 1.50.0: Sperrbildschirm der Mini-Ansicht – erscheint beim Wecken, solange gesperrt. Oben Uhr und Datum, darunter
 /// „GESPERRT“ und je nach Art der Sperre der Hinweis „OK lang drücken“ oder die PIN-Eingabe (4 Stellen, Drehknopf
 /// bzw. ▲▼ stellt die Ziffer, OK geht weiter). PTT bleibt immer frei.

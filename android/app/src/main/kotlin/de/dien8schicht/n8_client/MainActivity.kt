@@ -144,7 +144,7 @@ class MainActivity : FlutterActivity() {
                         cpsLearn = call.argument<Boolean>("on") ?: false
                         result.success(true)
                     }
-                    "cpsPin" -> { cpsPin(call.argument<String>("pin") ?: ""); result.success(true) }
+                    "cpsPin" -> { cpsPin(call.argument<String>("pin") ?: "", call.argument<Boolean>("dialog") ?: true); result.success(true) }
                     "cpsConfirm" -> cpsConfirm(call.argument<String>("title") ?: "", call.argument<String>("text") ?: "") { result.success(it) }
                     "torch" -> result.success(torch(call.argument<Boolean>("on") ?: false))
                     "cpsMulticast" -> result.success(cpsMulticast(call.argument<Boolean>("on") ?: false))
@@ -1004,12 +1004,19 @@ class MainActivity : FlutterActivity() {
     private var pinDialog: android.app.AlertDialog? = null
 
     /** 1.47.1: PIN für die WLAN-Verbindung groß anzeigen, bis der Rechner sie eingegeben hat (leer = schließen). */
-    private fun cpsPin(pin: String) {
+    private fun cpsPin(pin: String, dialog: Boolean = true) {
         main.post {
             pinDialog?.dismiss()
             pinDialog = null
             if (pin.isEmpty()) return@post
             wakeForCps()
+            // 1.72.0: Mini-Ansicht zeigt die PIN selbst (Dialog passt auf 160×128 nicht) – nur nach vorn holen
+            if (!dialog) {
+                runCatching {
+                    startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+                return@post
+            }
             val tv = android.widget.TextView(this).apply {
                 text = pin.chunked(3).joinToString(" ")
                 textSize = 34f

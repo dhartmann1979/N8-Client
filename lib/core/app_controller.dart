@@ -614,6 +614,9 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     } catch (_) {}
   }
 
+  /// 1.72.0: Mini-Ansicht ist gerade offen (PIN fürs Programmieren zeigt sie selbst statt des Android-Dialogs).
+  bool miniShellOpen = false;
+
   /// Mini-Ansicht meldet sich an/ab: Tasten des Geräts (Steuerkreuz, OK, Softkeys) an die Oberfläche geben.
   Future<void> setMiniKeys(bool on) async {
     if (_miniKeys == on || !Platform.isAndroid || demo) return;

@@ -114,6 +114,7 @@ class MiniShellState extends State<MiniShell> {
     app.onLockedKey = _lockedNative;
     app.onScreen = _onScreen;
     unawaited(app.setMiniKeys(true));
+    app.miniShellOpen = true;
     unawaited(_wifiRefresh());
     // Vorführung/Screenshots: N8_MINI_MENU=main|apps, N8_MINI_PAGE=0–3
     if (app.demo) {
@@ -159,6 +160,11 @@ class MiniShellState extends State<MiniShell> {
   int get _saverAfter => (app.settings.miniLayout.options['saver'] as int?) ?? 0;
 
   /// Nichts los: kein Empfang, nicht senden, kein Menü, keine Eingabe, keine Kanal-Vorwahl.
+  /// 1.72.0: PIN für „Gerät programmieren“ über WLAN, bildschirmfüllend (Demo: N8_CPS_PIN=123456).
+  String get _pinNow => app.demo ? (Platform.environment['N8_CPS_PIN'] ?? app.cps.pinShown) : app.cps.pinShown;
+  String _pinHidden = '';
+  bool get _pinOpen => _pinNow.isNotEmpty && _pinNow != _pinHidden;
+
   bool get _quiet => !app.pttActive && app.talker == null && menu == null && edit == null && chPreview == null;
 
   void _saverTick() {
@@ -426,6 +432,7 @@ class MiniShellState extends State<MiniShell> {
     unawaited(app.setScreenBrightness(-1));
     // nur abmelden, wenn keine neuere Mini-Ansicht übernommen hat
     if (app.onNavKey == _nav) {
+      app.miniShellOpen = false;
       app.onNavKey = null;
       app.onHomeKey = null;
       app.onLockedKey = null;
@@ -1054,6 +1061,12 @@ class MiniShellState extends State<MiniShell> {
   /// Taste verarbeiten (Name wie im Ereignis „navkey“). Öffentlich für Tests.
   void key(String k, {int repeat = 0}) {
     if (!mounted) return;
+    if (_pinOpen) {
+      // 1.72.0: PIN fürs Programmieren – Zurück/OK blendet sie aus (sie bleibt im Menü › Info), PTT bleibt frei
+      _idleSecs = 0;
+      if (k == 'back' || k == 'ok' || k == 'menu') setState(() => _pinHidden = _pinNow);
+      return;
+    }
     if (locked) {
       lockKey(k, repeat: repeat); // 1.50.0: gesperrt – nur Entsperren
       return;
@@ -1258,7 +1271,7 @@ class MiniShellState extends State<MiniShell> {
   Widget build(BuildContext context) {
     // 1.67.0 (Daniel): Bildschirmschoner an → Beleuchtung dunkler, sonst wieder wie eingestellt
     // 1.71.0: Schoner-Helligkeit im Display-Menü einstellbar (Standard 10 %)
-    final dim = saver && _quiet && pinSet == null;
+    final dim = saver && _quiet && pinSet == null && !_pinOpen;
     if ((app.screenDim >= 0) != dim) {
       final sb = ((_opt['saverBright'] as int?) ?? 10) / 100;
       WidgetsBinding.instance.addPostFrameCallback((_) => app.setScreenBrightness(dim ? sb : -1));
@@ -1286,7 +1299,13 @@ class MiniShellState extends State<MiniShell> {
         onKeyEvent: _onKey,
         child: Scaffold(
           backgroundColor: (saver || locked) && _quiet ? Colors.black : bg,
-          body: locked && !saver && _quiet
+          body: _pinOpen
+              ? GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => key('back'),
+                  child: MiniPinScreen(pin: _pinNow, k: k),
+                )
+              : locked && !saver && _quiet
               ? GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onLongPress: () => lockKey('unlockKey'),

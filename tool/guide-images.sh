@@ -96,3 +96,4 @@ montage -label 'nach Dichte: Mini-Ansicht (falsch)' $S/poc-dichte-ohne-160x213.p
 ann $S/desktop-cps-alle-darstellung.png $B/19o-cps-alle.webp "18,376,264,650,1" "1296,176,1414,214,2" "316,276,836,354,3"
 ann $S/desktop-cps-mini.png $B/19p-cps-mini.webp "304,244,600,592,1" "616,244,1048,824,2" "1060,236,1424,600,3"
 convert $S/desktop-cps-mini-tx.png -crop 400x420+1040+230 +repage -quality 82 $B/19q-cps-mini-senden.webp
+convert $S/mini-ym258-pin.png -filter point -resize 200% -quality 90 $B/19u-mini-pin.webp
