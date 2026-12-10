@@ -1106,6 +1106,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   /// Einstellung im APRS-Block geändert.
   void aprsSettingsChanged() {
     unawaited(settings.save());
+    if (demo) return notifyListeners(); // Vorführung: kein GPS, kein Netz
     aprs.update();
     if (settings.aprsOn) unawaited(_updateBackground());
     notifyListeners();

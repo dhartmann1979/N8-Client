@@ -2,6 +2,25 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.62.0] – 2026-12-10
+
+### 🛰️ APRS im Menü der Mini-Ansicht (PoC ohne Touch)
+
+**Die Rückmeldung (Daniel, 10.12.2026):** „APRS sehe ich im Minimenü noch nicht.“
+
+- **Menü → APRS** (vor *System & Update*) zeigt den Zustand direkt im Eintrag: *APRS: aus*, *APRS: an* (gelb, solange kein
+  GPS-Empfang) bzw. *APRS: an · GPS ok*.
+- **Untermenü APRS-Position** – ganz ohne Touch bedienbar:
+  - **APRS melden** an/aus (OK schaltet; Hinweis, dass die Position öffentlich wird)
+  - **Jetzt melden** – Position sofort senden
+  - **Genauigkeit** – jedes OK: genau → ~200 m → ~2 km → ~20 km → ~100 km
+  - **Raum senden** an/aus (FRN-Raum und Server in der Statusmeldung)
+  - Anzeige von Rufzeichen mit SSID, GPS (Genauigkeit, Tempo), Position, Server-Anmeldung, letzter Meldung und
+    Server-Adresse; ohne FRN-Verbindung „wartet auf FRN“.
+- Server, SSID, Symbol und SmartBeaconing stellt man weiter in der vollen Ansicht oder per CPS (*Alle Einstellungen →
+  APRS & Position*) ein.
+- Vorführung/Screenshots: `N8_MINI_MENU=aprs N8_APRS=1`.
+
 ## [1.61.0] – 2026-12-10
 
 ### 📶 Mini-Ansicht: FRN und QRV als Kästchen, nichts springt mehr

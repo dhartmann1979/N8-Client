@@ -186,6 +186,11 @@ nach dem Standort, das bitte erlauben. iOS und macOS nutzen CoreLocation, Window
 Datenschutz → Standort → Desktop-Apps* erlauben). Unter Linux muss **gpsd** laufen (`sudo apt install gpsd`), dann
 erkennt der Client den Empfänger selbst.
 
+**Am PoC-Funkgerät ohne Touch** (Mini-Ansicht, ab 1.62.0): *Menü → APRS* – an/aus, Jetzt melden, Genauigkeit und Raum
+senden direkt am Gerät, dazu GPS- und Server-Zustand.
+
+![APRS im Menü der Mini-Ansicht](bilder/13k-mini-aprs.webp)
+
 Am Rechner lässt sich APRS für ein PoC-Gerät auch im CPS einstellen: *Programmieren → Alle Einstellungen → APRS & Position*.
 
 ![APRS im CPS](bilder/desktop-cps-aprs.webp)
@@ -876,6 +881,7 @@ Oberfläche → Vollbild* oder am Rechner im Codeplug (*Programmieren*).
 | **Startbildschirm aus** | Angebot zurückziehen (nur solange er nicht gewählt ist) |
 | **FRN-Konto** | Rufzeichen, Name, E-Mail, Passwort, QTH und Land am Gerät eintragen |
 | **Berechtigungen** | ab 1.49.0: alle Prüfpunkte mit ✓ / ! (Mikrofon, Bluetooth, Benachrichtigungen, Akku-Optimierung, Updates installieren …). Erste Zeile **Alles beheben** bzw. **Neu prüfen**, OK auf einem Punkt behebt ihn (oder zeigt die Erklärung). Fehlen nötige Rechte, steht die Zahl im Eintrag („Berechtigungen (2!)“). |
+| **APRS: aus / an · GPS ok** | ab 1.62.0: Untermenü *APRS-Position* – **APRS melden** an/aus, **Jetzt melden**, **Genauigkeit** (genau → ~200 m → ~2 km → ~20 km → ~100 km), **Raum senden** an/aus; darunter Rufzeichen mit SSID, GPS, Position, Server-Anmeldung, letzte Meldung. Gelb, solange APRS an ist, aber noch kein GPS-Empfang da ist. Alles Weitere unter *APRS-Position melden* (Abschnitt 4). |
 | **System & Update** | ab 1.49.0: oben **Auf Update prüfen** → bei neuer Version **Update laden x.y.z** → **Installieren x.y.z**; darunter Version, neueste Version, Prüfstatus, **Auto-Update** (OK schaltet an/aus), Gerät, Android-Version, Display, PoC-Erkennung, Akku, Berechtigungen. |
 | **Vollbild: Auto** | jedes OK schaltet Auto → Immer → Nie (Android-Leisten ausblenden, siehe *Vollbild*) |
 | **Schoner: 2 min** | ab 1.49.1: jedes OK die nächste Wartezeit (aus, 30 s … 10 min), siehe *Bildschirmschoner* |

@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../audio/bt_audio.dart' show moveAppToBack;
 import '../../core/app_controller.dart';
+import '../../core/aprs.dart' show aprsLat, aprsLon;
 import '../../core/codeplug.dart' show Channel;
 import '../../core/mini_layout.dart';
 import '../../core/stats.dart';
@@ -117,6 +118,7 @@ class MiniShellState extends State<MiniShell> {
       if (m == 'main') menu = 'main';
       if (m == 'apps') unawaited(_openApps());
       if (m == 'konto') _openKonto();
+      if (m == 'aprs') menu = 'aprs'; // 1.62.0 (mit N8_APRS=1)
       if (m == 'edit') _startEdit('callsign');
       if (m == 'wlan') {
         menu = 'wlan';
@@ -469,6 +471,13 @@ class MiniShellState extends State<MiniShell> {
         openPerm,
         color: app.permBanner.isEmpty ? null : N8Colors.amber,
       ),
+      // 1.62.0: APRS-Positionsmeldung direkt am Gerät
+      _Item(
+        'APRS: ${app.settings.aprsOn ? (app.aprs.gpsOk ? 'an · GPS ok' : 'an') : 'aus'}',
+        Icons.satellite_alt_outlined,
+        openAprs,
+        color: app.settings.aprsOn && !app.aprs.gpsOk ? N8Colors.amber : null,
+      ),
       _Item(
         app.updateAvailable ? 'System · Update ${app.latest!.version}' : 'System & Update',
         Icons.system_update_alt,
@@ -592,7 +601,7 @@ class MiniShellState extends State<MiniShell> {
   }
 
   /// Untermenüs, aus denen ◀ bzw. Zurück ins Hauptmenü führt.
-  bool get _sub => const {'apps', 'konto', 'wlan', 'perm', 'system'}.contains(menu);
+  bool get _sub => const {'apps', 'konto', 'wlan', 'perm', 'system', 'aprs'}.contains(menu);
 
   // ------------------------------------------------------------ 1.49.0: Berechtigungen
   void openPerm() {
@@ -648,6 +657,66 @@ class MiniShellState extends State<MiniShell> {
       }));
     } else {
       _say(p.detail);
+    }
+  }
+
+  // ------------------------------------------------------------ 1.62.0: APRS-Positionsmeldung
+  void openAprs() => setState(() {
+    menu = 'aprs';
+    sel = 0;
+    top = 0;
+  });
+
+  static const _ambig = ['genau', '~200 m', '~2 km', '~20 km', '~100 km'];
+
+  List<_Row> _aprsRows(N8Look l) {
+    final s = app.settings;
+    final a = app.aprs;
+    final f = a.fix;
+    final ago = a.lastSentAt == null ? 'noch keine' : _agoShort(a.lastSentAt!);
+    return [
+      _Row('APRS melden', s.aprsOn ? 'an' : 'aus', icon: Icons.satellite_alt_outlined, color: s.aprsOn ? _green : null),
+      _Row('Jetzt melden', '', icon: Icons.send_rounded, color: s.aprsOn && a.gpsOk ? _green : l.textDim),
+      _Row('Genauigkeit', _ambig[s.aprsAmbiguity.clamp(0, 4)], dimLeft: true),
+      _Row('Raum senden', s.aprsRoom ? 'an' : 'aus', dimLeft: true),
+      _Row('Rufzeichen', a.source.isEmpty ? 'kein gültiges' : a.source, dimLeft: true, color: a.source.isEmpty ? N8Colors.amber : null),
+      if (s.aprsOn) _Row('GPS', !(a.wanted || app.demo) ? 'wartet auf FRN' : (a.gpsOk && f != null ? 'ok ±${f.accuracyM.round()} m ${f.speedKmh.round()} km/h' : a.gpsState), dimLeft: true, color: a.gpsOk ? null : N8Colors.amber),
+      if (s.aprsOn && f != null) _Row('Position', '${aprsLat(f.lat).trim()} ${aprsLon(f.lon).trim()}', dimLeft: true, mono: true),
+      if (s.aprsOn) _Row('Server', a.linkState, dimLeft: true, color: a.linkOk && a.verified ? null : l.textDim),
+      if (s.aprsOn) _Row('Gemeldet', a.lastSentAt == null ? ago : '$ago · ${a.sent}×', dimLeft: true),
+      _Row('Server-Adresse', s.aprsServer.isEmpty ? 'aprs.die-n8schicht.de' : s.aprsServer, dimLeft: true),
+    ];
+  }
+
+  String _agoShort(DateTime t) {
+    final sec = DateTime.now().difference(t).inSeconds;
+    if (sec < 60) return 'vor $sec s';
+    if (sec < 3600) return 'vor ${sec ~/ 60} min';
+    return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+  }
+
+  void _aprsOk() {
+    final s = app.settings;
+    switch (sel) {
+      case 0:
+        s.aprsOn = !s.aprsOn;
+        app.aprsSettingsChanged();
+        _say(s.aprsOn ? 'APRS an – Position wird öffentlich gemeldet' : 'APRS aus');
+      case 1:
+        if (app.demo) return _say('Position gemeldet');
+        if (!s.aprsOn) return _say('Erst APRS einschalten');
+        _say('Melde …');
+        unawaited(app.aprs.sendNow().then((ok) {
+          if (mounted) setState(() => _say(ok ? 'Position gemeldet' : 'Nicht gemeldet'));
+        }));
+      case 2:
+        s.aprsAmbiguity = (s.aprsAmbiguity + 1) % 5;
+        app.aprsSettingsChanged();
+        _say('Genauigkeit ${_ambig[s.aprsAmbiguity]}');
+      case 3:
+        s.aprsRoom = !s.aprsRoom;
+        app.aprsSettingsChanged();
+        _say('Raum senden ${s.aprsRoom ? 'an' : 'aus'}');
     }
   }
 
@@ -853,6 +922,7 @@ class MiniShellState extends State<MiniShell> {
     if (menu == 'wlan') return _wifiFixed + wifiNets.length;
     if (menu == 'perm') return app.permissions.length + 1;
     if (menu == 'system') return _systemRows(N8Scope.of(context)).length;
+    if (menu == 'aprs') return _aprsRows(N8Scope.of(context)).length;
     return switch (page) {
       1 => _heard().length,
       2 => _chs.length,
@@ -946,6 +1016,7 @@ class MiniShellState extends State<MiniShell> {
             it.label == 'WLAN' ||
             it.label.startsWith('Berechtigungen') ||
             it.label.startsWith('System') ||
+            it.label.startsWith('APRS') ||
             it.label.startsWith('Schoner') ||
             it.label.startsWith('Sperre') ||
             it.label.startsWith('PIN') ||
@@ -980,6 +1051,10 @@ class MiniShellState extends State<MiniShell> {
     }
     if (menu == 'system') {
       _systemOk();
+      return;
+    }
+    if (menu == 'aprs') {
+      _aprsOk();
       return;
     }
     if (menu == 'apps') {
@@ -1130,6 +1205,7 @@ class MiniShellState extends State<MiniShell> {
                                     'wlan' => 'WLAN${wifi.band5 ? '' : ' · 2,4 GHz'}',
                                     'perm' => 'Berechtigungen',
                                     'system' => 'System & Update',
+                                    'aprs' => 'APRS-Position',
                                     _ => 'Menü',
                                   })
                                 : _page(l, k, tx)),
@@ -1398,6 +1474,8 @@ class MiniShellState extends State<MiniShell> {
       rows.addAll(_permRows(l));
     } else if (menu == 'system') {
       rows.addAll(_systemRows(l));
+    } else if (menu == 'aprs') {
+      rows.addAll(_aprsRows(l));
     } else if (menu == 'konto') {
       for (final f in _fields) {
         final v = _get(f.$1);

@@ -154,8 +154,8 @@ void main() {
     final st = key.currentState!;
     st.key('menu');
     await t.pump();
-    for (var i = 0; i < 9; i++) {
-      st.key('up'); // Eintrag „WLAN“ steht unten im Menü, vor Berechtigungen, System, Vollbild, Schoner, Sperre, Volle Ansicht und Schließen
+    for (var i = 0; i < 10; i++) {
+      st.key('up'); // Eintrag „WLAN“ steht unten im Menü, vor Berechtigungen, APRS, System, Vollbild, Schoner, Sperre, Volle Ansicht und Schließen
       await t.pump();
     }
     expect(find.text('WLAN'), findsOneWidget);
@@ -220,6 +220,29 @@ void main() {
       expect(find.text('Update laden 99.0.0'), findsOneWidget);
       expect(find.text('v99.0.0'), findsOneWidget);
       for (var i = 0; i < 14; i++) {
+        st.key('down');
+        await t.pump();
+      }
+      expect(t.takeException(), isNull);
+      st.key('left');
+      await t.pump();
+      expect(st.menu, 'main');
+      // 1.62.0: APRS-Positionsmeldung im Mini-Menü
+      expect(st.menuLabels().any((e) => e.startsWith('APRS')), isTrue);
+      st.openAprs();
+      await t.pump();
+      expect(st.menu, 'aprs');
+      expect(find.text('APRS melden'), findsOneWidget);
+      expect(app.settings.aprsOn, isFalse);
+      st.key('ok');
+      await t.pump();
+      expect(app.settings.aprsOn, isTrue);
+      st.key('down');
+      st.key('down');
+      st.key('ok');
+      await t.pump();
+      expect(app.settings.aprsAmbiguity, 1);
+      for (var i = 0; i < 12; i++) {
         st.key('down');
         await t.pump();
       }
