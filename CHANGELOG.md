@@ -2,6 +2,22 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.61.0] – 2026-12-10
+
+### 📶 Mini-Ansicht: FRN und QRV als Kästchen, nichts springt mehr
+
+**Der Wunsch (Daniel, 10.12.2026):** „FRN und QRV als Badges im Funkdisplay und keine Größenänderung im Funkdisplay
+zwischen RX, TX und zZz.“
+
+- **FRN** und die Betriebsart (**QRV** grün, **QRL** braun, **QRT** rot) stehen in der Statuszeile jetzt als
+  Kästchen mit fester Größe neben dem Zustand.
+- **Feste Größen überall, wo sich der Zustand ändert:** Zustandschip (zZz/RX/TX/AUS/···) mit fester Breite und Höhe,
+  Akku-Prozent mit fester Breite (9 % … 100 %), Netzart (2G–5G) mit fester Breite. Beim Wechsel Ruhe → Empfang → Senden
+  verschiebt oder verkleinert sich in der Statuszeile nichts mehr.
+- **Großer Name** (Kanal in Ruhe, Rufzeichen bei Empfang/Senden) hat in allen Zuständen dieselbe Schriftgröße. Bisher
+  wurde ein langer Name verkleinert; jetzt wird er am Rand abgeschnitten.
+- Anleitung 13.1 (①–③) und alle Screenshots der Mini-Ansicht erneuert.
+
 ## [1.60.0] – 2026-12-10
 
 ### 📶 Mini-Ansicht: Verbindungsbalken vor „FRN“ entfernt

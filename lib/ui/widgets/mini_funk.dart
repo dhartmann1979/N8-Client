@@ -3,7 +3,7 @@
 // MiniShell füllt [MiniFunkData] aus dem laufenden Client; „Gerät programmieren“ (N8 CPS) zeigt mit
 // [MiniFunkPreview] dieselbe Darstellung als Vorschau der gewählten Anordnung (Bereit / Empfang / Senden).
 //
-//   ┌ zZz FRN QRV ──────── ◠ 4G▟ ▭ 78% 14:05 ┐  Statuszeile (blau): rechts WLAN, Mobilfunk, Akku, Uhr
+//   ┌ zZz [FRN][QRV] ───── ◠ 4G▟ ▭ 78% 14:05 ┐  Statuszeile (blau): rechts WLAN, Mobilfunk, Akku, Uhr
 //   │ Server bzw. 3 Kanalname              3/12 │  Kanalzeile
 //   │ 3 DL1ABC                                  │  Sprecher groß
 //   │ Peter · Berlin                            │
@@ -217,24 +217,30 @@ class MiniStatusBar extends StatelessWidget {
     final left = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 1.49.1: Ruhe als „zZz“; alle Zustände gleich breit wie RX/TX, damit nichts springt
+        // 1.61.0 (Daniel): Zustandschip mit fester Breite und Höhe – zZz, RX, TX, AUS und ··· gleich groß, nichts springt
         Container(
+          width: 20 * k,
           height: 11 * k,
-          constraints: BoxConstraints(minWidth: 19 * k),
-          padding: EdgeInsets.symmetric(horizontal: 2 * k),
           alignment: Alignment.center,
           decoration: BoxDecoration(color: chipBg, borderRadius: BorderRadius.circular(3 * k)),
           child: Text(
             d.hdrState == 'RUHE' ? 'zZz' : d.hdrState,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.clip,
             style: mono.copyWith(color: chipFg, fontSize: 8.5 * k, fontWeight: FontWeight.w900),
           ),
         ),
-        SizedBox(width: 3 * k),
-        // 1.60.0 (Daniel): Verbindungsbalken vor „FRN“ entfernt – Verbindungszustand zeigt der Zustandschip (AUS/···)
-        Text('FRN', style: mono),
+        SizedBox(width: 2.5 * k),
+        // 1.61.0 (Daniel): FRN und Betriebsart als Kästchen (Badges) mit fester Größe
+        _badge('FRN', _ink, GdColors.blue),
         if (layout.opt('qcode')) ...[
-          SizedBox(width: 3 * k),
-          Text(d.qCode, style: mono.copyWith(color: d.status == 0 ? _ink : (d.status == 2 ? const Color(0xFFB00000) : const Color(0xFF7A4A00)))),
+          SizedBox(width: 2 * k),
+          _badge(
+            d.qCode,
+            d.status == 0 ? const Color(0xFF0B5A2A) : (d.status == 2 ? const Color(0xFFB00000) : const Color(0xFF7A4A00)),
+            Colors.white,
+          ),
         ],
         if (d.locked) ...[SizedBox(width: 3 * k), Icon(Icons.lock, size: 9 * k, color: _ink)],
       ],
@@ -248,17 +254,24 @@ class MiniStatusBar extends StatelessWidget {
           SizedBox(width: 3 * k),
         ],
         if (layout.opt('cell') && d.cell >= 0) ...[
-          if (d.cellGen.isNotEmpty) ...[
-            Text(d.cellGen, style: mono.copyWith(fontSize: 7.5 * k, fontWeight: FontWeight.w900)),
-            SizedBox(width: .8 * k),
-          ],
+          // Netzart mit fester Breite (auch leer), damit ein Wechsel 4G → 3G nichts verschiebt
+          SizedBox(
+            width: 10 * k,
+            child: Text(d.cellGen, maxLines: 1, softWrap: false, textAlign: TextAlign.right,
+                style: mono.copyWith(fontSize: 7.5 * k, fontWeight: FontWeight.w900)),
+          ),
+          SizedBox(width: .8 * k),
           SizedBox(width: 9 * k, height: 8 * k, child: CustomPaint(painter: SignalPainter.cell(d.cell, _ink))),
           SizedBox(width: 3 * k),
         ],
         if (layout.opt('battery') && d.battery >= 0) ...[
           _battery(),
           SizedBox(width: 1.5 * k),
-          Text('${d.battery}%', style: mono.copyWith(fontSize: 8 * k)),
+          // feste Breite für „100%“, damit sich bei 9 % / 78 % / 100 % nichts verschiebt
+          SizedBox(
+            width: 19 * k,
+            child: Text('${d.battery}%', maxLines: 1, softWrap: false, textAlign: TextAlign.right, style: mono.copyWith(fontSize: 8 * k)),
+          ),
           SizedBox(width: 3 * k),
         ],
         if (layout.opt('clock')) Text(_hhmm(d.now), style: mono),
@@ -288,6 +301,21 @@ class MiniStatusBar extends StatelessWidget {
       ),
     );
   }
+
+  /// 1.61.0: Kästchen in der Statuszeile (FRN, QRV/QRL/QRT) – immer gleich groß.
+  Widget _badge(String t, Color bg, Color fg) => Container(
+    width: 19 * k,
+    height: 11 * k,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(2 * k)),
+    child: Text(
+      t,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.clip,
+      style: TextStyle(fontFamily: n8Mono, fontSize: 8 * k, fontWeight: FontWeight.w900, color: fg, height: 1),
+    ),
+  );
 
   Widget _battery() {
     final p = d.battery.clamp(0, 100);
@@ -427,12 +455,10 @@ class MiniFunkBody extends StatelessWidget {
         textBaseline: TextBaseline.alphabetic,
         children: [
           if (s.prefix != null) Text('${s.prefix} ', style: _gd(k, 10, color: GdColors.blue, weight: FontWeight.w700, mono: true)),
+          // 1.61.0 (Daniel): feste Schriftgröße in allen Zuständen (früher verkleinert bei langen Namen) – zu lange
+          // Namen werden abgeschnitten statt kleiner
           Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(s.big, maxLines: 1, style: bigStyle),
-            ),
+            child: Text(s.big, maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: bigStyle),
           ),
         ],
       ),
