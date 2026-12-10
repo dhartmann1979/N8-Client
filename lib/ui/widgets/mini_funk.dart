@@ -166,7 +166,6 @@ class MiniFunkData {
           detail: '→ Allgemein',
           badges: [
             MiniBadge('7 ●'),
-            MiniBadge('TOT 3:00', fg: GdColors.dim),
           ],
           state: 'SPRICHT',
           stateColor: GdColors.red,
@@ -193,7 +192,7 @@ class MiniFunkData {
           prefix: '3',
           big: 'Allgemein',
           detail: '7 Stationen im Kanal',
-          state: 'Bereit',
+          state: 'Bereit · PTT frei',
         ),
         last: 'DL1ABC Peter',
         lastAgo: 'vor 2 min',
@@ -458,6 +457,8 @@ class MiniFunkBody extends StatelessWidget {
   final double k;
   const MiniFunkBody(this.d, {super.key, required this.layout, this.k = 1});
 
+  bool get _offline => d.hdrState == 'AUS' || d.hdrState == '···';
+
   Widget _sep() => Container(height: 1, margin: EdgeInsets.symmetric(vertical: 1.5 * k), color: GdColors.badge);
 
   Widget _line(String t, Color c, {double size = 7.5, FontWeight weight = FontWeight.w600}) => Text(
@@ -524,9 +525,11 @@ class MiniFunkBody extends StatelessWidget {
         physics: const NeverScrollableScrollPhysics(),
         child: Row(
           children: [
-            _badge(const MiniBadge('FRN', fg: GdColors.blue)),
+            // 1.71.0: ohne Verbindung grau – FRN/QRV gelten erst, wenn der Client verbunden ist
+            _badge(MiniBadge('FRN', fg: _offline ? GdColors.grey : GdColors.blue)),
             if (layout.opt('qcode'))
-              _badge(MiniBadge(d.qCode, fg: d.status == 0 ? GdColors.green : (d.status == 2 ? GdColors.red : GdColors.amber))),
+              _badge(MiniBadge(d.qCode,
+                  fg: _offline ? GdColors.grey : (d.status == 0 ? GdColors.green : (d.status == 2 ? GdColors.red : GdColors.amber)))),
             for (final b in s.badges) _badge(b),
           ],
         ),
@@ -538,7 +541,7 @@ class MiniFunkBody extends StatelessWidget {
   List<Widget> _state() {
     final s = d.speaker;
     // in Ruhe steht „Bereit“ schon im QRV-Kästchen – die Mitte bleibt für „zuletzt gehört“ und Hinweise frei
-    if (s.state.isEmpty || (s.state == 'Bereit' && s.time.isEmpty && s.sub.isEmpty)) return const [];
+    if (s.state.isEmpty) return const [];
     return [
       Row(
         children: [

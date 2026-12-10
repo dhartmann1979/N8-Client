@@ -1408,8 +1408,17 @@ class MiniShellState extends State<MiniShell> {
   MiniFunkData _funkData(bool tx) {
     final frn = app.frn;
     final s = app.settings;
-    final online = frn.online || app.demo;
-    final busy = frn.state == FrnState.connecting || frn.state == FrnState.loggingIn;
+    // Vorführung aller Zustände (Screenshots): N8_MINI_STATE=offline|connecting|login|rejected|noaccount
+    final demoState = app.demo ? (Platform.environment['N8_MINI_STATE'] ?? '') : '';
+    final online = demoState.isNotEmpty ? false : (frn.online || app.demo);
+    final fState = switch (demoState) {
+      'connecting' => FrnState.connecting,
+      'login' => FrnState.loggingIn,
+      'rejected' => FrnState.error,
+      'offline' => FrnState.offline,
+      _ => frn.state,
+    };
+    final busy = fState == FrnState.connecting || fState == FrnState.loggingIn;
     final rx = app.talker != null && !tx;
     final n = _chs.length;
     final pre = chPreview != null && chPreview! < n;
@@ -1440,29 +1449,29 @@ class MiniShellState extends State<MiniShell> {
         detail: '→ ${app.currentRoom}',
         badges: [
           MiniBadge('${app.stations.length} ●'),
-          if (limit > 0) MiniBadge('TOT ${_mmss(Duration(seconds: limit))}', fg: GdColors.dim),
         ],
         state: 'SPRICHT',
         stateColor: GdColors.red,
         time: _mmss(dur),
         sub: limit > 0 ? '${_mmss(Duration(seconds: math.max(0, limit - dur.inSeconds)))} übrig von ${_mmss(Duration(seconds: limit))}' : '',
       );
-    } else if (!s.account.complete && !app.demo) {
+    } else if ((!s.account.complete && !app.demo) || demoState == 'noaccount') {
       sp = const MiniSpeaker(
         big: 'Kein Konto',
         bigColor: GdColors.amber,
-        detail: 'Menü › FRN-Konto',
-        state: 'EINRICHTEN',
+        detail: 'Rufzeichen fehlt',
+        state: 'OK › Menü › FRN-Konto',
         stateColor: GdColors.amber,
       );
     } else if (!online) {
       sp = MiniSpeaker(
-        big: busy ? (frn.state == FrnState.loggingIn ? 'Anmeldung' : 'Verbinde …') : (frn.state == FrnState.error ? 'Abgelehnt' : 'Getrennt'),
-        bigColor: frn.state == FrnState.error ? GdColors.red : (busy ? GdColors.amber : Colors.white),
-        detail: s.server.label,
-        state: busy ? 'VERBINDE' : 'OFFLINE',
-        stateColor: busy ? GdColors.amber : GdColors.grey,
-        sub: busy ? '' : 'Anruf: verbinden',
+        big: busy ? (fState == FrnState.loggingIn ? 'Anmeldung' : 'Verbinde …') : (fState == FrnState.error ? 'Abgelehnt' : 'Getrennt'),
+        bigColor: fState == FrnState.error ? GdColors.red : (busy ? GdColors.amber : Colors.white),
+        // 1.71.0: Server steht schon in der Kanalzeile – hier, was los ist und was zu tun ist
+        detail: busy ? s.server.host : (fState == FrnState.error ? 'Zugang abgelehnt' : 'Nicht verbunden'),
+        state: busy ? (fState == FrnState.loggingIn ? 'Rufzeichen wird geprüft' : 'Bitte warten …') : 'Anruf-Taste: verbinden',
+        stateColor: busy ? GdColors.amber : GdColors.dim,
+        sub: fState == FrnState.error ? 'Konto prüfen: Menü › FRN-Konto' : '',
       );
     } else if (rx) {
       final t = app.talker!;
@@ -1491,8 +1500,18 @@ class MiniShellState extends State<MiniShell> {
         badges: [
           if (app.keys.locked) const MiniBadge('SPERRE', fg: GdColors.amber),
         ],
-        state: app.pttLocked ? 'PTT gesperrt' : 'Bereit',
-        stateColor: app.pttLocked ? GdColors.amber : GdColors.green,
+        // 1.71.0: Mitte nicht mehr leer – Zustand in Worten (QRL/QRT erklärt)
+        state: switch (s.status) {
+          1 => 'QRL · nur hören',
+          2 => 'QRT · stumm',
+          _ => app.pttLocked ? 'PTT gesperrt' : 'Bereit · PTT frei',
+        },
+        stateColor: switch (s.status) {
+          1 => GdColors.amber,
+          2 => GdColors.red,
+          _ => app.pttLocked ? GdColors.amber : GdColors.green,
+        },
+        sub: s.status != 0 ? '✱ Betriebsart wechseln' : '',
       );
     }
     final cur = app.talker?.callsign;
@@ -1527,8 +1546,8 @@ class MiniShellState extends State<MiniShell> {
       // 1.49.0: Hinweis auf ein Update bzw. fehlende Berechtigungen (nur in Ruhe, Details im Menü)
       notice: !idle
           ? ''
-          : (app.updateAvailable
-                ? 'Update ${app.latest!.version} · Menü›System'
+          : (app.updateAvailable || (app.demo && app.demoUpdate)
+                ? 'Update ${app.updateAvailable ? app.latest!.version : (app.updateProgress?.version ?? '')} · Menü›System'
                 : (app.permBanner.isNotEmpty ? '! ${app.permBanner.first.label} · Menü' : '')),
     );
   }
