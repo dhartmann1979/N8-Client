@@ -2,6 +2,20 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.70.0] – 2026-12-10
+
+### 🔋 Mini-Ansicht: Akku-Anzeige live
+
+**Die Rückmeldung (Daniel, 10.12.2026):** „Akku-Anzeige ist nicht live synchron.“
+
+- **Ursache:** Die Mini-Ansicht las den Akku nur **einmal pro Minute** und über `BATTERY_PROPERTY_CAPACITY` – ein Wert,
+  den manche Firmwares (z. B. ELINK) nur verzögert nachführen.
+- **Jetzt live:** Android meldet jede Änderung von Ladestand und Ladekabel per Systemnachricht
+  (`ACTION_BATTERY_CHANGED`) – der Client übernimmt sie sofort. Gelesen wird aus derselben Quelle wie die
+  Android-Statusleiste (Level/Scale, Ladezustand), der alte Wert nur noch als Rückfall.
+- Zusätzlich liest die Mini-Ansicht alle **10 s** nach (statt jede Minute), falls eine Firmware die Nachricht nicht sendet.
+- Laden wird jetzt auch bei „voll und eingesteckt“ grün angezeigt.
+
 ## [1.69.0] – 2026-12-10
 
 ### 🚦 Status-LED fertig: ELINK-Firmware schaltet Rot/Grün, Lade-Anzeige erkannt, Diagnose zum Kopieren

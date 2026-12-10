@@ -227,12 +227,15 @@ class MainActivity : FlutterActivity() {
                 when (i?.action) {
                     Intent.ACTION_SCREEN_OFF -> emit(mapOf("type" to "screen", "on" to false))
                     Intent.ACTION_SCREEN_ON -> emit(mapOf("type" to "screen", "on" to true))
+                    // 1.70.0 (Daniel: Akku nicht live): jede Änderung von Ladestand/Ladekabel sofort melden
+                    Intent.ACTION_BATTERY_CHANGED -> emit(batteryFrom(i) + mapOf("type" to "battery"))
                 }
             }
         }
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_BATTERY_CHANGED)
         }
         // Systemnachrichten (nur dynamisch empfangbar) kommen auch bei „nicht exportiert“ an
         androidx.core.content.ContextCompat.registerReceiver(this, r, f, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -1352,12 +1355,25 @@ class MainActivity : FlutterActivity() {
     }
 
     /** Akkustand für die Statusleiste der Mini-Ansicht (Prozent, lädt). */
-    private fun battery(): Map<String, Any> {
-        val bm = getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
-        val level = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        val charging = if (Build.VERSION.SDK_INT >= 23) bm.isCharging else false
-        return mapOf("level" to level, "charging" to charging)
+    /// 1.70.0: Akku aus der (klebenden) Systemnachricht ACTION_BATTERY_CHANGED – dieselbe Quelle wie die Android-
+    /// Statusleiste. BATTERY_PROPERTY_CAPACITY lieferte auf manchen Firmwares (ELINK) veraltete Werte; nur Rückfall.
+    private fun batteryFrom(i: Intent?): Map<String, Any> {
+        val level = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = i?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val status = i?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val plugged = i?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+        var pct = if (level >= 0 && scale > 0) Math.round(level * 100f / scale) else -1
+        if (pct < 0) {
+            val bm = getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+            pct = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        }
+        val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == android.os.BatteryManager.BATTERY_STATUS_FULL && plugged != 0
+        return mapOf("level" to pct, "charging" to charging)
     }
+
+    private fun battery(): Map<String, Any> =
+        batteryFrom(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
 
     // 1.56.0: Empfangsstärke Mobilfunk und WLAN für die Statuszeile der Mini-Ansicht – ohne zusätzliche Berechtigung
     // (getSignalStrength ab Android 9 frei; davor merkt sich ein PhoneStateListener den letzten Wert).

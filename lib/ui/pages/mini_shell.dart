@@ -101,7 +101,8 @@ class MiniShellState extends State<MiniShell> {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      if (_ticks++ % 60 == 0) unawaited(app.readBattery());
+      // 1.70.0: Akku kommt live per Systemnachricht; zusätzlich alle 10 s nachlesen (vorher nur jede Minute)
+      if (_ticks++ % 10 == 0) unawaited(app.readBattery());
       if (_ticks % 5 == 1) unawaited(app.readSignal());
       if (_ticks % 10 == 1 && (menu == 'wlan' || page == 4)) unawaited(_wifiRefresh());
       _saverTick();

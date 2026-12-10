@@ -259,6 +259,16 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       }
       if (e is Map && e['type'] == 'rawkey') cps.onRawKey(e['code'] as int? ?? -1, '${e['source'] ?? 'key'}');
       if (e is Map && e['type'] == 'screen') onScreen?.call(e['on'] == true); // 1.50.0: Display aus → sperren
+      if (e is Map && e['type'] == 'battery') {
+        // 1.70.0 (Daniel: „Akku-Anzeige ist nicht live synchron“): Android meldet jede Änderung sofort
+        final lv = e['level'] as int? ?? -1;
+        final ch = e['charging'] == true;
+        if (lv != battery || ch != charging) {
+          battery = lv;
+          charging = ch;
+          notifyListeners();
+        }
+      }
       if (e is Map && e['type'] == 'home') {
         onHomeKey?.call();
         unawaited(refreshHome());
