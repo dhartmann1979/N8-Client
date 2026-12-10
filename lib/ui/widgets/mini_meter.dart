@@ -59,14 +59,16 @@ class _MiniMeterState extends State<MiniMeter> with SingleTickerProviderStateMix
     _last = now;
     final v = (widget.read?.call() ?? -90).clamp(-90.0, 0.0);
     final before = (_shown, _peak);
-    _shown = v >= _shown ? v : math.max(v, _shown - 24 * dt);
+    // 1.67.0 (Daniel: „dB-Pegel schneller“): Abfall 72 dB/s statt 24 dB/s – die Anzeige folgt der Sprache Silbe für
+    // Silbe, Spitzenwert hält 0,6 s und fällt mit 48 dB/s. Neu gezeichnet erst ab 0,5 dB Änderung (schont PoC-CPU).
+    _shown = v >= _shown ? v : math.max(v, _shown - 72 * dt);
     if (v >= _peak) {
       _peak = v;
       _peakAt = now;
-    } else if (now - _peakAt > const Duration(milliseconds: 1000)) {
-      _peak = math.max(_shown, _peak - 18 * dt);
+    } else if (now - _peakAt > const Duration(milliseconds: 600)) {
+      _peak = math.max(_shown, _peak - 48 * dt);
     }
-    if ((before.$1 - _shown).abs() > .05 || (before.$2 - _peak).abs() > .05) setState(() {});
+    if ((before.$1 - _shown).abs() > .5 || (before.$2 - _peak).abs() > .5) setState(() {});
   }
 
   @override

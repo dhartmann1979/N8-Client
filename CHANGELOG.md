@@ -2,6 +2,27 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.67.0] – 2026-12-10
+
+### 📟 Mini-Ansicht auf PoC: schneller Pegel, kein Rahmen, Schoner dunkel, Bluetooth und Standort oben
+
+**Die Wünsche (Daniel, 10.12.2026):** „dB-Pegel schneller auf PoCs und es ist um das ganze Display ein Pixel breit Rahmen
+in gelbgrün zu sehen, den hätte ich gern in schwarz. Wenn der Bildschirmschoner an ist Beleuchtung auf 10 %. BT- und
+GPS-Symbol oben mit anzeigen bei Zugriff/Aktiv.“
+
+- **dB-Pegel schneller:** Abfall 72 dB/s statt 24 dB/s, Spitzenwert hält 0,6 s statt 1 s und fällt schneller. Der Pegel
+  hat eine eigene Zeichenebene – bisher wurde bei jeder Bewegung das ganze Display neu gezeichnet, was auf schwachen
+  PoC-Geräten die Anzeige ausbremste.
+- **Kein gelbgrüner Rahmen mehr:** Android ab 8.0 malt bei Tastenbedienung einen 1 px breiten Fokusrahmen in der
+  Akzentfarbe um die fokussierte App. Der Client schaltet ihn ab (Theme und alle Views), der Fensterhintergrund ist
+  schwarz.
+- **Bildschirmschoner dunkel:** Beleuchtung auf **10 %** (nur für das Client-Fenster), beim Aufwecken wieder die
+  Systemhelligkeit. Neuer Systemkanal-Befehl `brightness`.
+- **Bluetooth und Standort in der Statusleiste:** vor WLAN erscheinen eine **Standort-Nadel** (gefüllt = Position da,
+  hohl = sucht), solange APRS den Standort abfragt, und die **Bluetooth-Rune**, solange ein Bluetooth-Gerät benutzt wird
+  (Audio, BLE-PTT-Taste). Beide lassen sich in der CPS unter *Mini-Ansicht* abschalten. Vorführung: `N8_BT=1`, `N8_GPS=1|2`.
+- Anleitung 13.1 (④, ⑫, Bildschirmschoner), Screenshots der Mini-Ansicht erneuert.
+
 ## [1.66.0] – 2026-12-10
 
 ### ⏻ Beenden auf PoC-Funkgeräten, Rufzeichen nur in Großbuchstaben, Aufräumen

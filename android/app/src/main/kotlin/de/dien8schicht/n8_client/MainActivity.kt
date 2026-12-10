@@ -148,6 +148,8 @@ class MainActivity : FlutterActivity() {
                     "cpsConfirm" -> cpsConfirm(call.argument<String>("title") ?: "", call.argument<String>("text") ?: "") { result.success(it) }
                     "torch" -> result.success(torch(call.argument<Boolean>("on") ?: false))
                     "cpsMulticast" -> result.success(cpsMulticast(call.argument<Boolean>("on") ?: false))
+                    // 1.67.0: Beleuchtung nur für dieses Fenster (Bildschirmschoner 10 %); -1 = wieder wie im System
+                    "brightness" -> result.success(setBrightness(call.argument<Double>("level") ?: -1.0))
                     "ledProbe" -> result.success(ledProbe(call.argument<List<String>>("actions") ?: emptyList()))
                     "ledSet" -> {
                         @Suppress("UNCHECKED_CAST")
@@ -260,7 +262,26 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         PttHub.resumed = true
+        noFocusHighlight(window.decorView)
     }
+
+    /// 1.67.0 (Daniel): Android ab 8.0 malt um die fokussierte FlutterView (Bedienung mit Tasten, ohne Touch) einen
+    /// 1 px breiten Rahmen in der Akzentfarbe (gelbgrün am YM-258). Für alle Views ausschalten – der Client zeigt den
+    /// Fokus selbst.
+    private fun noFocusHighlight(v: android.view.View?) {
+        if (v == null || Build.VERSION.SDK_INT < 26) return
+        v.setDefaultFocusHighlightEnabled(false)
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) noFocusHighlight(v.getChildAt(i))
+    }
+
+    /// Fensterhelligkeit 0…1 (nur solange der Client vorn ist), < 0 = Systemeinstellung.
+    private fun setBrightness(level: Double): Boolean = runCatching {
+        val lp = window.attributes
+        lp.screenBrightness = if (level < 0) android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            else level.toFloat().coerceIn(0.01f, 1f)
+        window.attributes = lp
+        true
+    }.getOrDefault(false)
 
     private fun emit(m: Map<String, Any?>) {
         main.post { events?.success(m) }
