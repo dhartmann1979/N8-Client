@@ -268,6 +268,7 @@ class AppSettings {
   EncoderCfg encoder = EncoderCfg();
   String deviceAlias = ''; // eigener Gerätename, in der CPS angezeigt
   bool cpsWlan = false; // Programmieren über WLAN erlauben (USB geht immer, beides nur nach Bestätigung am Gerät)
+  bool cpsTab = false; // 1.68.0: Reiter „Programmieren“ auch am Handy/Tablet zeigen (am Rechner immer)
 
   // System
   bool updateCheck = true;
@@ -495,6 +496,7 @@ class AppSettings {
         'encoder': encoder.toJson(),
         'deviceAlias': deviceAlias,
         'cpsWlan': cpsWlan,
+        'cpsTab': cpsTab,
         'updateCheck': updateCheck,
         'lastUpdateCheck': lastUpdateCheck,
       };
@@ -701,6 +703,7 @@ class AppSettings {
     encoder = j['encoder'] is Map ? EncoderCfg.fromJson((j['encoder'] as Map).cast()) : EncoderCfg();
     deviceAlias = v('deviceAlias', '');
     cpsWlan = v('cpsWlan', false);
+    cpsTab = v('cpsTab', false);
     updateCheck = v('updateCheck', true);
     lastUpdateCheck = v('lastUpdateCheck', '');
   }

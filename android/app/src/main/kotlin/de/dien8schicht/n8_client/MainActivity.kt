@@ -147,6 +147,7 @@ class MainActivity : FlutterActivity() {
                     "cpsPin" -> { cpsPin(call.argument<String>("pin") ?: ""); result.success(true) }
                     "cpsConfirm" -> cpsConfirm(call.argument<String>("title") ?: "", call.argument<String>("text") ?: "") { result.success(it) }
                     "torch" -> result.success(torch(call.argument<Boolean>("on") ?: false))
+                    "cpsMulticast" -> result.success(cpsMulticast(call.argument<Boolean>("on") ?: false))
                     "ledProbe" -> result.success(ledProbe(call.argument<List<String>>("actions") ?: emptyList()))
                     "ledSet" -> {
                         @Suppress("UNCHECKED_CAST")
@@ -1226,6 +1227,24 @@ class MainActivity : FlutterActivity() {
             main.postDelayed(r, onMs.toLong())
         }
         return out
+    }
+
+    // 1.68.0: Geräte-Suche im Netz – manche WLAN-Treiber verwerfen Rundrufe (Broadcast), solange keine App eine
+    // Multicast-Sperre hält. Nur gehalten, während „Programmieren über WLAN“ an ist.
+    private var mcLock: android.net.wifi.WifiManager.MulticastLock? = null
+    private fun cpsMulticast(on: Boolean): Boolean = try {
+        if (on) {
+            if (mcLock == null) {
+                val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+                mcLock = wm.createMulticastLock("n8-cps").apply { setReferenceCounted(false); acquire() }
+            }
+        } else {
+            mcLock?.let { if (it.isHeld) it.release() }
+            mcLock = null
+        }
+        true
+    } catch (e: Exception) {
+        false
     }
 
     private fun torch(on: Boolean): Boolean {

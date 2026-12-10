@@ -197,10 +197,14 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
             'Mit ◀ ▶ blättert man am Gerät durch die eingeschalteten Seiten.',
             style: TextStyle(fontSize: 12.5, color: l.textDim)),
         const SizedBox(height: 14),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // 1.68.0: am Handy untereinander (Vorschau oben)
+        LayoutBuilder(builder: (context, c) {
+          final nar = c.maxWidth < 700;
+          return Flex(direction: nar ? Axis.vertical : Axis.horizontal, crossAxisAlignment: nar ? CrossAxisAlignment.stretch : CrossAxisAlignment.start, children: [
+          if (nar) ...[Center(child: _preview(l, page, opts, x)), const SizedBox(height: 12)],
           // Seiten
           SizedBox(
-            width: 300,
+            width: nar ? null : 300,
             child: Glass(
               blur: false,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -221,10 +225,10 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
               ]),
             ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 14, height: 12),
           // Bausteine der gewählten Seite
-          Expanded(
-            child: Glass(
+          (nar ? (Widget w) => w : (Widget w) => Expanded(child: w))(
+            Glass(
               blur: false,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 SectionHeader('Bausteine – ${miniPages[page['id']] ?? page['id']}', icon: Icons.widgets_outlined),
@@ -322,9 +326,9 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
               ]),
             ),
           ),
-          const SizedBox(width: 14),
-          _preview(l, page, opts, x),
-        ]),
+          if (!nar) ...[const SizedBox(width: 14), _preview(l, page, opts, x)],
+        ]);
+        }),
       ]),
     );
   }

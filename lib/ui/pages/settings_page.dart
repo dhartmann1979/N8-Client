@@ -4208,6 +4208,18 @@ class _DisplayPartState extends State<_DisplayPart> {
             _save();
           }),
         ),
+        // 1.68.0: „Gerät programmieren“ auch am Handy/Tablet (PoC-Funkgeräte über WLAN einrichten)
+        if (Platform.isAndroid || Platform.isIOS || widget.app.demo)
+          N8Switch(
+            label: 'Reiter „Programmieren“ zeigen',
+            help: 'PoC-Funkgeräte mit dem N8 Client im selben WLAN finden und einrichten – wie am Rechner, nur ohne USB. '
+                'Am Rechner ist der Reiter immer da.',
+            value: s.cpsTab,
+            onChanged: (v) => setState(() {
+              s.cpsTab = v;
+              _save();
+            }),
+          ),
         const SizedBox(height: 8),
         if (widget.app.display case final d?) ...[
           Container(
