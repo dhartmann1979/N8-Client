@@ -199,7 +199,7 @@ TextStyle _gd(double k, double size, {Color color = Colors.white, FontWeight wei
 const _ink = Color(0xFF06101E);
 
 /// Höhe aller Symbole rechts in der Statuszeile (WLAN, Mobilfunk, Akku) – gleiche Ober- und Unterkante.
-const double _iconH = 7;
+const double _iconH = 8; // gerade Zahl: in der 14 px hohen Zeile genau mittig auf ganzen Pixeln
 
 /// Blaue Statuszeile wie am N8-GD-88.
 class MiniStatusBar extends StatelessWidget {
@@ -239,43 +239,39 @@ class MiniStatusBar extends StatelessWidget {
       ],
     );
     // 1.59.0 (Daniel): links zZz/RX/TX · FRN · QRV (+ Schloss), dann Lücke, rechts WLAN · Mobilfunk · Akku · Uhrzeit
+    // 1.64.0 (Daniel: „Statusleiste mehr aufräumen und Symbole ordentlicher anreihen“): rechts eine ruhige Reihe –
+    // jedes Element ein eigener Block mit GLEICHEM Abstand, alle Symbole 7 px hoch auf einer Mitte, alle Texte in
+    // derselben Schrift (Prozent und Uhr gleich groß), Zeichnungen auf ganze Pixel gerundet (scharf auf 160×128).
+    final txt = mono.copyWith(fontSize: 8 * k, height: 1, fontWeight: FontWeight.w800);
+    final items = <Widget>[
+      if (layout.opt('wifi') && d.wifi >= -1)
+        SizedBox(width: 9 * k, height: _iconH * k, child: CustomPaint(painter: SignalPainter.wifi(d.wifi, _ink))),
+      if (layout.opt('cell') && d.cell >= 0)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (d.cellGen.isNotEmpty) ...[
+              _px(Text(d.cellGen, maxLines: 1, softWrap: false, style: txt.copyWith(fontSize: 7 * k, fontWeight: FontWeight.w900))),
+              SizedBox(width: 1 * k),
+            ],
+            SizedBox(width: 8 * k, height: _iconH * k, child: CustomPaint(painter: SignalPainter.cell(d.cell, _ink))),
+          ],
+        ),
+      if (layout.opt('battery') && d.battery >= 0)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _battery(),
+            SizedBox(width: 2 * k),
+            _px(Text('${d.battery}%', maxLines: 1, softWrap: false, style: txt)),
+          ],
+        ),
+      if (layout.opt('clock')) _px(Text(_hhmm(d.now), maxLines: 1, softWrap: false, style: txt)),
+    ];
     final right = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (layout.opt('wifi') && d.wifi >= -1) ...[
-          // 1.63.0 (Daniel): alle Symbole rechts so hoch wie der Akku (7 px) und auf dessen Mitte ausgerichtet
-          SizedBox(width: 10 * k, height: _iconH * k, child: CustomPaint(painter: SignalPainter.wifi(d.wifi, _ink))),
-          SizedBox(width: 3 * k),
-        ],
-        if (layout.opt('cell') && d.cell >= 0) ...[
-          // Netzart mit fester Breite (auch leer), damit ein Wechsel 4G → 3G nichts verschiebt
-          SizedBox(
-            width: 10 * k,
-            height: _iconH * k,
-            child: Text(d.cellGen, maxLines: 1, softWrap: false, textAlign: TextAlign.right,
-                style: mono.copyWith(fontSize: 7 * k, fontWeight: FontWeight.w900, height: 1)),
-          ),
-          SizedBox(width: .8 * k),
-          SizedBox(width: 9 * k, height: _iconH * k, child: CustomPaint(painter: SignalPainter.cell(d.cell, _ink))),
-          SizedBox(width: 3 * k),
-        ],
-        if (layout.opt('battery') && d.battery >= 0) ...[
-          // 1.63.0 (Daniel): Akkusymbol und Prozent als eine Einheit – Zahl dicht am Symbol, linksbündig, gleiche Mitte.
-          // Feste Breite für „100%“ bleibt, der freie Platz liegt rechts vor der Uhr, damit sich nichts verschiebt.
-          _battery(),
-          SizedBox(width: .8 * k),
-          SizedBox(
-            width: 18 * k,
-            height: _iconH * k,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text('${d.battery}%', maxLines: 1, softWrap: false,
-                  style: mono.copyWith(fontSize: 8 * k, height: 1, letterSpacing: -.2 * k)),
-            ),
-          ),
-          SizedBox(width: 2 * k),
-        ],
-        if (layout.opt('clock')) Text(_hhmm(d.now), style: mono),
+        for (var i = 0; i < items.length; i++) ...[if (i > 0) SizedBox(width: 4 * k), items[i]],
       ],
     );
     return Container(
@@ -303,6 +299,9 @@ class MiniStatusBar extends StatelessWidget {
     );
   }
 
+  /// Breite auf ganze Pixel aufrunden, damit alles rechts davon scharf (nicht zwischen zwei Pixeln) gezeichnet wird.
+  Widget _px(Widget w) => IntrinsicWidth(stepWidth: 1, child: w);
+
   Widget _battery() {
     final p = d.battery.clamp(0, 100);
     final c = d.charging ? const Color(0xFF0B7A33) : (p <= 15 ? const Color(0xFFB00000) : _ink);
@@ -314,16 +313,14 @@ class MiniStatusBar extends StatelessWidget {
           height: _iconH * k,
           padding: EdgeInsets.all(1 * k),
           decoration: BoxDecoration(
-            border: Border.all(color: _ink, width: .9 * k),
-            borderRadius: BorderRadius.circular(1.5 * k),
+            border: Border.all(color: _ink, width: (1 * k).roundToDouble()),
+            borderRadius: BorderRadius.circular(1 * k),
           ),
           alignment: Alignment.centerLeft,
-          child: FractionallySizedBox(
-            widthFactor: (p / 100).clamp(.08, 1.0),
-            child: Container(color: c),
-          ),
+          // Füllung auf ganze Pixel (innen 13 − 2×Rand − 2×Abstand = 9 px)
+          child: SizedBox(width: ((9 * k) * p / 100).roundToDouble().clamp(1 * k, 9 * k), height: double.infinity, child: ColoredBox(color: c)),
         ),
-        Container(width: 1.2 * k, height: 3 * k, color: _ink),
+        Container(width: 1 * k, height: 4 * k, color: _ink),
       ],
     );
   }
@@ -345,17 +342,19 @@ class SignalPainter extends CustomPainter {
     final off = Paint()..color = color.withValues(alpha: .25);
     final w = size.width, h = size.height;
     if (!isWifi) {
-      final bw = w / 4 * .72, gap = w / 4 * .28;
+      // vier Balken auf ganze Pixel: Breite und Lücke je ein Viertel, Höhen 2/7 … 7/7
+      final step = (w / 4).floorToDouble().clamp(1.0, 100.0);
+      final bw = (step * .6).roundToDouble().clamp(1.0, step);
       for (var i = 0; i < 4; i++) {
-        final bh = h * (.3 + i * .233);
-        canvas.drawRect(Rect.fromLTWH(i * (bw + gap), h - bh, bw, bh), i < level ? on : off);
+        final bh = (h * (i + 1.5) / 4.5).roundToDouble().clamp(1.0, h);
+        canvas.drawRect(Rect.fromLTWH(i * step, h - bh, bw, bh), i < level ? on : off);
       }
       return;
     }
     // WLAN: Fächer von unten Mitte; lit = Anzahl leuchtender Teile (Punkt + 3 Bögen)
     final lit = level < 0 ? 0 : level.clamp(1, 4);
     final c = Offset(w / 2, h * .98);
-    final sw = h * .15;
+    final sw = (h * .15).roundToDouble().clamp(1.0, 100.0); // ganze Pixel = scharf
     for (var i = 0; i < 4; i++) {
       final p = (i < lit ? on : off);
       if (i == 0) {

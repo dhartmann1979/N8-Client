@@ -2,6 +2,20 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.64.0] – 2026-12-10
+
+### 📶 Mini-Ansicht: Statusleiste aufgeräumt, Symbole ordentlich angereiht
+
+**Der Wunsch (Daniel, 10.12.2026):** „Statusleiste mehr aufräumen und Symbole ordentlicher anreihen.“
+
+- **Gleiche Abstände:** WLAN, Mobilfunk, Akku mit Prozent und Uhr stehen rechts als vier Blöcke mit jeweils gleichem
+  Abstand (4 px) – keine Lücke mehr zwischen Prozent und Uhr.
+- **Eine Linie:** alle Symbole 8 px hoch und genau mittig in der 14 px hohen Zeile.
+- **Scharf auf ganzen Pixeln:** Mobilfunk-Balken, WLAN-Bögen, Akkurahmen und -füllung werden auf ganze Pixel gerundet,
+  Textbreiten aufgerundet – auf dem 160×128-Display nichts mehr verwaschen.
+- **Gleiche Schrift:** Prozent und Uhrzeit in derselben Größe und Stärke, Netzart (4G/5G) direkt an den Balken.
+- Screenshots und Anleitungsbilder der Mini-Ansicht erneuert.
+
 ## [1.63.0] – 2026-12-10
 
 ### 📶 Mini-Ansicht: FRN und QRV zurück ins Funkdisplay, Symbole am Akku ausgerichtet, dB-Meter
