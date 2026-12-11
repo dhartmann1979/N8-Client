@@ -2915,13 +2915,20 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
           ? 'Bitte die Installation bestätigen … (ohne Rückfrage geht es nach „Programmieren › Fernwartung › Rechte-Check › Updates ohne Rückfrage“)'
           : 'Bitte die Installation im Android-Dialog bestätigen …',
       'success' => 'Update installiert.',
-      'aborted' => 'Installation abgebrochen – über „Jetzt installieren“ erneut starten.',
+      'aborted' => 'Installation abgebrochen – über „Jetzt installieren“ erneut starten (automatisch erst wieder bei der nächsten Version).',
       'conflict' => 'Android lehnt das Update ab: anderer Signierschlüssel als die installierte App (siehe unten).',
       'storage' => 'Zu wenig Speicher für das Update.',
       'incompatible' => 'Diese Version passt nicht zu diesem Gerät.',
       'blocked' => 'Installation wurde vom System blockiert (z. B. Geräteverwaltung).',
       _ => 'Installation fehlgeschlagen${msg.isNotEmpty ? ': $msg' : ''}.',
     };
+    if (status == 'confirm') {
+      _installStarted = DateTime.now(); // Dialog ist offen – bis zur Antwort keinen neuen Versuch
+    } else {
+      _installStarted = null;
+      // abgebrochen oder fehlgeschlagen: nicht automatisch wieder und wieder fragen
+      if (status != 'success') _installDeclined = updater.readyVersion;
+    }
     updateProgress = UpdateProgress(status == 'confirm' || status == 'success' ? 'installieren' : 'fehler', 1, text);
     log.info('Android-Installer: $status $msg');
     if (status == 'conflict') {
@@ -2938,25 +2945,46 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   bool get _quiet =>
       !pttActive && talker == null && (!frn.online || DateTime.now().difference(_lastActivity) > const Duration(minutes: 2));
 
+  /// 1.73.0: Android – wann der Installer zuletzt gestartet wurde. Solange sein Dialog offen ist oder die Installation
+  /// läuft, darf das Zurückkehren in die App (Lebenszyklus „resumed“) keinen zweiten Versuch auslösen: der verwarf die
+  /// gerade bestätigte Sitzung und öffnete „Diese App aktualisieren?“ endlos neu.
+  DateTime? _installStarted;
+
+  /// 1.73.0: Version, deren automatische Installation abgebrochen wurde oder fehlschlug – kein automatischer neuer
+  /// Versuch, nur noch über „Jetzt installieren“.
+  String? _installDeclined;
+
+  /// Läuft gerade ein Android-Installationsvorgang (Dialog offen / Installation läuft)?
+  bool get _installBusy =>
+      _installStarted != null && DateTime.now().difference(_installStarted!) < const Duration(minutes: 3);
+
   void _maybeInstall() {
     if (updater.readyPath == null || !settings.autoUpdate || keyMismatch != null) return;
     if (Platform.isAndroid && !_foreground) return; // Installer darf nur aus dem Vordergrund starten
+    if (Platform.isAndroid && (_installBusy || _installDeclined == updater.readyVersion)) return;
     if (_quiet) {
-      unawaited(installUpdate());
+      unawaited(installUpdate(auto: true));
       return;
     }
     _installWait ??= Timer.periodic(const Duration(seconds: 30), (_) {
       if (_quiet && (!Platform.isAndroid || _foreground)) {
         _installWait?.cancel();
         _installWait = null;
-        unawaited(installUpdate());
+        if (Platform.isAndroid && (_installBusy || _installDeclined == updater.readyVersion)) return;
+        unawaited(installUpdate(auto: true));
       }
     });
   }
 
   /// Installiert das geladene Update; am Rechner startet der Client danach neu und verbindet sich wieder.
-  Future<void> installUpdate() async {
+  Future<void> installUpdate({bool auto = false}) async {
     if (updater.readyPath == null) return;
+    if (Platform.isAndroid) {
+      // 1.73.0: nie zwei Installer-Sitzungen gleichzeitig – auch nicht durch doppeltes Tippen
+      if (_installBusy) return;
+      if (!auto) _installDeclined = null;
+      _installStarted = DateTime.now();
+    }
     try {
       updateProgress = UpdateProgress('installieren', 1, 'Installiere Version ${updater.readyVersion} …');
       notifyListeners();
@@ -2969,6 +2997,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         quit = await updater.install();
       } on KeyMismatch catch (k) {
         // Android: neue Version mit anderem Schlüssel – nicht endlos versuchen, sondern erklären und APK sichern
+        _installStarted = null;
         keyMismatch = k.check;
         keyMismatchSaved = await updater.saveApkToDownloads();
         updateProgress = UpdateProgress('fehler', 1,
@@ -2985,6 +3014,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         exit(0);
       }
     } catch (e) {
+      _installStarted = null; // z. B. „Apps aus dieser Quelle“ fehlt – nach der Freigabe darf es neu starten
       updateProgress = UpdateProgress('fehler', 0, '$e');
       log.warn('Update: $e');
       notifyListeners();

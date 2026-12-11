@@ -806,6 +806,10 @@ class MainActivity : FlutterActivity() {
 
     private var installReceiver: BroadcastReceiver? = null
 
+    /** 1.73.0: laufende (übergebene) Installer-Sitzung und wann sie übergeben wurde. */
+    @Volatile private var installSession = -1
+    @Volatile private var installSessionAt = 0L
+
     /**
      * Update über die PackageInstaller-Schnittstelle: liefert im Gegensatz zum einfachen Installer-Intent einen Status
      * zurück (Erfolg, abgebrochen, Signatur passt nicht, zu wenig Speicher …), den die App anzeigen kann.
@@ -848,6 +852,7 @@ class MainActivity : FlutterActivity() {
                 override fun onReceive(c: Context?, i: Intent?) {
                     val status = i?.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -999) ?: -999
                     val msg = i?.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
+                    if (status != android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) installSession = -1
                     if (status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
                         @Suppress("DEPRECATION")
                         val confirm = if (Build.VERSION.SDK_INT >= 33) i?.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
@@ -873,8 +878,18 @@ class MainActivity : FlutterActivity() {
             installReceiver = r
         }
         val pi = packageManager.packageInstaller
-        // 1.55.0: Reste abgebrochener Installationen (vmdl*.tmp) aufräumen – sie belegen Speicher auf kleinen Geräten
-        for (old in pi.mySessions) runCatching { pi.abandonSession(old.sessionId) }
+        // 1.73.0: Läuft schon eine übergebene Sitzung (Dialog „Diese App aktualisieren?“ offen oder Installation nach
+        // „Aktualisieren“ im Gange), keine zweite anlegen und die laufende auf keinen Fall verwerfen – das brach die
+        // gerade bestätigte Installation ab und Android fragte endlos neu.
+        if (installSession >= 0 && System.currentTimeMillis() - installSessionAt < 180_000 &&
+            pi.getSessionInfo(installSession) != null) return true
+        // 1.55.0: Reste abgebrochener Installationen (vmdl*.tmp) aufräumen – sie belegen Speicher auf kleinen Geräten.
+        // 1.73.0: nur nicht übergebene Sitzungen; übergebene beendet Android selbst.
+        for (old in pi.mySessions) {
+            if (Build.VERSION.SDK_INT >= 29 && old.isCommitted) continue
+            if (old.sessionId == installSession) continue
+            runCatching { pi.abandonSession(old.sessionId) }
+        }
         val params = android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(packageName)
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(android.content.pm.PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
@@ -894,6 +909,8 @@ class MainActivity : FlutterActivity() {
                     val flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or
                         (if (Build.VERSION.SDK_INT >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0)
                     val sender = android.app.PendingIntent.getBroadcast(this, id, intent, flags)
+                    installSession = id
+                    installSessionAt = System.currentTimeMillis()
                     session.commit(sender.intentSender)
                 }
             } catch (e: Throwable) {

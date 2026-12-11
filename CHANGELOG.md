@@ -2,6 +2,35 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.73.0] – 2026-12-11
+
+### 🔧 Android: Update blieb im Dialog „Diese App aktualisieren?“ hängen
+
+**Die Meldung (Daniel, 11.12.2026):** „Update auf dem Smartphone klappt gerade nicht, hängt immer hier fest“ – auf einem
+normalen Android-Smartphone (kein PoC, kein Root) kam der System-Dialog *„Diese App aktualisieren?“* immer wieder, egal ob
+*Aktualisieren* oder *Abbrechen*.
+
+**Ursache:** Mit *Automatisch installieren* startet der Client das Update, sobald die App wieder im Vordergrund ist. Der
+Android-Dialog legt sich kurz über die App – nach *Aktualisieren* (oder *Abbrechen*) kehrt Android in den Client zurück, und
+der wertete das als „wieder da“ und startete **sofort einen neuen Installationsversuch**. Seit 1.55.0 räumt jeder Versuch
+zuerst alte Installer-Sitzungen weg – dabei wurde die **gerade bestätigte Installation verworfen** und ein neuer Dialog
+geöffnet. Eine Endlosschleife.
+
+**Behoben:**
+- Solange der Installer-Dialog offen ist oder die Installation läuft (höchstens 3 Minuten), startet der Client **keinen
+  zweiten Versuch** – weder beim Zurückkehren in die App noch durch doppeltes Tippen auf *Jetzt installieren*.
+- Android-Seite: eine schon übergebene Installer-Sitzung wird **nie mehr verworfen**; aufgeräumt werden nur noch Reste, die
+  nie übergeben wurden (`SessionInfo.isCommitted`).
+- **Abbrechen heißt abbrechen:** Wer im Dialog *Abbrechen* tippt (oder die Installation scheitert), wird für diese Version
+  nicht mehr automatisch gefragt. *Jetzt installieren* startet sie jederzeit von Hand; die nächste Version kommt wieder
+  automatisch.
+- Fehlte die Freigabe „Apps aus dieser Quelle zulassen“, startet das Update nach der Rückkehr aus den Einstellungen wie
+  bisher selbst.
+
+**Wer noch eine ältere Version hat und im Dialog festhängt:** *Einstellungen → System → Update & Version* →
+„Updates automatisch laden und installieren“ **ausschalten**, dann **Jetzt installieren** tippen und bestätigen. Nach dem
+Update kann der Schalter wieder an.
+
 ## [1.72.0] – 2026-12-11
 
 ### 📟 Funkdisplay: alle Zustände aufgeräumt + PIN lesbar
