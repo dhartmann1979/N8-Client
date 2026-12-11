@@ -229,7 +229,7 @@ jobs:
       # Weg B: SignPath Foundation (kostenlos für Open Source) – Herausgeber: „SignPath Foundation“
       - name: Unsigniertes Paket für SignPath bereitstellen
         id: unsigned
-        if: env.SIGN_WAY == 'signpath'
+        if: env.SIGN_WAY == 'signpath' && vars.SIGNPATH_VIA == 'github'
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
@@ -238,7 +238,7 @@ jobs:
           retention-days: 1
       - name: Signieren mit SignPath
         id: sign_signpath
-        if: steps.unsigned.outcome == 'success' && vars.SIGNPATH_VIA != 'powershell'
+        if: steps.unsigned.outcome == 'success' && vars.SIGNPATH_VIA == 'github'
         continue-on-error: true
         uses: SignPath/github-action-submit-signing-request@v3.2
         with:
@@ -254,12 +254,12 @@ jobs:
           # SignPath Foundation: Freigabe (Approve) von Hand in SignPath nötig – 15 min Zeit, sonst geht das Paket unsigniert raus
           wait-for-completion-timeout-in-seconds: 900
           output-artifact-directory: build/windows/${{ matrix.arch }}/runner/Release-signed
-      # SignPath ohne „Trusted Build System“ (Tarife, die unter CI Integration nur das PowerShell-Modul anbieten):
-      # greift automatisch, wenn die GitHub-Anbindung scheitert, oder fest mit Repository-Variable SIGNPATH_VIA=powershell.
+      # Standardweg: SignPath-PowerShell-Modul mit API-Token (Daniels Tarif hat kein „Trusted Build System“).
+      # Die GitHub-Anbindung oben nur mit Repository-Variable SIGNPATH_VIA=github; scheitert sie, springt dieser Schritt ein.
       # Eingereicht wird ein ZIP mit n8_client.exe und den DLLs – die Artefakt-Konfiguration muss ein <zip-file> sein.
       - name: Signieren mit SignPath (PowerShell-Modul)
         id: sign_signpath_ps
-        if: env.SIGN_WAY == 'signpath' && (steps.sign_signpath.outcome == 'failure' || vars.SIGNPATH_VIA == 'powershell')
+        if: env.SIGN_WAY == 'signpath' && (steps.sign_signpath.outcome == 'failure' || vars.SIGNPATH_VIA != 'github')
         continue-on-error: true
         shell: pwsh
         env:

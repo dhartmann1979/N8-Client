@@ -82,48 +82,48 @@ tool/windows-signing.sh pruefen N8-Client-1.74.0-windows-x64.zip   # Signatur pr
 
 Ohne Skript geht es genauso direkt: `gh secret set SIGNPATH_API_TOKEN -R dhartmann1979/N8-Client` (fragt den Wert ab).
 
-### Weg A: SignPath Foundation (kostenlos)
+### Weg A: SignPath (eingerichtet seit 11.12.2026)
 
-1. Antrag stellen: <https://signpath.org> → *Apply* (Projekt `dhartmann1979/N8-Client`).
-2. Nach der Freigabe in SignPath anlegen:
-   - Projekt mit Slug `die_n8schicht`,
-   - Signier-Richtlinie `n8-client`,
-   - Artefakt-Konfiguration (Standard des Projekts): ZIP-Ordner mit `**/*.exe` und `**/*.dll` (Authenticode, SHA-256, Zeitstempel),
-   - „Trusted Build System“ GitHub mit dem Repository verbinden.
-3. `tool/windows-signing.sh signpath` – setzt `SIGNPATH_API_TOKEN` (API-Token eines CI-Benutzers) und
-   `SIGNPATH_ORGANIZATION_ID`.
+So ist es aktuell eingerichtet:
 
-**Checkliste in SignPath** (fehlt etwas, geht das Paket unsigniert raus – das Job-Protokoll nennt den Grund):
+| | |
+|---|---|
+| Organisation | ID im Secret `SIGNPATH_ORGANIZATION_ID` |
+| Projekt (Slug) | `die_n8schicht` (Anzeigename „Die N8schicht“) |
+| Signier-Richtlinie (Slug) | `n8-client`, *Release signing*, Freigabe-Prozess **aus** (signiert sofort) |
+| Artefakt-Konfiguration | Standard des Projekts – muss ein **ZIP** annehmen (XML unten) |
+| Anbindung | **PowerShell-Modul** `SignPath` mit API-Token (`SIGNPATH_API_TOKEN`) – der Tarif bietet kein „Trusted Build System“ |
+| Submitter | Daniel (Besitzer des API-Tokens) |
 
-- **Projekt** mit Slug genau `die_n8schicht` (Anzeigename „Die N8schicht“), Repository-URL `https://github.com/dhartmann1979/N8-Client`.
-- **Trusted Build System**: unter *Trusted Build Systems* „GitHub.com“ hinzufügen und mit dem Projekt verknüpfen.
-- **Artefakt-Konfiguration** als *Standard* des Projekts (GitHub liefert das Artefakt als ZIP):
+Ablauf in der CI: Der Windows-Job packt `n8_client.exe` und alle DLLs in ein ZIP, reicht es mit `Submit-SigningRequest`
+ein, wartet bis zu 15 Minuten, packt die signierten Dateien zurück in den Programmordner und prüft die Signatur. Scheitert
+etwas, geht das Paket unsigniert raus; der Grund steht in SignPath unter *Signing Requests* (die CI-Meldung lautet nur
+„signing request failed“).
 
-  ```xml
-  <?xml version="1.0" encoding="utf-8"?>
-  <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
-    <zip-file>
-      <pe-file path="n8_client.exe"><authenticode-sign/></pe-file>
-      <pe-file path="*.dll" max-matches="unbounded"><authenticode-sign/></pe-file>
-    </zip-file>
-  </artifact-configuration>
-  ```
-- **Signier-Richtlinie** mit Slug `n8-client`, Zertifikat der Foundation zugeordnet (nicht das Testzertifikat aus der
-  Einführung), *Origin Verification* an.
-- **Ohne Trusted Build System** (unter *CI Integration* wird nur das PowerShell-Modul angeboten): die CI fällt dann
-  automatisch auf das PowerShell-Modul zurück und reicht ein ZIP mit `n8_client.exe` und den DLLs ein (Artefakt-Konfiguration
-  wie oben als `<zip-file>`). Fest einstellen: Repository-Variable `SIGNPATH_VIA=powershell`. Der API-Token muss einem
-  *Submitter* der Richtlinie gehören.
-- Andere Slugs? Repository-Variablen `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIG` setzen
-  (`gh variable set SIGNPATH_POLICY_SLUG -R dhartmann1979/N8-Client`).
-- **Rollen der Richtlinie** („no signing policy roles yet“ heißt: hier fehlt noch etwas):
-  - *Submitters*: der **CI-Benutzer**, zu dem der API-Token `SIGNPATH_API_TOKEN` gehört,
-  - *Approvers*: du selbst – bei der SignPath Foundation muss jede Release-Signatur von Hand freigegeben werden.
-- **Freigeben**: Während der Windows-Job läuft, kommt eine Mail bzw. ein offener Antrag in SignPath → *Approve*. Die CI
-  wartet 15 Minuten; ohne Freigabe geht das Paket unsigniert raus (Release-Text: „Signieren fehlgeschlagen“).
+**Artefakt-Konfiguration** (Projekt → *Artifact Configurations* → Standard bearbeiten):
 
-Den API-Token nie in Screenshots zeigen; ist das passiert, in SignPath neu erzeugen und mit
-`tool/windows-signing.sh signpath` neu setzen.
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="n8_client.exe"><authenticode-sign/></pe-file>
+    <pe-file path="*.dll" max-matches="unbounded"><authenticode-sign/></pe-file>
+  </zip-file>
+</artifact-configuration>
+```
+
+**Zertifikat:** Die Richtlinie nutzt derzeit „Die N8Schicht (X.509 certificate)“. Ist das das Testzertifikat aus der
+SignPath-Einführung, ist die Signatur technisch gültig, Windows vertraut ihr aber nicht (Release-Text zeigt das
+Zertifikat). Für echtes Vertrauen: Antrag bei der **SignPath Foundation** (<https://signpath.org> → *Apply*, kostenlos für
+Open Source) und deren Zertifikat in der Richtlinie hinterlegen – oder ein Certum-Zertifikat (Weg B).
+
+**Einstellbar über Repository-Variablen** (`gh variable set NAME -R dhartmann1979/N8-Client`):
+`SIGNPATH_PROJECT_SLUG` (Standard `die_n8schicht`), `SIGNPATH_POLICY_SLUG` (Standard `n8-client`),
+`SIGNPATH_ARTIFACT_CONFIG` (Standard: Projekt-Standard), `SIGNPATH_VIA=github` (GitHub-Anbindung statt PowerShell – nur mit
+Trusted Build System, z. B. bei der SignPath Foundation; scheitert sie, springt das PowerShell-Modul ein).
+
+Secrets neu setzen: `tool/windows-signing.sh signpath`. Den API-Token nie in Screenshots zeigen; ist das passiert, in
+SignPath neu erzeugen und neu setzen.
 
 ### Weg B: Certum Open Source Code Signing
 
