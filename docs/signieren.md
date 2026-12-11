@@ -86,7 +86,7 @@ Ohne Skript geht es genauso direkt: `gh secret set SIGNPATH_API_TOKEN -R dhartma
 
 1. Antrag stellen: <https://signpath.org> → *Apply* (Projekt `dhartmann1979/N8-Client`).
 2. Nach der Freigabe in SignPath anlegen:
-   - Projekt mit Slug `n8-client`,
+   - Projekt mit Slug `die_n8schicht`,
    - Signier-Richtlinie `n8-client`,
    - Artefakt-Konfiguration (Standard des Projekts): ZIP-Ordner mit `**/*.exe` und `**/*.dll` (Authenticode, SHA-256, Zeitstempel),
    - „Trusted Build System“ GitHub mit dem Repository verbinden.
@@ -95,7 +95,7 @@ Ohne Skript geht es genauso direkt: `gh secret set SIGNPATH_API_TOKEN -R dhartma
 
 **Checkliste in SignPath** (fehlt etwas, geht das Paket unsigniert raus – das Job-Protokoll nennt den Grund):
 
-- **Projekt** mit Slug genau `n8-client`, Repository-URL `https://github.com/dhartmann1979/N8-Client`.
+- **Projekt** mit Slug genau `die_n8schicht` (Anzeigename „Die N8schicht“), Repository-URL `https://github.com/dhartmann1979/N8-Client`.
 - **Trusted Build System**: unter *Trusted Build Systems* „GitHub.com“ hinzufügen und mit dem Projekt verknüpfen.
 - **Artefakt-Konfiguration** als *Standard* des Projekts (GitHub liefert das Artefakt als ZIP):
 

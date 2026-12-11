@@ -246,7 +246,7 @@ jobs:
           organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
           # Slugs aus SignPath; abweichend über Repository-Variablen (Settings → Variables) einstellbar.
           # Ohne SIGNPATH_ARTIFACT_CONFIG nimmt SignPath die Standard-Artefakt-Konfiguration des Projekts.
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'n8-client' }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'die_n8schicht' }}
           signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'n8-client' }}
           artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG }}
           github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
@@ -265,7 +265,7 @@ jobs:
         env:
           SP_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
           SP_ORG: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
-          SP_PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG || 'n8-client' }}
+          SP_PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG || 'die_n8schicht' }}
           SP_POLICY: ${{ vars.SIGNPATH_POLICY_SLUG || 'n8-client' }}
           SP_CONFIG: ${{ vars.SIGNPATH_ARTIFACT_CONFIG }}
         run: |
