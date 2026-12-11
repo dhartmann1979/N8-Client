@@ -20,6 +20,8 @@ env:
 
 permissions:
   contents: write
+  # SignPath liest damit Job-Details und lädt das unsignierte Artefakt
+  actions: read
 
 concurrency:
   group: build-${{ github.ref }}
@@ -208,8 +210,12 @@ jobs:
           "Windows-Signierweg (${{ matrix.arch }}): $way"
 
       # Weg A: Certum „Open Source Code Signing“ (Cloud/SimplySign) – Herausgeber: „Open Source Developer, <Name>“
+      # Alle Signierschritte: Fehler brechen das Release NICHT ab – das Paket geht dann unsigniert raus, mit Warnung,
+      # Hinweis in der Job-Zusammenfassung und im Release-Text („Signieren fehlgeschlagen“).
       - name: Signieren mit Certum (SimplySign)
+        id: sign_certum
         if: env.SIGN_WAY == 'certum'
+        continue-on-error: true
         shell: pwsh
         env:
           CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
@@ -224,12 +230,16 @@ jobs:
       - name: Unsigniertes Paket für SignPath bereitstellen
         id: unsigned
         if: env.SIGN_WAY == 'signpath'
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: windows-unsigned-${{ matrix.arch }}
           path: build/windows/${{ matrix.arch }}/runner/Release/
+          retention-days: 1
       - name: Signieren mit SignPath
+        id: sign_signpath
         if: steps.unsigned.outcome == 'success'
+        continue-on-error: true
         uses: SignPath/github-action-submit-signing-request@v3.2
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -239,18 +249,25 @@ jobs:
           artifact-configuration-slug: windows
           github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
           wait-for-completion: true
+          # SignPath Foundation: Freigabe (Approve) von Hand in SignPath nötig – 15 min Zeit, sonst geht das Paket unsigniert raus
+          wait-for-completion-timeout-in-seconds: 900
           output-artifact-directory: build/windows/${{ matrix.arch }}/runner/Release-signed
       - name: Signierte Dateien übernehmen
-        if: steps.unsigned.outcome == 'success'
+        id: sign_signpath_take
+        if: steps.sign_signpath.outcome == 'success'
+        continue-on-error: true
         shell: pwsh
         run: |
+          if (-not (Test-Path build/windows/${{ matrix.arch }}/runner/Release-signed/n8_client.exe)) { throw "SignPath lieferte kein n8_client.exe zurück" }
           Remove-Item -Recurse -Force build/windows/${{ matrix.arch }}/runner/Release
           Move-Item build/windows/${{ matrix.arch }}/runner/Release-signed build/windows/${{ matrix.arch }}/runner/Release
 
       # Weg C: Microsoft Azure Artifact Signing (früher Trusted Signing) – nur Firmen bzw. Einzelpersonen in USA/Kanada.
       # Die Action läuft laut Microsoft nicht auf Windows-ARM-Runnern: ARM64 bleibt bei diesem Weg unsigniert (Warnung).
       - name: Signieren mit Azure Artifact Signing
+        id: sign_azure
         if: env.SIGN_WAY == 'azure' && matrix.arch == 'x64'
+        continue-on-error: true
         uses: azure/artifact-signing-action@v2
         with:
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -268,7 +285,9 @@ jobs:
 
       # Weg D: eigene PFX-Datei (älteres exportierbares Zertifikat, Firmen-CA oder Testzertifikat aus tool/windows-signing.sh)
       - name: Signieren mit PFX-Datei (signtool)
+        id: sign_pfx
         if: env.SIGN_WAY == 'pfx'
+        continue-on-error: true
         shell: pwsh
         env:
           PFX_B64: ${{ secrets.WINDOWS_PFX_BASE64 }}
@@ -315,6 +334,8 @@ jobs:
 
       - name: Signatur prüfen
         shell: pwsh
+        env:
+          SIGN_FAILED: ${{ steps.unsigned.outcome == 'failure' || steps.sign_certum.outcome == 'failure' || steps.sign_signpath.outcome == 'failure' || steps.sign_signpath_take.outcome == 'failure' || steps.sign_azure.outcome == 'failure' || steps.sign_pfx.outcome == 'failure' }}
         run: |
           $sig = Get-AuthenticodeSignature build/windows/${{ matrix.arch }}/runner/Release/n8_client.exe
           $who = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { '–' }
@@ -331,7 +352,11 @@ jobs:
             $state = 'Test'
             Write-Output "::warning title=Windows mit Testzertifikat::Selbst ausgestelltes Zertifikat – Windows vertraut ihm nicht (nur zum Probieren der Signierstrecke)"
           } elseif ($sig.Status -ne 'Valid') {
-            throw "Signatur ungültig: $($sig.Status) – $($sig.StatusMessage)"
+            # Kein Abbruch: Release geht unsigniert raus, aber laut sichtbar
+            $state = 'Fehler'
+            $why = if ($env:SIGN_FAILED -eq 'true') { "Signierschritt ($env:SIGN_WAY) fehlgeschlagen – siehe Protokoll" } else { "$($sig.Status): $($sig.StatusMessage)" }
+            "**⚠️ Signieren fehlgeschlagen:** $why" >> $env:GITHUB_STEP_SUMMARY
+            Write-Output "::error title=Windows-Signierung fehlgeschlagen (${{ matrix.arch }})::$why – Paket geht unsigniert raus, siehe docs/signieren.md"
           }
           "$state|$who" | Out-File -Encoding utf8 "windows-signatur-${{ matrix.arch }}.txt"
       - name: Paket schnüren
@@ -469,6 +494,10 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Zwischenstände für SignPath aussortieren
+        if: steps.ver.outputs.skip == 'false'
+        # windows-unsigned-* (Programmordner für SignPath) landet sonst mit im Release
+        run: rm -rf dist/data dist/*.exe dist/*.dll && ls dist
       - name: Release-Text aus dem CHANGELOG
         if: steps.ver.outputs.skip == 'false'
         run: |
@@ -511,6 +540,7 @@ jobs:
             for ARCH in x64 arm64; do
               W=$(tr -d '\r' < "dist/windows-signatur-$ARCH.txt" 2>/dev/null || echo "?|?")
               case "$W" in Valid*) echo "- **Windows ($ARCH):** signiert – ${W#*|}";;
+                Fehler*) echo "- **Windows ($ARCH):** unsigniert – Signieren ist bei diesem Build fehlgeschlagen (SmartScreen warnt: *Weitere Informationen → Trotzdem ausführen*)";;
                 Test*) echo "- **Windows ($ARCH):** Testsignatur (selbst ausgestelltes Zertifikat, Windows vertraut ihm nicht)";;
                 *) echo "- **Windows ($ARCH):** unsigniert (SmartScreen warnt beim ersten Start: *Weitere Informationen → Trotzdem ausführen*)";; esac
             done

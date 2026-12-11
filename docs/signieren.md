@@ -39,8 +39,9 @@ Cloud-Dienste der Anbieter.
 Signiert werden `n8_client.exe` und **alle DLLs** des Pakets, für **x64 und ARM64**, mit SHA-256 und RFC-3161-Zeitstempel
 (die Signatur bleibt nach Ablauf des Zertifikats gültig). Die mitgelieferte C++-Laufzeit (`msvcp140.dll` …) ist schon von
 Microsoft signiert und kommt erst **nach** dem Signieren ins Paket. Danach prüft die CI das Ergebnis mit
-`Get-AuthenticodeSignature`, schreibt es in die Job-Zusammenfassung und in den Release-Text und **bricht ab**, wenn ein
-Signierweg eingerichtet ist, die Signatur aber nicht gültig ist. Ohne Secrets wird der Schritt übersprungen – der Build und
+`Get-AuthenticodeSignature` und schreibt es in die Job-Zusammenfassung und in den Release-Text. **Ein Fehler beim Signieren
+bricht das Release nicht ab:** das Paket geht dann unsigniert raus, mit Fehlermeldung im Job und „Signieren fehlgeschlagen“
+im Release-Text. Ohne Secrets wird der Schritt übersprungen – der Build und
 das Release laufen wie bisher, nur mit einer Warnung „Windows unsigniert“. Pull Requests werden nie signiert.
 
 ### Welcher Weg? (Stand Dezember 2026)
@@ -91,6 +92,31 @@ Ohne Skript geht es genauso direkt: `gh secret set SIGNPATH_API_TOKEN -R dhartma
    - „Trusted Build System“ GitHub mit dem Repository verbinden.
 3. `tool/windows-signing.sh signpath` – setzt `SIGNPATH_API_TOKEN` (API-Token eines CI-Benutzers) und
    `SIGNPATH_ORGANIZATION_ID`.
+
+**Checkliste in SignPath** (fehlt etwas, geht das Paket unsigniert raus – das Job-Protokoll nennt den Grund):
+
+- **Projekt** mit Slug genau `n8-client`, Repository-URL `https://github.com/dhartmann1979/N8-Client`.
+- **Trusted Build System**: unter *Trusted Build Systems* „GitHub.com“ hinzufügen und mit dem Projekt verknüpfen.
+- **Artefakt-Konfiguration** mit Slug `windows` (GitHub liefert das Artefakt als ZIP):
+
+  ```xml
+  <?xml version="1.0" encoding="utf-8"?>
+  <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+    <zip-file>
+      <pe-file path="n8_client.exe"><authenticode-sign/></pe-file>
+      <pe-file path="*.dll" max-matches="unbounded"><authenticode-sign/></pe-file>
+    </zip-file>
+  </artifact-configuration>
+  ```
+- **Signier-Richtlinie** mit Slug `release-signing`, Zertifikat der Foundation zugeordnet, *Origin Verification* an.
+- **Rollen der Richtlinie** („no signing policy roles yet“ heißt: hier fehlt noch etwas):
+  - *Submitters*: der **CI-Benutzer**, zu dem der API-Token `SIGNPATH_API_TOKEN` gehört,
+  - *Approvers*: du selbst – bei der SignPath Foundation muss jede Release-Signatur von Hand freigegeben werden.
+- **Freigeben**: Während der Windows-Job läuft, kommt eine Mail bzw. ein offener Antrag in SignPath → *Approve*. Die CI
+  wartet 15 Minuten; ohne Freigabe geht das Paket unsigniert raus (Release-Text: „Signieren fehlgeschlagen“).
+
+Den API-Token nie in Screenshots zeigen; ist das passiert, in SignPath neu erzeugen und mit
+`tool/windows-signing.sh signpath` neu setzen.
 
 ### Weg B: Certum Open Source Code Signing
 
