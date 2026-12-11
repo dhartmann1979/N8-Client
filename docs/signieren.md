@@ -110,6 +110,10 @@ Ohne Skript geht es genauso direkt: `gh secret set SIGNPATH_API_TOKEN -R dhartma
   ```
 - **Signier-Richtlinie** mit Slug `n8-client`, Zertifikat der Foundation zugeordnet (nicht das Testzertifikat aus der
   Einführung), *Origin Verification* an.
+- **Ohne Trusted Build System** (unter *CI Integration* wird nur das PowerShell-Modul angeboten): die CI fällt dann
+  automatisch auf das PowerShell-Modul zurück und reicht ein ZIP mit `n8_client.exe` und den DLLs ein (Artefakt-Konfiguration
+  wie oben als `<zip-file>`). Fest einstellen: Repository-Variable `SIGNPATH_VIA=powershell`. Der API-Token muss einem
+  *Submitter* der Richtlinie gehören.
 - Andere Slugs? Repository-Variablen `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIG` setzen
   (`gh variable set SIGNPATH_POLICY_SLUG -R dhartmann1979/N8-Client`).
 - **Rollen der Richtlinie** („no signing policy roles yet“ heißt: hier fehlt noch etwas):

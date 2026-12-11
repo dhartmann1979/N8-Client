@@ -238,7 +238,7 @@ jobs:
           retention-days: 1
       - name: Signieren mit SignPath
         id: sign_signpath
-        if: steps.unsigned.outcome == 'success'
+        if: steps.unsigned.outcome == 'success' && vars.SIGNPATH_VIA != 'powershell'
         continue-on-error: true
         uses: SignPath/github-action-submit-signing-request@v3.2
         with:
@@ -254,6 +254,43 @@ jobs:
           # SignPath Foundation: Freigabe (Approve) von Hand in SignPath nötig – 15 min Zeit, sonst geht das Paket unsigniert raus
           wait-for-completion-timeout-in-seconds: 900
           output-artifact-directory: build/windows/${{ matrix.arch }}/runner/Release-signed
+      # SignPath ohne „Trusted Build System“ (Tarife, die unter CI Integration nur das PowerShell-Modul anbieten):
+      # greift automatisch, wenn die GitHub-Anbindung scheitert, oder fest mit Repository-Variable SIGNPATH_VIA=powershell.
+      # Eingereicht wird ein ZIP mit n8_client.exe und den DLLs – die Artefakt-Konfiguration muss ein <zip-file> sein.
+      - name: Signieren mit SignPath (PowerShell-Modul)
+        id: sign_signpath_ps
+        if: env.SIGN_WAY == 'signpath' && (steps.sign_signpath.outcome == 'failure' || vars.SIGNPATH_VIA == 'powershell')
+        continue-on-error: true
+        shell: pwsh
+        env:
+          SP_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SP_ORG: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          SP_PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG || 'n8-client' }}
+          SP_POLICY: ${{ vars.SIGNPATH_POLICY_SLUG || 'n8-client' }}
+          SP_CONFIG: ${{ vars.SIGNPATH_ARTIFACT_CONFIG }}
+        run: |
+          Install-Module SignPath -Scope CurrentUser -Force -AllowClobber
+          Import-Module SignPath
+          $rel = "build/windows/${{ matrix.arch }}/runner/Release"
+          $in = Join-Path $env:RUNNER_TEMP 'n8-unsigniert.zip'
+          $out = Join-Path $env:RUNNER_TEMP 'n8-signiert.zip'
+          Compress-Archive -Force -DestinationPath $in -Path (Get-ChildItem $rel -File | Where-Object Extension -in '.exe','.dll').FullName
+          $req = @{
+            InputArtifactPath = $in; OutputArtifactPath = $out; Force = $true
+            OrganizationId = $env:SP_ORG; ApiToken = $env:SP_TOKEN
+            ProjectSlug = $env:SP_PROJECT; SigningPolicySlug = $env:SP_POLICY
+            WaitForCompletion = $true; WaitForCompletionTimeoutInSeconds = 900
+            Description = "N8 Client ${{ matrix.arch }} – ${{ github.sha }}"
+          }
+          if ($env:SP_CONFIG) { $req.ArtifactConfigurationSlug = $env:SP_CONFIG }
+          "Signieranfrage an SignPath (Projekt $env:SP_PROJECT, Richtlinie $env:SP_POLICY) – bitte in SignPath freigeben (Approve)"
+          Submit-SigningRequest @req
+          $tmp = Join-Path $env:RUNNER_TEMP 'n8-signiert'
+          Expand-Archive -Force $out $tmp
+          if (-not (Test-Path "$tmp/n8_client.exe")) { throw "SignPath lieferte kein n8_client.exe zurück" }
+          Copy-Item "$tmp/*" $rel -Force
+          Get-ChildItem $tmp | ForEach-Object { "$($_.Name): $((Get-AuthenticodeSignature $_.FullName).Status)" }
+
       - name: Signierte Dateien übernehmen
         id: sign_signpath_take
         if: steps.sign_signpath.outcome == 'success'
@@ -337,7 +374,7 @@ jobs:
       - name: Signatur prüfen
         shell: pwsh
         env:
-          SIGN_FAILED: ${{ steps.unsigned.outcome == 'failure' || steps.sign_certum.outcome == 'failure' || steps.sign_signpath.outcome == 'failure' || steps.sign_signpath_take.outcome == 'failure' || steps.sign_azure.outcome == 'failure' || steps.sign_pfx.outcome == 'failure' }}
+          SIGN_FAILED: ${{ steps.unsigned.outcome == 'failure' || steps.sign_certum.outcome == 'failure' || (steps.sign_signpath.outcome == 'failure' && steps.sign_signpath_ps.outcome != 'success') || steps.sign_signpath_ps.outcome == 'failure' || steps.sign_signpath_take.outcome == 'failure' || steps.sign_azure.outcome == 'failure' || steps.sign_pfx.outcome == 'failure' }}
         run: |
           $sig = Get-AuthenticodeSignature build/windows/${{ matrix.arch }}/runner/Release/n8_client.exe
           $who = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { '–' }
