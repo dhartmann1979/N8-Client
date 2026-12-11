@@ -47,6 +47,7 @@ import 'poc_device.dart';
 import 'self_update.dart';
 import '../gateway/gateway.dart';
 import 'layout.dart';
+import 'mini_layout.dart';
 import 'settings.dart';
 import 'stats.dart';
 import 'updater.dart';
@@ -418,6 +419,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       }
       unawaited(cps.start()); // nur mit N8_CPS_SERVE=1 (Prüfung am Rechner)
       unawaited(applyKeyLight());
+      unawaited(applyScreenOff());
       notifyListeners();
       return;
     }
@@ -438,6 +440,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     await applyKeyMap();
     unawaited(applyKeyLight());
     unawaited(applyBrightness());
+    unawaited(applyScreenOff());
     unawaited(cps.start());
     notifyListeners();
   }
@@ -730,6 +733,10 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     await applyPocActions();
     await applyKeyMap();
     _applyWakelock();
+    // 1.76.0: Display-Menü aus der CPS sofort anwenden (Helligkeit, Display aus, Tastenlicht)
+    unawaited(applyBrightness());
+    unawaited(applyScreenOff());
+    unawaited(applyKeyLight());
     if (cp.homeApp != homeDefault && Platform.isAndroid && !demo) await setHomeApp(cp.homeApp);
     cps.restartSoon(); // erst nach der Antwort an den Rechner (z. B. WLAN-Freigabe geändert)
     final after = jsonEncode({'a': settings.toJson()['account'], 's': settings.toJson()['servers'], 'i': settings.serverIndex});
@@ -891,6 +898,34 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       final r = Map<String, dynamic>.from(await n8System.invokeMethod<Map>('sysBrightness', {'value': (v * 255 / 100).round()}) ?? {});
       if (r['ok'] != true && screenDim < 0) await n8System.invokeMethod<bool>('brightness', {'level': v / 100});
     } catch (_) {}
+  }
+
+  /// 1.76.0: Zustand „Display aus“ vom Gerät: value (ms, wie im System gerade eingestellt), canWrite, ok.
+  Map<String, dynamic> screenOffState = const {};
+
+  /// 1.76.0 (Daniel): Zeit bis das Display ausgeht – setzt die Android-Systemeinstellung (WRITE_SETTINGS).
+  /// 0 = wie im System: der Wert vor der ersten Änderung durch den Client wird wiederhergestellt. -1 = nie.
+  bool _screenOffDemo = true;
+  Future<void> applyScreenOff() async {
+    if (demo && _screenOffDemo) {
+      // Vorführung: N8_SCREEN_OFF=<Sekunden> (-1 = nie) setzt die Einstellung einmalig beim Start
+      _screenOffDemo = false;
+      final e = int.tryParse(Platform.environment['N8_SCREEN_OFF'] ?? '');
+      if (e != null && miniScreenOffSteps.contains(e)) settings.miniLayout.options['screenOff'] = e;
+    }
+    final v = (settings.miniLayout.options['screenOff'] as int?) ?? 0;
+    if (demo) {
+      // Vorführung: N8_SCREEN_LOCKED=1 = Client darf die Systemeinstellung nicht ändern
+      final locked = Platform.environment['N8_SCREEN_LOCKED'] == '1';
+      screenOffState = {'value': v > 0 && !locked ? v * 1000 : (v < 0 && !locked ? 2147483647 : 30000), 'canWrite': !locked, 'ok': !locked};
+      return;
+    }
+    if (!Platform.isAndroid) return;
+    try {
+      screenOffState = Map<String, dynamic>.from(await n8System.invokeMethod<Map>('screenOff', {'ms': v < 0 ? -1 : v * 1000}) ?? {});
+      if (v != 0 && screenOffState['ok'] != true) log.warn('Display aus: Systemeinstellung nicht änderbar (WRITE_SETTINGS fehlt)');
+    } catch (_) {}
+    notifyListeners();
   }
 
   /// 1.67.0: Fensterhelligkeit (Android) – 0…1, < 0 = wie im System. Für den Bildschirmschoner der Mini-Ansicht.

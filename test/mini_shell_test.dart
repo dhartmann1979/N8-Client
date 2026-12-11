@@ -396,16 +396,26 @@ void main() {
 
     await pick(0); // Helligkeit: System → 10 %
     expect(o['bright'], 10);
-    await pick(3); // Schoner-Helligkeit 10 → 20 %
+    await pick(1); // 1.76.0: Display aus System → 15 s
+    expect(o['screenOff'], 15);
+    await pick(1); // 15 → 30 s
+    expect(o['screenOff'], 30);
+    await pick(5); // Schoner-Helligkeit 10 → 20 % (Schoner 2 min ≥ Display aus 30 s → Warnzeile 3 davor)
+    expect(st.displayLabels(), contains('Hinweis'));
     expect(o['saverBright'], 20);
+    for (var i = 0; i < 7; i++) {
+      await pick(1); // 30 s → … → nie → System
+    }
+    expect(o['screenOff'], 0);
+    expect(st.displayLabels(), isNot(contains('Hinweis')));
     expect(o['keyLight'], isTrue);
-    await pick(6); // Licht-Art Glimmen → Pulsieren (Zeile 5 = Tastenlicht, 4 = Vollbild)
+    await pick(7); // Licht-Art Glimmen → Pulsieren (Zeile 6 = Tastenlicht, 5 = Vollbild)
     expect(o['keyStyle'], 'pulse');
-    await pick(7); // Nachleuchten 5 → 10 s
+    await pick(8); // Nachleuchten 5 → 10 s
     expect(o['keyAfter'], 10);
-    await pick(5); // Tastenlicht aus
+    await pick(6); // Tastenlicht aus
     expect(o['keyLight'], isFalse);
-    await pick(6); // jetzt Hinweis-LED (Licht-Art/Nachleuchten ausgeblendet)
+    await pick(7); // jetzt Hinweis-LED (Licht-Art/Nachleuchten ausgeblendet)
     expect(o['ledNotify'], isFalse);
     // 1.75.0: LED-Tests je Zustand
     final dl = st.displayLabels();

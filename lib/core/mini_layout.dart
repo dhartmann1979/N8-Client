@@ -50,6 +50,8 @@ const miniOptionDefaults = <String, Object>{
   'keyStyle': 'glow', // 'glow' = glimmen/faden (schnelles Takten), 'pulse' = langsam blinken, hart aus
   'keyAfter': 5, // Nachleuchten nach dem letzten Tastendruck in Sekunden
   'ledNotify': true, // Benachrichtigungen: Status-LED blinkt gelb (Rot + Grün)
+  // 1.76.0 (Daniel): Zeit bis das Display ausgeht (Android-Systemeinstellung), Sekunden; 0 = wie im System, -1 = nie
+  'screenOff': 0,
 };
 
 /// 1.71.0: Stufen fürs Durchschalten im Display-Menü.
@@ -57,6 +59,15 @@ const miniBrightSteps = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 const miniSaverBrightSteps = [1, 5, 10, 20, 30, 50];
 const miniKeyAfterSteps = [3, 5, 10, 20, 30];
 const miniKeyStyles = <String, String>{'glow': 'Glimmen', 'pulse': 'Pulsieren'};
+
+/// 1.76.0: Zeiten bis „Display aus“ in Sekunden – 0 = wie im System (unverändert), -1 = nie.
+const miniScreenOffSteps = [0, 15, 30, 60, 120, 300, 600, 1800, -1];
+
+/// Anzeige „Display aus“: 0 = System, -1 = nie.
+String miniScreenOffLabel(int s) => s == 0 ? 'System' : (s < 0 ? 'nie' : miniSaverLabel(s));
+
+/// Schoner kommt nie, weil das Display vorher ausgeht.
+bool miniSaverTooLate(int saver, int screenOff) => saver > 0 && screenOff > 0 && saver >= screenOff;
 
 /// Anzeige „Helligkeit“: 0 = System.
 String miniBrightLabel(int v) => v <= 0 ? 'System' : '$v %';
@@ -143,6 +154,7 @@ class MiniLayout {
       if (!miniSaverBrightSteps.contains(o['saverBright'])) o['saverBright'] = 10;
       if (!miniKeyAfterSteps.contains(o['keyAfter'])) o['keyAfter'] = 5;
       if (!miniKeyStyles.containsKey(o['keyStyle'])) o['keyStyle'] = 'glow';
+      if (!miniScreenOffSteps.contains(o['screenOff'])) o['screenOff'] = 0;
     }
     return MiniLayout(pages, o);
   }

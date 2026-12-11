@@ -847,7 +847,8 @@ Schoner die **Beleuchtung auf 10 %** (nur für den N8 Client, Android); beim Auf
 
 Wartezeit: **aus, 30 s, 1, 2 (Standard), 5 oder 10 min**. Einstellen am Gerät im *Menü → Display → Schoner* (jedes OK die
 nächste Zeit) und *Schoner-Stil*, am Rechner unter *Programmieren → Mini-Ansicht → Bildschirmschoner* – dort zeigt die
-Vorschau rechts mit **Schoner** genau das Bild des Geräts.
+Vorschau rechts mit **Schoner** genau das Bild des Geräts. Darüber steht ab 1.76.0 der Abschnitt **Display** mit
+*Display aus nach* und *Helligkeit* (wie *Menü → Display* am Gerät, siehe unten).
 
 ![Bildschirmschoner: Uhr und zZz](bilder/13j-mini-schoner.webp)
 
@@ -859,7 +860,8 @@ Im *Menü → Display* liegt alles, was das Display und die Beleuchtung betrifft
 
 | Zeile | Wirkung |
 |---|---|
-| **Helligkeit** | **System** (Standard, wie in Android eingestellt) oder 10 … 100 %. Gilt für das ganze Gerät, wenn der Client die Systemhelligkeit ändern darf (System-App oder Rechte-Check *Display-Helligkeit einstellen*), sonst nur im Client. |
+| **Helligkeit** | **System** (Standard, wie in Android eingestellt) oder 10 … 100 %. Gilt für das ganze Gerät, wenn der Client die Systemhelligkeit ändern darf (System-App oder Rechte-Check *Display-Helligkeit und Abschaltzeit*), sonst nur im Client. |
+| **Display aus** (ab 1.76.0) | Zeit ohne Bedienung, nach der das Display ausgeht: **System** (Standard, unverändert – zeigt den Wert aus Android, z. B. „System 30 s“), 15 s, 30 s, 1, 2, 5, 10, 30 min oder **nie**. Stellt die Android-Abschaltzeit für das ganze Gerät ein. Zurück auf *System* stellt den Wert von vor der ersten Änderung wieder her. Fehlt das Recht, steht gelb **Gesperrt · CPS › Rechte** darunter. Geht das Display früher aus, als der Schoner startet, steht gelb **Hinweis · kein Schoner** da. |
 | **Schoner / Schoner-Stil** | wie bisher, siehe *Bildschirmschoner* |
 | **Schoner-Hell.** | Helligkeit, solange der Schoner läuft: 1, 5, **10** (Standard), 20, 30 oder 50 % |
 | **Vollbild** | Auto → Immer → Nie (siehe *Vollbild*) |
@@ -899,7 +901,7 @@ wenn Android den Benachrichtigungszugriff erlaubt – auf dem YM-258 nicht (Ger�
 
 **Ohne N8-Firmware – einmal freigeben (Rechner, USB):** *Programmieren → Gerät & Wartung → Fernwartung → Rechte-Check*:
 **Tastenlicht & Hinweis-LED freigeben** (Root, dauerhaft über `/system/etc/init/n8-keylight.rc`),
-**Benachrichtigungszugriff (Hinweis-LED)** und **Display-Helligkeit einstellen** – jeweils *korrigieren* (19.12). Fehlt
+**Benachrichtigungszugriff (Hinweis-LED)** und **Display-Helligkeit und Abschaltzeit** – jeweils *korrigieren* (19.12). Fehlt
 etwas, steht es gelb im Display-Menü („Tastenlicht gesperrt“, „Hinweise: Zugriff fehlt“ – OK öffnet die Android-Einstellung).
 
 #### Sperrbildschirm (ab 1.50.0)
@@ -1659,7 +1661,7 @@ braucht, und zeigt sie mit ✓ (in Ordnung), ✗ (fehlt, nötig) oder ⚠ (fehlt
 | Status-LED freigeben – empfohlen (ab 1.69.0, nicht bei ELINK) | Client schaltet die LED selbst, keine rote Lade-Anzeige dazwischen | Root: Trigger `none`, Rechte `0666` für `brightness`/`trigger`, dauerhaft über `/system/etc/init/n8-led.rc` |
 | Tastenlicht & Hinweis-LED freigeben – empfohlen (ab 1.71.0, Geräte mit Tastenbeleuchtung) | Tastenlicht glimmt beim Laden, faded nach Tastendruck aus; Status-LED blinkt gelb bei Benachrichtigungen | Root: Rechte `0666` für `brightness` von `button-backlight`, `red`, `green` (Trigger bleiben), dauerhaft über `/system/etc/init/n8-keylight.rc` |
 | Benachrichtigungszugriff (Hinweis-LED) – empfohlen (ab 1.71.0) | gelbes Blinken bei ungelesenen Benachrichtigungen | `cmd notification allow_listener …/.N8NotifyListener` |
-| Display-Helligkeit einstellen – empfohlen (ab 1.71.0) | Helligkeit aus dem Mini-Menü gilt fürs ganze Gerät | `appops … WRITE_SETTINGS allow` (System-App: schon erlaubt) |
+| Display-Helligkeit und Abschaltzeit – empfohlen (ab 1.71.0, Abschaltzeit ab 1.76.0) | Helligkeit und „Display aus“ aus dem Mini-Menü gelten fürs ganze Gerät | `appops … WRITE_SETTINGS allow` (System-App: schon erlaubt) |
 | Startbildschirm – empfohlen | Home-Taste, Einschalten | wie „Gerät einrichten“ |
 | Client läuft | – | `am start` |
 

@@ -499,7 +499,7 @@ List<PermCheck> permissionChecks(DeviceReport r) {
           r.notifyListenerOn, ['cmd notification allow_listener $n8NotifyListener'],
           required: false),
     if (r.buttonLed != null)
-      PermCheck('brightness', 'Display-Helligkeit einstellen', 'Helligkeit aus dem Mini-Menü gilt fürs ganze Gerät.',
+      PermCheck('brightness', 'Display-Helligkeit und Abschaltzeit', 'Helligkeit und „Display aus“ aus dem Mini-Menü gelten fürs ganze Gerät.',
         op('WRITE_SETTINGS') || r.n8SystemPath.isNotEmpty, ['appops set $n8Package WRITE_SETTINGS allow'],
         required: false),
     PermCheck('home', 'Startbildschirm (Home-App)', 'Home-Taste und Einschalten führen in den Client.', r.homeIsN8,

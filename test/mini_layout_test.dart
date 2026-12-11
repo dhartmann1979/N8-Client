@@ -50,6 +50,24 @@ void main() {
     expect(MiniLayout.defaults().toJson()['v'], 2);
   });
 
+  test('1.76.0: Display aus – Standard System, Stufen, ungültige Werte, Schoner-Warnung', () {
+    expect(MiniLayout.defaults().options['screenOff'], 0);
+    expect(MiniLayout.fromJson({'options': {'screenOff': 45}}).options['screenOff'], 0);
+    expect(MiniLayout.fromJson({'options': {'screenOff': -1}}).options['screenOff'], -1);
+    expect(miniScreenOffLabel(0), 'System');
+    expect(miniScreenOffLabel(-1), 'nie');
+    expect(miniScreenOffLabel(30), '30 s');
+    expect(miniScreenOffLabel(1800), '30 min');
+    expect(miniNextStep(miniScreenOffSteps, 1800), -1);
+    expect(miniNextStep(miniScreenOffSteps, -1), 0);
+    expect(miniSaverTooLate(120, 60), isTrue);
+    expect(miniSaverTooLate(120, 120), isTrue);
+    expect(miniSaverTooLate(30, 60), isFalse);
+    expect(miniSaverTooLate(120, 0), isFalse);
+    expect(miniSaverTooLate(120, -1), isFalse);
+    expect(miniSaverTooLate(0, 15), isFalse);
+  });
+
   test('S-Meter aus dBFS: S1 = −66, 6 dB je Stufe, S9 = −18, darüber +dB', () {
     expect(sLabel(-90), 'S0');
     expect(sLabel(-66), 'S1');

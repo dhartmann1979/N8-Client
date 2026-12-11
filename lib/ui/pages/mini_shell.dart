@@ -771,7 +771,12 @@ class MiniShellState extends State<MiniShell> {
     final charge = kl['charging'] == true ? (kl['full'] == true ? 'voll · leuchtet' : 'lädt · ${o['keyStyle'] == 'pulse' ? 'pulsiert' : 'glimmt'}') : '';
     return [
       _Row('Helligkeit', miniBrightLabel((o['bright'] as int?) ?? 0), icon: Icons.brightness_6_outlined),
+      _Row('Display aus', _screenOffText, icon: Icons.mobile_off_outlined),
+      if (app.screenOffState.isNotEmpty && app.screenOffState['canWrite'] != true)
+        const _Row('Gesperrt', 'CPS › Rechte', dimLeft: true, color: N8Colors.amber),
       _Row('Schoner', miniSaverLabel(_saverAfter), icon: Icons.bedtime_outlined),
+      if (miniSaverTooLate(_saverAfter, (o['screenOff'] as int?) ?? 0))
+        const _Row('Hinweis', 'kein Schoner', dimLeft: true, color: N8Colors.amber),
       _Row('Schoner-Stil', miniSaverStyles[o['saverStyle']] ?? 'Uhr', dimLeft: true),
       _Row('Schoner-Hell.', '${o['saverBright'] ?? 10} %', dimLeft: true),
       if (Platform.isAndroid || app.demo)
@@ -799,6 +804,14 @@ class MiniShellState extends State<MiniShell> {
   @visibleForTesting
   List<String> displayLabels() => [for (final r in _displayRows(N8Scope.of(context))) r.left];
 
+  /// „System“ mit dem gerade eingestellten Systemwert, z. B. „System 30 s“.
+  String get _screenOffText {
+    final v = (_opt['screenOff'] as int?) ?? 0;
+    final ms = app.screenOffState['value'];
+    if (v != 0 || ms is! int || ms <= 0) return miniScreenOffLabel(v);
+    return ms >= 86400000 ? 'System nie' : 'System ${miniSaverLabel(ms ~/ 1000)}';
+  }
+
   void _displayOk() {
     final rows = _displayRows(N8Scope.of(context));
     if (sel >= rows.length) return;
@@ -815,6 +828,15 @@ class MiniShellState extends State<MiniShell> {
           unawaited(app.applyBrightness());
         }
         _say('Helligkeit ${miniBrightLabel(o['bright'] as int)}');
+      case 'Display aus':
+        o['screenOff'] = miniNextStep(miniScreenOffSteps, (o['screenOff'] as int?) ?? 0);
+        save();
+        unawaited(app.applyScreenOff().then((_) {
+          if (mounted) setState(() {});
+        }));
+        _say(o['screenOff'] == 0
+            ? 'Display aus wie im System'
+            : (o['screenOff'] == -1 ? 'Display geht nie aus' : 'Display aus nach ${miniScreenOffLabel(o['screenOff'] as int)}'));
       case 'Schoner':
         _cycleSaver();
       case 'Schoner-Stil':

@@ -264,6 +264,39 @@ class _CpsMiniLayoutPageState extends State<CpsMiniLayoutPage> {
                     value: '${opts['meterScale'] ?? 'db'}',
                     onChanged: (v) => _put((y) => (y['options'] as Map)['meterScale'] = v),
                   ),
+                  // 1.76.0 (Daniel): Display – Helligkeit und Zeit bis Display aus (wie Menü → Display am Gerät)
+                  const SizedBox(height: 10),
+                  const SectionHeader('Display', icon: Icons.brightness_6_outlined),
+                  Row(children: [
+                    Expanded(
+                      child: N8Select<int>(
+                        label: 'Display aus nach',
+                        items: [for (final t in miniScreenOffSteps) (t, t == 0 ? 'System (unverändert)' : miniScreenOffLabel(t))],
+                        value: (opts['screenOff'] as int?) ?? 0,
+                        onChanged: (v) => _put((y) => (y['options'] as Map)['screenOff'] = v ?? 0),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: N8Select<int>(
+                        label: 'Helligkeit',
+                        items: [for (final t in miniBrightSteps) (t, miniBrightLabel(t))],
+                        value: (opts['bright'] as int?) ?? 0,
+                        onChanged: (v) => _put((y) => (y['options'] as Map)['bright'] = v ?? 0),
+                      ),
+                    ),
+                  ]),
+                  if (miniSaverTooLate((opts['saver'] as int?) ?? 120, (opts['screenOff'] as int?) ?? 0))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('Der Schoner kommt nie: das Display geht vorher aus.', style: TextStyle(fontSize: 11, color: N8Colors.amber)),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Ändert die Android-Systemeinstellung (gilt auch außerhalb des Clients). „System“ lässt sie unverändert '
+                        'bzw. stellt den Wert von vor der ersten Änderung wieder her. Braucht das Recht „Display-Helligkeit und '
+                        'Abschaltzeit“ (Rechte-Check). Am Gerät im Menü → Display.', style: TextStyle(fontSize: 11, color: l.textFaint)),
+                  ),
                   // 1.49.1: Bildschirmschoner – Wartezeit und Stil; die Vorschau rechts wechselt auf „Schoner“
                   const SizedBox(height: 10),
                   const SectionHeader('Bildschirmschoner', icon: Icons.bedtime_outlined),

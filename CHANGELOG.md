@@ -2,6 +2,29 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.76.0] – 2026-12-11
+
+### 📴 Zeit bis „Display aus“ einstellbar
+
+**Der Wunsch (Daniel, 11.12.2026):** „Einstellbar machen, nach welcher Zeit das Display dann aus geht.“
+
+**Neu im Mini-Menü *Display*** (direkt unter *Helligkeit*): **Display aus** – jedes OK schaltet weiter:
+**System** (Standard) → 15 s → 30 s → 1 min → 2 min → 5 min → 10 min → 30 min → **nie**.
+
+- Eingestellt wird die **Android-Abschaltzeit** (`SCREEN_OFF_TIMEOUT`) – sie gilt für das ganze Gerät, wie die Helligkeit.
+- **System** ändert nichts und zeigt den aktuellen Wert aus Android an (z. B. „System 30 s“). Wer wieder auf *System*
+  zurückschaltet, bekommt den Wert **von vor der ersten Änderung** durch den Client zurück (auch nach Neustarts gemerkt).
+- Gebraucht wird dasselbe Recht wie für die Helligkeit (`WRITE_SETTINGS`, System-App hat es schon). Fehlt es, steht gelb
+  **Gesperrt · CPS › Rechte** im Menü. Der Rechte-Check heißt jetzt *Display-Helligkeit und Abschaltzeit*.
+- Geht das Display **früher aus, als der Bildschirmschoner startet**, steht gelb **Hinweis · kein Schoner** im Menü
+  (in der CPS: „Der Schoner kommt nie: das Display geht vorher aus.“).
+
+**CPS (Programmieren → Mini-Ansicht):** neuer Abschnitt **Display** mit *Display aus nach* und *Helligkeit* (bisher nur am
+Gerät einstellbar). Beim Schreiben aufs Gerät gelten Helligkeit, Display-Abschaltzeit und Tastenlicht jetzt **sofort**
+(vorher erst nach einem Neustart des Clients).
+
+Vorführung: `N8_SCREEN_OFF=<Sekunden>` (-1 = nie), `N8_SCREEN_LOCKED=1` (Recht fehlt). Tests: 174.
+
 ## [1.75.0] – 2026-12-11
 
 ### 🚦 Status-LED am YM-258: Rot/Grün/Gelb wieder an – mit dem Firmware-Dienst, plus LED-Tests im Display-Menü

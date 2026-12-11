@@ -126,8 +126,10 @@ shot mini-ym258-aprs-menue 160 128 N8_POC=YM-258 N8_MINI_MENU=main N8_MINI_SEL=9
 shot mini-ym258-beenden  160 128 N8_POC=YM-258 N8_MINI_MENU=main N8_MINI_SEL=14
 # 1.71.0: Display-Menü (Helligkeit, Schoner-Helligkeit, Tastenlicht, Hinweis-LED)
 shot mini-ym258-display-eintrag 160 128 N8_POC=YM-258 N8_MINI_MENU=main N8_MINI_SEL=11
-shot mini-ym258-display   160 128 N8_POC=YM-258 N8_MINI_MENU=display N8_CHARGE=1
-shot mini-ym258-display-2 160 128 N8_POC=YM-258 N8_MINI_MENU=display N8_CHARGE=1 N8_MINI_SEL=12
+# 1.76.0: Zeile „Display aus“ (zweite Zeile) – Vorführwert 30 s, Schoner 2 min → Hinweis „kein Schoner“
+shot mini-ym258-display   160 128 N8_POC=YM-258 N8_MINI_MENU=display N8_CHARGE=1 N8_MINI_SEL=1
+shot mini-ym258-display-aus 160 128 N8_POC=YM-258 N8_MINI_MENU=display N8_CHARGE=1 N8_MINI_SEL=1 N8_SCREEN_OFF=30
+shot mini-ym258-display-2 160 128 N8_POC=YM-258 N8_MINI_MENU=display N8_CHARGE=1 N8_MINI_SEL=13
 shot mini-ym258-module    160 128 N8_POC=YM-258 N8_MINI_WIDGETS=channel,speaker,meter,today N8_MINI_SCALE=s
 shot mini-128x160         128 160
 shot mini-ym258-gross     480 384 N8_POC=YM-258 N8_DEMO_IDLE=1

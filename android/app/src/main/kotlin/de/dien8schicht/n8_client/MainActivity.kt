@@ -152,6 +152,8 @@ class MainActivity : FlutterActivity() {
                     "brightness" -> result.success(setBrightness(call.argument<Double>("level") ?: -1.0))
                     // 1.71.0: Systemhelligkeit (0…255, gilt auch außerhalb des Clients) und Tastenbeleuchtung
                     "sysBrightness" -> result.success(sysBrightness(call.argument<Int>("value") ?: -1))
+                    // 1.76.0: Zeit bis Display aus (ms; 0 = Wert vor dem Client wiederherstellen, -1 = nie)
+                    "screenOff" -> result.success(screenOff(call.argument<Int>("ms") ?: 0))
                     "keyLight" -> {
                         @Suppress("UNCHECKED_CAST")
                         val m = (call.arguments as? Map<String, Any?>) ?: emptyMap()
@@ -306,6 +308,33 @@ class MainActivity : FlutterActivity() {
             android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, value.coerceIn(1, 255))
         }.getOrDefault(false)
         val cur = runCatching { android.provider.Settings.System.getInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS) }.getOrDefault(-1)
+        return mapOf("value" to cur, "canWrite" to can, "ok" to ok)
+    }
+
+    /**
+     * 1.76.0 (Daniel): Zeit bis das Display ausgeht = Systemeinstellung SCREEN_OFF_TIMEOUT. Braucht WRITE_SETTINGS.
+     * ms > 0 setzen, -1 = nie (Int.MAX_VALUE), 0 = den Wert von vor der ersten Änderung wiederherstellen.
+     * Der Originalwert liegt in den SharedPreferences „n8_display“, damit „System“ ihn auch nach Neustarts findet.
+     */
+    private fun screenOff(ms: Int): Map<String, Any?> {
+        val cr = contentResolver
+        val key = android.provider.Settings.System.SCREEN_OFF_TIMEOUT
+        val can = Build.VERSION.SDK_INT < 23 || android.provider.Settings.System.canWrite(this)
+        val prefs = getSharedPreferences("n8_display", Context.MODE_PRIVATE)
+        val cur0 = runCatching { android.provider.Settings.System.getInt(cr, key) }.getOrDefault(-1)
+        var ok = false
+        if (can) ok = runCatching {
+            if (ms == 0) {
+                val orig = prefs.getInt("orig", -1)
+                if (orig > 0) android.provider.Settings.System.putInt(cr, key, orig)
+                prefs.edit().remove("orig").apply()
+                true
+            } else {
+                if (!prefs.contains("orig") && cur0 > 0) prefs.edit().putInt("orig", cur0).apply()
+                android.provider.Settings.System.putInt(cr, key, if (ms < 0) Int.MAX_VALUE else ms)
+            }
+        }.getOrDefault(false)
+        val cur = runCatching { android.provider.Settings.System.getInt(cr, key) }.getOrDefault(-1)
         return mapOf("value" to cur, "canWrite" to can, "ok" to ok)
     }
 
