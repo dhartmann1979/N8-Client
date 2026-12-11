@@ -1403,22 +1403,65 @@ class MainActivity : FlutterActivity() {
         if (intent.hasCategory(Intent.CATEGORY_HOME)) emit(mapOf("type" to "home"))
     }
 
-    /** Akkustand für die Statusleiste der Mini-Ansicht (Prozent, lädt). */
-    /// 1.70.0: Akku aus der (klebenden) Systemnachricht ACTION_BATTERY_CHANGED – dieselbe Quelle wie die Android-
-    /// Statusleiste. BATTERY_PROPERTY_CAPACITY lieferte auf manchen Firmwares (ELINK) veraltete Werte; nur Rückfall.
+    /** Akkustand für die Statusleiste der Mini-Ansicht (Prozent, lädt, Quelle). */
+    /// 1.73.x (Daniel: „Akku-Symbol ist nicht live“, auch nach 1.70.0): ACTION_BATTERY_CHANGED und damit auch die
+    /// Android-Statusleiste sind nur so frisch wie healthd. Meldet der Kernel-Treiber (ELINK YM-258) Änderungen nicht
+    /// per uevent, liest healthd ohne Ladekabel nur alle 1–10 min nach – die Nachricht kommt dann gar nicht.
+    /// Deshalb zuerst direkt den Kernel lesen (/sys/class/power_supply, auf dem YM-258 lesbar), dann
+    /// BATTERY_PROPERTY_CAPACITY (healthd liest dabei die Kernel-Datei frisch), zuletzt die Systemnachricht.
     private fun batteryFrom(i: Intent?): Map<String, Any> {
         val level = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = i?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
         val status = i?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
         val plugged = i?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0
-        var pct = if (level >= 0 && scale > 0) Math.round(level * 100f / scale) else -1
-        if (pct < 0) {
-            val bm = getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
-            pct = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        }
-        val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+        val intentPct = if (level >= 0 && scale > 0) Math.round(level * 100f / scale) else -1
+        val intentCharging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
             status == android.os.BatteryManager.BATTERY_STATUS_FULL && plugged != 0
-        return mapOf("level" to pct, "charging" to charging)
+        val k = kernelBattery()
+        var pct = k.first
+        var source = "kernel"
+        if (pct !in 0..100) {
+            pct = runCatching {
+                (getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager)
+                    .getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            }.getOrDefault(-1)
+            source = "healthd"
+        }
+        if (pct !in 0..100) {
+            pct = intentPct
+            source = "intent"
+        }
+        val charging = k.second ?: intentCharging
+        return mapOf("level" to pct, "charging" to charging, "source" to source, "intentLevel" to intentPct)
+    }
+
+    @Volatile private var batteryDir: java.io.File? = null
+    @Volatile private var chargerDirs: List<java.io.File> = emptyList()
+    @Volatile private var batteryScanned = false
+
+    private fun sysRead(f: java.io.File): String = runCatching { f.readText().trim() }.getOrDefault("")
+
+    /** Ladestand und Ladezustand direkt vom Kernel-Treiber; (−1, null) wenn nicht lesbar (SELinux, kein Treiber). */
+    private fun kernelBattery(): Pair<Int, Boolean?> {
+        if (!batteryScanned) {
+            batteryScanned = true
+            val all = runCatching { java.io.File("/sys/class/power_supply").listFiles()?.toList() }.getOrNull().orEmpty()
+            val bats = all.filter { sysRead(java.io.File(it, "type")).equals("Battery", true) }
+            batteryDir = (bats.firstOrNull { it.name == "battery" } ?: bats.firstOrNull())
+                ?.takeIf { sysRead(java.io.File(it, "capacity")).toIntOrNull() != null }
+            chargerDirs = all.filter { sysRead(java.io.File(it, "type")) in setOf("Mains", "USB", "USB_DCP", "USB_CDP", "USB_ACA", "USB_C", "USB_PD", "Wireless") }
+        }
+        val d = batteryDir ?: return -1 to null
+        val cap = sysRead(java.io.File(d, "capacity")).toIntOrNull() ?: return -1 to null
+        val st = sysRead(java.io.File(d, "status"))
+        val online = chargerDirs.any { sysRead(java.io.File(it, "online")) == "1" }
+        val charging: Boolean? = when {
+            st.equals("Charging", true) -> true
+            st.equals("Full", true) -> online
+            st.isEmpty() || st.equals("Unknown", true) -> null
+            else -> false
+        }
+        return cap.coerceIn(0, 100) to charging
     }
 
     private fun battery(): Map<String, Any> =

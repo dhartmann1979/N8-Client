@@ -24,6 +24,7 @@ import '../../core/app_controller.dart';
 import '../../core/aprs.dart' show aprsLat, aprsLon;
 import '../../core/codeplug.dart' show Channel;
 import '../../core/mini_layout.dart';
+import '../../core/net_type.dart' show BatteryReading;
 import '../../core/stats.dart';
 import '../../core/wifi.dart';
 import '../../frn/frn_client.dart';
@@ -101,8 +102,9 @@ class MiniShellState extends State<MiniShell> {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      // 1.70.0: Akku kommt live per Systemnachricht; zusätzlich alle 10 s nachlesen (vorher nur jede Minute)
-      if (_ticks++ % 10 == 0) unawaited(app.readBattery());
+      // 1.73.1: Akku alle 5 s direkt vom Kernel nachlesen – auf dem YM-258 kommt die Android-Systemnachricht
+      // ohne Ladekabel nur alle paar Minuten (1.70.0 verließ sich darauf)
+      if (_ticks++ % 5 == 0) unawaited(app.readBattery());
       if (_ticks % 5 == 1) unawaited(app.readSignal());
       if (_ticks % 10 == 1 && (menu == 'wlan' || page == 4)) unawaited(_wifiRefresh());
       _saverTick();
@@ -882,6 +884,8 @@ class MiniShellState extends State<MiniShell> {
       if (app.display != null) _Row('Display', '${app.display!.widthPx}×${app.display!.heightPx} ${app.display!.densityDpi}dpi', dimLeft: true),
       if (app.poc.isPoc) _Row('PoC', app.poc.label.isEmpty ? 'erkannt' : app.poc.label, dimLeft: true),
       if (app.battery >= 0) _Row('Akku', '${app.battery} %${app.charging ? ' lädt' : ''}', dimLeft: true),
+      if (app.battery >= 0 && app.batterySource.isNotEmpty) // 1.73.1: zur Kontrolle, ob live gelesen wird
+        _Row('Akku-Quelle', BatteryReading(app.battery, app.charging, app.batterySource).label, dimLeft: true),
       _Row('Berechtigungen', app.permBanner.isEmpty ? 'OK' : '${app.permBanner.length} offen', dimLeft: true, color: app.permBanner.isEmpty ? null : N8Colors.amber),
     ];
   }

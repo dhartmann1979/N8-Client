@@ -259,16 +259,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       }
       if (e is Map && e['type'] == 'rawkey') cps.onRawKey(e['code'] as int? ?? -1, '${e['source'] ?? 'key'}');
       if (e is Map && e['type'] == 'screen') onScreen?.call(e['on'] == true); // 1.50.0: Display aus → sperren
-      if (e is Map && e['type'] == 'battery') {
-        // 1.70.0 (Daniel: „Akku-Anzeige ist nicht live synchron“): Android meldet jede Änderung sofort
-        final lv = e['level'] as int? ?? -1;
-        final ch = e['charging'] == true;
-        if (lv != battery || ch != charging) {
-          battery = lv;
-          charging = ch;
-          notifyListeners();
-        }
-      }
+      if (e is Map && e['type'] == 'battery') _applyBattery(e); // 1.70.0: Android meldet jede Änderung sofort
       if (e is Map && e['type'] == 'home') {
         onHomeKey?.call();
         unawaited(refreshHome());
@@ -587,6 +578,12 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   int battery = -1;
   bool charging = false;
 
+  /// 1.73.1: woher der Akkustand kommt – „kernel“ (direkt vom Treiber, live), „healthd“ (Android liest den Treiber
+  /// auf Anfrage) oder „intent“ (Systemnachricht; auf manchen PoCs nur alle paar Minuten frisch).
+  String batterySource = '';
+
+  /// Akku für die Mini-Statuszeile. Die Mini-Ansicht fragt alle 5 s nach, weil manche Kernel-Treiber (ELINK YM-258)
+  /// Änderungen nicht melden und Android sie dann erst nach Minuten weitergibt.
   Future<void> readBattery() async {
     if (demo) {
       battery = int.tryParse(Platform.environment['N8_AKKU'] ?? '') ?? 78;
@@ -594,10 +591,18 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     }
     if (!Platform.isAndroid) return;
     try {
-      final m = await n8System.invokeMapMethod<String, dynamic>('battery') ?? {};
-      battery = m['level'] as int? ?? -1;
-      charging = m['charging'] == true;
+      _applyBattery(await n8System.invokeMapMethod<String, dynamic>('battery') ?? const {});
     } catch (_) {}
+  }
+
+  void _applyBattery(Map<dynamic, dynamic> m) {
+    final b = BatteryReading.fromMap(m);
+    if (b.source != batterySource && b.source.isNotEmpty) log.info('Akku: Quelle ${b.label} (${b.level} %)');
+    final changed = b.level != battery || b.charging != charging || b.source != batterySource;
+    battery = b.level;
+    charging = b.charging;
+    batterySource = b.source;
+    if (changed) notifyListeners();
   }
 
   /// 1.57.0: Empfang Mobilfunk/WLAN für die Statuszeile der Mini-Ansicht (Android; Demo: N8_MOBIL=3:4G, N8_WLAN=3).

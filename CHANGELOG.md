@@ -2,6 +2,27 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.74.0] – 2026-12-11
+
+### 🔋 Mini-Ansicht: Akku-Symbol jetzt wirklich live
+
+**Der Fehler (Daniel, 11.12.2026):** „Akku Symbol ist nicht Live.“ – auch nach 1.70.0 blieb der Akkustand in der
+Statuszeile des YM-258 minutenlang stehen.
+
+**Ursache:** 1.70.0 hat sich auf die Android-Systemnachricht `ACTION_BATTERY_CHANGED` verlassen (dieselbe Quelle wie die
+Android-Statusleiste). Die ist aber nur so frisch wie der Android-Akkudienst *healthd*: Meldet der Kernel-Treiber eine
+Änderung nicht selbst (ELINK YM-258), liest healthd ohne Ladekabel nur jede Minute, bei ruhendem Gerät alle zehn Minuten
+nach – die Nachricht kommt dann einfach nicht. Auch das Nachlesen alle 10 s holte nur diesen alten Wert.
+
+**Jetzt:**
+- Der Client liest den Akkustand **direkt vom Kernel-Treiber** (`/sys/class/power_supply/…/capacity` und `status`,
+  Ladegerät über `online`) – **alle 5 s** und bei jeder Systemnachricht. Ladekabel ein/aus wird ebenso schnell erkannt.
+- Ist der Kernel nicht lesbar (SELinux auf normalen Handys), fragt der Client Android direkt nach dem Ladestand
+  (`BATTERY_PROPERTY_CAPACITY`, liest die Kernel-Datei ebenfalls frisch), erst zuletzt die Systemnachricht.
+- **Menü › System** zeigt neu die **Akku-Quelle** (*Kernel (live)*, *Android-Dienst* oder *Systemnachricht*), ein
+  Quellenwechsel steht im Ereignisprotokoll.
+- Tests: 172.
+
 ## [1.73.0] – 2026-12-11
 
 ### 🔧 Android: Update blieb im Dialog „Diese App aktualisieren?“ hängen

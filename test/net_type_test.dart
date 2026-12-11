@@ -72,4 +72,17 @@ void main() {
       expect(SignalInfo.fromDemo('2', 'x'), const SignalInfo(cell: 2, wifi: -1));
     });
   });
+
+  test('1.73.1: Akkustand aus dem Systemkanal – Quelle, Grenzen, ältere Gegenstelle', () {
+    final k = BatteryReading.fromMap({'level': 57, 'charging': true, 'source': 'kernel'});
+    expect(k.level, 57);
+    expect(k.charging, isTrue);
+    expect(k.label, 'Kernel (live)');
+    expect(BatteryReading.fromMap({'level': 101}).level, -1);
+    expect(BatteryReading.fromMap({'level': -1}).level, -1);
+    expect(BatteryReading.fromMap({'level': 42.0, 'source': 'intent'}).label, 'Systemnachricht');
+    final old = BatteryReading.fromMap({'level': 80, 'charging': false});
+    expect(old.source, '');
+    expect(old.charging, isFalse);
+  });
 }

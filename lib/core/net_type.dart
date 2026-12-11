@@ -190,3 +190,26 @@ class SignalInfo {
   @override
   int get hashCode => Object.hash(cell, gen, wifi);
 }
+
+/// 1.73.1: Akkustand aus dem Systemkanal (`battery`-Aufruf bzw. -Ereignis) für die Mini-Statuszeile.
+class BatteryReading {
+  final int level; // 0–100, −1 = unbekannt
+  final bool charging;
+  final String source; // kernel | healthd | intent | '' (ältere Gegenstelle)
+
+  const BatteryReading(this.level, this.charging, this.source);
+
+  factory BatteryReading.fromMap(Map<dynamic, dynamic> m) {
+    final raw = m['level'];
+    final lv = raw is num ? raw.round() : -1;
+    return BatteryReading(lv >= 0 && lv <= 100 ? lv : -1, m['charging'] == true, '${m['source'] ?? ''}');
+  }
+
+  /// Klartext der Quelle fürs Systemmenü und Protokoll.
+  String get label => switch (source) {
+    'kernel' => 'Kernel (live)',
+    'healthd' => 'Android-Dienst',
+    'intent' => 'Systemnachricht',
+    _ => source,
+  };
+}
