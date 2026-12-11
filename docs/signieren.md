@@ -30,22 +30,56 @@ Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_AL
 
 ## Windows – allgemein gültiges Code-Signing-Zertifikat
 
-Damit Windows (SmartScreen) und Virenscanner dem Programm vertrauen, braucht es ein Zertifikat einer **öffentlich
-vertrauenswürdigen Zertifizierungsstelle**. Das stellt die CA nur nach einer **Identitätsprüfung** aus – es lässt sich nicht
-im Repository erzeugen. Seit 2023 liegt der private Schlüssel außerdem immer in einem Hardware-Modul bzw. in der Cloud der CA
-(keine exportierbare PFX-Datei mehr), deshalb signiert die CI über die Cloud-Dienste der Anbieter.
+Damit Windows (SmartScreen, **Intelligente App-Steuerung**) und Virenscanner dem Programm vertrauen, braucht es ein Zertifikat
+einer **öffentlich vertrauenswürdigen Zertifizierungsstelle**. Das stellt die CA nur nach einer **Identitätsprüfung** aus – es
+lässt sich weder im Repository noch mit openssl erzeugen. Seit Juni 2023 liegt der private Schlüssel neuer Zertifikate außerdem
+immer in einem Hardware-Modul bzw. in der Cloud der CA (keine exportierbare PFX-Datei mehr), deshalb signiert die CI über die
+Cloud-Dienste der Anbieter.
 
-Die CI unterstützt zwei Wege; es reicht einer:
+Signiert werden `n8_client.exe` und **alle DLLs** des Pakets, für **x64 und ARM64**, mit SHA-256 und RFC-3161-Zeitstempel
+(die Signatur bleibt nach Ablauf des Zertifikats gültig). Die mitgelieferte C++-Laufzeit (`msvcp140.dll` …) ist schon von
+Microsoft signiert und kommt erst **nach** dem Signieren ins Paket. Danach prüft die CI das Ergebnis mit
+`Get-AuthenticodeSignature`, schreibt es in die Job-Zusammenfassung und in den Release-Text und **bricht ab**, wenn ein
+Signierweg eingerichtet ist, die Signatur aber nicht gültig ist. Ohne Secrets wird der Schritt übersprungen – der Build und
+das Release laufen wie bisher, nur mit einer Warnung „Windows unsigniert“. Pull Requests werden nie signiert.
 
-| | **SignPath Foundation** | **Certum Open Source Code Signing (Cloud)** |
-|---|---|---|
-| Kosten | kostenlos für Open-Source-Projekte | kostenpflichtig, Jahreszertifikat (Preis siehe Certum-Shop) |
-| Herausgeber in Windows | „SignPath Foundation“ | „Open Source Developer, *Vorname Nachname*“ |
-| Voraussetzung | Antrag und Freigabe durch SignPath; OSI-Lizenz (GPL-3.0 ✓), öffentliches Repo, Signier-Richtlinie im Repo ([CODE_SIGNING.md](../CODE_SIGNING.md)), MFA bei GitHub und SignPath | Bestellung bei Certum, Identitätsnachweis (Ausweis), SimplySign-App für den TOTP-Code |
-| Secrets | `SIGNPATH_API_TOKEN`, `SIGNPATH_ORGANIZATION_ID` | `CERTUM_EMAIL`, `CERTUM_OTP` (Base32-TOTP-Seed bzw. `otpauth://`-URI aus der SimplySign-Einrichtung) |
+### Welcher Weg? (Stand Dezember 2026)
 
-**Microsoft Azure Artifact Signing** (früher Trusted Signing) wäre am günstigsten, nimmt in der EU aber nur Organisationen
-mit Firmensitz und Historie an – Einzelpersonen derzeit nur aus den USA und Kanada.
+| | **SignPath Foundation** | **Certum Open Source (Cloud)** | **Azure Artifact Signing** | **Eigene PFX-Datei** |
+|---|---|---|---|---|
+| Kosten | kostenlos (Open Source) | Jahreszertifikat, kostenpflichtig (Certum-Shop) | ca. 10 $/Monat (Basic) | je nach Zertifikat |
+| Herausgeber in Windows | „SignPath Foundation“ | „Open Source Developer, *Name*“ | Name der Firma/Person | aus dem Zertifikat |
+| Für Daniel möglich? | ✓ (GPL-3.0, öffentliches Repo) | ✓ (Ausweis + SimplySign-App) | ✗ Einzelpersonen nur USA/Kanada; in der EU nur Organisationen | nur mit altem exportierbarem oder Test-Zertifikat |
+| ARM64 signiert | ✓ | ✓ | ✗ (Action läuft nicht auf ARM-Runnern) | ✓ |
+| Aufwand | Antrag, Wartezeit, Signier-Richtlinie [CODE_SIGNING.md](../CODE_SIGNING.md) | Bestellung, Identitätsprüfung | Azure-Konto, Identitätsprüfung, App-Registrierung | gering |
+| Secrets | `SIGNPATH_API_TOKEN`, `SIGNPATH_ORGANIZATION_ID` | `CERTUM_EMAIL`, `CERTUM_OTP` | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_CERT_PROFILE` | `WINDOWS_PFX_BASE64`, `WINDOWS_PFX_PASSWORD` |
+
+**Empfehlung:** zuerst **SignPath** beantragen (kostenlos). Wird der Antrag abgelehnt oder dauert er zu lange, **Certum Open
+Source** – damit steht der eigene Name als Herausgeber im Windows-Dialog. Ein klassisches OV/EV-Zertifikat großer CAs
+(DigiCert, Sectigo …) kommt heute ebenfalls nur noch auf Hardware-Token bzw. in deren Cloud und kostet deutlich mehr; ein
+EV-Zertifikat bringt seit 2024 keinen SmartScreen-Vorteil mehr gegenüber OV.
+
+Sind mehrere Wege eingerichtet, gilt: **Certum → SignPath → Azure → PFX**. Neue Zertifikate brauchen anfangs etwas
+**Reputation** bei SmartScreen – die Warnung verschwindet nach einigen Downloads. Die Intelligente App-Steuerung lässt
+korrekt signierte Programme dagegen sofort zu.
+
+### Alles von Linux aus einrichten
+
+Signiert wird in GitHub Actions; am eigenen Rechner braucht es nur `gh` (angemeldet: `gh auth login`). Das Skript
+`tool/windows-signing.sh` fragt die Werte ab (nichts landet in der Shell-Historie oder im Repository):
+
+```bash
+tool/windows-signing.sh status          # welche Secrets gesetzt sind und welcher Weg beim nächsten Build greift
+tool/windows-signing.sh signpath        # nach der Freigabe durch SignPath
+tool/windows-signing.sh certum          # nach Bestellung + SimplySign-Einrichtung
+tool/windows-signing.sh azure           # nur mit Azure-Konto (Firma)
+tool/windows-signing.sh pfx datei.pfx   # vorhandene PFX-Datei mit privatem Schlüssel
+tool/windows-signing.sh test            # Testzertifikat zum Probieren (siehe unten)
+tool/windows-signing.sh test-entfernen
+tool/windows-signing.sh pruefen N8-Client-1.74.0-windows-x64.zip   # Signatur prüfen (braucht osslsigncode)
+```
+
+Ohne Skript geht es genauso direkt: `gh secret set SIGNPATH_API_TOKEN -R dhartmann1979/N8-Client` (fragt den Wert ab).
 
 ### Weg A: SignPath Foundation (kostenlos)
 
@@ -55,18 +89,38 @@ mit Firmensitz und Historie an – Einzelpersonen derzeit nur aus den USA und Ka
    - Signier-Richtlinie `release-signing`,
    - Artefakt-Konfiguration `windows`: ZIP-Ordner mit `**/*.exe` und `**/*.dll` (Authenticode, SHA-256, Zeitstempel),
    - „Trusted Build System“ GitHub mit dem Repository verbinden.
-3. Secrets setzen: `SIGNPATH_API_TOKEN` (API-Token eines CI-Benutzers) und `SIGNPATH_ORGANIZATION_ID`.
+3. `tool/windows-signing.sh signpath` – setzt `SIGNPATH_API_TOKEN` (API-Token eines CI-Benutzers) und
+   `SIGNPATH_ORGANIZATION_ID`.
 
 ### Weg B: Certum Open Source Code Signing
 
 1. Bei Certum *Open Source Code Signing in the Cloud* bestellen und die Identität bestätigen.
 2. SimplySign aktivieren; beim Einrichten des Zwei-Faktor-Codes den QR-Code bzw. den Base32-Schlüssel sichern.
-3. Secrets setzen: `CERTUM_EMAIL` und `CERTUM_OTP`. Am besten in einer geschützten GitHub-Umgebung „signing“ mit
-   Freigabe durch den Inhaber.
+3. `tool/windows-signing.sh certum` – setzt `CERTUM_EMAIL` und `CERTUM_OTP`.
 
-Die CI signiert dann `n8_client.exe` und alle DLLs mit SHA-256 und Zeitstempel (Signatur bleibt nach Ablauf des
-Zertifikats gültig), prüft das Ergebnis mit `Get-AuthenticodeSignature` und bricht ab, wenn die Signatur nicht gültig ist.
-Neue Zertifikate brauchen anfangs etwas **Reputation** bei SmartScreen – die Warnung verschwindet nach einigen Downloads.
+### Weg C: Azure Artifact Signing (früher Trusted Signing)
+
+Nur, falls später eine Organisation (Verein, Firma mit Sitz in der EU) dahintersteht.
+
+1. Im Azure-Portal ein *Artifact Signing*-Konto anlegen, Identität prüfen lassen, Zertifikatprofil (*Public Trust*) erstellen.
+2. App-Registrierung in Entra ID mit geheimem Clientschlüssel anlegen und ihr die Rolle
+   *Artifact Signing Certificate Profile Signer* auf dem Konto geben.
+3. `tool/windows-signing.sh azure` – Endpunkt je nach Region, z. B. `https://weu.codesigning.azure.net/`.
+
+Einschränkung: Microsofts Action unterstützt keine Windows-ARM-Runner, das ARM64-Paket bleibt auf diesem Weg unsigniert
+(die CI warnt, bricht aber nicht ab).
+
+### Weg D: eigene PFX-Datei / Testlauf
+
+Für ein vorhandenes, noch exportierbares Zertifikat (vor Juni 2023 ausgestellt) oder eine eigene Firmen-CA:
+`tool/windows-signing.sh pfx datei.pfx`. Die CI signiert dann mit `signtool` aus dem Windows SDK; der Zeitstempel-Server
+lässt sich mit der Repository-Variable `WINDOWS_TIMESTAMP_URL` ändern (Standard `http://timestamp.digicert.com`).
+
+**Signierstrecke probieren, bevor das echte Zertifikat da ist:** `tool/windows-signing.sh test` erzeugt mit openssl ein
+selbst ausgestelltes Testzertifikat (`~/n8-client-windows/`) und hinterlegt es. Der nächste Build signiert damit, die CI
+akzeptiert die Signatur als „Testsignatur“ und der Release-Text sagt das auch so. **Windows vertraut diesem Zertifikat
+nicht** – SmartScreen und Intelligente App-Steuerung verhalten sich wie bei einem unsignierten Paket. Danach daher
+`tool/windows-signing.sh test-entfernen`.
 
 ## macOS und iOS
 

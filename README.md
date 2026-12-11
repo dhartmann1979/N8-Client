@@ -205,9 +205,10 @@ Das Linux-Icon-Set (`packaging/linux/icons/hicolor`) entsteht mit `tool/linux-ic
 - *Android:* einmal `tool/android-signing.sh` (Linux/macOS) bzw. `tool\android-signing.ps1` (Windows) ausführen – erzeugt den
   festen Schlüssel und legt die Secrets an. Ohne ihn signiert die CI mit einem Debug-Schlüssel und Updates verlangen eine
   Neuinstallation.
-- *Windows:* die CI signiert `n8_client.exe` und alle DLLs automatisch, sobald ein öffentlich vertrauenswürdiges Zertifikat
-  hinterlegt ist – kostenlos über die **SignPath Foundation** (Open Source) oder mit einem **Certum Open Source Code Signing**-Zertifikat
-  (Cloud). Richtlinie: [CODE_SIGNING.md](CODE_SIGNING.md).
+- *Windows:* die CI signiert `n8_client.exe` und alle DLLs (x64 und ARM64) automatisch, sobald ein öffentlich vertrauenswürdiges
+  Zertifikat hinterlegt ist – kostenlos über die **SignPath Foundation** (Open Source), mit einem **Certum Open Source Code Signing**-Zertifikat
+  (Cloud), über **Azure Artifact Signing** oder eine eigene **PFX-Datei**. Einrichten von Linux aus: `tool/windows-signing.sh`
+  (auch mit Testzertifikat zum Probieren). Ohne Secrets wird nicht signiert und nichts bricht. Richtlinie: [CODE_SIGNING.md](CODE_SIGNING.md).
 - Jeder Release-Text nennt unter *Signaturen*, womit die Pakete signiert sind.
 
 **Selbst-Update prüfen**: `N8_UPDATE_TEST=<URL eines Pakets> ./n8_client` lädt das Paket sofort und installiert es.

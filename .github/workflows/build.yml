@@ -141,8 +141,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       # Signierung greift automatisch, sobald eines der Zertifikate als Secret hinterlegt ist (siehe docs/signieren.md)
+      # Vorrang, falls mehrere hinterlegt sind: Certum → SignPath → Azure Artifact Signing → eigene PFX-Datei.
       HAS_CERTUM: ${{ secrets.CERTUM_EMAIL != '' && secrets.CERTUM_OTP != '' }}
       HAS_SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+      HAS_AZURE: ${{ secrets.AZURE_SIGNING_ACCOUNT != '' && secrets.AZURE_CLIENT_SECRET != '' }}
+      HAS_PFX: ${{ secrets.WINDOWS_PFX_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
@@ -191,9 +194,22 @@ jobs:
           Copy-Item "$env:VCPKG_ROOT\installed\arm64-windows\bin\*.dll" build/windows/arm64/runner/Release/
           Get-ChildItem build/windows/arm64/runner/Release -Filter *.dll | Select-Object Name, Length
 
+      - name: Signierweg ermitteln
+        shell: pwsh
+        run: |
+          $way = 'keiner'
+          if ('${{ github.event_name }}' -ne 'pull_request') {
+            if ($env:HAS_CERTUM -eq 'true') { $way = 'certum' }
+            elseif ($env:HAS_SIGNPATH -eq 'true') { $way = 'signpath' }
+            elseif ($env:HAS_AZURE -eq 'true') { $way = 'azure' }
+            elseif ($env:HAS_PFX -eq 'true') { $way = 'pfx' }
+          }
+          "SIGN_WAY=$way" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "Windows-Signierweg (${{ matrix.arch }}): $way"
+
       # Weg A: Certum „Open Source Code Signing“ (Cloud/SimplySign) – Herausgeber: „Open Source Developer, <Name>“
       - name: Signieren mit Certum (SimplySign)
-        if: env.HAS_CERTUM == 'true' && github.event_name != 'pull_request'
+        if: env.SIGN_WAY == 'certum'
         shell: pwsh
         env:
           CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
@@ -207,7 +223,7 @@ jobs:
       # Weg B: SignPath Foundation (kostenlos für Open Source) – Herausgeber: „SignPath Foundation“
       - name: Unsigniertes Paket für SignPath bereitstellen
         id: unsigned
-        if: env.HAS_SIGNPATH == 'true' && env.HAS_CERTUM != 'true' && github.event_name != 'pull_request'
+        if: env.SIGN_WAY == 'signpath'
         uses: actions/upload-artifact@v4
         with:
           name: windows-unsigned-${{ matrix.arch }}
@@ -230,6 +246,53 @@ jobs:
         run: |
           Remove-Item -Recurse -Force build/windows/${{ matrix.arch }}/runner/Release
           Move-Item build/windows/${{ matrix.arch }}/runner/Release-signed build/windows/${{ matrix.arch }}/runner/Release
+
+      # Weg C: Microsoft Azure Artifact Signing (früher Trusted Signing) – nur Firmen bzw. Einzelpersonen in USA/Kanada.
+      # Die Action läuft laut Microsoft nicht auf Windows-ARM-Runnern: ARM64 bleibt bei diesem Weg unsigniert (Warnung).
+      - name: Signieren mit Azure Artifact Signing
+        if: env.SIGN_WAY == 'azure' && matrix.arch == 'x64'
+        uses: azure/artifact-signing-action@v2
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
+          files-folder: ${{ github.workspace }}\build\windows\${{ matrix.arch }}\runner\Release
+          files-folder-filter: exe,dll
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      # Weg D: eigene PFX-Datei (älteres exportierbares Zertifikat, Firmen-CA oder Testzertifikat aus tool/windows-signing.sh)
+      - name: Signieren mit PFX-Datei (signtool)
+        if: env.SIGN_WAY == 'pfx'
+        shell: pwsh
+        env:
+          PFX_B64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+          TS_URL: ${{ vars.WINDOWS_TIMESTAMP_URL || 'http://timestamp.digicert.com' }}
+        run: |
+          $hostArch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
+          $tools = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\*\signtool.exe" | Sort-Object FullName
+          $st = ($tools | Where-Object { $_.Directory.Name -eq $hostArch } | Select-Object -Last 1)
+          if (-not $st) { $st = $tools | Where-Object { $_.Directory.Name -eq 'x64' } | Select-Object -Last 1 }
+          if (-not $st) { throw "signtool.exe nicht gefunden" }
+          "signtool: $($st.FullName)"
+          $pfx = Join-Path $env:RUNNER_TEMP 'n8-sign.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String(($env:PFX_B64 -replace '\s','')))
+          try {
+            $files = Get-ChildItem build/windows/${{ matrix.arch }}/runner/Release -Recurse -Include *.exe,*.dll | ForEach-Object FullName
+            # Zeitstempel-Server sind manchmal kurz weg: bis zu 3 Versuche
+            for ($i = 1; $i -le 3; $i++) {
+              & $st.FullName sign /fd SHA256 /f $pfx /p $env:PFX_PASSWORD /tr $env:TS_URL /td SHA256 /d "N8 Client" /du "https://github.com/${{ github.repository }}" @files
+              if ($LASTEXITCODE -eq 0) { break }
+              if ($i -eq 3) { throw "Signieren fehlgeschlagen" }
+              Start-Sleep -Seconds (10 * $i)
+            }
+          } finally { Remove-Item -Force $pfx -ErrorAction SilentlyContinue }
 
       # 1.54.0: C++-Laufzeit (msvcp140, vcruntime140 …) aus genau dem Visual Studio, das gebaut hat, neben das Programm
       # legen. Ein mit neuem Toolset (14.5x) gebautes Programm stürzt mit einer älteren System-Laufzeit ab, und auf
@@ -256,11 +319,21 @@ jobs:
           $sig = Get-AuthenticodeSignature build/windows/${{ matrix.arch }}/runner/Release/n8_client.exe
           $who = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { '–' }
           "### Windows-Signatur (${{ matrix.arch }})`n`nStatus: **$($sig.Status)** · Zertifikat: $who · Zeitstempel: $([bool]$sig.TimeStamperCertificate)" >> $env:GITHUB_STEP_SUMMARY
-          "$($sig.Status)|$who" | Out-File -Encoding utf8 "windows-signatur-${{ matrix.arch }}.txt"
-          if (($env:HAS_CERTUM -eq 'true' -or $env:HAS_SIGNPATH -eq 'true') -and '${{ github.event_name }}' -ne 'pull_request' -and $sig.Status -ne 'Valid') {
+          "Signierweg: $env:SIGN_WAY · Hinweis: $($sig.StatusMessage)" >> $env:GITHUB_STEP_SUMMARY
+          $state = "$($sig.Status)"
+          $selfSigned = $sig.SignerCertificate -and $sig.SignerCertificate.Subject -eq $sig.SignerCertificate.Issuer
+          if ($env:SIGN_WAY -eq 'keiner') {
+            if ($sig.Status -ne 'Valid') { Write-Output "::warning title=Windows unsigniert::Kein Code-Signing-Zertifikat hinterlegt – siehe docs/signieren.md" }
+          } elseif ($env:SIGN_WAY -eq 'azure' -and '${{ matrix.arch }}' -eq 'arm64') {
+            Write-Output "::warning title=Windows ARM64 unsigniert::Azure Artifact Signing läuft nicht auf ARM-Runnern – ARM64-Paket bleibt unsigniert"
+          } elseif ($env:SIGN_WAY -eq 'pfx' -and $selfSigned -and $sig.SignerCertificate) {
+            # Testzertifikat: Signatur vorhanden, aber Windows kennt die Ausstellerin nicht – reicht für den Probelauf
+            $state = 'Test'
+            Write-Output "::warning title=Windows mit Testzertifikat::Selbst ausgestelltes Zertifikat – Windows vertraut ihm nicht (nur zum Probieren der Signierstrecke)"
+          } elseif ($sig.Status -ne 'Valid') {
             throw "Signatur ungültig: $($sig.Status) – $($sig.StatusMessage)"
           }
-          if ($sig.Status -ne 'Valid') { Write-Output "::warning title=Windows unsigniert::Kein Code-Signing-Zertifikat hinterlegt – siehe docs/signieren.md" }
+          "$state|$who" | Out-File -Encoding utf8 "windows-signatur-${{ matrix.arch }}.txt"
       - name: Paket schnüren
         shell: pwsh
         run: |
@@ -435,9 +508,12 @@ jobs:
             A=$(cat dist/android-signatur.txt 2>/dev/null || echo "?|?")
             case "$A" in *"Android Debug"*) echo "- **Android:** Debug-Schlüssel (noch kein fester Signierschlüssel hinterlegt)";;
               *) echo "- **Android:** ${A%%|*} · SHA-256 \`${A#*|}\`";; esac
-            W=$(tr -d '\r' < dist/windows-signatur-x64.txt 2>/dev/null || echo "?|?")
-            case "$W" in Valid*) echo "- **Windows:** signiert – ${W#*|}";;
-              *) echo "- **Windows:** unsigniert (SmartScreen warnt beim ersten Start: *Weitere Informationen → Trotzdem ausführen*)";; esac
+            for ARCH in x64 arm64; do
+              W=$(tr -d '\r' < "dist/windows-signatur-$ARCH.txt" 2>/dev/null || echo "?|?")
+              case "$W" in Valid*) echo "- **Windows ($ARCH):** signiert – ${W#*|}";;
+                Test*) echo "- **Windows ($ARCH):** Testsignatur (selbst ausgestelltes Zertifikat, Windows vertraut ihm nicht)";;
+                *) echo "- **Windows ($ARCH):** unsigniert (SmartScreen warnt beim ersten Start: *Weitere Informationen → Trotzdem ausführen*)";; esac
+            done
             echo ""
             echo "Mehr dazu: https://github.com/${{ github.repository }}/blob/main/docs/signieren.md"
           } >> release-notes.md
