@@ -87,8 +87,8 @@ Ohne Skript geht es genauso direkt: `gh secret set SIGNPATH_API_TOKEN -R dhartma
 1. Antrag stellen: <https://signpath.org> → *Apply* (Projekt `dhartmann1979/N8-Client`).
 2. Nach der Freigabe in SignPath anlegen:
    - Projekt mit Slug `n8-client`,
-   - Signier-Richtlinie `release-signing`,
-   - Artefakt-Konfiguration `windows`: ZIP-Ordner mit `**/*.exe` und `**/*.dll` (Authenticode, SHA-256, Zeitstempel),
+   - Signier-Richtlinie `n8-client`,
+   - Artefakt-Konfiguration (Standard des Projekts): ZIP-Ordner mit `**/*.exe` und `**/*.dll` (Authenticode, SHA-256, Zeitstempel),
    - „Trusted Build System“ GitHub mit dem Repository verbinden.
 3. `tool/windows-signing.sh signpath` – setzt `SIGNPATH_API_TOKEN` (API-Token eines CI-Benutzers) und
    `SIGNPATH_ORGANIZATION_ID`.
@@ -97,7 +97,7 @@ Ohne Skript geht es genauso direkt: `gh secret set SIGNPATH_API_TOKEN -R dhartma
 
 - **Projekt** mit Slug genau `n8-client`, Repository-URL `https://github.com/dhartmann1979/N8-Client`.
 - **Trusted Build System**: unter *Trusted Build Systems* „GitHub.com“ hinzufügen und mit dem Projekt verknüpfen.
-- **Artefakt-Konfiguration** mit Slug `windows` (GitHub liefert das Artefakt als ZIP):
+- **Artefakt-Konfiguration** als *Standard* des Projekts (GitHub liefert das Artefakt als ZIP):
 
   ```xml
   <?xml version="1.0" encoding="utf-8"?>
@@ -108,7 +108,10 @@ Ohne Skript geht es genauso direkt: `gh secret set SIGNPATH_API_TOKEN -R dhartma
     </zip-file>
   </artifact-configuration>
   ```
-- **Signier-Richtlinie** mit Slug `release-signing`, Zertifikat der Foundation zugeordnet, *Origin Verification* an.
+- **Signier-Richtlinie** mit Slug `n8-client`, Zertifikat der Foundation zugeordnet (nicht das Testzertifikat aus der
+  Einführung), *Origin Verification* an.
+- Andere Slugs? Repository-Variablen `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIG` setzen
+  (`gh variable set SIGNPATH_POLICY_SLUG -R dhartmann1979/N8-Client`).
 - **Rollen der Richtlinie** („no signing policy roles yet“ heißt: hier fehlt noch etwas):
   - *Submitters*: der **CI-Benutzer**, zu dem der API-Token `SIGNPATH_API_TOKEN` gehört,
   - *Approvers*: du selbst – bei der SignPath Foundation muss jede Release-Signatur von Hand freigegeben werden.

@@ -244,9 +244,11 @@ jobs:
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: n8-client
-          signing-policy-slug: release-signing
-          artifact-configuration-slug: windows
+          # Slugs aus SignPath; abweichend über Repository-Variablen (Settings → Variables) einstellbar.
+          # Ohne SIGNPATH_ARTIFACT_CONFIG nimmt SignPath die Standard-Artefakt-Konfiguration des Projekts.
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'n8-client' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'n8-client' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG }}
           github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
           wait-for-completion: true
           # SignPath Foundation: Freigabe (Approve) von Hand in SignPath nötig – 15 min Zeit, sonst geht das Paket unsigniert raus
