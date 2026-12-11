@@ -407,6 +407,14 @@ void main() {
     expect(o['keyLight'], isFalse);
     await pick(6); // jetzt Hinweis-LED (Licht-Art/Nachleuchten ausgeblendet)
     expect(o['ledNotify'], isFalse);
+    // 1.75.0: LED-Tests je Zustand
+    final dl = st.displayLabels();
+    for (final l in ['Test: Senden', 'Test: Empfang', 'Test: Hinweis', 'Test: Tastenlicht']) {
+      expect(dl, contains(l));
+      await pick(dl.indexOf(l));
+    }
+    expect(app.led.testing, isNotNull);
+    await t.pump(const Duration(seconds: 5));
     st.key('back');
     await t.pump();
     expect(st.menu, 'main');

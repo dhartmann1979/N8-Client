@@ -65,6 +65,7 @@ class DeviceReport {
   String selinux = ''; // Enforcing / Permissive / leer
   bool ledRc = false; // /system/etc/init/n8-led.rc vorhanden (Freigabe bleibt nach Neustart)
   bool keyRc = false; // 1.71.0: /system/etc/init/n8-keylight.rc vorhanden
+  bool chargeLed = false; // 1.75.0: N8-Firmware-Dienst n8-chargeled schaltet die LEDs (nichts freigeben!)
 
   /// 1.71.0: Tastenbeleuchtung (button-backlight) und – für das gelbe Hinweis-Blinken – Rot/Grün.
   SysLed? get buttonLed => leds.where((l) => l.name == 'button-backlight').firstOrNull;
@@ -295,6 +296,7 @@ DeviceReport buildReport(Map<String, String> sec, String receivers) {
   r.selinux = leds.$2;
   r.ledRc = leds.$3;
   r.keyRc = (sec['leds'] ?? '').contains('KRC:1');
+  r.chargeLed = (sec['leds'] ?? '').contains('CRC:1');
   r.pttReceivers = parsePttReceivers(receivers);
   return r;
 }
@@ -338,7 +340,7 @@ class SysLed {
 const ledScanScript = r'echo "##leds"; for d in /sys/class/leds/*; do [ -e "$d/brightness" ] || continue; '
     r't=$(sed -n "s/.*\[\([^]]*\)\].*/\1/p" "$d/trigger" 2>/dev/null); '
     r'echo "L:${d##*/}:$(stat -c %a "$d/brightness" 2>/dev/null):$(stat -c %a "$d/trigger" 2>/dev/null):$t"; done; '
-    r'echo "SE:$(getenforce 2>/dev/null)"; [ -f /system/etc/init/n8-led.rc ] && echo RC:1; [ -f /system/etc/init/n8-keylight.rc ] && echo KRC:1; true';
+    r'echo "SE:$(getenforce 2>/dev/null)"; [ -f /system/etc/init/n8-led.rc ] && echo RC:1; [ -f /system/etc/init/n8-keylight.rc ] && echo KRC:1; [ -f /system/etc/init/n8-chargeled.rc ] && echo CRC:1; true';
 
 /// Root-Befehl: Status-LEDs für den Client freigeben (Trigger lösen, Rechte 0666) – sofort und dauerhaft über
 /// /system/etc/init/n8-led.rc (nach jedem Start). Die Lade-Anzeige der Firmware über diese LEDs entfällt damit.
@@ -458,7 +460,7 @@ List<PermCheck> permissionChecks(DeviceReport r) {
             : [asRoot(r.root, systemCopyRefresh(r.n8SystemPath))],
         required: false),
     // 1.69.0: ELINK-Firmware schaltet die LED selbst über PTT-Nachrichten – dort nichts freigeben
-    if (r.statusLeds.isNotEmpty && ledFirmwareOf(r.manufacturer, '${r.model} ${r.props['ro.product.device'] ?? ''}').isEmpty)
+    if (r.statusLeds.isNotEmpty && !r.chargeLed && ledFirmwareOf(r.manufacturer, '${r.model} ${r.props['ro.product.device'] ?? ''}').isEmpty)
       PermCheck(
           'led',
           'Status-LED freigeben',
@@ -474,7 +476,7 @@ List<PermCheck> permissionChecks(DeviceReport r) {
           r.ledsFree || r.selinux == 'Enforcing' || r.root.isEmpty ? const [] : [asRoot(r.root, ledUnlock([for (final l in r.statusLeds) l.name]))],
           required: false),
     // 1.71.0: Tastenbeleuchtung (glimmen beim Laden, an + ausfaden bei Taste) und gelbes Hinweis-Blinken
-    if (r.buttonLed != null)
+    if (r.buttonLed != null && !r.chargeLed)
       PermCheck(
           'keylight',
           'Tastenlicht & Hinweis-LED freigeben',
@@ -491,7 +493,7 @@ List<PermCheck> permissionChecks(DeviceReport r) {
               ? const []
               : [asRoot(r.root, keyLightUnlock([for (final l in r.keyLightLeds) l.name]))],
           required: false),
-    if (r.buttonLed != null || r.statusLeds.isNotEmpty)
+    if ((r.buttonLed != null || r.statusLeds.isNotEmpty) && r.props['ro.config.low_ram'] != 'true')
       PermCheck('notifyled', 'Benachrichtigungszugriff (Hinweis-LED)',
           'Bei ungelesenen Benachrichtigungen blinkt die Status-LED gelb. Der Client zählt nur, er liest keine Inhalte.',
           r.notifyListenerOn, ['cmd notification allow_listener $n8NotifyListener'],

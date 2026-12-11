@@ -780,14 +780,24 @@ class MiniShellState extends State<MiniShell> {
       if (keyOn) _Row('Licht-Art', miniKeyStyles[o['keyStyle']] ?? 'Glimmen', dimLeft: true),
       if (keyOn) _Row('Nachleuchten', '${o['keyAfter'] ?? 5} s', dimLeft: true),
       if (keyOn && charge.isNotEmpty) _Row('Laden', charge, dimLeft: true),
-      _Row('Hinweis-LED', o['ledNotify'] != false ? 'gelb blinkt' : 'aus', icon: Icons.notifications_outlined,
+      _Row('Hinweis-LED', o['ledNotify'] != false ? (app.ownHints > 0 ? 'blinkt (${app.ownHints})' : 'gelb blinkt') : 'aus', icon: Icons.notifications_outlined,
           color: o['ledNotify'] != false ? N8Colors.amber : null),
-      if (Platform.isAndroid && kl.isNotEmpty && kl['available'] != true)
+      // 1.75.0: LED-Tests – je 4 s, über alle Wege (Firmware-Dienst, LED-Dateien, ELINK-Nachrichten)
+      const _Row('Test: Senden', 'rot', icon: Icons.play_arrow_rounded, color: N8Colors.red),
+      _Row('Test: Empfang', 'grün', icon: Icons.play_arrow_rounded, color: _green),
+      const _Row('Test: Hinweis', 'gelb', icon: Icons.play_arrow_rounded, color: N8Colors.amber),
+      const _Row('Test: Tastenlicht', 'an + faden', icon: Icons.play_arrow_rounded),
+      if (kl['fwService'] == true) const _Row('LED-Steuerung', 'N8-Firmware', dimLeft: true),
+      if (Platform.isAndroid && kl.isNotEmpty && kl['available'] != true && kl['fwService'] != true)
         const _Row('Tastenlicht gesperrt', 'CPS › Rechte', dimLeft: true, color: N8Colors.amber),
-      if (Platform.isAndroid && o['ledNotify'] != false && kl.isNotEmpty && kl['listener'] != true)
+      if (Platform.isAndroid && o['ledNotify'] != false && kl.isNotEmpty && kl['listener'] != true && kl['lowRam'] != true)
         const _Row('Hinweise', 'Zugriff fehlt', dimLeft: true, color: N8Colors.amber),
     ];
   }
+
+  /// Beschriftungen des Display-Menüs (für Tests).
+  @visibleForTesting
+  List<String> displayLabels() => [for (final r in _displayRows(N8Scope.of(context))) r.left];
 
   void _displayOk() {
     final rows = _displayRows(N8Scope.of(context));
@@ -839,6 +849,18 @@ class MiniShellState extends State<MiniShell> {
         save();
         unawaited(app.applyKeyLight());
         _say(o['ledNotify'] == true ? 'Benachrichtigung: LED blinkt gelb' : 'Benachrichtigungs-LED aus');
+      case 'Test: Senden':
+        unawaited(app.ledTest('tx'));
+        _say('Test: LED rot (4 s)');
+      case 'Test: Empfang':
+        unawaited(app.ledTest('rx'));
+        _say('Test: LED grün (4 s)');
+      case 'Test: Hinweis':
+        unawaited(app.ledTest('notify', seconds: 6));
+        _say('Test: LED blinkt gelb (6 s)');
+      case 'Test: Tastenlicht':
+        unawaited(app.ledTest('key'));
+        _say('Test: Tastenlicht an, dann faden');
       case 'Hinweise':
         unawaited(app.openNotifyAccess());
         _say('Benachrichtigungszugriff für N8 Client erlauben');

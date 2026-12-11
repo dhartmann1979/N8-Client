@@ -184,4 +184,17 @@ void main() {
     // ohne Tastenbeleuchtung keine Prüfung
     expect(permissionChecks(buildReport({'leds': 'L:red:666:666:none\n'}, '')).any((c) => c.id == 'keylight'), isFalse);
   });
+
+  test('1.75.0: mit N8-Firmware-Dienst n8-chargeled nichts freigeben, low_ram ohne Benachrichtigungszugriff', () {
+    final r = buildReport({
+      'props': '[ro.product.manufacturer]: [ELINK]\n[ro.product.model]: [YM-258]\n[ro.config.low_ram]: [true]\n',
+      'leds': 'L:red:644:644:none\nL:green:644:644:none\nL:button-backlight:644:644:none\nSE:Permissive\nCRC:1\n',
+      'root': 'A:0\n',
+    }, '');
+    expect(r.chargeLed, isTrue);
+    final ids = permissionChecks(r).map((c) => c.id).toList();
+    expect(ids, isNot(contains('keylight')));
+    expect(ids, isNot(contains('led')));
+    expect(ids, isNot(contains('notifyled')));
+  });
 }

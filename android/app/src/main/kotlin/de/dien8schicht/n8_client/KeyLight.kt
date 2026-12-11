@@ -47,7 +47,14 @@ object KeyLight {
     @Volatile private var keyAt = 0L          // letzter Tastendruck (elapsedRealtime)
     @Volatile private var fadeFrom = -1L      // Display dunkel/aus: ab hier ausfaden
     @Volatile var notifyCount = 0
+    @Volatile var ownHints = 0                 // 1.75.0: eigene Hinweise des Clients (Chat ungelesen, Update)
     @Volatile var radioBusy = false            // Senden/Empfang: Status-LED gehört dann der PTT-Anzeige
+    @Volatile var radio = "idle"               // 1.75.0: tx | rx | idle | offline – für den Firmware-Dienst
+    @Volatile private var testKind = ""        // 1.75.0: LED-Test aus dem Display-Menü: tx | rx | notify | key
+    @Volatile private var testUntil = 0L       // Wanduhr (ms)
+    @Volatile private var keyWall = 0L         // letzter Tastendruck (Wanduhr, für den Firmware-Dienst)
+    private var stateLast = ""
+    private var stateAt = 0L
 
     private var thread: Thread? = null
     private var ctx: Context? = null
@@ -102,6 +109,7 @@ object KeyLight {
 
     /** Taste gedrückt (Activity oder Bedienungshilfe). */
     fun key() {
+        keyWall = System.currentTimeMillis()
         keyAt = SystemClock.elapsedRealtime()
         fadeFrom = -1L
     }
@@ -120,6 +128,13 @@ object KeyLight {
         (m["glow"] as? Number)?.let { glowLevel = it.toDouble().coerceIn(.02, 1.0) }
         (m["notify"] as? Boolean)?.let { notifyOn = it }
         (m["busy"] as? Boolean)?.let { radioBusy = it }
+        (m["hints"] as? Number)?.let { ownHints = it.toInt() }
+        (m["radio"] as? String)?.let { radio = it; radioBusy = it == "tx" || it == "rx" }
+        (m["test"] as? String)?.let { k ->
+            testKind = k
+            testUntil = System.currentTimeMillis() + ((m["testMs"] as? Number)?.toLong() ?: 3000L)
+            if (k == "key") key()
+        }
         c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean("enabled", enabled).putString("style", style).putLong("afterMs", afterMs)
             .putFloat("glow", glowLevel.toFloat()).putBoolean("notify", notifyOn).apply()
@@ -135,13 +150,49 @@ object KeyLight {
         notifyOn = p.getBoolean("notify", true)
     }
 
+    private fun hinting() = notifyOn && (notifyCount > 0 || ownHints > 0)
+
     fun state(): Map<String, Any?> = mapOf(
+        "lowRam" to ((ctx?.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true),
         "available" to available(),
         "notifyLeds" to (writable(RED) && writable(GREEN)),
         "charging" to charging, "full" to full, "level" to level,
         "notifyCount" to notifyCount, "listener" to N8NotifyListener.connected,
         "enabled" to enabled, "style" to style,
+        "fwService" to File(FW_RC).exists(), // 1.75.0: n8-chargeled (N8-Firmware) steuert die LEDs
     )
+
+    // ------------------------------------------------------------ 1.75.0: Zustand für den Firmware-Dienst
+    //
+    // Auf der N8-Firmware (YM-258) gehören Rot, Grün und die Tastenbeleuchtung dem Root-Dienst n8-chargeled – Apps
+    // und die ELINK-Firmware dürfen sie nicht schreiben. Der Client meldet ihm deshalb seinen Zustand über eine Datei
+    // in seinem Datenordner (root liest sie): eine Zeile „schlüssel=wert …“. Ändert sich nichts, wird sie alle 5 s
+    // neu geschrieben (t = Herzschlag); ist sie älter als 15 s, nimmt der Dienst „idle“ an.
+    //   radio=tx|rx|idle|offline  notify=0|1  key=<ms>  test=<tx|rx|notify|key|>  until=<ms>
+    //   keylight=0|1  style=glow|pulse  after=<ms>  glow=<0..1>  t=<ms>
+    const val FW_RC = "/system/etc/init/n8-chargeled.rc"
+    const val STATE_FILE = "n8-led"
+
+    fun stateLine(now: Long): String {
+        val test = if (testKind.isNotEmpty() && now < testUntil) testKind else ""
+        return "radio=$radio notify=${if (hinting()) 1 else 0} key=$keyWall test=$test until=${if (test.isEmpty()) 0 else testUntil} " +
+            "keylight=${if (enabled) 1 else 0} style=$style after=$afterMs glow=${"%.2f".format(java.util.Locale.ROOT, glowLevel)}"
+    }
+
+    private fun writeState() {
+        val c = ctx ?: return
+        val now = System.currentTimeMillis()
+        val line = stateLine(now)
+        if (line == stateLast && now - stateAt < 5000) return
+        stateLast = line
+        stateAt = now
+        runCatching {
+            val dir = c.filesDir
+            val tmp = File(dir, "$STATE_FILE.tmp")
+            tmp.writeText("$line t=$now\n")
+            tmp.renameTo(File(dir, STATE_FILE))
+        }
+    }
 
     /** Ziel-Helligkeit der Tastenbeleuchtung (0…1) zum Zeitpunkt [now]. */
     private fun target(now: Long): Double {
@@ -169,6 +220,7 @@ object KeyLight {
         while (true) {
             val now = SystemClock.elapsedRealtime()
             try {
+                writeState()
                 val raw = target(now)
                 // „Pulsieren“: nie schnell takten – Faden wird zu hartem Aus nach halber Zeit
                 val t = if (style == "pulse") (if (raw >= .5) 1.0 else 0.0) else raw
@@ -201,7 +253,15 @@ object KeyLight {
 
     /** Benachrichtigungen: Rot + Grün zusammen blinken (0,4 s an, 1,6 s aus). */
     private fun notifyStep(now: Long) {
-        val want = notifyOn && notifyCount > 0 && !radioBusy && writable(RED) && writable(GREEN)
+        val wall = System.currentTimeMillis()
+        val test = if (testKind.isNotEmpty() && wall < testUntil) testKind else ""
+        if ((test == "tx" || test == "rx") && writable(RED) && writable(GREEN)) {
+            // 1.75.0: LED-Test (nur wenn der Client die LEDs selbst schreiben darf)
+            put(RED, if (test == "tx") 255 else 0); put(GREEN, if (test == "rx") 255 else 0)
+            notifyWasOn = true
+            return
+        }
+        val want = (test == "notify" || hinting() && !radioBusy) && writable(RED) && writable(GREEN)
         if (want) {
             val on = now % 2000 < 400
             val v = if (on) 255 else 0

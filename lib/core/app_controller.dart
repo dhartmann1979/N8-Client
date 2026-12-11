@@ -34,6 +34,7 @@ import 'cache_db.dart';
 import 'cache_key.dart';
 import 'install_source.dart';
 import 'key_actions.dart';
+import 'device_led.dart';
 import 'led_controller.dart';
 import 'codeplug.dart';
 import 'display_info.dart';
@@ -185,6 +186,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
 
   // ------------------------------------------------------------ Start
   Future<void> init() async {
+    addListener(_syncHints); // 1.75.0: eigene Hinweise → gelbe Hinweis-LED
     await log.init();
     await _protectFiles();
     await settings.load();
@@ -828,7 +830,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   Map<String, dynamic> keyLight = const {};
 
   /// Einstellungen der Tastenbeleuchtung ans Gerät geben (beim Start und nach jeder Änderung im Display-Menü).
-  Future<void> applyKeyLight({bool? busy, bool? dim}) async {
+  Future<void> applyKeyLight({String? radio, bool? dim, String? test, int? testMs, int? hints}) async {
     if (demo) {
       // Vorführung: N8_CHARGE=1 (lädt) | full (voll)
       final c = Platform.environment['N8_CHARGE'] ?? '';
@@ -843,18 +845,41 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
             'style': '${o['keyStyle'] ?? 'glow'}',
             'afterMs': ((o['keyAfter'] as int?) ?? 5) * 1000,
             'notify': o['ledNotify'] != false,
-            'busy': ?busy,
+            'radio': ?radio,
             'dim': ?dim,
+            'test': ?test,
+            'testMs': ?testMs,
+            'hints': ?hints,
           }) ??
           {});
     } catch (_) {}
   }
 
-  bool _klBusy = false;
-  void _keyLightBusy(bool b) {
-    if (b == _klBusy) return;
-    _klBusy = b;
-    unawaited(applyKeyLight(busy: b));
+  /// 1.75.0: Eigene Hinweise des Clients für die gelbe Hinweis-LED: ungelesene Chat-Nachrichten und ein Update.
+  /// (Auf Geräten mit wenig Speicher – z. B. YM-258, ro.config.low_ram – gibt Android keinen Benachrichtigungszugriff.)
+  int get ownHints => unreadTotal + (updateAvailable ? 1 : 0);
+  int _klHints = -1;
+  void _syncHints() {
+    final h = ownHints;
+    if (h == _klHints) return;
+    _klHints = h;
+    unawaited(applyKeyLight(hints: h));
+  }
+
+  String _klRadio = '';
+  void _keyLightRadio(String r) {
+    if (r == _klRadio) return;
+    _klRadio = r;
+    unawaited(applyKeyLight(radio: r));
+  }
+
+  /// 1.75.0: LED-Test aus dem Display-Menü: tx (rot), rx (grün), notify (gelb blinkend), key (Tastenlicht).
+  /// Geht über alle Wege zugleich: Firmware-Dienst (Zustandsdatei), eigene LED-Dateien, ELINK-Nachrichten.
+  Future<void> ledTest(String kind, {int seconds = 4}) async {
+    await applyKeyLight(test: kind, testMs: seconds * 1000);
+    if (kind == 'tx' || kind == 'rx') {
+      unawaited(led.test(LedSpec.parse(kind == 'tx' ? 'red:on' : 'green:on'), seconds: seconds, label: kind == 'tx' ? 'Senden' : 'Empfang'));
+    }
   }
 
   /// Display-Helligkeit in % (0 = wie im System). Setzt die Systemhelligkeit (gilt dann auch außerhalb des Clients);
@@ -2158,7 +2183,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   void _syncBt() {
     final tx = pttActive, rx = talker != null;
     unawaited(ble.setLed(tx ? 'tx' : (rx ? 'rx' : 'off')));
-    _keyLightBusy(tx || rx);
+    _keyLightRadio(tx ? 'tx' : (rx ? 'rx' : (frn.state == FrnState.online ? 'idle' : 'offline')));
     led.update(
       tx: tx,
       rx: rx,

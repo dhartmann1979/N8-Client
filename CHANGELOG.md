@@ -2,6 +2,34 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.75.0] – 2026-12-11
+
+### 🚦 Status-LED am YM-258: Rot/Grün/Gelb wieder an – mit dem Firmware-Dienst, plus LED-Tests im Display-Menü
+
+**Die Rückmeldung (Daniel, 11.12.2026):** „Sende = rot, Empfang = grün und Hinweis = gelb funktioniert nicht. Im Display-Menü
+auch Tests dafür anbieten und bitte prüfen, woran es liegt.“
+
+**Die Ursache (am Gerät per USB gemessen):** Seit der N8-Firmware vom 11.12. läuft der Root-Dienst `n8-chargeled`
+(Tasten-Ladeanzeige). Er übernimmt `red`/`green` (Besitzer root, Trigger `none`) und schaltet sie jede Sekunde aus, damit
+beim Laden kein ELINK-Rot leuchtet. Damit scheiterte jeder Schreibversuch der ELINK-Firmware (`SimpleLockServer …
+Exception` bei `android.ptt.send.start`/`recv.start`) – und auch das gelbe Blinken des Clients. Zusätzlich war der
+Benachrichtigungszugriff des Clients nicht freigegeben.
+
+- **Zustand an den Firmware-Dienst:** Der Client schreibt seinen Zustand in `files/n8-led` (eine Zeile:
+  `radio=tx|rx|idle|offline notify=0|1 key=… test=… until=… keylight=… style=… after=… glow=… t=…`, bei Änderung und
+  alle 5 s als Herzschlag). Die N8-Firmware liest sie als root und schaltet danach: Senden **rot**, Empfang **grün**,
+  Hinweis **gelb blinkend**, Tastenlicht mit Laden/Faden nach den Einstellungen des Display-Menüs.
+- **LED-Tests im Mini-Menü „Display“:** *Test: Senden* (rot), *Test: Empfang* (grün), *Test: Hinweis* (gelb blinkend),
+  *Test: Tastenlicht* (an + faden) – jeweils über alle Wege zugleich (Firmware-Dienst, LED-Dateien, ELINK-Nachrichten).
+- **Gelb aus eigenen Hinweisen:** Auf dem YM-258 gibt Android 8.1 keinen Benachrichtigungszugriff (`ro.config.low_ram=true`).
+  Die Hinweis-LED blinkt deshalb bei **ungelesenen Chat-Nachrichten** und **verfügbarem Update** – Benachrichtigungen
+  anderer Apps kommen dazu, wo Android den Zugriff erlaubt.
+- **Rechte-Check:** Mit `n8-chargeled` bietet er „Status-LED freigeben“ und „Tastenlicht & Hinweis-LED freigeben“ nicht mehr
+  an (der Dienst setzt root:root 0644 jede Sekunde durch), auf low_ram-Geräten auch keinen Benachrichtigungszugriff.
+- **Gemessen am YM-258 (neue Firmware):** radio=tx → rot, rx → grün, notify → gelb ~0,4 s alle 2 s, veralteter Zustand
+  (> 15 s) wird ignoriert, Tastenlicht 3 s an und ~1,2 s Ausfaden aufs Glimmen beim Laden, Display aus → sofort Ausfaden.
+- Zeile *LED-Steuerung: N8-Firmware*, wenn `n8-chargeled` aktiv ist; „Tastenlicht gesperrt“ erscheint dann nicht mehr.
+- Anleitung 13.1 und Fehlerbehebung ergänzt.
 ## [1.74.0] – 2026-12-11
 
 ### 🔋 Mini-Ansicht: Akku-Symbol jetzt wirklich live

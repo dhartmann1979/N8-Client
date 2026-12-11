@@ -868,6 +868,8 @@ Im *Menü → Display* liegt alles, was das Display und die Beleuchtung betrifft
 | **Nachleuchten** | wie lange das Tastenlicht nach dem letzten Tastendruck voll leuchtet: 3, **5**, 10, 20 oder 30 s, danach faded es aus |
 | **Laden** | nur beim Laden: zeigt „lädt · glimmt“ bzw. „voll · leuchtet“ |
 | **Hinweis-LED** | **gelb blinkt** (Standard) / aus – bei ungelesenen Benachrichtigungen blinken Rot und Grün zusammen (gelb) |
+| **Test: Senden / Empfang / Hinweis / Tastenlicht** | ab 1.75.0: zeigt Rot, Grün, gelbes Blinken bzw. Tastenlicht an + Ausfaden für 4–6 s – zum Prüfen am Gerät |
+| **LED-Steuerung: N8-Firmware** | ab 1.75.0: erscheint, wenn der Firmware-Dienst `n8-chargeled` die LEDs schaltet (siehe unten) |
 
 **Tastenbeleuchtung:**
 - **Laden:** Die Tastenbeleuchtung **glimmt**, solange das Kabel steckt. Ist der Akku **voll (100 %)**, leuchtet sie durch.
@@ -884,7 +886,18 @@ blinkt die Status-LED **gelb** (Rot + Grün zusammen, 0,4 s an, 1,6 s aus). Lauf
 nicht. Beim Senden und Empfang hat die Anzeige für Senden/Empfang Vorrang. Der Client zählt nur die Benachrichtigungen, er
 liest keine Inhalte.
 
-**Einmal freigeben (Rechner, USB):** *Programmieren → Gerät & Wartung → Fernwartung → Rechte-Check*:
+**N8-Firmware (ab 1.75.0):** Auf YM-258 mit N8-Firmware schaltet der Root-Dienst `n8-chargeled` Rot, Grün und die
+Tastenbeleuchtung – sonst niemand, auch nicht die ELINK-Firmware (keine rote Lade-Anzeige mehr). Der Client meldet ihm
+seinen Zustand (Senden, Empfang, Hinweis, Tastendruck, Einstellungen) über die Datei `files/n8-led` in seinem
+Datenordner; Tastendrücke erkennt der Dienst zusätzlich selbst, auch wenn eine andere App vorne ist. Damit gilt:
+Senden = **rot**, Empfang = **grün**, Hinweis = **gelb blinkend**. Freigaben im Rechte-Check sind dort nicht nötig (der
+Dienst nimmt sie ohnehin zurück) – der Rechte-Check bietet sie dann auch nicht an.
+
+**Welche Hinweise blinken gelb?** Ab 1.75.0 die eigenen Hinweise des Clients: **ungelesene Chat-Nachrichten** und ein
+**verfügbares Update** (im Display-Menü steht dann „blinkt (Anzahl)“). Benachrichtigungen anderer Apps kommen nur dazu,
+wenn Android den Benachrichtigungszugriff erlaubt – auf dem YM-258 nicht (Gerät mit wenig Speicher, `ro.config.low_ram`).
+
+**Ohne N8-Firmware – einmal freigeben (Rechner, USB):** *Programmieren → Gerät & Wartung → Fernwartung → Rechte-Check*:
 **Tastenlicht & Hinweis-LED freigeben** (Root, dauerhaft über `/system/etc/init/n8-keylight.rc`),
 **Benachrichtigungszugriff (Hinweis-LED)** und **Display-Helligkeit einstellen** – jeweils *korrigieren* (19.12). Fehlt
 etwas, steht es gelb im Display-Menü („Tastenlicht gesperrt“, „Hinweise: Zugriff fehlt“ – OK öffnet die Android-Einstellung).
@@ -1842,6 +1855,7 @@ Bluetooth-PTT-Taste verwenden.
 | PoC-Gerät: Status-LED zeigt die falsche Farbe (z. B. rot beim Empfang) | *PTT & Tasten → Status-LED des Geräts → Diagnose*: jede LED mit 🔦 testen und bei *Farbe dieser LED* die echte Farbe einstellen (ab 1.58.0, 13.2). Leuchtet nur Rot, hat das Gerät nur eine rote LED oder die Firmware schaltet selbst – Diagnose-Text schicken. |
 | YM-258/ELINK: LED rot beim Empfang | Ab 1.69.0 meldet der Client der ELINK-Firmware Senden/Empfang, sie schaltet dann selbst Rot/Grün (*Ansteuerung: Automatisch* oder *Funkgerät-Firmware (ELINK)*). Diagnose zeigt „Funkgerät-Firmware: ELINK“. |
 | YM-258: Tastenlicht glimmt nicht beim Laden / geht nach 4 s hart aus | Tastenlicht ist für den Client noch gesperrt (*Menü → Display* zeigt „Tastenlicht gesperrt“). Am Rechner *Fernwartung → Rechte-Check → Tastenlicht & Hinweis-LED freigeben* (ab 1.71.0, Root über USB). Flackert das Glimmen, *Menü → Display → Licht-Art → Pulsieren*. |
+| YM-258: Senden nicht rot, Empfang nicht grün (ab N8-Firmware mit `n8-chargeled`) | Der Firmware-Dienst sperrt Rot/Grün für alle anderen. Ab Client 1.75.0 und der passenden N8-Firmware meldet der Client ihm den Zustand. *Menü → Display → Test: Senden/Empfang* prüft die LED direkt. Leuchtet beim Test nichts, ist die Firmware noch alt. |
 | YM-258: LED blinkt nicht gelb bei Benachrichtigungen | *Menü → Display* zeigt „Hinweise: Zugriff fehlt“ → OK und *N8 Client – Benachrichtigungs-LED* erlauben, oder am Rechner *Rechte-Check → Benachrichtigungszugriff*. Außerdem muss *Tastenlicht & Hinweis-LED freigeben* erledigt sein. |
 | PoC-Gerät: LED leuchtet rot, solange das Kabel steckt | Lade-Anzeige des Kernels (Trigger `battery-charging`). Diagnose zeigt *Kernel: …* (13.2). Freigeben am Rechner: *Fernwartung → Rechte-Check → Status-LED freigeben* (ab 1.69.0, Root über USB) – danach schaltet nur noch der Client die LED. Bei SELinux „Enforcing“ geht das nicht; dann bleibt die Benachrichtigungs-LED. |
 | Mikrofon „nicht bereit“ | System → Berechtigungen → *Prüfen und korrigieren*; unter Linux PipeWire/PulseAudio bzw. Gruppe `audio` prüfen. |
