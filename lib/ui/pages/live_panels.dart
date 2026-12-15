@@ -1003,7 +1003,7 @@ class _DeviceRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, softWrap: true, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: l.text, height: 1.25)),
               Text(subtitle, softWrap: true, style: TextStyle(fontSize: 11.5, color: l.textDim, height: 1.35)),
-              if (narrow) ...[const SizedBox(height: 4), Row(mainAxisSize: MainAxisSize.min, children: gauges)],
+              if (narrow) ...[const SizedBox(height: 4), Wrap(runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: gauges)],
             ]),
           ),
           if (!narrow) ...gauges,
