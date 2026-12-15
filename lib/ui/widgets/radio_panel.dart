@@ -229,10 +229,10 @@ class RadioPanel extends StatelessWidget {
                   children: [
                     Expanded(
                       flex: 13,
-                      child: _Lcd(app, compact: w < 760, last: st.rcLast, bt: bt),
+                      child: _Lcd(app, compact: w < 760, last: st.rcLast, bt: bt, width: (w - 8) * 13 / 20),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(flex: 7, child: _LevelLcd(app, slim: w < 900)),
+                    Expanded(flex: 7, child: _LevelLcd(app, slim: w < 900, width: (w - 8) * 7 / 20)),
                   ],
                 ),
               )
@@ -246,6 +246,20 @@ class RadioPanel extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+/// Breite für eine Zeile: bekannt ([width]) oder per LayoutBuilder gemessen. Innerhalb von IntrinsicHeight muss die
+/// Breite bekannt sein, weil ein LayoutBuilder dort keine Eigenmaße liefern kann.
+class _Width extends StatelessWidget {
+  final double? width;
+  final Widget Function(double maxWidth) builder;
+  const _Width({required this.width, required this.builder});
+  @override
+  Widget build(BuildContext context) {
+    final w = width;
+    if (w != null) return builder(w);
+    return LayoutBuilder(builder: (_, c) => builder(c.maxWidth));
   }
 }
 
@@ -808,7 +822,10 @@ class _Lcd extends StatefulWidget {
   final bool bt; // Zeile Bluetooth (aus, wenn der Zustand der Taste unter der Anzeige steht)
   final bool last; // Zeile ZULETZT
   final bool fill; // füllt die gegebene Höhe: Sprecher mittig, ZULETZT/Bluetooth unten
-  const _Lcd(this.app, {this.compact = false, this.extras = true, this.bt = true, this.last = true, this.fill = false});
+  /// 1.78.0: bekannte Breite (neben dem Pegel in IntrinsicHeight) – dann ohne LayoutBuilder, der keine
+  /// Eigenmaße liefern kann (im Debug-Build hagelte es Fehler, im Release fehlte die Kopfzeile in der Höhenberechnung).
+  final double? width;
+  const _Lcd(this.app, {this.compact = false, this.extras = true, this.bt = true, this.last = true, this.fill = false, this.width});
   @override
   State<_Lcd> createState() => _LcdState();
 }
@@ -842,10 +859,11 @@ class _LcdState extends State<_Lcd> {
     final room = app.currentRoom.isEmpty ? '–' : app.currentRoom;
     final top = DefaultTextStyle(
       style: _mono.copyWith(fontSize: 12, color: _dim(.78)),
-      child: LayoutBuilder(
-        builder: (_, tc) {
+      child: _Width(
+        width: widget.width == null ? null : widget.width! - 22,
+        builder: (maxW) {
           // schmal (Handy): Verbindungsstatus als Punkt, damit der Raumname ganz zu lesen ist
-          final narrow = tc.maxWidth < 420;
+          final narrow = maxW < 420;
           return Row(
             children: [
               Tooltip(
@@ -997,6 +1015,9 @@ class _Slot extends StatelessWidget {
         if (active)
           Text(
             tx ? (waiting ? '… WARTE' : '▲ TX') : '▼ RX',
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.fade,
             style: _mono.copyWith(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: tx ? _txText : _rxText),
           ),
       ],
@@ -1024,6 +1045,7 @@ class _Slot extends StatelessWidget {
                   ),
                   Text(
                     last == null ? 'Noch nichts gehört' : 'Zuletzt: ${last.callsign} · ${_clock(last.duration)} · ${_ago(last.start.add(last.duration))}',
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: _mono.copyWith(fontSize: 12.5, color: _dim(.6)),
                   ),
@@ -1069,6 +1091,7 @@ class _Slot extends StatelessWidget {
               if (sub.isNotEmpty)
                 Text(
                   sub,
+                  maxLines: 1, // 1.78.0: lange Namen/Orte brachen um und liefen unten aus dem Feld (16 px)
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12.5, color: _dim(.7)),
                 ),
@@ -1117,6 +1140,7 @@ class _Slot extends StatelessWidget {
                       Expanded(
                         child: Text(
                           [band, type].where((e) => e.isNotEmpty).join(' · '),
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: _mono.copyWith(fontSize: 11, color: _dim(.66)),
                         ),
@@ -1140,11 +1164,13 @@ class _Slot extends StatelessWidget {
                     children: [
                       Text(
                         band.isEmpty ? '–' : band,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: _mono.copyWith(fontSize: 14, color: _lcdBright),
                       ),
                       Text(
                         type,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: _mono.copyWith(fontSize: 11.5, color: _dim(.66)),
                       ),
@@ -1250,6 +1276,9 @@ class _LossMeter extends StatelessWidget {
           child: Text(
             label,
             textAlign: TextAlign.right,
+            maxLines: 1, // 1.78.0: nie umbrechen (größere Systemschrift) – sonst läuft das Sprecherfeld unten aus
+            overflow: TextOverflow.fade,
+            softWrap: false,
             style: _mono.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: q == Quality.good || q == Quality.none ? _lcdBright : col),
           ),
         ),
@@ -1266,7 +1295,8 @@ class _LevelLcd extends StatelessWidget {
   final Widget? overlay; // über der Anzeige (PTT-Taste bzw. Zustand der Bluetooth-Taste)
   final bool stage; // groß als Bühne (Hochkant): VU-Zeiger dreht sich um die Mitte
   final Widget? footer; // unter der Anzeige, abgesetzt – verdeckt nichts
-  const _LevelLcd(this.app, {this.slim = false, this.trailing, this.overlay, this.stage = false, this.footer});
+  final double? width; // 1.78.0: bekannte Breite (in IntrinsicHeight) – siehe [_Lcd.width]
+  const _LevelLcd(this.app, {this.slim = false, this.trailing, this.overlay, this.stage = false, this.footer, this.width});
 
   @override
   Widget build(BuildContext context) {
@@ -1293,10 +1323,11 @@ class _LevelLcd extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (_, hc) {
+          _Width(
+            width: width == null ? null : width! - 22,
+            builder: (maxW) {
               // schmale Blöcke (eigene Anordnung): erst die Legende, dann den Ø-Pegel weglassen – die Betriebsart bleibt
-              final hw = hc.maxWidth - (trailing != null ? 110 : 0);
+              final hw = maxW - (trailing != null ? 110 : 0);
               final showLegend = !slim && hw >= 300, showPill = hw >= 215;
               return Row(
                 children: [

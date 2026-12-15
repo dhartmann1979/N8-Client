@@ -237,6 +237,8 @@ class AprsService {
   Future<bool> _startGpsd() async {
     try {
       final s = await Socket.connect('127.0.0.1', 2947, timeout: const Duration(seconds: 2));
+      // 1.78.0: Schreibfehler eines toten Sockets landen in `done` – unbeobachtet meldete die App sie als Absturz
+      unawaited(s.done.then<void>((_) {}, onError: (Object _) {}));
       _gpsd = s;
       gpsSource = 'gpsd';
       gpsState = 'gpsd verbunden – warte auf GPS-Empfang …';
@@ -451,6 +453,9 @@ class AprsService {
     host.aprsChanged();
     try {
       final s = await Socket.connect(server, port, timeout: const Duration(seconds: 15));
+      // 1.78.0: wie beim FRN-Socket – Schreibfehler (Netz weg bei Display aus) nicht als Absturz melden
+      unawaited(s.done.then<void>((_) {}, onError: (Object _) {}));
+      await _sockSub?.cancel(); // Abo einer vom Server beendeten Verbindung
       _sock = s;
       final login = Completer<bool>();
       _sockSub = s.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true)).transform(const LineSplitter()).listen((line) {
@@ -459,6 +464,7 @@ class AprsService {
           if (!login.isCompleted) login.complete(true);
         }
       }, onDone: () {
+        if (!identical(_sock, s)) return; // alte Verbindung – eine neue läuft schon
         linkOk = false;
         linkState = 'Server hat die Verbindung beendet';
         _sock = null;

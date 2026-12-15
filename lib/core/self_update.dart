@@ -115,8 +115,19 @@ class SelfUpdater {
       final name = Uri.parse(url).pathSegments.last;
       final file = File('${tmp.path}${Platform.pathSeparator}$name');
       final req = http.Request('GET', Uri.parse(url));
-      final res = await http.Client().send(req).timeout(const Duration(seconds: 30));
-      if (res.statusCode != 200) throw 'Download: HTTP ${res.statusCode}';
+      // 1.78.0: Client wird wieder geschlossen (bis 1.77 blieb je Update eine Verbindung offen)
+      final client = http.Client();
+      final http.StreamedResponse res;
+      try {
+        res = await client.send(req).timeout(const Duration(seconds: 30));
+      } catch (_) {
+        client.close();
+        rethrow;
+      }
+      if (res.statusCode != 200) {
+        client.close();
+        throw 'Download: HTTP ${res.statusCode}';
+      }
       final total = res.contentLength ?? 0;
       var got = 0;
       final sink = file.openWrite();
@@ -128,19 +139,26 @@ class SelfUpdater {
       progress(p());
       final hashOut = _DigestSink();
       final hasher = sha256.startChunkedConversion(hashOut);
-      await for (final chunk in res.stream) {
-        sink.add(chunk);
-        hasher.add(chunk);
-        got += chunk.length;
-        // höchstens 8 Anzeigen pro Sekunde – ruhige Anzeige, wenig Arbeit
-        final now = DateTime.now();
-        if (now.difference(last).inMilliseconds >= 125) {
-          last = now;
-          progress(p());
+      try {
+        // 1.78.0: hängt der Download (Funkloch, WLAN weg), bricht er nach 60 s ohne Daten ab statt ewig zu warten
+        await for (final chunk in res.stream.timeout(const Duration(seconds: 60),
+            onTimeout: (s) => s.addError(TimeoutException('Download hängt – seit 60 s keine Daten')))) {
+          sink.add(chunk);
+          hasher.add(chunk);
+          got += chunk.length;
+          // höchstens 8 Anzeigen pro Sekunde – ruhige Anzeige, wenig Arbeit
+          final now = DateTime.now();
+          if (now.difference(last).inMilliseconds >= 125) {
+            last = now;
+            progress(p());
+          }
         }
+      } finally {
+        // Datei immer schließen (Windows sperrt sie sonst bis zum Programmende) und Verbindung freigeben
+        await sink.close();
+        client.close();
       }
       progress(p());
-      await sink.close();
       hasher.close();
       if (total > 0 && got != total) throw 'Download unvollständig';
       if (sha256Hex != null && sha256Hex.isNotEmpty && hashOut.value.toString() != sha256Hex) {

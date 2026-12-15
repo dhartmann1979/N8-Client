@@ -325,7 +325,8 @@ class AppSettings {
       try {
         final home = Platform.environment['HOME'] ?? '';
         final f = File('${Platform.environment['XDG_DATA_HOME'] ?? '$home/.local/share'}/de.dien8schicht.n8_client/shared_preferences.json');
-        if (await f.exists()) await Process.run('chmod', ['600', f.path]);
+        // 1.78.0: nur wenn nötig – bis 1.77 startete jedes Speichern einen chmod-Prozess
+        if (f.existsSync() && f.statSync().mode & 0x1ff != 0x180) await Process.run('chmod', ['600', f.path]);
       } catch (_) {}
     }
   }

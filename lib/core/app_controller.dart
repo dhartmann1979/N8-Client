@@ -2299,6 +2299,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
 
   bool micTestRunning = false;
   Future<void> micTest(bool on) async {
+    if (!on && !micTestRunning) return; // 1.78.0: nichts zu tun – keine Benachrichtigung
     // Mikrofon noch nicht bereit (z. B. Freigabe fehlt): erst anfragen bzw. öffnen – löst unter macOS den Dialog aus
     if (on && !audio.inputReady) {
       await _initInput();

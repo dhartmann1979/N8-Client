@@ -17,6 +17,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:path_provider/path_provider.dart';
 
@@ -222,8 +223,13 @@ class CpsService {
       if (remote && !app.settings.cpsWlan) return send(403, {'error': 'Programmieren über WLAN ist am Gerät aus'});
       final path = r.uri.path;
       Future<Map<String, dynamic>> body() async {
-        final s = await utf8.decodeStream(r).timeout(const Duration(seconds: 20));
-        if (s.length > 512 * 1024) throw const FormatException('zu groß');
+        // 1.78.0: Größe schon beim Lesen begrenzen – bis 1.77 las der Dienst erst alles in den Speicher
+        final bytes = BytesBuilder(copy: false);
+        await for (final c in r.timeout(const Duration(seconds: 20))) {
+          bytes.add(c);
+          if (bytes.length > 512 * 1024) throw const FormatException('zu groß');
+        }
+        final s = utf8.decode(bytes.takeBytes(), allowMalformed: true);
         return s.isEmpty ? {} : (jsonDecode(s) as Map).cast<String, dynamic>();
       }
 
