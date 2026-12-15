@@ -1,5 +1,6 @@
 // Kuando Busylight (1.79.0): Einstellungen – Licht je Zustand, Töne je Ereignis, Helligkeit, Lautstärke, Tests.
-// Kompakt: eine Zeile je Zustand bzw. Ereignis mit Vorschau-LED und ▶ zum Ausprobieren am Gerät.
+// Kompakt: je Zustand bzw. Ereignis eine Kachel (Vorschau, aktuelle Wahl, ▶ am Gerät). Antippen öffnet die Auswahl
+// mit Farbtupfern bzw. Klingeltönen – das Busylight zeigt bzw. spielt die Wahl dabei sofort.
 
 import 'dart:async';
 import 'dart:io';
@@ -27,7 +28,6 @@ class BusylightBox extends StatelessWidget {
       builder: (context, _) {
         final bl = app.busylight;
         final s = app.settings;
-        final narrow = MediaQuery.sizeOf(context).width < 620;
         final on = bl.enabled;
         final ready = on && bl.connected;
         void save() {
@@ -35,65 +35,12 @@ class BusylightBox extends StatelessWidget {
           bl.reapply();
         }
 
-        void setSpec(String key, String v) {
-          s.bl[key] = v;
-          save();
-        }
-
-        final stateLabel = busylightStates.firstWhere((e) => e.$1 == bl.state, orElse: () => busylightStates.last).$2;
-        final colorItems = [for (final c in ledColors) (c.$1, c.$2)];
-        final patItems = [for (final p in ledPatterns) (p.$1, p.$2)];
-        final toneItems = [for (final t in busylightTones) (t.$1, t.$2)];
-
         Widget heading(String t) => Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 6),
+              padding: const EdgeInsets.only(top: 14, bottom: 8),
               child: Text(t, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim)),
             );
 
-        Widget row({required Widget lead, required String label, required bool hi, required List<Widget> selects, VoidCallback? onPlay, String playTip = 'am Busylight zeigen'}) {
-          final play = SizedBox(
-            width: 40,
-            child: IconButton(
-              tooltip: playTip,
-              visualDensity: VisualDensity.compact,
-              onPressed: ready ? onPlay : null,
-              icon: Icon(Icons.play_arrow_rounded, color: onPlay == null || !ready ? l.textFaint : l.accent),
-            ),
-          );
-          final title = Row(children: [
-            Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: l.text))),
-            if (hi) ...[const SizedBox(width: 6), N8Chip('jetzt', tone: N8Tone.ok, small: true)],
-          ]);
-          final sel = Row(children: [
-            Expanded(child: selects[0]),
-            const SizedBox(width: 8),
-            Expanded(child: selects[1]),
-          ]);
-          return Container(
-            margin: const EdgeInsets.only(bottom: 6),
-            padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
-            decoration: BoxDecoration(
-              color: hi ? l.accentSoft : null,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: hi ? l.accent.withValues(alpha: .5) : l.glassBorder),
-            ),
-            child: narrow
-                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Row(children: [lead, const SizedBox(width: 10), Expanded(child: title), play]),
-                    Padding(padding: const EdgeInsets.only(right: 6), child: sel),
-                  ])
-                : Row(children: [
-                    lead,
-                    const SizedBox(width: 12),
-                    SizedBox(width: 170, child: title),
-                    const SizedBox(width: 8),
-                    Expanded(child: sel),
-                    play,
-                  ]),
-          );
-        }
-
-        // ------------------------------------------------ Kopf: Gerät und was es gerade zeigt
+        final stateLabel = busylightStates.firstWhere((e) => e.$1 == bl.state, orElse: () => busylightStates.last).$2;
         final status = !busylightSupported && !app.demo
             ? const N8Chip('nur unter Linux und Windows', tone: N8Tone.idle, icon: Icons.info_outline)
             : !s.busylight
@@ -104,7 +51,39 @@ class BusylightBox extends StatelessWidget {
                     : bl.denied.isNotEmpty
                         ? const N8Chip('gefunden – kein Zugriff', tone: N8Tone.warn, icon: Icons.lock_outline_rounded)
                         : const N8Chip('kein Busylight angeschlossen', tone: N8Tone.idle, icon: Icons.usb_off_rounded);
+
+        final bright = N8Slider(
+          label: 'Helligkeit',
+          valueText: '${s.blBright} %',
+          value: s.blBright.toDouble(),
+          min: 10,
+          max: 100,
+          divisions: 18,
+          onChanged: (v) {
+            s.blBright = v.round();
+            bl.reapply();
+          },
+          onChangeEnd: (_) => save(),
+        );
+        final volume = N8Slider(
+          label: 'Lautstärke',
+          valueText: '${s.blVolume} von 7',
+          value: s.blVolume.toDouble(),
+          min: 1,
+          max: 7,
+          divisions: 6,
+          onChanged: (v) {
+            s.blVolume = v.round();
+            bl.reapply();
+          },
+          onChangeEnd: (_) {
+            save();
+            if (ready) bl.play(const BusylightSound('quiet', 1), label: 'Lautstärke');
+          },
+        );
+
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // ------------------------------------------------ Kopf: Gerät und was es gerade zeigt
           Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             LedDot(ready ? bl.shown : LedSpec.off, size: 20),
             status,
@@ -126,86 +105,67 @@ class BusylightBox extends StatelessWidget {
             ]),
           ],
           const SizedBox(height: 4),
-          N8Switch(
-            label: 'Busylight verwenden',
-            help: 'Kuando Busylight Alpha und Omega am USB – wird beim Einstecken automatisch erkannt.',
-            value: s.busylight,
-            onChanged: (v) {
-              s.busylight = v;
-              save();
-            },
-          ),
-          if (s.busylight) ...[
-            N8Slider(
-              label: 'Helligkeit',
-              valueText: '${s.blBright} %',
-              value: s.blBright.toDouble(),
-              min: 10,
-              max: 100,
-              divisions: 18,
-              onChanged: (v) {
-                s.blBright = v.round();
-                bl.reapply();
-              },
-              onChangeEnd: (_) => save(),
-            ),
-            heading('LICHT JE ZUSTAND'),
-            for (final (id, label, key) in busylightStates)
-              Builder(builder: (_) {
-                final spec = LedSpec.parse(s.blSpec(key));
-                return row(
-                  lead: LedDot(spec),
-                  label: label,
-                  hi: ready && bl.testing == null && bl.state == id,
-                  selects: [
-                    N8Select<String>(label: 'Farbe', value: spec.color, items: colorItems, onChanged: (v) => setSpec(key, '${v ?? 'off'}:${spec.pattern}')),
-                    N8Select<String>(label: 'Muster', value: spec.pattern, items: patItems, onChanged: (v) => setSpec(key, '${spec.color}:${v ?? 'on'}')),
-                  ],
-                  onPlay: spec.isOff ? null : () => bl.test(spec, label: label),
-                );
-              }),
-            heading('TÖNE BEI EREIGNISSEN'),
+          _Columns([
             N8Switch(
-              label: 'Töne abspielen',
-              help: 'Der Klingelton läuft so lange wie eingestellt und hört dann von selbst auf.',
-              value: s.blSound,
+              label: 'Busylight verwenden',
+              help: 'Alpha und Omega am USB – wird beim Einstecken erkannt.',
+              value: s.busylight,
               onChanged: (v) {
-                s.blSound = v;
-                if (!v) bl.stopSound();
+                s.busylight = v;
                 save();
               },
             ),
-            if (s.blSound) ...[
-              N8Slider(
-                label: 'Lautstärke',
-                valueText: '${s.blVolume} von 7',
-                value: s.blVolume.toDouble(),
-                min: 1,
-                max: 7,
-                divisions: 6,
-                onChanged: (v) {
-                  s.blVolume = v.round();
-                  bl.reapply();
-                },
-                onChangeEnd: (_) => save(),
-              ),
-              for (final (_, label, key) in busylightEvents)
+            N8Switch(
+              label: 'Töne bei Ereignissen',
+              help: 'Klingelton für die eingestellte Dauer, dann Ruhe.',
+              value: s.blSound,
+              onChanged: !s.busylight
+                  ? null
+                  : (v) {
+                      s.blSound = v;
+                      if (!v) bl.stopSound();
+                      save();
+                    },
+            ),
+          ]),
+          if (s.busylight) ...[
+            const SizedBox(height: 4),
+            _Columns([bright, if (s.blSound) volume]),
+            heading('LICHT JE ZUSTAND'),
+            _Grid([
+              for (final (id, label, key) in busylightStates)
                 Builder(builder: (_) {
-                  final snd = BusylightSound.parse(s.blSpec(key));
-                  return row(
-                    lead: Icon(snd.isOff ? Icons.notifications_off_outlined : Icons.notifications_active_outlined, size: 18, color: snd.isOff ? l.textFaint : l.accent),
-                    label: label,
-                    hi: ready && bl.playing == label,
-                    selects: [
-                      N8Select<String>(label: 'Ton', value: snd.tone, items: toneItems, onChanged: (v) => setSpec(key, '${v ?? 'off'}:${snd.seconds}')),
-                      N8Select<int>(label: 'Dauer', value: snd.seconds, items: _durations, onChanged: (v) => setSpec(key, '${snd.tone}:${v ?? 1}')),
-                    ],
-                    onPlay: snd.isOff ? null : () => bl.play(snd, label: label),
-                    playTip: 'Ton am Busylight abspielen',
+                  final spec = LedSpec.parse(s.blSpec(key));
+                  return _Tile(
+                    lead: LedDot(spec, size: 18),
+                    title: label,
+                    value: spec.label,
+                    now: ready && bl.testing == null && bl.state == id,
+                    onTap: () => _pickLight(context, app, key, label),
+                    onPlay: ready && !spec.isOff ? () => bl.test(spec, label: label) : null,
+                    playTip: 'am Busylight zeigen',
                   );
                 }),
+            ]),
+            if (s.blSound) ...[
+              heading('TÖNE BEI EREIGNISSEN'),
+              _Grid([
+                for (final (_, label, key) in busylightEvents)
+                  Builder(builder: (_) {
+                    final snd = BusylightSound.parse(s.blSpec(key));
+                    return _Tile(
+                      lead: Icon(snd.isOff ? Icons.notifications_off_outlined : Icons.notifications_active_outlined, size: 19, color: snd.isOff ? l.textFaint : l.accent),
+                      title: label,
+                      value: snd.label,
+                      now: ready && bl.playing == label,
+                      onTap: () => _pickSound(context, app, key, label),
+                      onPlay: ready && !snd.isOff ? () => bl.play(snd, label: label) : null,
+                      playTip: 'Ton abspielen',
+                    );
+                  }),
+              ]),
             ],
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               N8Button('Alle Farben testen', icon: Icons.palette_outlined, small: true, kind: N8BtnKind.primary, onPressed: ready && bl.testing == null ? () => bl.cycle() : null),
               N8Button('Ton stoppen', icon: Icons.stop_rounded, small: true, onPressed: ready && bl.playing != null ? bl.stopSound : null),
@@ -219,3 +179,192 @@ class BusylightBox extends StatelessWidget {
     );
   }
 }
+
+/// Zwei Bedienelemente nebeneinander (schmal: untereinander).
+class _Columns extends StatelessWidget {
+  final List<Widget> children;
+  const _Columns(this.children);
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        if (c.maxWidth < 560 || children.length < 2) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(width: 24), Expanded(child: children[i])],
+        ]);
+      });
+}
+
+/// Kacheln in 1–3 Spalten (je nach Breite).
+class _Grid extends StatelessWidget {
+  final List<Widget> tiles;
+  const _Grid(this.tiles);
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final cols = c.maxWidth >= 840 ? 3 : (c.maxWidth >= 500 ? 2 : 1);
+        final w = ((c.maxWidth - (cols - 1) * 8) / cols).floorToDouble();
+        return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
+      });
+}
+
+class _Tile extends StatelessWidget {
+  final Widget lead;
+  final String title, value, playTip;
+  final bool now;
+  final VoidCallback onTap;
+  final VoidCallback? onPlay;
+  const _Tile({required this.lead, required this.title, required this.value, required this.now, required this.onTap, this.onPlay, this.playTip = ''});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 8, 2, 8),
+          decoration: BoxDecoration(
+            color: now ? l.accentSoft : l.inputBg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: now ? l.accentBorder : l.glassBorder),
+          ),
+          child: Row(children: [
+            SizedBox(width: 22, child: Center(child: lead)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
+                  Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: l.text))),
+                  if (now) ...[const SizedBox(width: 6), const N8Chip('jetzt', tone: N8Tone.ok, small: true)],
+                ]),
+                const SizedBox(height: 1),
+                Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: l.textDim)),
+              ]),
+            ),
+            IconButton(
+              tooltip: playTip,
+              visualDensity: VisualDensity.compact,
+              onPressed: onPlay,
+              icon: Icon(Icons.play_arrow_rounded, color: onPlay == null ? l.textFaint : l.accent),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Runder Farbtupfer zum Auswählen.
+class _Swatch extends StatelessWidget {
+  final Color? color;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _Swatch(this.color, this.label, this.selected, this.onTap);
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    return Tooltip(
+      message: label,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Container(
+          width: 36,
+          height: 36,
+          margin: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: color ?? const Color(0xFF2A2E35),
+            border: Border.all(color: selected ? l.text : l.glassBorder, width: selected ? 3 : 1),
+            boxShadow: color != null && selected ? [BoxShadow(color: color!.withValues(alpha: .6), blurRadius: 14)] : null,
+          ),
+          child: color == null ? Icon(Icons.block_rounded, size: 18, color: l.textDim) : (selected ? const Icon(Icons.check_rounded, size: 20, color: Colors.black87) : null),
+        ),
+      ),
+    );
+  }
+}
+
+/// Auswahl Farbe + Muster für einen Zustand. Jede Wahl zeigt das Busylight 3 s lang.
+Future<void> _pickLight(BuildContext context, AppController app, String key, String label) => showN8Dialog<void>(
+      context,
+      title: label,
+      subtitle: 'Farbe und Muster des Busylight',
+      width: 420,
+      body: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final l = N8Scope.of(context);
+        final spec = LedSpec.parse(app.settings.blSpec(key));
+        void apply(LedSpec n) {
+          app.settings.bl[key] = '$n';
+          unawaited(app.saveSettings());
+          app.busylight.reapply();
+          if (!n.isOff && app.busylight.connected) app.busylight.test(n, label: label);
+          set(() {});
+        }
+
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Center(child: LedDot(spec, size: 34)),
+          const SizedBox(height: 14),
+          Text('Farbe', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: l.textDim)),
+          const SizedBox(height: 6),
+          Wrap(alignment: WrapAlignment.center, children: [
+            for (final (id, name, rgb) in ledColors) _Swatch(id == 'off' ? null : Color(0xFF000000 | rgb), name, spec.color == id, () => apply(LedSpec(id, spec.pattern))),
+          ]),
+          const SizedBox(height: 14),
+          Text('Muster', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: l.textDim)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final (id, name, _, _) in ledPatterns)
+              ChoiceChip(label: Text(name), selected: spec.pattern == id, onSelected: spec.isOff ? null : (_) => apply(LedSpec(spec.color, id))),
+          ]),
+        ]);
+      }),
+      actions: (ctx) => [N8Button('Fertig', kind: N8BtnKind.primary, onPressed: () => Navigator.pop(ctx))],
+    );
+
+/// Auswahl Klingelton + Dauer für ein Ereignis. Jede Wahl spielt den Ton kurz an.
+Future<void> _pickSound(BuildContext context, AppController app, String key, String label) => showN8Dialog<void>(
+      context,
+      title: label,
+      subtitle: 'Klingelton des Busylight',
+      width: 440,
+      body: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final l = N8Scope.of(context);
+        final snd = BusylightSound.parse(app.settings.blSpec(key));
+        void apply(BusylightSound n, {bool preview = true}) {
+          app.settings.bl[key] = '$n';
+          unawaited(app.saveSettings());
+          app.busylight.reapply();
+          if (n.isOff) {
+            app.busylight.stopSound();
+          } else if (preview && app.busylight.connected) {
+            app.busylight.play(BusylightSound(n.tone, n.seconds.clamp(1, 3)), label: label);
+          }
+          set(() {});
+        }
+
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final (id, name, _) in busylightTones)
+              ChoiceChip(
+                avatar: Icon(id == 'off' ? Icons.notifications_off_outlined : Icons.music_note_rounded, size: 16),
+                label: Text(name),
+                selected: snd.tone == id,
+                onSelected: (_) => apply(BusylightSound(id, snd.seconds)),
+              ),
+          ]),
+          const SizedBox(height: 14),
+          Text('Dauer', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: l.textDim)),
+          const SizedBox(height: 6),
+          N8Seg<int>(items: _durations, value: snd.seconds, onChanged: (v) => apply(BusylightSound(snd.tone, v), preview: false)),
+        ]);
+      }),
+      actions: (ctx) => [
+        N8Button('Ton stoppen', icon: Icons.stop_rounded, onPressed: () => app.busylight.stopSound()),
+        N8Button('Fertig', kind: N8BtnKind.primary, onPressed: () {
+          app.busylight.stopSound();
+          Navigator.pop(ctx);
+        }),
+      ],
+    );

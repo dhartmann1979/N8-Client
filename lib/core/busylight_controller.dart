@@ -101,6 +101,7 @@ class BusylightController extends ChangeNotifier {
     try {
       final den = <String>[];
       final list = await (lister?.call() ?? listBusylights(denied: den));
+      if (demo) return; // Vorführung wurde währenddessen gestartet
       final changed = list.length != devices.length || den.length != denied.length;
       devices = list;
       denied = den;
