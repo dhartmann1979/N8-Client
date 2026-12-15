@@ -5,6 +5,7 @@
 // • Android: Vordergrunddienst mit Wake-Lock und WLAN-Sperre (background.dart)
 // • iOS:     Hintergrund-Audio hält die App aktiv, auch bei gesperrtem Bildschirm
 
+import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
 
@@ -84,14 +85,23 @@ class SleepGuard {
       detail = '';
       return;
     }
+    if (_inhibit != null) return; // 1.78.0: läuft schon – kein zweiter Sperr-Prozess
+    // 1.78.0: „tail --pid“ endet mit dem Client. Bis 1.77 lief „sleep infinity“ nach einem Absturz weiter, und der
+    // Rechner konnte bis zum Neustart nicht mehr in den Ruhezustand.
     _inhibit = await Process.start('systemd-inhibit', [
       '--what=sleep',
       '--who=N8 Client',
       '--why=FRN-Verbindung aktiv',
       '--mode=block',
-      'sleep',
-      'infinity',
+      'tail',
+      '--pid=$pid',
+      '-f',
+      '/dev/null',
     ]);
+    final proc = _inhibit!;
+    unawaited(proc.exitCode.then((_) {
+      if (identical(_inhibit, proc)) _inhibit = null;
+    }));
     detail = 'Linux: Ruhezustand über systemd-inhibit blockiert, Bildschirm darf aus';
   }
 }
