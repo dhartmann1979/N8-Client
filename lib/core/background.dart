@@ -102,6 +102,7 @@ class BackgroundService {
       if (await FlutterForegroundTask.isRunningService) {
         await FlutterForegroundTask.updateService(notificationTitle: title, notificationText: text, notificationButtons: _buttons);
         running = true;
+        _shown = '$title\n$text';
         return;
       }
       final mic = await Permission.microphone.isGranted;
@@ -122,6 +123,7 @@ class BackgroundService {
         callback: n8ForegroundStart,
       );
       running = r is ServiceRequestSuccess;
+      _shown = running ? '$title\n$text' : '';
       error = r is ServiceRequestFailure ? '${r.error}' : '';
     } catch (e) {
       running = false;
@@ -139,10 +141,17 @@ class BackgroundService {
     }
   }
 
+  String _shown = '';
+
+  /// 1.78.0: nur bei geänderter Anzeige – bis 1.77 wurde die Benachrichtigung bei jeder Stationsliste neu gesetzt
+  /// (Android baut sie dann jedes Mal neu auf, auf langsamen PoCs spürbar).
   Future<void> update(String title, String text) async {
     if (!supported || !running) return;
+    final key = '$title\n$text';
+    if (key == _shown) return;
     try {
       await FlutterForegroundTask.updateService(notificationTitle: title, notificationText: text, notificationButtons: _buttons);
+      _shown = key;
     } catch (_) {}
   }
 

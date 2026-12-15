@@ -765,7 +765,9 @@ class _RemoteViewState extends State<RemoteView> {
       padding: const EdgeInsets.all(10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          N8Switch(label: 'Live', value: t.live, onChanged: t.ready ? t.setLive : null),
+          // 1.78.0: N8Switch füllt seine Breite (Expanded) – in einer Row braucht er eine feste Breite, sonst blieb der
+          // ganze Bildbereich der Fernwartung leer (Layout-Fehler „unbounded width“)
+          SizedBox(width: 120, child: N8Switch(label: 'Live', value: t.live, onChanged: t.ready ? t.setLive : null)),
           const SizedBox(width: 10),
           N8Button('Bild holen', icon: Icons.photo_camera_outlined, small: true, onPressed: t.ready ? t.grab : null),
           const Spacer(),

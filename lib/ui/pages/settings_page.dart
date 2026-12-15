@@ -1000,12 +1000,14 @@ class _SettingsPageState extends State<SettingsPage> {
               }),
             ),
             const SizedBox(height: 12),
-            Row(
+            // 1.78.0: Wrap statt Row – auf PoC-Displays (240 px) lief die Zeile rechts über
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text('Taste:', style: TextStyle(color: l.textDim)),
-                const SizedBox(width: 10),
                 N8Chip(app.learningKey ? 'Taste drücken …' : s.keyLabel, tone: app.learningKey ? N8Tone.warn : N8Tone.info, icon: Icons.keyboard),
-                const SizedBox(width: 10),
                 N8Button('Anlernen', icon: Icons.fiber_manual_record, onPressed: app.learningKey ? null : app.startKeyLearn),
               ],
             ),
@@ -1084,17 +1086,20 @@ class _SettingsPageState extends State<SettingsPage> {
                 },
               ),
               const SizedBox(height: 10),
-              Row(
+              // 1.78.0: Wrap statt Row – auf PoC-Displays liefen die Knöpfe rechts aus dem Bild
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   N8Button('Übernehmen', icon: Icons.check, onPressed: () {
                     unawaited(app.applyPocActions());
                     unawaited(app.applyPocKeys());
                   }),
-                  const SizedBox(width: 8),
                   N8Button(app.pocLearning ? 'PTT drücken …' : 'Taste anlernen',
                       icon: Icons.fiber_manual_record, onPressed: app.pocLearning ? null : app.startPocLearn),
-                  const SizedBox(width: 12),
-                  Expanded(
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
                     child: Text(
                       app.lastPocAction.isEmpty ? 'Noch keine PoC-Taste empfangen.' : 'Zuletzt empfangen: ${app.lastPocAction}',
                       maxLines: 2,
@@ -1658,7 +1663,9 @@ class _AudioInState extends State<_AudioIn> {
 
   @override
   void dispose() {
-    widget.app.micTest(false);
+    // 1.78.0: nicht mitten im Abbau des Baums benachrichtigen (Fehler „widget tree was locked“ beim Seitenwechsel)
+    final app = widget.app;
+    if (app.micTestRunning) scheduleMicrotask(() => unawaited(app.micTest(false)));
     super.dispose();
   }
 
@@ -1868,7 +1875,11 @@ class _BleSettingsState extends State<_BleSettings> {
           ),
         ],
         const SizedBox(height: 16),
-        Row(
+        // 1.78.0: Wrap statt Row – schmale Displays (PoC) liefen rechts über
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             N8Button(
               scanning ? 'Suche läuft …' : 'Geräte suchen',
@@ -1894,9 +1905,9 @@ class _BleSettingsState extends State<_BleSettings> {
                       }
                     },
             ),
-            const SizedBox(width: 10),
             if (learnStatus.isNotEmpty)
-              Expanded(
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
                 child: Text(
                   learnStatus,
                   style: TextStyle(color: N8Colors.amber, fontWeight: FontWeight.w600),

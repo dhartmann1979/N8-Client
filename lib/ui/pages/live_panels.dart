@@ -978,29 +978,38 @@ class _DeviceRow extends StatelessWidget {
     final l = N8Scope.of(context);
     final b = battery;
     final bCol = b == null || b < 0 ? N8Colors.grey : (b <= 15 ? N8Colors.red : (b <= 35 ? N8Colors.amber : N8Colors.green));
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
-      child: Row(children: [
-        Stack(clipBehavior: Clip.none, children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: l.accentSoft, border: Border.all(color: l.accentBorder)),
-            child: Icon(icon, size: 18, color: l.accent),
-          ),
-          Positioned(right: -1, bottom: -1, child: StatusDot(tone, size: 9)),
-        ]),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, softWrap: true, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: l.text, height: 1.25)),
-            Text(subtitle, softWrap: true, style: TextStyle(fontSize: 11.5, color: l.textDim, height: 1.35)),
+    final gauges = [
+      if (signal != null && signal != 0) ...[SignalBars(signal!), const SizedBox(width: 8)],
+      if (b != null && b >= 0) BatteryGauge(b, color: bCol),
+    ];
+    // 1.78.0: schmale Spalten (PoC, 240 px): Empfang und Akku unter den Text – vorher wurde der Name buchstabenweise
+    // umgebrochen und die Zeile lief rechts über
+    return LayoutBuilder(builder: (context, c) {
+      final narrow = c.maxWidth < 280 && gauges.isNotEmpty;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+        child: Row(children: [
+          Stack(clipBehavior: Clip.none, children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: l.accentSoft, border: Border.all(color: l.accentBorder)),
+              child: Icon(icon, size: 18, color: l.accent),
+            ),
+            Positioned(right: -1, bottom: -1, child: StatusDot(tone, size: 9)),
           ]),
-        ),
-        if (signal != null && signal != 0) ...[SignalBars(signal!), const SizedBox(width: 8)],
-        if (b != null && b >= 0) BatteryGauge(b, color: bCol),
-      ]),
-    );
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, softWrap: true, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: l.text, height: 1.25)),
+              Text(subtitle, softWrap: true, style: TextStyle(fontSize: 11.5, color: l.textDim, height: 1.35)),
+              if (narrow) ...[const SizedBox(height: 4), Row(mainAxisSize: MainAxisSize.min, children: gauges)],
+            ]),
+          ),
+          if (!narrow) ...gauges,
+        ]),
+      );
+    });
   }
 }
 
