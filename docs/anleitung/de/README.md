@@ -22,7 +22,7 @@ Tastatur-PTT wieder auf die Standard-Taste.) Nach dem Zurücksetzen gilt alles s
 [9 Verwalten](#9-verwalten-nur-admins) · [10 System & Updates](#10-system-berechtigungen-und-updates) ·
 [11 Funkgerät-Anzeige](#11-die-funkgerät-anzeige-lesen) · [12 Bluetooth-Audio](#12-bluetooth-audio-headsets) ·
 [13 PoC-Funkgeräte](#13-poc-funkgeräte-und-kleine-displays) · [14 Statistik](#14-statistik) ·
-[15 Funkgerät-Design](#15-funkgerät-design) · [16 Daten & Cache](#16-daten--cache) · [17 Eigene Anordnung](#17-eigene-anordnung) · [18 Betriebsart & Gateway](#18-betriebsart-und-gateway) · [19 Gerät programmieren](#19-gerät-programmieren-n8-cps) · [Handy & Tablet](#auf-dem-handy) ·
+[15 Funkgerät-Design](#15-funkgerät-design) · [16 Daten & Cache](#16-daten--cache) · [17 Eigene Anordnung](#17-eigene-anordnung) · [18 Betriebsart & Gateway](#18-betriebsart-und-gateway) · [19 Gerät programmieren](#19-gerät-programmieren-n8-cps) · [20 Busylight](#20-kuando-busylight) · [Handy & Tablet](#auf-dem-handy) ·
 [Fehlerbehebung](#fehlerbehebung)
 
 ---
@@ -1759,6 +1759,40 @@ wenn kein Rechner dabei ist.
 
 Nicht am Handy: alles, was USB braucht – **FRN-Kennwort** und **WLAN-Kennwort** übertragen (gehen nie über WLAN),
 *Gerät einrichten*, *Fernwartung* und die Suche nach LED-Schnittstellen. Das erledigt der Rechner per Kabel.
+
+## 20. Kuando Busylight
+
+![Busylight](bilder/20-busylight.webp)
+
+Ab 1.79.0 steuert der Client ein **Kuando Busylight** (Alpha oder Omega, USB) am Rechner unter **Linux und Windows**: Das
+Licht zeigt, was am Funk los ist, und bei wichtigen Ereignissen klingelt es. Einstellen unter *Einstellungen → PTT & Tasten →
+Busylight (Kuando)*:
+
+① Seite **PTT & Tasten**. ② **Gerät und Zustand:** welches Busylight erkannt ist und was es gerade zeigt (z. B. *Bereit → Grün · Dauerlicht*), bei einem
+laufenden Ton zusätzlich ♪. Das Busylight wird beim Einstecken automatisch erkannt (alle 5 s), auch nach Abziehen.
+③ **Busylight verwenden**, **Töne bei Ereignissen**, **Helligkeit** (10–100 %) und **Lautstärke** (1–7; nach dem Loslassen
+klingt ein kurzer Probeton).
+④ **Licht je Zustand:** Senden, Empfang, Bereit, **Ungelesene Nachricht** (nur in Ruhe), Verbindet und Getrennt. Die Kachel
+des aktuellen Zustands ist hervorgehoben (*jetzt*). Antippen öffnet die Auswahl mit Farbtupfern und Muster (Dauerlicht,
+Blinken, schnell blinken, kurz aufblitzen) – das Busylight zeigt jede Wahl sofort 3 s lang. ▶ zeigt die Einstellung am Gerät.
+⑤ **Töne bei Ereignissen:** private Nachricht, Nachricht im Raum, Empfang beginnt, **Verbindung verloren** (nur bei einem
+Abbruch, nicht beim Trennen oder Raumwechsel) und Verbunden. Je Ereignis einer der neun Klingeltöne des Busylight und die
+Dauer (1–10 s), danach ist wieder Ruhe. Gleiche Ereignisse klingeln höchstens alle 4 s.
+
+![Farbe wählen](bilder/20b-busylight-farbe.webp) ![Ton wählen](bilder/20c-busylight-ton.webp)
+
+**Werkseinstellung:** Senden rot, Empfang gelb, Bereit grün, ungelesene Nachricht blau blinkend, Verbindet gelb blinkend,
+Getrennt aus; Ton bei privater Nachricht (*Leise*, 2 s) und bei Verbindungsverlust (*Summer*, 1 s). **⟲ Standard** stellt
+das wieder her.
+
+Darunter: **Alle Farben testen**, **Ton stoppen** und **Neu suchen**. Beim Beenden geht das Licht aus; stürzt der Client ab,
+geht es nach spätestens 15 s von selbst aus (das Busylight braucht regelmäßig ein Lebenszeichen).
+
+**Linux:** Das Busylight braucht eine udev-Regel, sonst darf nur root es schalten. Die Pakete (deb, rpm, AUR) und
+`install.sh` bringen sie mit (`/usr/lib/udev/rules.d/99-n8-busylight.rules`). Fehlt sie, zeigt der Abschnitt *gefunden –
+kein Zugriff* mit dem Knopf **Freigeben** (Admin-Kennwort); dasselbe steht unter *System → Berechtigungen*. Danach das
+Busylight einmal ab- und anstecken. **Windows** braucht keinen Treiber. Unter macOS, Android und iOS gibt es den Abschnitt
+nicht.
 
 ## Auf dem Handy
 

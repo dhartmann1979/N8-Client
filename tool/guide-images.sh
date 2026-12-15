@@ -20,6 +20,9 @@ convert $S/desktop-station.png -crop 460x490+490+205 +repage -quality 82 $B/05d-
 convert $S/desktop-server.png -crop 1100x160+305+712 +repage -quality 82 $B/04c-n8-kennung.webp
 ann $S/desktop-audio.png $B/06-audio.webp "28,218,262,258,1" "305,195,1410,425,2" "305,440,1410,860,3"
 convert $S/desktop-mikrofon.png -quality 82 $B/06b-mikrofon.webp
+ann $S/desktop-busylight.png $B/20-busylight.webp "28,259,262,299,1" "315,201,760,236,2" "315,248,1395,342,3" "315,378,1395,502,4" "315,538,1395,662,5"
+convert $S/desktop-busylight-farbe.png -crop 440x400+500+250 +repage -quality 82 $B/20b-busylight-farbe.webp
+convert $S/desktop-busylight-ton.png -crop 460x450+490+225 +repage -quality 82 $B/20c-busylight-ton.webp
 ann $S/desktop-tasten.png $B/07-tasten.webp "28,259,262,299,1" "305,378,1410,860,2"
 ann $S/desktop-bluetooth.png $B/08-bluetooth.webp "28,259,262,299,1" "305,160,1410,736,2"
 ann $S/desktop-verwalten.png $B/09-verwalten.webp "395,25,525,70,1" "20,180,1415,520,2"

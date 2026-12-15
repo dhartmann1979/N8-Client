@@ -2,6 +2,56 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.79.0] – 2026-12-15
+
+### 🚦 Kuando Busylight: Licht nach Funkzustand, Klingeltöne bei Ereignissen
+
+**Der Wunsch (Daniel, 15.12.2026):** „Baue die Steuerung von einem Kuando Busylight mit Sound ein – mit einem schönen,
+sinnvollen Menü, alles optimiert und getestet.“
+
+Der Client steuert jetzt ein **Kuando Busylight Alpha oder Omega** (Plenom, USB) am Rechner unter **Linux und Windows**.
+Neuer Abschnitt *Einstellungen → PTT & Tasten → Busylight (Kuando)*:
+
+- **Licht je Zustand** – Senden, Empfang, Bereit, **Ungelesene Nachricht** (in Ruhe, solange Chat-Nachrichten ungelesen
+  sind), Verbindet und Getrennt. Je Zustand eine Kachel mit Vorschau-LED; Antippen öffnet Farbtupfer und Muster
+  (Dauerlicht, Blinken, schnell blinken, kurz aufblitzen), das Busylight zeigt jede Wahl sofort. Die Kachel des aktuellen
+  Zustands ist hervorgehoben.
+- **Töne bei Ereignissen** – private Nachricht, Nachricht im Raum, Empfang beginnt, **Verbindung verloren** (nur bei einem
+  Abbruch, nicht beim eigenen Trennen oder Raumwechsel) und Verbunden. Je Ereignis einer der neun Klingeltöne des
+  Busylight und die Dauer (1–10 s), danach ist Ruhe. Gleiche Ereignisse klingeln höchstens alle 4 s (kein Dauerklingeln bei
+  vielen Chat-Nachrichten). Ein laufender Ton bleibt beim Farbwechsel erhalten.
+- **Helligkeit** (10–100 %), **Lautstärke** (1–7, mit Probeton), **Alle Farben testen**, **Ton stoppen**, **Neu suchen**,
+  ▶ je Zustand und Ereignis zum Ausprobieren am Gerät.
+- **Werkseinstellung:** Senden rot, Empfang gelb, Bereit grün, ungelesene Nachricht blau blinkend, Verbindet gelb blinkend,
+  Getrennt aus; Ton nur bei privater Nachricht (*Leise*, 2 s) und bei Verbindungsverlust (*Summer*, 1 s). ⟲ Standard stellt
+  das wieder her.
+
+#### Robust im Betrieb
+
+- Das Busylight wird beim Einstecken automatisch erkannt (Suche alle 5 s) und nach dem Abziehen sauber freigegeben.
+- Lebenszeichen (Keep-alive) alle 10 s: Ohne geht das Busylight von selbst aus – stürzt der Client ab, bleibt das Licht
+  also nicht stehen. Beim Beenden gehen Licht und Ton sofort aus.
+- Geschrieben wird nur, wenn sich Zustand, Farbe oder Helligkeit wirklich ändern.
+
+#### Linux: Zugriff ohne root
+
+- Neue udev-Regel `99-n8-busylight.rules` (Kuando 27bb:*, alt 04d8:f848) in den Paketen (deb/rpm über nfpm, AUR) und in
+  `install.sh`. Fehlt sie, zeigt der Abschnitt *gefunden – kein Zugriff* mit **Freigeben** (pkexec), ebenso
+  *System → Berechtigungen → Kuando Busylight*.
+- Windows braucht keinen Treiber (HID über hid.dll). macOS, Android und iOS zeigen den Abschnitt nicht.
+
+#### Technik
+
+- `lib/core/busylight.dart`: Protokoll (64-Byte-Bericht mit sieben Schritten, Farbe 0–100 %, Blinkzeiten in 0,1 s,
+  Ton-Byte mit Übernahme-Bit, Klingelton und Lautstärke, Prüfsumme), Keep-alive, Geräte unter Linux (hidraw) und Windows.
+- `lib/core/busylight_controller.dart`: Suche, Zustand → Licht, Ereignis → Ton, Tests, Diagnose.
+- `lib/ui/pages/busylight_settings.dart`: Kacheln, Farb- und Tonauswahl.
+- Vorführung/Screenshots: `N8_BUSYLIGHT=none|denied|<zustand>`, `N8_BL_PLAY=<ereignis>`.
+- 9 neue Tests (Bericht, Prüfsumme, Ton-Byte, Keep-alive, Zustände, Einstellungen, Steuerung mit Testgerät).
+- **Am echten Busylight Omega (27bb:3bcd) unter Linux geprüft:** Farben, Blinkmuster, Helligkeit, Klingeltöne und
+  Lautstärke, „Ton aus“, Ton läuft beim Farbwechsel weiter, Keep-alive ohne Flackern, Zeitlimit = Sekunden im Keep-alive
+  (15 s → aus nach ca. 20 s, 5 s → nach 5 s), udev-Regel greift ohne neues Anstecken.
+
 ## [1.78.0] – 2026-12-15
 
 ### 🔍 Gesamtprüfung: Fehler behoben, schneller und robuster

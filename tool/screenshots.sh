@@ -30,8 +30,8 @@ shotclick() { # name breite höhe x y [VAR=WERT ...]
     '$BIN' >/dev/null 2>&1 & P=\$!
     for i in \$(seq 1 40); do WID=\$(xdotool search --name 'N8 Client' 2>/dev/null | head -1 || true); [ -n \"\$WID\" ] && break; sleep 0.25; done
     xdotool windowsize \$WID $w $h; xdotool windowmove \$WID 0 0
-    sleep 10
-    xdotool windowfocus \$WID 2>/dev/null || true; xdotool mousemove --window \$WID $cx $cy; sleep 0.4; xdotool click 1; sleep 1.5
+    sleep ${SHOT_WAIT:-10}
+    xdotool windowfocus \$WID 2>/dev/null || true; xdotool mousemove --window \$WID $cx $cy; sleep 0.4; xdotool click 1; sleep 3
     import -window \$WID '$OUT/$name.png'
     kill \$P"
   echo "  $name.png"
@@ -58,6 +58,9 @@ shot desktop-mikrofon    1440 900 N8_TAB=settings N8_SETTINGS=input
 shot desktop-bluetooth   1440 900 N8_TAB=settings N8_SETTINGS=ble
 shot desktop-tasten      1440 900 N8_TAB=settings N8_SETTINGS=keys
 shot desktop-vox         1440 900 N8_TAB=settings N8_SETTINGS=vox N8_VOX=1
+shot desktop-busylight   1440 900 N8_TAB=settings N8_SETTINGS=busylight N8_DEMO_IDLE=1
+SHOT_WAIT=12 shotclick desktop-busylight-farbe 1440 900 420 409 N8_TAB=settings N8_SETTINGS=busylight N8_DEMO_IDLE=1
+SHOT_WAIT=12 shotclick desktop-busylight-ton   1440 900 420 575 N8_TAB=settings N8_SETTINGS=busylight N8_DEMO_IDLE=1
 shot desktop-darstellung 1440 900 N8_TAB=settings N8_SETTINGS=look
 shot desktop-farben      1440 900 N8_TAB=settings N8_SETTINGS=theme
 shot desktop-impressum   1440 900 N8_TAB=settings N8_SETTINGS=about N8_LEGAL=impressum
