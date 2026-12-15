@@ -50,6 +50,9 @@ class AppLog extends ChangeNotifier {
     }
     add('error', 'Absturz: $error');
     try {
+      // 1.78.0: Absturzberichte begrenzen (eine Fehlerschleife schrieb sonst ohne Ende)
+      final cf = _crashFile;
+      if (cf != null && cf.existsSync() && cf.lengthSync() > 512 * 1024) return;
       _crashFile?.writeAsStringSync(
         '${DateTime.now().toIso8601String()}\n$error\n${stack ?? ''}\n\n',
         mode: FileMode.append,
@@ -65,7 +68,10 @@ class AppLog extends ChangeNotifier {
     final t = await f.readAsString();
     final old = File('${f.path}.gemeldet');
     try {
-      await old.writeAsString(t, mode: FileMode.append);
+      // bereits gemeldete Berichte: nur die letzten ~256 KB behalten
+      final prev = await old.exists() ? await old.readAsString() : '';
+      final all = '$prev$t';
+      await old.writeAsString(all.length > 262144 ? all.substring(all.length - 262144) : all);
       await f.delete();
     } catch (_) {}
     return t.trim().isEmpty ? null : t.trim();
