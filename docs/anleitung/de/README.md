@@ -1843,6 +1843,10 @@ Bluetooth-PTT-Taste verwenden.
 
 | Meldung / Problem | Lösung |
 |---|---|
+| Programmieren → Fernwartung: Bildbereich bleibt leer, auch mit Gerät | Behoben in 1.78.0 – bitte aktualisieren. Ältere Versionen konnten den Bildbereich wegen eines Layout-Fehlers nicht zeichnen. |
+| Update bleibt bei „Lade Version …“ stehen | Ab 1.78.0 bricht ein Download ab, wenn 60 s keine Daten kommen (Funkloch, WLAN weg), und wird bei der nächsten Prüfung neu versucht. Vorher wartete er unbegrenzt – Client neu starten hilft. |
+| PoC (240 px breit): Knöpfe oder Geräteliste ragen rechts aus dem Bild | Behoben in 1.78.0: Knopfzeilen brechen um, Empfang und Akku stehen unter dem Gerätenamen. |
+| Protokoll zeigt „Absturz: … SocketException“ bei eingeschaltetem APRS | Ab 1.78.0 nicht mehr: Schreibfehler einer bereits getrennten APRS- bzw. gpsd-Verbindung sind kein Absturz, die Verbindung baut sich bei der nächsten Meldung neu auf. |
 | Programmieren: „Der N8 Client auf dem Gerät antwortet nicht“ | Am Gerät N8 Client ab 1.41 installiert und einmal geöffnet? Display entsperren, Kabel neu stecken, *Neu suchen*. Ab 1.45.0 holt der Rechner den Client selbst nach vorn und wartet bis zu 25 s. Steht „am Gerät USB-Debugging erlauben“ in der Liste, am Gerät die USB-Debugging-Abfrage mit OK bestätigen. |
 | Programmieren über WLAN: keine PIN auf dem Gerät / PIN nicht lesbar | Ab 1.72.0 steht die PIN in der Mini-Ansicht bildschirmfüllend. Ab 1.47.1 (auf dem Gerät) steht die PIN nach „Erlauben“ groß im Display und in der Mini-Ansicht unter *Info*. Ältere Versionen zeigen sie nur im Titel bzw. Text der Anfrage – vor „Erlauben“ ablesen. Ohne PIN geht es per USB-Kabel. |
 | Programmieren: „Am Gerät abgelehnt“, obwohl niemand etwas gedrückt hat | Die Anfrage am Gerät wartet 60 Sekunden und lehnt dann ab. Am Gerät *Erlauben* wählen (◀ ▶ + OK oder linke Softtaste). |
