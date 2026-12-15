@@ -16,7 +16,7 @@ shot() { # name breite höhe [VAR=WERT ...]
     '$BIN' >/dev/null 2>&1 & P=\$!
     for i in \$(seq 1 40); do WID=\$(xdotool search --name 'N8 Client' 2>/dev/null | head -1 || true); [ -n \"\$WID\" ] && break; sleep 0.25; done
     xdotool windowsize \$WID $w $h; xdotool windowmove \$WID 0 0
-    sleep ${SHOT_WAIT:-7}
+    sleep ${SHOT_WAIT:-10}  # unter 10 s fehlte manchmal das Logo (SVG noch nicht gezeichnet)
     import -window \$WID '$OUT/$name.png'
     kill \$P"
   echo "  $name.png"
@@ -30,7 +30,7 @@ shotclick() { # name breite höhe x y [VAR=WERT ...]
     '$BIN' >/dev/null 2>&1 & P=\$!
     for i in \$(seq 1 40); do WID=\$(xdotool search --name 'N8 Client' 2>/dev/null | head -1 || true); [ -n \"\$WID\" ] && break; sleep 0.25; done
     xdotool windowsize \$WID $w $h; xdotool windowmove \$WID 0 0
-    sleep 7
+    sleep 10
     xdotool windowfocus \$WID 2>/dev/null || true; xdotool mousemove --window \$WID $cx $cy; sleep 0.4; xdotool click 1; sleep 1.5
     import -window \$WID '$OUT/$name.png'
     kill \$P"

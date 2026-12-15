@@ -2,6 +2,59 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.78.0] – 2026-12-15
+
+### 🔍 Gesamtprüfung: Fehler behoben, schneller und robuster
+
+**Der Wunsch (Daniel, 15.12.2026):** „Alles auf Bugs prüfen, alles optimieren und Anleitung, Handbuch und Screenshots
+auf Stand bringen.“
+
+Geprüft wurde der ganze Client: strengere Code-Prüfung (zusätzliche Lint-Regeln), alle Tests, eine Durchsicht von
+Verbindung, Updates, APRS und CPS-Dienst und eine **Optik-Prüfung jeder Seite in acht Bildschirmgrößen** (Desktop
+1440×900, Tablet 1024×768, Handy hoch und quer, PoC 240×320, 320×480, 480×320 und Mini 160×128 – 265 Läufe im
+Debug-Build, der jeden Layout-Fehler meldet).
+
+#### Behobene Fehler
+
+- **Funkgerät-Anzeige am Desktop:** Display und *Pegel live* nebeneinander lösten bei jedem Bild Layout-Fehler aus
+  (die Kopfzeilen maßen ihre Breite auf eine Art, die in einer gemeinsamen Höhe nicht geht). Im Release fehlte dadurch
+  die Kopfzeile in der Höhenberechnung. Jetzt wird die Breite vorab berechnet.
+- **Sprecherfeld:** „▼ RX“ und die Verlust-Anzeige konnten bei größerer Systemschrift umbrechen; das Feld lief dann
+  unten 16 Pixel über. Diese Texte bleiben jetzt einzeilig.
+- **Programmieren → Fernwartung:** Der Bildbereich blieb leer (Schalter *Live* ohne Breitenbegrenzung in einer Zeile).
+- **Mikrofon-Test:** Beim Verlassen der Seite *Audio* bzw. *Mikrofon* meldete der Client einen Fehler („widget tree was
+  locked“). Der Test wird jetzt sauber nach dem Seitenwechsel beendet.
+- **Kleine Displays (PoC, 240 px):** Die Zeilen *Taste anlernen*, *PoC-Taste übernehmen/anlernen* und *Bluetooth-Geräte
+  suchen* liefen rechts aus dem Bild. In der Geräteliste wurden Namen buchstabenweise umgebrochen. Knöpfe brechen jetzt
+  in die nächste Zeile um, Empfang und Akku stehen unter dem Namen.
+- **APRS und gpsd:** Ein Schreibfehler auf einer bereits toten Verbindung (z. B. Netz weg bei Display aus) landete als
+  „Absturz“ im Protokoll – wie früher beim FRN-Socket (1.37.0). Jetzt nicht mehr; das Abo einer vom Server beendeten
+  Verbindung wird sauber beendet.
+- **Selbst-Update:** Ein hängender Download (Funkloch, WLAN weg) wartete ewig. Er bricht jetzt nach 60 s ohne Daten ab
+  und wird beim nächsten Prüfen neu versucht. Die Datei wird immer geschlossen (Windows sperrte sie sonst bis zum
+  Programmende), und die Verbindung zu GitHub wird freigegeben.
+- **Absturzberichte:** `crash.log` wächst bei einer Fehlerschleife nicht mehr ohne Ende (max. 512 KB, gemeldete
+  Berichte die letzten 256 KB).
+
+#### Schneller und sparsamer
+
+- **Linux: Ruhezustand wieder frei nach einem Absturz.** Die Sperre gegen den Ruhezustand (`systemd-inhibit`) lief mit
+  „sleep infinity“ weiter, wenn der Client abstürzte – der Rechner ging bis zum Neustart nicht mehr schlafen. Jetzt endet
+  sie mit dem Client, und es wird nie eine zweite Sperre gestartet.
+
+- **Hintergrund-Benachrichtigung (Android):** wird nur noch neu gesetzt, wenn sich ihr Text ändert – bisher bei jeder
+  neuen Stationsliste (auf langsamen PoCs spürbar).
+- **Linux:** Beim Speichern der Einstellungen startete jedes Mal ein `chmod`-Prozess – jetzt nur, wenn die Rechte der
+  Datei wirklich nicht stimmen.
+- **Gerät programmieren:** Der CPS-Dienst begrenzt die Größe einer Anfrage schon beim Lesen (vorher erst nach dem
+  vollständigen Einlesen in den Speicher).
+
+#### Doku
+
+- **Alle Screenshots neu** (Desktop, Handy, Tablet, PoC, Mini, CPS) und die Bilder der Anleitung daraus neu erzeugt.
+- Anleitung: neue Einträge unter *Fehlerbehebung*, Stand 1.78.0.
+- Neuer Test `radio_panel_test.dart` (Funkgerät-Anzeige in vier Breiten ohne Layout-Fehler). Tests: 180.
+
 ## [1.77.0] – 2026-12-15
 
 ### 📻 PTT-Taste am Motorola LEX L11
