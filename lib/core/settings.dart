@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'busylight.dart';
 import 'codeplug.dart';
 import 'mini_layout.dart';
 
@@ -261,6 +262,15 @@ class AppSettings {
     }
   }
 
+  // Kuando Busylight (1.79.0) – siehe core/busylight.dart
+  bool busylight = true; // ansteuern, sobald eins angeschlossen ist
+  int blBright = 100; // Helligkeit in %
+  bool blSound = true; // Töne bei Ereignissen (Hauptschalter)
+  int blVolume = 4; // Lautstärke 1…7
+  /// Licht je Zustand („Farbe:Muster“) und Ton je Ereignis („ton:Sekunden“), Schlüssel blTx … blSndPm.
+  Map<String, String> bl = Map.of(busylightDefaults);
+  String blSpec(String key) => bl[key] ?? busylightDefaults[key] ?? 'off:on';
+
   // Gerät programmieren (N8 CPS, 1.40.0)
   List<Channel> channels = []; // Kanalliste (Server + Raum) für Drehknopf und Kanaltasten; leer = Räume des Servers
   int homeChannel = 0;
@@ -491,6 +501,11 @@ class AppSettings {
         'ledOffline': ledOffline,
         'ledIntents': ledIntents,
         'ledMap': ledMap,
+        'busylight': busylight,
+        'blBright': blBright,
+        'blSound': blSound,
+        'blVolume': blVolume,
+        for (final k in busylightDefaults.keys) k: blSpec(k),
         'channels': [for (final c in channels) c.toJson()],
         'homeChannel': homeChannel,
         'keyMap': [for (final k in keyMap) k.toJson()],
@@ -697,6 +712,11 @@ class AppSettings {
     ledOffline = v('ledOffline', 'red:flash');
     ledIntents = v('ledIntents', '');
     ledMap = v('ledMap', '');
+    busylight = v('busylight', true);
+    blBright = v('blBright', 100).clamp(5, 100);
+    blSound = v('blSound', true);
+    blVolume = v('blVolume', 4).clamp(1, 7);
+    bl = {for (final e in busylightDefaults.entries) e.key: v(e.key, e.value)};
     List<Map<String, dynamic>> maps(Object? o) => [for (final e in (o is List ? o : const [])) if (e is Map) e.cast<String, dynamic>()];
     channels = [for (final m in maps(j['channels'])) Channel.fromJson(m)];
     homeChannel = v('homeChannel', 0);

@@ -149,5 +149,15 @@ if [ ! -f "$RULE" ]; then
     echo "Hinweis Gateway: USB-Soundkarten-PTT braucht eine udev-Regel – im Client unter System → Berechtigungen einrichten."
   fi
 fi
+# Kuando Busylight (Licht und Töne über hidraw)
+BLRULE=/etc/udev/rules.d/99-n8-busylight.rules
+if [ ! -f "$BLRULE" ] && [ ! -f /usr/lib/udev/rules.d/99-n8-busylight.rules ]; then
+  if [ "$(id -u)" -eq 0 ]; then
+    printf '%s\n%s\n' 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="27bb", MODE="0666"' \
+      'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04d8", ATTRS{idProduct}=="f848", MODE="0666"' > "$BLRULE"
+    udevadm control --reload-rules 2>/dev/null; udevadm trigger --subsystem-match=hidraw 2>/dev/null
+    echo "  Busylight: udev-Regel für Kuando Busylight eingerichtet."
+  fi
+fi
 case ":$PATH:" in *":$BIN:"*) ;; *) echo "Hinweis: $BIN ist nicht im PATH – Start über das Menü oder mit $DEST/n8_client";; esac
 echo "Fertig. Start über das Menü (GNOME: Aktivitäten, KDE: Anwendungsstarter) oder mit: n8-client"

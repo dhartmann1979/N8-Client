@@ -60,6 +60,9 @@ contents:
   # Gateway: USB-Soundkarten mit CM108/CM119 und AIOC (PTT über hidraw) ohne root
   - src: packaging/linux/99-n8-cm108.rules
     dst: /usr/lib/udev/rules.d/99-n8-cm108.rules
+  # Kuando Busylight (Licht und Töne über hidraw) ohne root
+  - src: packaging/linux/99-n8-busylight.rules
+    dst: /usr/lib/udev/rules.d/99-n8-busylight.rules
   - src: LICENSE
     dst: /usr/share/licenses/n8-client/LICENSE
 

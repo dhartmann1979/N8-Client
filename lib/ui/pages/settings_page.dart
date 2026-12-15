@@ -35,6 +35,8 @@ import '../../core/layout.dart';
 import '../../core/hardware.dart';
 import 'live_panels.dart';
 import 'aprs_settings.dart';
+import 'busylight_settings.dart';
+import '../../core/busylight.dart' show busylightSupported;
 import 'gateway_settings.dart';
 import '../../audio/bt_audio.dart';
 
@@ -69,7 +71,7 @@ List<TreeGroup> settingsTreeFor(String opMode) => [
 String settingsPageFor(String key) => switch (key) {
   'password' || 'server' || 'sysman' || 'account' || 'aprs' => 'account',
   'output' || 'input' || 'audio' || 'test' || 'btaudio' => 'audio',
-  'pttmode' || 'vox' || 'keys' || 'ble' || 'spp' || 'leds' || 'devled' || 'ptt' => 'ptt',
+  'pttmode' || 'vox' || 'keys' || 'ble' || 'spp' || 'leds' || 'devled' || 'busylight' || 'ptt' => 'ptt',
   'radio' || 'layout' || 'theme' || 'display' || 'styles' || 'arrange' || 'colors' || 'radiocontent' || 'look' => 'look',
   _ => key,
 };
@@ -714,6 +716,15 @@ class _SettingsPageState extends State<SettingsPage> {
                 'LED am PoC-Funkgerät: Senden, Empfang, Bereitschaft – mit Test',
                 open: app.pocActive && !narrow,
                 child: DeviceLedBox(app),
+              ),
+            if (busylightSupported || app.demo)
+              SettingsSection(
+                'busylight',
+                'Busylight (Kuando)',
+                Icons.light_rounded,
+                'USB-Statuslicht: Farbe je Zustand, Töne bei Nachrichten und Verbindungsverlust',
+                open: app.busylight.devices.isNotEmpty && !narrow,
+                child: BusylightBox(app),
               ),
             SettingsSection(
               'keys',

@@ -20,6 +20,7 @@ const Map<String, List<String>> resetSections = {
   'ble': ['blePttMode', 'hidePttWithBle'],
   'leds': ['bleLedOff', 'bleLedRx', 'bleLedTx'],
   'devled': ['ledMode', 'ledOnlyPoc', 'ledTx', 'ledRx', 'ledIdle', 'ledConnect', 'ledOffline', 'ledIntents', 'ledMap'],
+  'busylight': ['busylight', 'blBright', 'blSound', 'blVolume', 'blTx', 'blRx', 'blIdle', 'blUnread', 'blConnect', 'blOffline', 'blSndPm', 'blSndChat', 'blSndRx', 'blSndLost', 'blSndOnline'],
   'keys': ['keyboardPtt', 'keyId', 'keyLabel', 'pocDown', 'pocUp', 'pocMode', 'hidePttOnPoc', 'pocKeys', 'pttFront', 'pttWake', 'bootStart'],
   // Gateway
   'gwif': [
@@ -47,7 +48,7 @@ const Map<String, List<String>> _resetPagesOnly = {
 const Map<String, List<String>> _pageSections = {
   'account': ['server', 'sysman', 'aprs'],
   'audio': ['output', 'input', 'btaudio'],
-  'ptt': ['pttmode', 'vox', 'ble', 'leds', 'devled', 'keys'],
+  'ptt': ['pttmode', 'vox', 'ble', 'leds', 'devled', 'busylight', 'keys'],
   'gateway': ['gwif', 'gwvox', 'gwtimes'],
   'look': ['styles', 'arrange', 'colors', 'radiocontent', 'display'],
 };

@@ -1,0 +1,3 @@
+# N8 Client – Kuando Busylight Alpha/Omega (Plenom): Licht und Töne über hidraw ohne root
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="27bb", MODE="0666"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04d8", ATTRS{idProduct}=="f848", MODE="0666"

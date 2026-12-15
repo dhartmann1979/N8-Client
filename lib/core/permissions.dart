@@ -347,6 +347,16 @@ class PermissionChecker {
           access || rule,
           action: 'udev-Regel einrichten (Admin)'));
     }
+    // 1.79.0: Kuando Busylight (hidraw, udev-Regel) – nur wenn eins angesteckt ist oder die Regel fehlt und es benutzt wird
+    final bl = app.busylight;
+    if (gs.busylight && (bl.devices.isNotEmpty || bl.denied.isNotEmpty)) {
+      final rule = File('/etc/udev/rules.d/99-n8-busylight.rules').existsSync() || File('/usr/lib/udev/rules.d/99-n8-busylight.rules').existsSync();
+      final ok = bl.denied.isEmpty;
+      out.add(PermissionInfo('busylight', 'Kuando Busylight',
+          ok ? '${bl.deviceName.isEmpty ? 'Busylight' : bl.deviceName} beschreibbar – Licht und Töne möglich' : (rule ? 'udev-Regel vorhanden – Busylight einmal ab- und anstecken' : 'kein Zugriff auf ${bl.denied.join(', ')} – udev-Regel fehlt'),
+          ok,
+          action: 'udev-Regel einrichten (Admin)'));
+    }
     // Bluetooth: rfkill und bluetoothd
     var blockedSoft = false, blockedHard = false, adapter = false;
     try {
@@ -595,6 +605,17 @@ class PermissionChecker {
         await Future<void>.delayed(const Duration(seconds: 1));
         if (r?.exitCode == 0) await app.applyGateway();
         return r?.exitCode == 0 ? 'udev-Regel eingerichtet – USB-Soundkarte ist freigegeben' : 'nicht geändert';
+      case 'busylight':
+        const rule = 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="27bb", MODE="0666"\n'
+            'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04d8", ATTRS{idProduct}=="f848", MODE="0666"\n';
+        final r = await _run('pkexec', [
+          'sh',
+          '-c',
+          "printf '%b' '$rule' > /etc/udev/rules.d/99-n8-busylight.rules && udevadm control --reload-rules && udevadm trigger --subsystem-match=hidraw",
+        ]);
+        await Future<void>.delayed(const Duration(seconds: 1));
+        if (r?.exitCode == 0) await app.busylight.rescan(force: true);
+        return r?.exitCode == 0 ? 'udev-Regel eingerichtet – Busylight ist freigegeben' : 'nicht geändert';
       case 'audioGroup':
         final u = Platform.environment['USER'] ?? '';
         final r = await _run('pkexec', ['usermod', '-aG', 'audio', u]);

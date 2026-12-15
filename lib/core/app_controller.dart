@@ -34,6 +34,7 @@ import 'cache_db.dart';
 import 'cache_key.dart';
 import 'install_source.dart';
 import 'key_actions.dart';
+import 'busylight_controller.dart';
 import 'device_led.dart';
 import 'led_controller.dart';
 import 'codeplug.dart';
@@ -284,9 +285,11 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     notifyListeners();
     unawaited(_initAudio());
     if (settings.blePtt) unawaited(_startBle());
+    busylight.start();
     _life = AppLifecycleListener(onDetach: () {
       // App wird beendet: Funkgerät auf keinen Fall getastet lassen (CM108-GPIO bliebe sonst gesetzt)
       unawaited(gateway.stop());
+      busylight.shutdown();
     }, onStateChange: (st) {
       final back = !_foreground && st == AppLifecycleState.resumed;
       _foreground = st == AppLifecycleState.resumed;
@@ -717,6 +720,9 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
 
   /// Status-LED des Geräts (PoC, 1.44.0).
   late final LedController led = LedController(() => settings, demo: () => demo, onLog: log.info);
+
+  /// 1.79.0: Kuando Busylight (USB, Linux/Windows) – Licht nach Zustand, Töne bei Ereignissen.
+  late final BusylightController busylight = BusylightController(() => settings, demo: () => demo, onLog: log.info);
   bool _keyMute = false;
 
   /// Geräteangaben von Android (Hersteller, Modell, Android-Version) – für „Gerät programmieren“.
@@ -1593,6 +1599,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
             callsign: talker!.callsign, name: talker!.name, city: st?.city ?? '', band: st?.band ?? '', tx: false, start: talker!.start));
         audio.rxStart();
         gateway.rx(true);
+        busylight.event('rx');
         unawaited(_updateBackground());
       case FrnRxAudioEvent():
         _lastActivity = DateTime.now();
@@ -1671,6 +1678,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     if (settings.cacheChat && !demo) db.addChat(key, msg);
     final active = e.private ? (chatTarget == e.fromId) : chatTarget.isEmpty;
     if (!active || !_chatVisible) unread[key] = (unread[key] ?? 0) + 1;
+    if (msg.kind != ChatKind.system) busylight.event(e.private ? 'pm' : 'chat');
   }
 
   bool _chatVisible = true;
@@ -2236,6 +2244,13 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       online: frn.state == FrnState.online,
       connecting: frn.state == FrnState.connecting || frn.state == FrnState.loggingIn,
       pocActive: pocActive,
+    );
+    busylight.update(
+      tx: tx,
+      rx: rx,
+      online: frn.state == FrnState.online,
+      connecting: frn.state == FrnState.connecting || frn.state == FrnState.loggingIn || frn.state == FrnState.error,
+      unread: unreadTotal,
     );
     if (!btOnDemandActive) return;
     if (tx || rx) {
@@ -3088,6 +3103,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         await frn.disconnect(silent: true);
         await sleepGuard.set(false);
         await background.stop();
+        busylight.shutdown();
         exit(0);
       }
     } catch (e) {
@@ -3130,6 +3146,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     if (settings.blePtt) await ble.stop();
     await sleepGuard.set(false);
     await background.stop();
+    busylight.shutdown();
     await settings.save();
     if (demo) {
       quitting = false;
@@ -3159,6 +3176,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     _roomInfoTimer?.cancel();
     _helloTimer?.cancel();
     aprs.dispose();
+    busylight.dispose();
     _txTimeout?.cancel();
     _updateTimer?.cancel();
     _netWait?.cancel();
@@ -3284,6 +3302,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       settings.aprsOn = true;
       aprs.loadDemo(mode: aprsDemo);
     }
+    busylight.start(); // 1.79.0: Vorführ-Busylight (N8_BUSYLIGHT=none|denied|<Zustand>)
     helloOk = true;
     helloInfo = '🔒 Erkannt über https://frn.auf-der-nachtschicht.de (verschlüsselt) · 7 Stationen im Raum';
     helloAt = DateTime.now();
