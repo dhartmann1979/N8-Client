@@ -40,6 +40,36 @@ const hyteraProfile = PocProfile(
       'Belegt HyTalk die Taste fest, in HyTalk unter Einstellungen die PTT-Taste für andere Apps freigeben bzw. HyTalk beenden.',
 );
 
+/// 1.77.0: Tasten ohne Android-Keycode (KEYCODE_UNKNOWN, z. B. GPIO-Seitentasten am Motorola LEX L11) führt der
+/// Client über ihren Scancode als [scanBase] + Scancode; eingetragen und angezeigt als „s744“.
+const scanBase = 100000;
+
+/// „634“ → 634, „s744“/„S 744“/„scan744“ → [scanBase] + 744, sonst null.
+int? parseKeyCode(String v) {
+  final t = v.trim().toLowerCase();
+  final m = RegExp(r'^(?:s|scan)\s*:?\s*(\d+)$').firstMatch(t);
+  if (m != null) {
+    final n = int.parse(m.group(1)!);
+    return n > 0 && n < scanBase ? scanBase + n : null;
+  }
+  final n = int.tryParse(t);
+  return n != null && n > 0 ? n : null;
+}
+
+/// Anzeige eines Tastencodes: Keycode als Zahl, Scancode-Tasten als „s744“.
+String keyCodeLabel(int code) => code >= scanBase ? 's${code - scanBase}' : '$code';
+
+/// Motorola Solutions LEX L10/L11/L11e (1.77.0, Praxis Daniel): Die Firmware fängt die PTT-Taste ab, bevor eine
+/// App im Vordergrund sie bekommt (Talkgroup-Wippe/Motorola-PTT-App), und meldet sie je nach Version ohne
+/// Android-Keycode. Zuverlässig geht PTT nur über die Bedienungshilfe „N8 Client – PTT-Taste“.
+const motorolaLexProfile = PocProfile(
+  'Motorola Solutions',
+  keys: [228, 230],
+  hint: 'Motorola LEX: Die PTT-Taste kommt nur über die Bedienungshilfe „N8 Client – PTT-Taste“ an (Einstellungen › '
+      'Bedienungshilfen, oder per USB „Programmieren › Gerät einrichten“). Danach unter „Tastatur, Medientasten & PoC“ '
+      'die Taste anlernen – Tasten ohne Keycode erscheinen als „s“ + Scancode (z. B. s744).',
+);
+
 /// Hersteller → Profil (Kleinbuchstaben, Teil von Hersteller/Marke).
 const pocVendors = <String, PocProfile>{
   'hytera': hyteraProfile,
@@ -61,7 +91,11 @@ const pocVendors = <String, PocProfile>{
   'zastone': PocProfile('Zastone'),
   'tid': PocProfile('TID'),
   'elink': elinkProfile,
+  'motorola solutions': motorolaLexProfile,
 };
+
+/// Motorola-LEX-Modelle (melden als Hersteller teils nur „motorola“, daher über den Modellnamen).
+final _lexModel = RegExp(r'^LEX\s?[FL]\d+', caseSensitive: false);
 
 /// ELINK YM-258 (1.39.0): PoC-Funkgerät mit 1,77″-Farbdisplay 160×128 (quer), Tastenfeld ohne Touch. PTT kommt
 /// je nach Firmware als Tastencode (verbreitet 228/230/301) oder als Systemnachricht der Zello-kompatiblen Firmware.
@@ -142,6 +176,10 @@ PocDetection detectPoc(Map<String, dynamic> m) {
     profile = elinkProfile;
     vendor = 'ELINK';
   }
+  if ((vendor.isEmpty || vendor == 'Motorola Solutions') && (_lexModel.hasMatch(model) || _lexModel.hasMatch(device))) {
+    profile = motorolaLexProfile;
+    vendor = 'Motorola Solutions';
+  }
   if (vendor.isEmpty && (hytModel || hay.contains('hyt'))) {
     profile = hyteraProfile;
     vendor = 'Hytera';
@@ -152,6 +190,7 @@ PocDetection detectPoc(Map<String, dynamic> m) {
     reasons.add('Hersteller $vendor');
   }
   if (vendor == 'Hytera' && hytModel) reasons.add('Modell $model');
+  if (vendor == 'Motorola Solutions' && _lexModel.hasMatch(model)) reasons.add('Modell $model');
   if (mini) reasons.add('Modell ${model.isEmpty ? device : model} (Display 160×128)');
   if (vendor.isEmpty && _pocModel.hasMatch(model)) {
     poc = true;

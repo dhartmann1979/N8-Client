@@ -56,7 +56,9 @@ class MainActivity : FlutterActivity() {
     @Volatile private var encCw = 0
     @Volatile private var encCcw = 0
     @Volatile private var encScroll = false
-    @Volatile private var cpsLearn = false
+    private var cpsLearn: Boolean
+        get() = PttHub.cpsLearn
+        set(v) { PttHub.cpsLearn = v }
     private var mapDown = -1
     private var longFired = false
     private var longTask: Runnable? = null
@@ -954,15 +956,17 @@ class MainActivity : FlutterActivity() {
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         val code = event.keyCode
         if (event.action == android.view.KeyEvent.ACTION_DOWN) KeyLight.key() // 1.71.0: Tastenbeleuchtung
-        if (pocLearn && event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+        // 1.77.0: Tasten ohne Keycode (Motorola LEX L11: KEYCODE_UNKNOWN) über den Scancode anlernen
+        val id = PttHub.keyId(event)
+        if (pocLearn && event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 && id > 0 &&
             code != android.view.KeyEvent.KEYCODE_BACK && code != android.view.KeyEvent.KEYCODE_HOME) {
-            emit(mapOf("type" to "pockey", "code" to code, "action" to "KEY $code"))
+            emit(mapOf("type" to "pockey", "code" to id, "action" to PttHub.describe(event)))
             return true
         }
         // 1.40.0: Tasten lernen (CPS) – jede Taste melden und verbrauchen (außer Home)
         if (cpsLearn && code != android.view.KeyEvent.KEYCODE_HOME) {
-            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                emit(mapOf("type" to "rawkey", "code" to code, "source" to "key"))
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 && id > 0) {
+                emit(mapOf("type" to "rawkey", "code" to id, "source" to "key"))
             }
             return true
         }
@@ -974,21 +978,23 @@ class MainActivity : FlutterActivity() {
             return true
         }
         // 1.40.0: belegte Taste – PTT direkt, sonst kurz/lang (≥ 0,8 s) unterscheiden
-        val mapped = keyMap[code]
-        if (mapped != null && !(code in pocKeys)) {
+        val pocId = PttHub.match(pocKeys, event)
+        val mapId = PttHub.match(keyMap.keys, event) ?: code
+        val mapped = keyMap[mapId]
+        if (mapped != null && pocId == null) {
             val (short, long) = mapped
             if (short == "ptt" || long == "ptt") {
-                if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 && mapPtt != code) {
-                    mapPtt = code
-                    emit(mapOf("type" to "ptt", "down" to true, "action" to "Taste $code"))
-                } else if (event.action == android.view.KeyEvent.ACTION_UP && mapPtt == code) {
+                if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 && mapPtt != mapId) {
+                    mapPtt = mapId
+                    emit(mapOf("type" to "ptt", "down" to true, "action" to "Taste ${PttHub.label(mapId)}"))
+                } else if (event.action == android.view.KeyEvent.ACTION_UP && mapPtt == mapId) {
                     mapPtt = -1
-                    emit(mapOf("type" to "ptt", "down" to false, "action" to "Taste $code"))
+                    emit(mapOf("type" to "ptt", "down" to false, "action" to "Taste ${PttHub.label(mapId)}"))
                 }
                 return true
             }
             if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                mapDown = code
+                mapDown = mapId
                 longFired = false
                 longTask?.let { main.removeCallbacks(it) }
                 if (long == "none") {
@@ -1002,7 +1008,7 @@ class MainActivity : FlutterActivity() {
                     longTask = t
                     main.postDelayed(t, 800)
                 }
-            } else if (event.action == android.view.KeyEvent.ACTION_UP && mapDown == code) {
+            } else if (event.action == android.view.KeyEvent.ACTION_UP && mapDown == mapId) {
                 longTask?.let { main.removeCallbacks(it) }
                 longTask = null
                 mapDown = -1
@@ -1010,13 +1016,13 @@ class MainActivity : FlutterActivity() {
             }
             return true
         }
-        if (code in pocKeys) {
-            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 && pocDown != code) {
-                pocDown = code
-                emit(mapOf("type" to "ptt", "down" to true, "action" to "Taste $code"))
+        if (pocId != null) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 && pocDown != pocId) {
+                pocDown = pocId
+                emit(mapOf("type" to "ptt", "down" to true, "action" to "Taste ${PttHub.label(pocId)}"))
             } else if (event.action == android.view.KeyEvent.ACTION_UP) {
                 pocDown = -1
-                emit(mapOf("type" to "ptt", "down" to false, "action" to "Taste $code"))
+                emit(mapOf("type" to "ptt", "down" to false, "action" to "Taste ${PttHub.label(pocId)}"))
             }
             return true // nicht an Flutter weiterreichen (sonst doppelt als Tastatur-PTT)
         }

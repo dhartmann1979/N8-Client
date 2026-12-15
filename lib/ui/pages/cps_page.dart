@@ -18,6 +18,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/app_controller.dart';
 import '../../core/codeplug.dart';
 import '../../core/cps_client.dart';
+import '../../core/poc_device.dart';
 import '../../core/cps_discovery.dart';
 import '../../core/device_led.dart';
 import '../../core/settings.dart';
@@ -902,8 +903,8 @@ class _CpsPageState extends State<CpsPage> {
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                         decoration: BoxDecoration(color: i == selKey ? l.accentSoft : null, border: Border(bottom: BorderSide(color: l.glassBorder))),
                         child: Row(children: [
-                          Expanded(child: Text(sk.name.isEmpty ? 'Taste ${sk.code}' : sk.name, style: TextStyle(fontWeight: FontWeight.w700, color: l.text))),
-                          SizedBox(width: 64, child: Text('${sk.code}', style: TextStyle(fontFamily: n8Mono, color: l.textDim))),
+                          Expanded(child: Text(sk.name.isEmpty ? 'Taste ${keyCodeLabel(sk.code)}' : sk.name, style: TextStyle(fontWeight: FontWeight.w700, color: l.text))),
+                          SizedBox(width: 64, child: Text(keyCodeLabel(sk.code), style: TextStyle(fontFamily: n8Mono, color: l.textDim))),
                           Expanded(child: Text(keyFunctionLabel(sk.short), style: TextStyle(color: sk.short == 'none' ? l.textFaint : l.text))),
                           Expanded(child: Text(keyFunctionLabel(sk.long), style: TextStyle(color: sk.long == 'none' ? l.textFaint : l.text))),
                           SizedBox(
@@ -924,9 +925,9 @@ class _CpsPageState extends State<CpsPage> {
                 blur: false,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   if (k != null) ...[
-                    SectionHeader('Belegung: ${k.name.isEmpty ? 'Taste ${k.code}' : k.name}', icon: Icons.smart_button_outlined),
+                    SectionHeader('Belegung: ${k.name.isEmpty ? 'Taste ${keyCodeLabel(k.code)}' : k.name}', icon: Icons.smart_button_outlined),
                     _two(N8Field(label: 'Name', value: k.name, onChanged: (v) { k.name = v; put(); }),
-                        N8Field(label: 'Android-Keycode', value: '${k.code}', mono: true, onChanged: (v) { k.code = int.tryParse(v) ?? k.code; put(); })),
+                        N8Field(label: 'Android-Keycode (s… = Scancode)', value: keyCodeLabel(k.code), mono: true, onChanged: (v) { k.code = parseKeyCode(v) ?? k.code; put(); })),
                     _two(_fnSelect('Kurz drücken', k.short, (v) { k.short = v; put(); }), _fnSelect('Lang drücken (≥ 0,8 s)', k.long, (v) { k.long = v; put(); })),
                     Text(keyFunctionOf(k.short).help, style: TextStyle(fontSize: 12, color: l.textDim)),
                     const SizedBox(height: 10),
@@ -1258,7 +1259,7 @@ class _CpsPageState extends State<CpsPage> {
           items: const [('auto', 'automatisch erkennen'), ('on', 'immer'), ('off', 'nie')],
           onChanged: (v) => s('pocMode', v ?? 'auto'),
         ),
-        N8Field(label: 'Zusätzliche PTT-Codes', hint: 'z. B. 634, 228', value: g('pocKeys', ''), mono: true, onChanged: (v) => s('pocKeys', v)),
+        N8Field(label: 'Zusätzliche PTT-Codes', hint: 'z. B. 634, 228, s744', value: g('pocKeys', ''), mono: true, onChanged: (v) => s('pocKeys', v)),
       ),
       N8Switch(label: 'PTT-Schaltfläche auf PoC-Geräten ausblenden', value: g('hidePttOnPoc', true), onChanged: (v) => s('hidePttOnPoc', v)),
       // 1.46.0: PTT-Taste, wenn der Client nicht vorne ist / Autostart
@@ -2002,7 +2003,7 @@ class _CpsPageState extends State<CpsPage> {
               border: Border.all(color: known.containsKey(code) ? l.glassBorder : l.accentBorder),
             ),
             child: Row(children: [
-              SizedBox(width: 70, child: Text(src == 'scroll' ? 'Rad ${code > 0 ? '→' : '←'}' : '$code', style: TextStyle(fontFamily: n8Mono, fontWeight: FontWeight.w800, color: l.accent))),
+              SizedBox(width: 70, child: Text(src == 'scroll' ? 'Rad ${code > 0 ? '→' : '←'}' : keyCodeLabel(code), style: TextStyle(fontFamily: n8Mono, fontWeight: FontWeight.w800, color: l.accent))),
               Expanded(
                 child: Text(
                   src == 'scroll'
@@ -2013,7 +2014,7 @@ class _CpsPageState extends State<CpsPage> {
               ),
               if (src != 'scroll' && target != 'encoder' && !known.containsKey(code))
                 N8Button('Übernehmen', icon: Icons.add, small: true, onPressed: () {
-                  edit(() => cp.keys = [...cp.keys, KeySlot(code, 'Taste $code', 'none')]);
+                  edit(() => cp.keys = [...cp.keys, KeySlot(code, 'Taste ${keyCodeLabel(code)}', 'none')]);
                   set(() {});
                 }),
             ]),
@@ -2303,7 +2304,7 @@ class DeviceSketch extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: 6),
-      Text(sel == null ? 'Taste anklicken' : '${sel.name} · Code ${sel.code}', style: TextStyle(fontSize: 12.5, color: l.textDim)),
+      Text(sel == null ? 'Taste anklicken' : '${sel.name} · Code ${keyCodeLabel(sel.code)}', style: TextStyle(fontSize: 12.5, color: l.textDim)),
     ]);
   }
 }

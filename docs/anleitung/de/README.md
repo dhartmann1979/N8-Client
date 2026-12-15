@@ -697,8 +697,10 @@ Zeilen, wie Platz ist.
   wird, oder ein Handy, das fälschlich als PoC gilt. Der Schalter *PTT-Schaltfläche auf PoC-Geräten ausblenden* holt die
   Bildschirm-Taste bei Bedarf zurück.
 - **③** *Zusätzliche PTT-Tastencodes* und **Taste anlernen**: „Taste anlernen“ wählen und die PTT-Taste am Gerät drücken – der
-  Code wird eingetragen. Tastencodes wirken, solange der Client im Vordergrund ist; Systemnachrichten (Felder darüber)
-  auch im Hintergrund. Der zuletzt empfangene Name bzw. Code steht neben den Knöpfen, auch Nachrichten, deren Richtung der
+  Code wird eingetragen. Tasten ohne Android-Keycode (z. B. Motorola LEX L11) erscheinen als **`s` + Scancode**, etwa
+  `s744`; so lassen sie sich auch von Hand eintragen. Tastencodes wirken im Vordergrund und – mit der Bedienungshilfe
+  *N8 Client – PTT-Taste* – auch im Hintergrund; Systemnachrichten (Felder darüber) immer auch im Hintergrund. Kommt beim
+  Anlernen 15 s lang nichts an, erinnert der Client an die Bedienungshilfe. Der zuletzt empfangene Name bzw. Code steht neben den Knöpfen, auch Nachrichten, deren Richtung der
   Client nicht erkennt (mit ihren Zusatzangaben – hilfreich, um sie einzutragen).
 
 **Hytera (PNC360/370/380/550/560, PDC550/680/760, P50/P60 u. a.):** Je nach Modell und Firmware kommt die PTT-Taste als
@@ -706,6 +708,11 @@ Systemnachricht (`android.intent.action.PTT_DOWN`/`_UP`, `com.hytera.ptt.down`/`
 Hintergrund) oder als Tastencode **634** (seitliche PTT, z. B. P60). Das Hytera-Profil hört auf beides. Belegt die Hytera-App
 **HyTalk** die Taste fest, in HyTalk die PTT-Taste für andere Apps freigeben bzw. HyTalk beenden. Meldet ein Gerät die Taste
 anders: mit *Taste anlernen* den Code übernehmen oder den angezeigten Namen der Nachricht eintragen.
+
+**Motorola LEX L10/L11/L11e (ab 1.77.0):** Die LEX-Firmware gibt die PTT-Taste nicht an die App im Vordergrund weiter und
+meldet sie je nach Version ohne Keycode. PTT geht deshalb nur mit eingeschalteter Bedienungshilfe *N8 Client – PTT-Taste*
+(Einstellungen › Bedienungshilfen, oder per USB *Programmieren › Gerät einrichten*). Danach *Taste anlernen* und PTT drücken –
+eingetragen wird z. B. `s744`. Einen früher von Hand eingetragenen Code, der nicht passt, vorher aus dem Feld löschen.
 
 ### 13.1 Mini-Ansicht 160×128 – ELINK YM-258 und PoC ohne Touch (ab 1.39.0, neues Display-Layout ab 1.49.0)
 

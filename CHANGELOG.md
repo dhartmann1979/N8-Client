@@ -2,6 +2,43 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.77.0] – 2026-12-15
+
+### 📻 PTT-Taste am Motorola LEX L11
+
+**Die Meldung (Daniel, 15.12.2026):** „Beim Motorola LEX L11 kann die PTT-Taste nicht angelernt werden, wird nicht erkannt.
+Auch mit Code 744 direkt eingegeben geht es nur kurz und dann nicht mehr. Stattdessen wird die Wipptaste aktiviert.“
+
+**Die Ursachen:**
+
+1. **Taste ohne Keycode.** Das LEX L11 meldet seine Seitentasten je nach Firmware als GPIO-Taste **ohne Android-Keycode**
+   (`KEYCODE_UNKNOWN` = 0) – unterscheidbar nur am **Scancode**. *Taste anlernen* verwarf Code 0 stillschweigend, deshalb
+   „wird nicht erkannt“.
+2. **Firmware fängt die Taste ab.** Die LEX-Firmware gibt die PTT-Taste nicht an die App im Vordergrund weiter
+   (Talkgroup-Wippe / Motorola-PTT-App). Die Bedienungshilfe *N8 Client – PTT-Taste* sieht sie vorher – gab sie bis 1.76
+   aber an den Client weiter, **sobald der Client vorne war**. Darum: Erster Druck aus dem Hintergrund ging (Client kam nach
+   vorn), danach nicht mehr, und die Firmware machte mit der Taste ihr Eigenes.
+
+**Neu:**
+
+- **PTT-Tasten wertet immer die Bedienungshilfe aus**, auch wenn der Client vorne ist – kein Abreißen nach dem ersten Druck.
+- **Anlernen über die Bedienungshilfe**: *Taste anlernen* (Einstellungen) und *Tasten lernen* (CPS) melden jetzt auch Tasten,
+  die nur die Bedienungshilfe sieht.
+- **Scancode-Tasten**: Tasten ohne Keycode werden als **`s` + Scancode** angelernt und angezeigt, z. B. **`s744`**. Im Feld
+  *Zusätzliche PTT-Tastencodes* und in der CPS-Tastenbelegung lässt sich `s744` auch direkt eintragen. Eine Zahl ohne `s`
+  (z. B. `744`) passt bei Tasten ohne Keycode ebenfalls auf den Scancode.
+- **„Zuletzt empfangen“** zeigt beim Anlernen Keycode **und** Scancode.
+- **Nichts angekommen?** Nach 15 s ohne Taste weist der Client darauf hin, die Bedienungshilfe *N8 Client – PTT-Taste*
+  einzuschalten (falls sie aus ist).
+- **Profil Motorola LEX** (L10/L11/L11e, Hersteller „Motorola Solutions“ oder Modellname „LEX …“): als PoC erkannt, mit Hinweis
+  auf Bedienungshilfe und Anlernen.
+
+**So richtet man das LEX L11 ein:** Bedienungshilfe *N8 Client – PTT-Taste* einschalten (Einstellungen › Bedienungshilfen, oder
+per USB *Programmieren › Gerät einrichten*), alten Eintrag `744` im Feld *Zusätzliche PTT-Tastencodes* löschen, dann
+*Taste anlernen* und PTT drücken.
+
+Tests: 176.
+
 ## [1.76.0] – 2026-12-11
 
 ### 📴 Zeit bis „Display aus“ einstellbar

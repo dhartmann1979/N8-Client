@@ -1069,7 +1069,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         width: w,
                         child: N8Field(
                           label: 'Zusätzliche PTT-Tastencodes',
-                          hint: 'z. B. 634 (Hytera), mehrere durch Komma',
+                          hint: 'z. B. 634 (Hytera), s744 = Scancode, mehrere durch Komma',
                           mono: true,
                           value: s.pocKeys,
                           onChanged: (v) {

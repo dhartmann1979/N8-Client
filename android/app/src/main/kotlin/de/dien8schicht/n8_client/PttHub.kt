@@ -48,6 +48,39 @@ object PttHub {
     @Volatile var pocKeys: Set<Int> = emptySet()
     @Volatile var pttKeys: Set<Int> = emptySet()
     @Volatile var pocLearn = false
+    /** 1.77.0: CPS „Tasten lernen“ – auch die Bedienungshilfe meldet dann jede Taste. */
+    @Volatile var cpsLearn = false
+
+    // ------------------------------------------------------------ Tasten ohne Keycode (1.77.0, Motorola LEX L11)
+    // Manche Geräte melden Seitentasten als GPIO-Taste ohne Android-Keycode (KEYCODE_UNKNOWN = 0); unterscheiden
+    // lassen sie sich nur am Scancode. Solche Tasten führt der Client als SCAN_BASE + Scancode (Anzeige „s744“).
+    // Eine eingetragene Zahl ohne „s“ passt bei Tasten ohne Keycode auch auf den Scancode (Daniel trug 744 ein).
+    const val SCAN_BASE = 100000
+
+    /** Kennung einer Taste zum Anlernen/Belegen: Keycode, sonst SCAN_BASE + Scancode, sonst -1. */
+    fun keyId(e: android.view.KeyEvent): Int = when {
+        e.keyCode > 0 -> e.keyCode
+        e.scanCode > 0 -> SCAN_BASE + e.scanCode
+        else -> -1
+    }
+
+    /** Welche Kennung aus [set] passt auf die Taste? null = keine. */
+    fun match(set: Collection<Int>, e: android.view.KeyEvent): Int? {
+        if (set.isEmpty()) return null
+        if (e.keyCode > 0 && e.keyCode in set) return e.keyCode
+        if (e.scanCode > 0) {
+            if (SCAN_BASE + e.scanCode in set) return SCAN_BASE + e.scanCode
+            if (e.keyCode <= 0 && e.scanCode in set) return e.scanCode
+        }
+        return null
+    }
+
+    /** Anzeige einer Kennung: Keycode als Zahl, Scancode-Tasten als „s744“. */
+    fun label(id: Int): String = if (id >= SCAN_BASE) "s${id - SCAN_BASE}" else "$id"
+
+    /** Lesbare Beschreibung für „Zuletzt empfangen“ (Keycode und Scancode). */
+    fun describe(e: android.view.KeyEvent): String =
+        "Taste ${if (e.keyCode > 0) "${e.keyCode}" else "s${e.scanCode}"} (Keycode ${e.keyCode}, Scancode ${e.scanCode})"
 
     /** Laufende Oberfläche: Ereignisse an Flutter. null = Client-Oberfläche läuft nicht. */
     @Volatile var sink: ((Map<String, Any?>) -> Unit)? = null

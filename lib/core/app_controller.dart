@@ -234,7 +234,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         e['down'] == true ? pttDown(spp ? 'spp' : 'poc') : pttUp(spp ? 'spp' : 'poc');
         if (!spp) notifyListeners();
       }
-      if (e is Map && e['type'] == 'pockey') _onPocKeyLearned(e['code'] as int? ?? -1);
+      if (e is Map && e['type'] == 'pockey') _onPocKeyLearned(e['code'] as int? ?? -1, '${e['action'] ?? ''}');
       if (e is Map && e['type'] == 'pocraw') {
         lastPocAction = '${e['action']}';
         log.info('PoC-Nachricht ohne erkennbare Richtung: $lastPocAction');
@@ -367,7 +367,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   }
 
   /// Eingetragene PTT-Tastencodes (Einstellung „Zusätzliche Tastencodes“).
-  List<int> get pocExtraKeys => _split(settings.pocKeys).map(int.tryParse).whereType<int>().toList();
+  List<int> get pocExtraKeys => _split(settings.pocKeys).map(parseKeyCode).whereType<int>().toList(); // 1.77.0: auch „s744“
 
   /// PoC-Modus: automatisch erkannt oder in den Einstellungen fest ein-/ausgeschaltet.
   bool get pocActive => settings.pocMode == 'on' || (settings.pocMode == 'auto' && poc.isPoc);
@@ -967,13 +967,24 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   Future<void> startPocLearn() async {
     pocLearning = true;
     notifyListeners();
+    unawaited(refreshPttState()); // 1.77.0: für den Hinweis auf die Bedienungshilfe
     if (Platform.isAndroid && !demo) {
       try {
         await n8System.invokeMethod('pocLearn', {'on': true});
       } catch (_) {}
     }
     Future<void>.delayed(const Duration(seconds: 15), () {
-      if (pocLearning) _stopPocLearn();
+      if (!pocLearning) return;
+      _stopPocLearn();
+      // 1.77.0: Nichts angekommen – auf manchen Geräten (Motorola LEX L11) fängt die Firmware die Taste ab, bevor die
+      // App sie sieht. Die Bedienungshilfe bekommt sie vorher.
+      if (Platform.isAndroid && pttNative['service'] != true) {
+        lastPocAction = 'Keine Taste angekommen – Bedienungshilfe „N8 Client – PTT-Taste“ einschalten und erneut anlernen';
+        notice('PTT-Taste nicht erkannt: Bitte die Bedienungshilfe „N8 Client – PTT-Taste“ einschalten.', warn: true);
+      } else {
+        lastPocAction = 'Keine Taste angekommen (15 s)';
+      }
+      notifyListeners();
     });
   }
 
@@ -983,12 +994,12 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     notifyListeners();
   }
 
-  void _onPocKeyLearned(int code) {
+  void _onPocKeyLearned(int code, [String detail = '']) {
     if (!pocLearning || code <= 0) return;
     final keys = {...pocExtraKeys, code}.toList();
-    settings.pocKeys = keys.join(', ');
-    lastPocAction = 'Taste $code angelernt';
-    log.info('PoC-PTT-Taste angelernt: Tastencode $code');
+    settings.pocKeys = keys.map(keyCodeLabel).join(', ');
+    lastPocAction = 'Taste ${keyCodeLabel(code)} angelernt';
+    log.info('PoC-PTT-Taste angelernt: ${keyCodeLabel(code)}${detail.isEmpty ? '' : ' – $detail'}');
     _stopPocLearn();
     unawaited(saveSettings().then((_) => applyPocKeys()));
   }

@@ -91,4 +91,28 @@ void main() {
     expect(useMiniView(160, 128, 'off'), isFalse);
     expect(useMiniView(1440, 900, 'on'), isTrue);
   });
+
+  // 1.77.0: Motorola LEX L11 – PTT-Taste ohne Keycode, nur über den Scancode unterscheidbar
+  test('Motorola LEX L11 wird als PoC mit LEX-Profil erkannt', () {
+    final d = detectPoc({'manufacturer': 'motorola', 'brand': 'motorola', 'model': 'LEX L11'});
+    expect(d.isPoc, isTrue);
+    expect(d.vendor, 'Motorola Solutions');
+    expect(d.profile?.hint, contains('Bedienungshilfe'));
+    expect(detectPoc({'manufacturer': 'Motorola Solutions', 'brand': 'motorola', 'model': 'LEX L11e'}).vendor, 'Motorola Solutions');
+    expect(detectPoc({'manufacturer': 'motorola', 'brand': 'motorola', 'model': 'moto g54'}).isPoc, isFalse);
+  });
+
+  test('Scancode-Tasten: s744 ↔ 100744', () {
+    expect(parseKeyCode('634'), 634);
+    expect(parseKeyCode('s744'), scanBase + 744);
+    expect(parseKeyCode(' S 744 '), scanBase + 744);
+    expect(parseKeyCode('scan:744'), scanBase + 744);
+    expect(parseKeyCode('0'), isNull);
+    expect(parseKeyCode('x'), isNull);
+    expect(keyCodeLabel(scanBase + 744), 's744');
+    expect(keyCodeLabel(228), '228');
+    for (final c in [1, 228, scanBase + 1, scanBase + 744]) {
+      expect(parseKeyCode(keyCodeLabel(c)), c);
+    }
+  });
 }
