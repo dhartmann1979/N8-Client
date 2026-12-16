@@ -669,8 +669,12 @@ PTT-Taste) beim Start selbst – am Hersteller (Hytera, Inrico, Sonim, Runbo, Ca
 PNC, PDC, PTC, MNC, P50/P60), an einer PTT-Taste der eingebauten Eingabegeräte und an installierten PoC-Diensten (z. B. Hytera
 HyTalk). Dann
 
-- **verschwindet die PTT-Schaltfläche** – gesendet wird mit der Taste am Gerät. Der freie Platz zeigt den Zustand der Taste
-  („PTT-Taste bereit“ bzw. groß „SENDET 0:14“), die Betriebsart (QRV/QRL/QRT) und – je nach Displaygröße – mehr Infos;
+- **verschwindet die große runde PTT-Schaltfläche** – gesendet wird mit der Taste am Gerät. Der freie Platz zeigt – je nach
+  Displaygröße – die letzten Durchgänge, Tageswerte und Stationen;
+- **ab 1.80.0 auf Geräten mit Touchscreen** (z. B. Hytera P50): unten eine **flache PTT-Leiste** über die ganze Breite,
+  rechts daneben die Betriebsart (QRV/QRL/QRT). Antippen und halten sendet – zusätzlich zur Taste am Gerät. Beim Senden
+  steht darin „SENDET 0:14“, bei QRL/QRT „gesperrt“. Das Funkdisplay darüber bleibt unverändert. Geräte ohne Touchscreen
+  zeigen statt der Leiste den Zustand der Gerätetaste („PTT-Taste bereit“);
 - schaltet sich die Glas-Unschärfe ab (schont schwache Grafik und Akku);
 - hört der Client zusätzlich auf die **Tastencodes und Nachrichten des Herstellers** (siehe Hytera unten).
 
@@ -695,7 +699,8 @@ Zeilen, wie Platz ist.
   (Code 634)“) und ob das Hytera-Profil aktiv ist.
 - **②** *Automatisch* (Standard), *Immer PoC* oder *Nie PoC* übersteuert die Erkennung – etwa für ein Gerät, das nicht erkannt
   wird, oder ein Handy, das fälschlich als PoC gilt. Der Schalter *PTT-Schaltfläche auf PoC-Geräten ausblenden* holt die
-  Bildschirm-Taste bei Bedarf zurück.
+  große runde Bildschirm-Taste bei Bedarf zurück. Darunter (ab 1.80.0) *PTT-Leiste am Touchscreen trotzdem zeigen*
+  (Standard an) – aus, wenn nur mit der Gerätetaste gesendet werden soll. Beides gibt es auch in der CPS (*System*).
 - **③** *Zusätzliche PTT-Tastencodes* und **Taste anlernen**: „Taste anlernen“ wählen und die PTT-Taste am Gerät drücken – der
   Code wird eingetragen. Tasten ohne Android-Keycode (z. B. Motorola LEX L11) erscheinen als **`s` + Scancode**, etwa
   `s744`; so lassen sie sich auch von Hand eintragen. Tastencodes wirken im Vordergrund und – mit der Bedienungshilfe
@@ -1531,7 +1536,7 @@ wird, ändert der Drehknopf nichts.
 | System | Beim Start automatisch verbinden | – |
 | System | N8 Client als Startbildschirm | Home-App; Android fragt beim Schreiben einmal nach der Startbildschirm-App |
 | System | Freigabeton, Roger-Beep | Töne beim Senden |
-| System | PoC-Funkgerät, zusätzliche PTT-Codes, PTT-Schaltfläche ausblenden | wie *PTT & Tasten → PoC-Funkgeräte* |
+| System | PoC-Funkgerät, zusätzliche PTT-Codes, PTT-Schaltfläche ausblenden, PTT-Leiste am Touchscreen | wie *PTT & Tasten → PoC-Funkgeräte* |
 | System | Als N8 Client am Portal melden | Rollen-Abzeichen (siehe Kapitel 4) |
 | System | Programmieren über WLAN erlauben | Standard aus; USB geht immer |
 | Status-LED | Ansteuerung, Farben/Muster, Hersteller-Nachrichten | wie *PTT & Tasten → Status-LED des Geräts* (13.2) |

@@ -18,6 +18,15 @@ void main() {
     expect(detectPoc({'manufacturer': 'x', 'model': 'MNC360'}).hytera, isTrue);
   });
 
+  test('1.80.0: Hytera P50 in allen Schreibweisen, P500/Huawei nicht', () {
+    for (final m in ['P50', 'P50E', 'P50 Pro', 'HYT P50', 'HYT-P50-Pro', 'hyt_p60']) {
+      expect(detectPoc({'manufacturer': 'MeigLink', 'brand': 'MeigLink', 'model': m}).hytera, isTrue, reason: m);
+    }
+    expect(detectPoc({'manufacturer': 'x', 'brand': 'x', 'model': 'P500'}).hytera, isFalse);
+    expect(detectPoc({'manufacturer': 'HUAWEI', 'brand': 'HUAWEI', 'model': 'HUAWEI P50 Pro'}).isPoc, isFalse);
+    expect(hyteraProfile.down, contains('android.intent.action.ACTION_PTT_BUTTON_DOWN'));
+  });
+
   test('normale Handys sind keine PoC-Geräte', () {
     for (final m in [
       {'manufacturer': 'Google', 'brand': 'google', 'model': 'Pixel 8'},

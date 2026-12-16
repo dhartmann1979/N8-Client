@@ -29,7 +29,9 @@ object PttHub {
         "com.sonim.intent.action.PTT_KEY_DOWN", "com.runbo.ptt.key.down", "com.zello.ptt.down",
         "com.android.action.ptt.down", "android.intent.action.side_key.keydown.PTT", "com.ptt.key.down",
         "android.intent.action.DOWN_PTT_KEY", "com.hytera.ptt.down", "com.caltta.ptt.down",
-        "com.elink.ptt.down", "android.intent.action.PTT_PRESS", "com.android.intent.action.PTT_DOWN"
+        "com.elink.ptt.down", "android.intent.action.PTT_PRESS", "com.android.intent.action.PTT_DOWN",
+        // 1.80.0: weitere Namen, auf die PoC-Tastentester (u. a. für Hytera P50 Pro) lauschen
+        "android.intent.action.ACTION_PTT_BUTTON_DOWN", "com.hytera.action.PTT_DOWN", "com.hytera.intent.action.PTT_DOWN"
     )
     val defaultUp = listOf(
         "android.intent.action.PTT.up", "android.intent.action.PTT_UP", "android.intent.action.PTT_KEY_UP",
@@ -37,10 +39,14 @@ object PttHub {
         "com.sonim.intent.action.PTT_KEY_UP", "com.runbo.ptt.key.up", "com.zello.ptt.up",
         "com.android.action.ptt.up", "android.intent.action.side_key.keyup.PTT", "com.ptt.key.up",
         "android.intent.action.UP_PTT_KEY", "com.hytera.ptt.up", "com.caltta.ptt.up",
-        "com.elink.ptt.up", "android.intent.action.PTT_RELEASE", "com.android.intent.action.PTT_UP"
+        "com.elink.ptt.up", "android.intent.action.PTT_RELEASE", "com.android.intent.action.PTT_UP",
+        "android.intent.action.ACTION_PTT_BUTTON_UP", "com.hytera.action.PTT_UP", "com.hytera.intent.action.PTT_UP"
     )
     /** Nachrichten ohne Richtung im Namen: Richtung und Taste stecken in den Extras (KeyEvent bzw. keycode/action). */
-    val neutralActions = listOf("com.meigsmart.meigkeyaccessibility.onkeyevent", "android.intent.action.PTT", "com.hytera.ptt")
+    val neutralActions = listOf(
+        "com.meigsmart.meigkeyaccessibility.onkeyevent", "android.intent.action.PTT", "com.hytera.ptt",
+        "android.intent.action.PTT_BUTTON", "com.kodiak.intent.action.PTT_BUTTON" // 1.80.0
+    )
 
     @Volatile var downActions = defaultDown
     @Volatile var upActions = defaultUp

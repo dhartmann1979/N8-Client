@@ -2,6 +2,50 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.80.0] – 2026-12-16
+
+### 📟 PTT-Leiste auf PoC-Funkgeräten mit Touchscreen (Hytera P50)
+
+**Die Rückmeldung (Tester Torsten, DGN, 16.12.2026):** „Beim Hytera P50 und Modellen mit kleineren Displays bitte die Funktion
+mit dem PTT-Button noch einfügen – bei vier anderen Modellen funktioniert er einwandfrei. Das Display-Layout sieht beim
+Hytera übrigens top aus.“
+
+**Die Ursache:** Der Hytera P50 wird (wie alle Hytera PNC/PDC/PTC/MNC/P50/P60) als PoC-Funkgerät erkannt. Seit 1.38.0
+blendet der Client auf PoC-Geräten die PTT-Schaltfläche ab Werk aus (*PTT-Schaltfläche auf PoC-Geräten ausblenden*),
+weil das Gerät eine eigene PTT-Taste hat. Auf Geräten mit Touchscreen fehlt damit die Möglichkeit, am Display zu senden.
+Die anderen getesteten Modelle wurden nicht als PoC erkannt und zeigten deshalb weiter den runden PTT-Knopf.
+
+**Neu:**
+
+- Auf PoC-Funkgeräten **mit Touchscreen** steht unten eine **flache PTT-Leiste** über die ganze Breite, rechts daneben die
+  Betriebsart (QRV/QRL/QRT). Halten sendet (bzw. Umschalten, je nach *PTT-Modus*), zusätzlich zur Taste am Gerät.
+- Die Leiste ersetzt nur die Zeile „PTT-Taste bereit“ – das **Funkdisplay darüber bleibt unverändert**, die Liste der
+  letzten Durchgänge rückt etwas zusammen. Hochkant unten, quer links unter dem Display.
+- Beim Senden wird die Leiste pink und zeigt die Sendezeit („SENDET 0:18“), bei QRL/QRT grau mit Schloss („QRL · gesperrt“).
+- Neue Einstellung *PTT & Tasten → PoC-Funkgeräte → PTT-Leiste am Touchscreen trotzdem zeigen* (Standard **an**), auch in der
+  CPS unter *System*. Gilt für alle bestehenden Installationen, ohne dass etwas umgestellt werden muss.
+- PoC-Geräte ohne Touchscreen (Mini-Ansicht, z. B. ELINK YM-258) bleiben wie bisher.
+
+#### Gerätetaste am Hytera P50: Erkennung und PTT-Nachrichten erweitert
+
+Ob Torsten auch die **seitliche PTT-Taste** des P50 meinte, ist offen – deshalb ist sie gleich mit abgesichert. Wie der
+P50 (Pro) seine PTT-Taste an Apps weitergibt, hat Hytera nicht öffentlich beschrieben; es gibt sogar eigene Tastentester
+nur für dieses Gerät. Daher:
+
+- **Modellerkennung:** Neben „P50“/„P60“ jetzt auch „P50E“, „P50 Pro“, „HYT P50“, „HYT-P50-Pro“ (Gerätename je nach Firmware).
+  „P500“ oder ein Huawei P50 gelten weiter nicht als PoC.
+- **Mehr PTT-Nachrichten:** `android.intent.action.ACTION_PTT_BUTTON_DOWN/UP`, `android.intent.action.PTT.down/up`,
+  `com.hytera.action.PTT_DOWN/UP`, `com.hytera.intent.action.PTT_DOWN/UP` sowie ohne Richtung `android.intent.action.PTT_BUTTON`
+  und `com.kodiak.intent.action.PTT_BUTTON` (Richtung aus den Zusatzangaben) – auch im Hintergrund.
+- **Geht die Taste trotzdem nicht:** *Einstellungen → PTT & Tasten → PoC-Funkgeräte → Taste anlernen* wählen und die PTT-Taste
+  drücken. Kommt ein Code an, wird er eingetragen; kommt nichts, steht unter „Zuletzt empfangen“ ggf. eine Nachricht des
+  Geräts – die bitte an Daniel schicken. Für den Hintergrund die Bedienungshilfe *N8 Client – PTT-Taste* einschalten, und HyTalk
+  darf die Taste nicht exklusiv belegen.
+
+**Intern:** Widget `PttBar` (lib/ui/pages/live_panels.dart), `AppController.pocPttBar`, Einstellung `pocPttBar` (Codeplug,
+Schema, ⟲ Standard). Vorführmodus: `N8_POC_BAR=0` zeigt den alten Zustand. Screenshots `poc-hytera-*` und Anleitungsbild
+12b neu, Anleitung Kapitel 12.
+
 ## [1.79.0] – 2026-12-15
 
 ### 🚦 Kuando Busylight: Licht nach Funkzustand, Klingeltöne bei Ereignissen

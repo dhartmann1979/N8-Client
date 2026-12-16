@@ -30,10 +30,12 @@ const hyteraProfile = PocProfile(
   down: [
     'com.hytera.ptt.down', 'com.hytera.action.PTT_DOWN', 'com.hytera.intent.action.PTT_DOWN', //
     'hytera.intent.action.PTT_DOWN', 'com.hytera.ptt.KEY_DOWN', 'android.intent.action.PTT_DOWN',
+    'android.intent.action.ACTION_PTT_BUTTON_DOWN', 'android.intent.action.PTT.down', // 1.80.0 (P50-Tastentester)
   ],
   up: [
     'com.hytera.ptt.up', 'com.hytera.action.PTT_UP', 'com.hytera.intent.action.PTT_UP', //
     'hytera.intent.action.PTT_UP', 'com.hytera.ptt.KEY_UP', 'android.intent.action.PTT_UP',
+    'android.intent.action.ACTION_PTT_BUTTON_UP', 'android.intent.action.PTT.up',
   ],
   keys: [634, 636, 230, 228],
   hint: 'Hytera: PTT kommt je nach Modell als Systemnachricht (auch im Hintergrund) oder als Tastencode 634. '
@@ -112,7 +114,8 @@ const elinkProfile = PocProfile(
 final _miniModel = RegExp(r'(?<![0-9a-z])YM[-_ ]?258(?![0-9a-z])', caseSensitive: false);
 
 /// Hytera-Modelle: PNC (PoC), PDC/PTC (Hybrid DMR/TETRA + LTE), P50/P60, MNC (Mobil-PoC), VM (Bodycam mit PTT).
-final _hyteraModel = RegExp(r'^(PNC|PDC|PTC|MNC|VM)\s?\d{3}|^P[56]0\b', caseSensitive: false);
+/// 1.80.0: auch „P50E“, „P50 Pro“, „HYT P50“, „HYT-P50-Pro“ (Gerätename je nach Firmware mit Herstellerkürzel davor).
+final _hyteraModel = RegExp(r'^(HYT[-_ ]?)?((PNC|PDC|PTC|MNC|VM)\s?\d{3}|P[56]0(?![0-9]))', caseSensitive: false);
 
 /// Modelle anderer Hersteller, deren Name schon „PoC-Funkgerät“ verrät.
 final _pocModel = RegExp(
