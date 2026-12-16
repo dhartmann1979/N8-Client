@@ -127,6 +127,8 @@ final List<SGroup> settingsSchema = [
     SSection('poc', 'PoC-Funkgerät', [
       SField('pocMode', 'PoC-Modus', SKind.choice, options: _opts('auto=Automatisch erkennen|on=Immer PoC|off=Nie PoC'), android: true),
       const SField.toggle('hidePttOnPoc', 'PTT-Schaltfläche auf PoC-Geräten ausblenden', android: true),
+      const SField.toggle('pocPttBar', 'PTT-Leiste am Touchscreen zeigen',
+          help: 'Auch mit eigener PTT-Taste: unten eine flache PTT-Leiste zum Antippen (z. B. Hytera P50). Display-Layout bleibt.', android: true),
       const SField('pocKeys', 'Zusätzliche PTT-Tastencodes', SKind.text, help: 'Durch Komma getrennt, z. B. 228, 634.', android: true),
       const SField('pocDown', 'PTT-Nachrichten „gedrückt“', SKind.text, help: 'Android-Broadcasts, durch Komma getrennt.', android: true),
       const SField('pocUp', 'PTT-Nachrichten „losgelassen“', SKind.text, android: true),

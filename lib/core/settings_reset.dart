@@ -21,7 +21,7 @@ const Map<String, List<String>> resetSections = {
   'leds': ['bleLedOff', 'bleLedRx', 'bleLedTx'],
   'devled': ['ledMode', 'ledOnlyPoc', 'ledTx', 'ledRx', 'ledIdle', 'ledConnect', 'ledOffline', 'ledIntents', 'ledMap'],
   'busylight': ['busylight', 'blBright', 'blSound', 'blVolume', 'blTx', 'blRx', 'blIdle', 'blUnread', 'blConnect', 'blOffline', 'blSndPm', 'blSndChat', 'blSndRx', 'blSndLost', 'blSndOnline'],
-  'keys': ['keyboardPtt', 'keyId', 'keyLabel', 'pocDown', 'pocUp', 'pocMode', 'hidePttOnPoc', 'pocKeys', 'pttFront', 'pttWake', 'bootStart'],
+  'keys': ['keyboardPtt', 'keyId', 'keyLabel', 'pocDown', 'pocUp', 'pocMode', 'hidePttOnPoc', 'pocPttBar', 'pocKeys', 'pttFront', 'pttWake', 'bootStart'],
   // Gateway
   'gwif': [
     'gwIf', 'gwPort', 'gwPttLine', 'gwPttInvert', 'gwCosLine', 'gwCosInvert', //

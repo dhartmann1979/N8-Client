@@ -4508,6 +4508,13 @@ class _PocDeviceBox extends StatelessWidget {
           value: s.hidePttOnPoc,
           onChanged: (v) => set(() => s.hidePttOnPoc = v),
         ),
+        if (s.hidePttOnPoc)
+          N8Switch(
+            label: 'PTT-Leiste am Touchscreen trotzdem zeigen',
+            help: 'Unten eine flache PTT-Leiste zum Antippen – zusätzlich zur Gerätetaste. Das Display-Layout darüber bleibt.',
+            value: s.pocPttBar,
+            onChanged: (v) => set(() => s.pocPttBar = v),
+          ),
         if (p.profile != null && p.profile!.hint.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(p.profile!.hint, style: TextStyle(fontSize: 12.5, color: l.textDim)),

@@ -373,6 +373,9 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   List<int> get pocExtraKeys => _split(settings.pocKeys).map(parseKeyCode).whereType<int>().toList(); // 1.77.0: auch „s744“
 
   /// PoC-Modus: automatisch erkannt oder in den Einstellungen fest ein-/ausgeschaltet.
+  /// 1.80.0: PoC-Ansicht mit flacher PTT-Leiste (Gerät mit Touchscreen, große Schaltfläche ausgeblendet)
+  bool get pocPttBar =>
+      pocActive && settings.hidePttOnPoc && settings.pocPttBar && poc.touch && !blePttReady && !(demo && Platform.environment['N8_POC_BAR'] == '0');
   bool get pocActive => settings.pocMode == 'on' || (settings.pocMode == 'auto' && poc.isPoc);
 
   /// Tastencodes, die als PTT gelten (im Vordergrund): bei PoC-Geräten Hersteller- und allgemeine Codes,

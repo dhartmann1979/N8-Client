@@ -221,6 +221,7 @@ class AppSettings {
   String pocUp = '';
   String pocMode = 'auto'; // PoC-Funkgerät: auto (erkennen), on (immer), off (nie)
   bool hidePttOnPoc = true; // PoC-Gerät: PTT-Schaltfläche ausblenden, das Gerät hat eine eigene PTT-Taste
+  bool pocPttBar = true; // 1.80.0: PoC-Gerät mit Touchscreen: trotzdem eine flache PTT-Leiste unten zeigen (z. B. Hytera P50)
   // 1.46.0: PoC ohne Zello – was passiert, wenn die PTT-Taste gedrückt wird, während der Client nicht vorne ist
   bool pttFront = true; // Client nach vorne holen (gesendet wird so oder so)
   bool pttWake = true; // Client starten, wenn er gar nicht läuft (Taste noch gedrückt → senden, sobald verbunden)
@@ -484,6 +485,7 @@ class AppSettings {
         'pocUp': pocUp,
         'pocMode': pocMode,
         'hidePttOnPoc': hidePttOnPoc,
+        'pocPttBar': pocPttBar,
         'pttFront': pttFront,
         'pttWake': pttWake,
         'bootStart': bootStart,
@@ -694,6 +696,7 @@ class AppSettings {
     pocUp = v('pocUp', '');
     pocMode = v('pocMode', 'auto');
     hidePttOnPoc = v('hidePttOnPoc', true);
+    pocPttBar = v('pocPttBar', true);
     pttFront = v('pttFront', true);
     pttWake = v('pttWake', true);
     bootStart = v('bootStart', false);

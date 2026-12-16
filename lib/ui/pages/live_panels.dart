@@ -1,5 +1,6 @@
 // Funk-Ansicht: aktiver Sprecher, PTT-Taste, Räume, Stationen, Chat, zuletzt gehört.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -78,6 +79,108 @@ class PttButton extends StatelessWidget {
         child: MouseRegion(cursor: can ? SystemMouseCursors.click : SystemMouseCursors.basic, child: btn),
       ),
     );
+  }
+}
+
+/// 1.80.0: Flache PTT-Leiste für PoC-Funkgeräte mit Touchscreen (z. B. Hytera P50): unten über die ganze Breite,
+/// zeigt Zustand und Sendezeit, rechts daneben die Betriebsart. Das Display-Layout darüber bleibt, wie es ist.
+class PttBar extends StatefulWidget {
+  final AppController app;
+  final double height;
+  const PttBar(this.app, {super.key, this.height = 52});
+  @override
+  State<PttBar> createState() => _PttBarState();
+}
+
+class _PttBarState extends State<PttBar> {
+  Timer? _t;
+
+  @override
+  void didUpdateWidget(covariant PttBar old) {
+    super.didUpdateWidget(old);
+    _tick();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _tick();
+  }
+
+  // Sendezeit nur während des Sendens sekündlich auffrischen
+  void _tick() {
+    if (widget.app.pttActive && _t == null) {
+      _t = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        if (!widget.app.pttActive) {
+          _t?.cancel();
+          _t = null;
+        }
+        setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final app = widget.app;
+    final h = widget.height;
+    final on = app.pttActive;
+    final waiting = on && app.frn.tx == TxState.waiting && !app.demo;
+    final locked = app.pttLocked;
+    final can = (app.frn.online || app.demo) && !locked;
+    final toggle = app.settings.pttMode == PttMode.toggle;
+    final colors = on
+        ? (waiting ? [N8Colors.amber, N8Colors.orange] : [const Color(0xFFFF5FDF), const Color(0xFFC0129F)])
+        : locked
+            ? [const Color(0xFF59606E), const Color(0xFF2E333D)]
+            : [l.accent, Color.lerp(l.accent, N8Colors.indigo, .55)!];
+    final dur = on && app.txStart != null ? DateTime.now().difference(app.txStart!) : Duration.zero;
+    final label = on
+        ? (waiting ? 'WARTE' : 'SENDET ${dur.inMinutes}:${(dur.inSeconds % 60).toString().padLeft(2, '0')}')
+        : (locked ? '${app.qCode} · gesperrt' : 'PTT');
+    final bar = AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
+      height: h,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(h / 2),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+        border: Border.all(color: Colors.white.withValues(alpha: .28), width: 1.5),
+        boxShadow: [BoxShadow(color: colors.last.withValues(alpha: on ? .65 : .30), blurRadius: on ? 22 : 10, spreadRadius: on ? 2 : 0)],
+      ),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(on ? Icons.mic : (locked ? Icons.lock_outline : Icons.mic_none_rounded), color: Colors.white, size: h * .44),
+        SizedBox(width: h * .12),
+        Flexible(
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: (h * .34).clamp(12.0, 20.0), letterSpacing: on ? 1 : 2)),
+        ),
+      ]),
+    );
+    return Row(children: [
+      Expanded(
+        child: Opacity(
+          opacity: can || locked ? 1 : .5,
+          child: Listener(
+            onPointerDown: can ? (_) => app.pttDown('screen') : null,
+            onPointerUp: can && !toggle ? (_) => app.pttUp('screen') : null,
+            onPointerCancel: can && !toggle ? (_) => app.pttUp('screen') : null,
+            child: MouseRegion(cursor: can ? SystemMouseCursors.click : SystemMouseCursors.basic, child: bar),
+          ),
+        ),
+      ),
+      const SizedBox(width: 6),
+      QStatusButton(app, height: (h * .6).clamp(26.0, 34.0)),
+    ]);
   }
 }
 

@@ -449,12 +449,15 @@ class _HomeShellState extends State<HomeShell> {
     // PoC-Funkgerät mit eigener PTT-Taste: statt der Schaltfläche Infos – so viele, wie das Display hergibt
     final pocView = app.pocActive && app.hidePttButton && !app.blePttReady;
     final level = infoLevel(size.width, size.height, app.settings.infoLevel, display: app.display);
+    // 1.80.0: Touchscreen-PoC (z. B. Hytera P50): flache PTT-Leiste statt der Zeile „PTT-Taste bereit“
+    final bar = pocView && app.pocPttBar;
+    final barH = (math.min(size.width, size.height) * .17).clamp(40.0, 60.0);
     if (landscape && pocView) {
       // quer: links Display und Zustand der PTT-Taste, rechts die letzten Durchgänge (ab Stufe „mittel“)
       final left = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(child: SingleChildScrollView(child: RadioPanel(app, size: RadioSize.mini))),
         const SizedBox(height: 4),
-        PocInfoPanel(app, level: 0, list: false),
+        if (bar) PttBar(app, height: barH) else PocInfoPanel(app, level: 0, list: false),
       ]);
       if (level == 0 || size.width < 420) return left;
       return Row(
@@ -489,7 +492,11 @@ class _HomeShellState extends State<HomeShell> {
       children: [
         RadioPanel(app, size: RadioSize.mini),
         const SizedBox(height: 6),
-        if (pocView)
+        if (pocView && bar) ...[
+          Expanded(child: PocInfoPanel(app, level: level, head: false)),
+          const SizedBox(height: 6),
+          PttBar(app, height: barH),
+        ] else if (pocView)
           Expanded(child: PocInfoPanel(app, level: level))
         else if (app.hidePttButton && size.height >= 560)
           Expanded(child: PerfPanel(app))

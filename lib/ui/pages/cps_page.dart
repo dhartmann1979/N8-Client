@@ -1262,6 +1262,7 @@ class _CpsPageState extends State<CpsPage> {
         N8Field(label: 'Zusätzliche PTT-Codes', hint: 'z. B. 634, 228, s744', value: g('pocKeys', ''), mono: true, onChanged: (v) => s('pocKeys', v)),
       ),
       N8Switch(label: 'PTT-Schaltfläche auf PoC-Geräten ausblenden', value: g('hidePttOnPoc', true), onChanged: (v) => s('hidePttOnPoc', v)),
+      N8Switch(label: 'Dann trotzdem PTT-Leiste am Touchscreen zeigen', value: g('pocPttBar', true), onChanged: (v) => s('pocPttBar', v)),
       // 1.46.0: PTT-Taste, wenn der Client nicht vorne ist / Autostart
       N8Switch(label: 'Bei PTT nach vorne holen', value: g('pttFront', true), onChanged: (v) => s('pttFront', v)),
       N8Switch(label: 'Geschlossenen Client mit PTT starten', value: g('pttWake', true), onChanged: (v) => s('pttWake', v)),
