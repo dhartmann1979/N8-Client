@@ -48,7 +48,7 @@ class MainActivity : FlutterActivity() {
         set(v) { PttHub.saveKeys(this, v, PttHub.pttKeys) }
     private var pocLearn: Boolean
         get() = PttHub.pocLearn
-        set(v) { PttHub.pocLearn = v }
+        set(v) { PttHub.pocLearn = v; MediaPtt.refresh(this) } // 1.81.0: Medientasten (Bluetooth) mit anlernen
     /** Mini-Ansicht aktiv: Navigationstasten an die Oberfläche geben (ohne Touch bedienbar). */
     @Volatile private var miniKeys = false
     /** Tastenbelegung aus der CPS: Keycode → (kurz, lang). */
@@ -58,7 +58,7 @@ class MainActivity : FlutterActivity() {
     @Volatile private var encScroll = false
     private var cpsLearn: Boolean
         get() = PttHub.cpsLearn
-        set(v) { PttHub.cpsLearn = v }
+        set(v) { PttHub.cpsLearn = v; MediaPtt.refresh(this) }
     private var mapDown = -1
     private var longFired = false
     private var longTask: Runnable? = null
@@ -1026,6 +1026,11 @@ class MainActivity : FlutterActivity() {
             }
             return true // nicht an Flutter weiterreichen (sonst doppelt als Tastatur-PTT)
         }
+        // 1.81.0: Taste eines Bluetooth-/USB-Geräts, die nicht belegt ist – im „Zuletzt empfangen“ zeigen, damit man
+        // sieht, ob (und als was) eine Bluetooth-PTT überhaupt ankommt (Hytera P50, Tester Torsten DGN)
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 && id > 0 && isExternal(event)) {
+            emit(mapOf("type" to "extkey", "code" to id, "device" to (event.device?.name ?: ""), "action" to PttHub.describe(event)))
+        }
         if (miniKeys) {
             val name = navKeys[code]
             if (name != null) {
@@ -1036,6 +1041,14 @@ class MainActivity : FlutterActivity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Kommt die Taste von einem externen Gerät (Bluetooth, USB)? Eingebaute Tasten zählen nicht. */
+    private fun isExternal(e: android.view.KeyEvent): Boolean {
+        val d = e.device ?: return false
+        if (d.isVirtual) return false
+        return if (Build.VERSION.SDK_INT >= 29) d.isExternal
+        else runCatching { d.javaClass.getMethod("isExternal").invoke(d) as Boolean }.getOrDefault(false)
     }
 
     // 1.40.0: Drehknopf als Scroll-Rad (manche Geräte melden ihn so statt mit Keycodes)

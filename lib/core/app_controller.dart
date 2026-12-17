@@ -24,6 +24,7 @@ import '../frn/models.dart';
 import '../frn/n8hello.dart';
 import '../frn/sysman.dart';
 import '../ptt/ble_ptt.dart';
+import '../ptt/media_ptt.dart';
 import '../theme/n8_theme.dart';
 import 'aprs_service.dart';
 import 'background.dart';
@@ -90,6 +91,13 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   Timer? _installWait;
   AppLifecycleListener? _life;
   String lastPocAction = '';
+  /// 1.81.0: Medientasten von Bluetooth-Headsets (Umschalten bzw. Halten) und zuletzt gesehene Fremd-Taste.
+  final mediaPtt = MediaPttLogic();
+  int _extKeyLast = -1;
+  DateTime _extKeyAt = DateTime(2000);
+  final _pocLearned = StreamController<int>.broadcast();
+  /// Jede angelernte PoC-/Bluetooth-Taste (für das Anlernen einer Bluetooth-PTT, die sich als Tastatur meldet).
+  Stream<int> get pocLearned => _pocLearned.stream;
 
   /// PoC-Funkgerät (Android-Handfunkgerät mit eigener PTT-Taste): Ergebnis der Erkennung beim Start.
   PocDetection poc = PocDetection.none;
@@ -235,6 +243,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         e['down'] == true ? pttDown(spp ? 'spp' : 'poc') : pttUp(spp ? 'spp' : 'poc');
         if (!spp) notifyListeners();
       }
+      if (e is Map && e['type'] == 'mediakey') onMediaKey(e['down'] == true, '${e['action'] ?? 'Medientaste'}');
+      if (e is Map && e['type'] == 'extkey') onExternalKey(e['code'] as int? ?? -1, '${e['device'] ?? ''}');
       if (e is Map && e['type'] == 'pockey') _onPocKeyLearned(e['code'] as int? ?? -1, '${e['action'] ?? ''}');
       if (e is Map && e['type'] == 'pocraw') {
         lastPocAction = '${e['action']}';
@@ -973,8 +983,9 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   }
 
   /// PTT-Taste des PoC-Geräts anlernen: nächster Tastendruck bzw. nächste Nachricht mit Tastencode.
-  Future<void> startPocLearn() async {
+  Future<void> startPocLearn({Duration timeout = const Duration(seconds: 15)}) async {
     pocLearning = true;
+    final gen = ++_pocLearnGen;
     notifyListeners();
     unawaited(refreshPttState()); // 1.77.0: für den Hinweis auf die Bedienungshilfe
     if (Platform.isAndroid && !demo) {
@@ -982,8 +993,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         await n8System.invokeMethod('pocLearn', {'on': true});
       } catch (_) {}
     }
-    Future<void>.delayed(const Duration(seconds: 15), () {
-      if (!pocLearning) return;
+    Future<void>.delayed(timeout, () {
+      if (!pocLearning || gen != _pocLearnGen) return;
       _stopPocLearn();
       // 1.77.0: Nichts angekommen – auf manchen Geräten (Motorola LEX L11) fängt die Firmware die Taste ab, bevor die
       // App sie sieht. Die Bedienungshilfe bekommt sie vorher.
@@ -997,6 +1008,23 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     });
   }
 
+  int _pocLearnGen = 0;
+
+  /// 1.81.0: Während eine Bluetooth-Taste angelernt wird, auch auf Tastendrücke achten – Bluetooth-PTTs mit
+  /// Tastatur-/HID-Profil oder als Headset-Medientaste melden sich nicht über BLE-Merkmale, sondern als Taste.
+  /// Liefert den angelernten Code oder null (nichts gekommen bzw. kein Android).
+  Future<int?> learnBluetoothKey({Duration timeout = const Duration(seconds: 30)}) async {
+    if (!Platform.isAndroid || demo) return null;
+    final got = pocLearned.first.then<int?>((c) => c).timeout(timeout, onTimeout: () => null);
+    await startPocLearn(timeout: timeout);
+    return got;
+  }
+
+  /// Anlernen beenden (z. B. wenn die BLE-Taste angelernt wurde).
+  void stopPocLearn() {
+    if (pocLearning) _stopPocLearn();
+  }
+
   void _stopPocLearn() {
     pocLearning = false;
     if (Platform.isAndroid && !demo) unawaited(n8System.invokeMethod('pocLearn', {'on': false}).catchError((_) => null));
@@ -1007,10 +1035,44 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     if (!pocLearning || code <= 0) return;
     final keys = {...pocExtraKeys, code}.toList();
     settings.pocKeys = keys.map(keyCodeLabel).join(', ');
-    lastPocAction = 'Taste ${keyCodeLabel(code)} angelernt';
+    final media = mediaKeyName(code);
+    lastPocAction = 'Taste ${keyCodeLabel(code)}${media == null ? '' : ' ($media)'} angelernt';
     log.info('PoC-PTT-Taste angelernt: ${keyCodeLabel(code)}${detail.isEmpty ? '' : ' – $detail'}');
     _stopPocLearn();
+    _pocLearned.add(code);
     unawaited(saveSettings().then((_) => applyPocKeys()));
+  }
+
+  /// 1.81.0: Medientaste eines Bluetooth-Headsets (über die Mediensitzung, auch im Hintergrund). Kurzer Druck schaltet
+  /// Senden ein/aus, langes Halten sendet, solange gehalten (siehe [MediaPttLogic]).
+  void onMediaKey(bool down, String action) {
+    if (down) lastPocAction = action;
+    switch (mediaPtt.onKey(down, pttActive, DateTime.now())) {
+      case MediaPttAction.start:
+        log.info('$action – Senden ein');
+        pttDown('media');
+      case MediaPttAction.stop:
+        log.info('$action – Senden aus');
+        pttUp(pttSource.isEmpty ? 'media' : pttSource, force: true);
+      case MediaPttAction.none:
+        break;
+    }
+    notifyListeners();
+  }
+
+  /// 1.81.0: Taste eines Bluetooth-/USB-Geräts, die nicht als PTT belegt ist – im „Zuletzt empfangen“ zeigen, damit
+  /// man sieht, was eine Bluetooth-PTT überhaupt meldet (Praxisbug Hytera P50).
+  void onExternalKey(int code, String device) {
+    if (code <= 0) return;
+    final now = DateTime.now();
+    if (code == _extKeyLast && now.difference(_extKeyAt) < const Duration(seconds: 2)) return;
+    _extKeyLast = code;
+    _extKeyAt = now;
+    final media = mediaKeyName(code);
+    lastPocAction = 'Taste ${keyCodeLabel(code)}${media == null ? '' : ' ($media)'}${device.isEmpty ? '' : ' von „$device“'}'
+        ' – nicht als PTT belegt, „Taste anlernen“';
+    log.info('Externe Taste ${keyCodeLabel(code)}${device.isEmpty ? '' : ' ($device)'} – nicht belegt');
+    notifyListeners();
   }
 
   /// Bluetooth-Audio: [mode] 'headset' (Ton und Mikrofon über das Freisprechprofil), 'media' (Ton in voller Qualität
@@ -1767,7 +1829,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   // ------------------------------------------------------------ PTT
   void pttDown(String source) {
     if (loopPhase.isNotEmpty) stopLoopTest(); // Senden hat Vorrang vor dem Schnelltest
-    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' || source == 'gateway' || source == 'vox' ? PttMode.hold : settings.pttMode);
+    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' || source == 'media' || source == 'gateway' || source == 'vox' ? PttMode.hold : settings.pttMode);
     if (mode == PttMode.toggle) {
       if (pttActive) {
         pttUp(source, force: true);
@@ -1784,7 +1846,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       _pttWait = null;
       notifyListeners();
     }
-    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' || source == 'gateway' || source == 'vox' ? PttMode.hold : settings.pttMode);
+    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' || source == 'media' || source == 'gateway' || source == 'vox' ? PttMode.hold : settings.pttMode);
     if (!pttActive) return;
     if (!force && mode == PttMode.toggle) return;
     if (!force && pttSource != source) return;

@@ -2,6 +2,41 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.81.0] – 2026-12-17
+
+### 🎧 Bluetooth-PTT am Hytera P50 (und allen Android-Geräten) wird erkannt
+
+**Die Rückmeldung (Daniel, Tester Torsten DGN, 17.12.2026):** „Am Hytera P50 wird BT PTT nicht erkannt.“
+
+**Die Ursache:** Bluetooth-PTT-Tasten melden sich auf drei Arten – als BLE-Merkmal, seriell (SPP) oder als **Taste**.
+Viele Lautsprechermikrofone und Headsets schicken ihre Taste als **Medientaste** (Play/Pause bzw. Headset-Taste über das
+Bluetooth-Profil AVRCP). Solche Tasten gibt Android **nicht** an das Fenster der App und auch nicht an die Bedienungshilfe,
+sondern direkt an die *Mediensitzung* der App, die zuletzt Ton abgespielt hat. Der Client hatte keine Mediensitzung – die
+Taste landete beim Musikplayer oder im Nichts, und auch „Taste anlernen“ sah nichts. Bluetooth-Knöpfe mit Tastaturprofil
+(HID über BLE) zeigen Android-Apps außerdem keine BLE-Merkmale: *Bluetooth-Taste → Anlernen* meldete dann „keine meldende
+Charakteristik“ bzw. „Kein Tastendruck erkannt“, obwohl die Taste als Tastendruck sehr wohl ankam.
+
+**Neu:**
+
+- **Medientasten von Bluetooth-Headsets als PTT (Android):** Der Client hat eine eigene Mediensitzung, solange angelernt wird
+  oder eine Medientaste (Headset-Taste 79, Play/Pause 85, Play/Pause einzeln, Weiter/Zurück …) als PTT-Taste eingetragen ist.
+  Anlernen unter *PTT & Tasten → Tastatur, Medientasten & PoC → Taste anlernen*. Wirkt **auch im Hintergrund**.
+- **Umschalten oder Halten – automatisch:** Viele Headsets schicken „gedrückt“ und „losgelassen“ sofort zusammen. Ein kurzer
+  Druck schaltet das Senden daher ein, der nächste wieder aus. Meldet die Taste echtes Halten (Loslassen nach mehr als 0,6 s),
+  endet das Senden beim Loslassen. Drücken während einer laufenden Sendung beendet sie.
+- **Bluetooth-Taste → Anlernen übernimmt auch Tastatur- und Medientasten:** Während eine BLE-Taste angelernt wird, achtet der
+  Client zusätzlich auf Tastendrücke. Kommt der Druck als Taste statt als BLE-Meldung, wird er als PTT-Taste übernommen
+  („… meldet sich als Taste 85 (Play/Pause) – als PTT-Taste übernommen“). Ein Verbindungsfehler beim Anlernen hängt nicht mehr.
+- **„Zuletzt empfangen“ zeigt jede Bluetooth-/USB-Taste:** Nicht belegte Tasten externer Geräte erscheinen mit Code und
+  Gerätename („Taste 85 (Play/Pause) von „BT-PTT“ – nicht als PTT belegt, „Taste anlernen““) und im Protokoll – so sieht man
+  sofort, ob und als was eine Bluetooth-PTT ankommt.
+- Die Mediensitzung ist aus, solange keine Medientaste als PTT eingetragen ist – Musik-Apps behalten dann ihre Play/Pause-Taste.
+
+**Technik:** `android/…/MediaPtt.kt` (MediaSession, kurze Stille zum Übernehmen der Medientasten ohne Audiofokus),
+`PttHub` schaltet die Sitzung bei geänderten Tasten bzw. beim Anlernen, `MainActivity.dispatchKeyEvent` meldet externe Tasten
+(`extkey`). Dart: `lib/ptt/media_ptt.dart` (`MediaPttLogic`, getestet), `AppController.onMediaKey/onExternalKey/
+learnBluetoothKey`, `BlePtt.learn(abort:)`. Tests: 196.
+
 ## [1.80.0] – 2026-12-16
 
 ### 📟 PTT-Leiste auf PoC-Funkgeräten mit Touchscreen (Hytera P50)

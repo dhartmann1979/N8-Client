@@ -22,6 +22,8 @@ import '../../core/updater.dart';
 import '../../core/net_type.dart';
 import '../../core/legal.dart';
 import '../../ptt/ble_ptt.dart';
+import '../../ptt/media_ptt.dart';
+import '../../core/poc_device.dart' show keyCodeLabel;
 import '../../theme/n8_theme.dart';
 import '../../theme/radio_skins.dart';
 import '../widgets/radio_panel.dart';
@@ -1027,7 +1029,9 @@ class _SettingsPageState extends State<SettingsPage> {
               l,
               'Bluetooth-Tasten, Headsets und Fernauslöser, die sich als Tastatur oder Medientaste melden (z. B. Lautstärke, '
               'Play/Pause, Headset-Taste), werden genauso angelernt: „Anlernen“ wählen und die Taste am Gerät drücken. '
-              'Unter Android und iOS kommen Tastendrücke nur an, solange der N8 Client im Vordergrund ist.',
+              'Unter Android und iOS kommen Tastendrücke nur an, solange der N8 Client im Vordergrund ist. '
+              'Android: Bluetooth-PTT-Tasten und Headset-Tasten besser unten mit „Taste anlernen“ anlernen – das wirkt auch '
+              'im Hintergrund. Headset-Tasten (Play/Pause) schalten Senden mit einem kurzen Druck ein und wieder aus.',
             ),
             if (Platform.isAndroid || app.demo) ...[
               const SizedBox(height: 20),
@@ -1826,7 +1830,8 @@ class _BleSettingsState extends State<_BleSettings> {
           child: Text(
             'BLE-Tasten (Zello-kompatibel, Lenkrad-PTT, TIDRADIO „TID-PTT…“): „Geräte suchen“, „Anlernen“ und die Taste einmal '
             'drücken. Klassische Lautsprechermikrofone stehen unter „Lautsprechermikrofon (SPP)“, Tastatur- und Medientasten '
-            'unter „Tastatur, Medientasten & PoC“. Den Ton eines Bluetooth-Mikrofons stellt ihr unter Audio → Bluetooth-Audio ein.',
+            'unter „Tastatur, Medientasten & PoC“. Meldet sich eine Taste beim Anlernen als Tastatur- oder Headset-Taste, übernimmt '
+            'der Client sie dort automatisch (Android). Den Ton eines Bluetooth-Mikrofons stellt ihr unter Audio → Bluetooth-Audio ein.',
             style: TextStyle(fontSize: 12.5, height: 1.45, color: l.text),
           ),
         ),
@@ -1959,15 +1964,31 @@ class _BleSettingsState extends State<_BleSettings> {
                       ? null
                       : () async {
                           setState(() => learning = d.id);
+                          // 1.81.0: Meldet sich die Taste als Tastatur bzw. Headset-Medientaste (HID/AVRCP statt
+                          // BLE-Merkmal), kommt der Druck als Tastencode – dann diesen als PTT-Taste übernehmen.
+                          final key = app.learnBluetoothKey();
                           final r = await app.ble.learn(
                             d.id,
+                            abort: key,
                             progress: (p) {
                               if (mounted) setState(() => learnStatus = p);
                             },
                           );
                           if (r != null) {
+                            app.stopPocLearn();
                             await app.applyBleLearn(d.id, d.name, r);
                             learnStatus = 'Angelernt: ${d.name}';
+                          } else if (app.pocLearning || Platform.isAndroid) {
+                            if (app.pocLearning && mounted) {
+                              setState(() => learnStatus = 'Keine BLE-Meldung – PTT-Taste bitte noch einmal drücken …');
+                            }
+                            final code = await key;
+                            if (code != null) {
+                              learnStatus = 'Angelernt: ${d.name} meldet sich als Taste ${keyCodeLabel(code)}'
+                                  '${mediaKeyName(code) == null ? '' : ' (${mediaKeyName(code)})'} – als PTT-Taste übernommen.';
+                            } else if (learnStatus.startsWith('Keine BLE-Meldung')) {
+                              learnStatus = 'Kein Tastendruck erkannt.';
+                            }
                           }
                           if (mounted) setState(() => learning = '');
                         },

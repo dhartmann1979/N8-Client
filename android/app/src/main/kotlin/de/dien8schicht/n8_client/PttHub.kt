@@ -114,12 +114,14 @@ object PttHub {
         val u = p.getStringSet("up", emptySet())!!
         downActions = (defaultDown + d).distinct()
         upActions = (defaultUp + u).distinct()
+        MediaPtt.refresh(c) // 1.81.0: als PTT eingetragene Medientaste (Bluetooth-Headset) → Mediensitzung
     }
 
     fun saveKeys(c: Context, poc: Set<Int>, ptt: Set<Int>) {
         pocKeys = poc
         pttKeys = ptt
         prefs(c).edit().putStringSet("pocKeys", poc.map { "$it" }.toSet()).putStringSet("pttKeys", ptt.map { "$it" }.toSet()).apply()
+        MediaPtt.refresh(c)
     }
 
     fun saveActions(c: Context, down: List<String>, up: List<String>) {

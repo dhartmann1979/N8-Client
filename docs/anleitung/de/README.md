@@ -322,7 +322,7 @@ läuft bei allen über das Freisprechprofil (Abschnitt 12) – die PTT-Taste ist
 |---|---|---|
 | **BLE-Taste** | TIDRADIO TD-PTT / TD-BL-PTT („TID-PTT…“), Pryme PTT-Z, IASUS, Lenkrad-PTT | **Geräte suchen** → *Anlernen*. Im Android-System schon gekoppelte Tasten stehen oben mit „gekoppelt“, auch wenn sie nicht mehr werben. |
 | **Seriell (SPP)** | viele Zello-kompatible Handmikrofone (Inrico B01, Anysecu, Savox, AINA, BlueParrott) | Gerät in den Android-Bluetooth-Einstellungen koppeln, dann im Abschnitt **Lautsprechermikrofon (SPP)** wählen. Erkannt werden `+PTT=P`/`+PTT=R`, `+PTTS=P`/`+PTTS=R` und `#p`/`#r`; „Zuletzt empfangen“ zeigt, was das Gerät sendet. Nur Android. |
-| **Medientaste** | einfache Headsets, deren Taste Play/Pause sendet | *Tastatur & Medientasten* → anlernen (Medientasten kennen meist nur Drücken, daher Modus „Umschalten“). |
+| **Medientaste / Tastatur** | einfache Headsets, deren Taste Play/Pause sendet; Bluetooth-Knöpfe mit Tastaturprofil (HID) | Android: *Tastatur, Medientasten & PoC* → **Taste anlernen** und die Taste drücken (wirkt auch im Hintergrund). Ein kurzer Druck schaltet Senden ein, der nächste aus; meldet die Taste echtes Halten, endet das Senden beim Loslassen. Ab 1.81.0 übernimmt auch *Bluetooth-Taste → Anlernen* solche Tasten automatisch. |
 
 **TIDRADIO:** Die kleine Taste **TD-PTT** (Name „TID-PTT…“) ist eine BLE-Taste – PTT funktioniert über *Anlernen*. Ihr
 eingebautes Mikrofon ist für TIDRADIO-Funkgeräte (TD-H3 Plus, TD-H8 3. Gen.) und die Odmaster-App gedacht; als
@@ -330,6 +330,12 @@ Telefon-Mikrofon meldet sie sich nach den Herstellerangaben nicht, daher spricht
 Lautsprechermikrofon **TD-Q2L** ist laut TIDRADIO mit Zello und Smartphones kompatibel: Ton und Mikrofon über das
 Freisprechprofil (Bluetooth-Modus „Headset“, Gerät als *Sprechgerät* wählen), die PTT-Taste je nach Gerät über BLE-Suche,
 SPP oder Medientaste – im Zweifel alle drei probieren und im Protokoll nachsehen.
+
+**Kommt die Bluetooth-PTT überhaupt an?** (ab 1.81.0, Android) Unter *PTT & Tasten → Tastatur, Medientasten & PoC* steht
+neben **Taste anlernen** „Zuletzt empfangen“. Dort erscheint jede nicht belegte Taste eines Bluetooth- oder USB-Geräts mit
+Code und Gerätename (z. B. „Taste 85 (Play/Pause) von „BT-PTT“ – nicht als PTT belegt“). Bleibt die Zeile beim Drücken
+leer, meldet die Taste sich nicht als Taste: dann *Bluetooth-Taste → Geräte suchen → Anlernen* (BLE) oder
+*Lautsprechermikrofon (SPP)* probieren.
 
 ## 9. Verwalten (nur Admins)
 

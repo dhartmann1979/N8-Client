@@ -214,11 +214,21 @@ class BlePtt {
   }
 
   /// Anlernen: verbindet, abonniert alle meldenden Charakteristiken, wartet auf Drücken und Loslassen.
-  Future<BleLearnResult?> learn(String id, {void Function(String)? progress, Duration timeout = const Duration(seconds: 25)}) async {
+  ///
+  /// 1.81.0: [abort] beendet das Anlernen vorzeitig (ohne Ergebnis) – z. B. wenn sich die Taste stattdessen als
+  /// Tastatur- oder Medientaste gemeldet hat. Bluetooth-Tasten mit HID-Profil zeigen Android-Apps ihre Merkmale nicht.
+  Future<BleLearnResult?> learn(String id,
+      {void Function(String)? progress, Duration timeout = const Duration(seconds: 25), Future<Object?>? abort}) async {
     await stop();
     if (!await ensureReady()) return null;
     progress?.call('Verbinde …');
-    final chars = await _connectAndDiscover(id);
+    final List<BleCharacteristic> chars;
+    try {
+      chars = await _connectAndDiscover(id);
+    } catch (e) {
+      progress?.call('Verbinden fehlgeschlagen ($e)');
+      return null;
+    }
     if (chars.isEmpty) {
       progress?.call('Das Gerät hat keine meldende Charakteristik – ist es eine BLE-PTT-Taste?');
       try {
@@ -260,6 +270,9 @@ class BlePtt {
       }));
     }
     progress?.call('PTT-Taste jetzt drücken und gedrückt halten …');
+    abort?.then((_) {
+      if (!done.isCompleted) done.complete(null);
+    }).catchError((Object _) {});
     final res = await done.future.timeout(timeout, onTimeout: () => null);
     if (res != null) await _readInfo(id);
     for (final s in subs) {
