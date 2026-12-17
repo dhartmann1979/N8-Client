@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:n8_client/core/app_controller.dart';
 import 'package:n8_client/core/mini_layout.dart';
+import 'package:n8_client/core/settings.dart' show PttMode;
 import 'package:n8_client/core/updater.dart';
+import 'package:n8_client/ptt/ble_ptt.dart' show BleFound;
 import 'package:n8_client/ui/widgets/mini_funk.dart';
 import 'package:n8_client/theme/n8_theme.dart';
 import 'package:n8_client/ui/pages/mini_shell.dart';
@@ -18,12 +20,14 @@ void main() {
     final app = AppController()..loadDemo();
     final key = GlobalKey<MiniShellState>();
     var full = '';
-    await t.pumpWidget(N8Scope(
-      look: app.look,
-      child: MaterialApp(
-        home: MiniShell(app, key: key, onFullView: (tab) => full = tab),
+    await t.pumpWidget(
+      N8Scope(
+        look: app.look,
+        child: MaterialApp(
+          home: MiniShell(app, key: key, onFullView: (tab) => full = tab),
+        ),
       ),
-    ));
+    );
     await t.pump(const Duration(milliseconds: 50));
     expect(full, '');
     return (app, key);
@@ -138,15 +142,21 @@ void main() {
     app.wifi.call = (m, a) async {
       calls.add('$m ${a['ssid'] ?? ''}'.trim());
       return switch (m) {
-        'wifiState' => {'enabled': true, 'ssid': 'Shack', 'ip': '192.168.1.9', 'freq': 2437, 'saved': ['Shack']},
+        'wifiState' => {
+          'enabled': true,
+          'ssid': 'Shack',
+          'ip': '192.168.1.9',
+          'freq': 2437,
+          'saved': ['Shack'],
+        },
         'wifiScan' => {
-            'nets': [
-              {'ssid': 'Shack', 'freq': 2437, 'rssi': -50, 'level': 4, 'saved': true},
-              {'ssid': 'Nachbar', 'freq': 2412, 'rssi': -60, 'level': 3, 'security': 'wpa'},
-              {'ssid': 'Gast', 'freq': 2462, 'rssi': -70, 'level': 2, 'security': 'open'},
-              {'ssid': 'Nur5G', 'freq': 5180, 'rssi': -40, 'level': 4, 'security': 'wpa'},
-            ],
-          },
+          'nets': [
+            {'ssid': 'Shack', 'freq': 2437, 'rssi': -50, 'level': 4, 'saved': true},
+            {'ssid': 'Nachbar', 'freq': 2412, 'rssi': -60, 'level': 3, 'security': 'wpa'},
+            {'ssid': 'Gast', 'freq': 2462, 'rssi': -70, 'level': 2, 'security': 'open'},
+            {'ssid': 'Nur5G', 'freq': 5180, 'rssi': -40, 'level': 4, 'security': 'wpa'},
+          ],
+        },
         'wifiConnect' => {'ok': true, 'way': 'config'},
         _ => null,
       };
@@ -155,7 +165,9 @@ void main() {
     st.key('menu');
     await t.pump();
     for (var i = 0; i < 10; i++) {
-      st.key('up'); // Eintrag „WLAN“ steht unten im Menü, vor Berechtigungen, APRS, System, Vollbild, Schoner, Sperre, Volle Ansicht und Schließen
+      st.key(
+        'up',
+      ); // Eintrag „WLAN“ steht unten im Menü, vor Berechtigungen, APRS, System, Vollbild, Schoner, Sperre, Volle Ansicht und Schließen
       await t.pump();
     }
     expect(find.text('WLAN'), findsOneWidget);
@@ -337,6 +349,7 @@ void main() {
           expect(app.onLockedKey!('enc', n > 0 ? 'enc:-1' : 'enc:+1', 0), isTrue);
         }
       }
+
       enc(2);
       st.key('ok');
       enc(7);
@@ -372,6 +385,43 @@ void main() {
     expect(o['lock'], 'pin');
     expect(o['lockPin'], '5501');
     expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('1.82.0: Bluetooth-PTT im Mini-Menü – suchen, Knopf anlernen, Verhalten (Hytera P50)', (t) async {
+    final (app, key) = await pump(t, const Size(160, 128));
+    final st = key.currentState!;
+    st.key('menu');
+    await t.pump();
+    final i = st.menuLabels().indexWhere((e) => e.startsWith('BT-PTT'));
+    expect(i, greaterThanOrEqualTo(0));
+    st.sel = i;
+    st.key('ok');
+    await t.pump();
+    expect(st.menu, 'btptt');
+    expect(find.text('Benutzen'), findsOneWidget);
+    st.btFound = const [BleFound('AA:01', 'PTT-Z', -58, paired: true), BleFound('AA:02', 'BT-PTT', -71)];
+    st.setState(() {});
+    await t.pump();
+    expect(find.text('PTT-Z'), findsOneWidget);
+    expect(app.settings.blePttMode, PttMode.hold);
+    st.sel = 3; // Verhalten
+    st.key('ok');
+    await t.pump();
+    expect(app.settings.blePttMode, PttMode.toggle);
+    st.sel = 6; // erster gefundener Knopf → anlernen
+    st.key('ok');
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    expect(st.btLearning, '');
+    for (var n = 0; n < 10; n++) {
+      st.key('down');
+      await t.pump();
+    }
+    expect(t.takeException(), isNull);
+    st.key('back');
+    await t.pump();
+    expect(st.menu, 'main');
     await t.pumpWidget(const SizedBox());
   });
 

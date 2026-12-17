@@ -25,6 +25,8 @@ import '../../core/aprs.dart' show aprsLat, aprsLon;
 import '../../core/codeplug.dart' show Channel;
 import '../../core/mini_layout.dart';
 import '../../core/net_type.dart' show BatteryReading;
+import '../../core/settings.dart' show PttMode;
+import '../../ptt/ble_ptt.dart' show BleFound;
 import '../../core/stats.dart';
 import '../../core/wifi.dart';
 import '../../frn/frn_client.dart';
@@ -88,6 +90,7 @@ class MiniShellState extends State<MiniShell> {
   double lockHold = 0;
   int _wrong = 0;
   DateTime _blockedUntil = DateTime(0);
+
   /// PIN festlegen (Mini-Menü): Ziffern der neuen PIN, null = keine Eingabe
   List<int>? pinSet;
   String toast = '';
@@ -126,10 +129,27 @@ class MiniShellState extends State<MiniShell> {
       if (m == 'konto') _openKonto();
       if (m == 'aprs') menu = 'aprs'; // 1.62.0 (mit N8_APRS=1)
       if (m == 'display') menu = 'display'; // 1.71.0
+      if (m == 'btptt') {
+        // 1.82.0: Bluetooth-PTT (Vorführung mit gefundenen Knöpfen)
+        menu = 'btptt';
+        btFound = const [
+          BleFound('AA:01', 'PTT-Z', -58, paired: true),
+          BleFound('AA:02', 'BT-PTT', -71),
+          BleFound('AA:03', 'Zello PTT', -80),
+        ];
+      }
       if (m == 'edit') _startEdit('callsign');
       if (m == 'wlan') {
         menu = 'wlan';
-        wifi = const WifiState(enabled: true, ssid: 'Shack', ip: '192.168.178.57', freq: 2437, rssi: -58, level: 3, saved: ['Shack', 'Auto-Hotspot']);
+        wifi = const WifiState(
+          enabled: true,
+          ssid: 'Shack',
+          ip: '192.168.178.57',
+          freq: 2437,
+          rssi: -58,
+          level: 3,
+          saved: ['Shack', 'Auto-Hotspot'],
+        );
         wifiNets = const [
           WifiNet(ssid: 'Shack', freq: 2437, level: 3, saved: true),
           WifiNet(ssid: 'Auto-Hotspot', freq: 2462, level: 2, saved: true),
@@ -401,7 +421,6 @@ class MiniShellState extends State<MiniShell> {
     }
   }
 
-
   void _cycleSaver() {
     final o = app.settings.miniLayout.options;
     final i = miniSaverTimes.indexOf(_saverAfter);
@@ -512,6 +531,13 @@ class MiniShellState extends State<MiniShell> {
         openSystem,
         color: app.updateAvailable ? N8Colors.amber : null,
       ),
+      // 1.82.0 (Daniel, Hytera P50): Bluetooth-PTT-Knopf direkt am Gerät suchen und anlernen
+      _Item(
+        'BT-PTT: ${_btState()}',
+        Icons.bluetooth,
+        openBtPtt,
+        color: app.blePttReady || app.demo ? null : (app.settings.blePtt ? N8Colors.amber : null),
+      ),
       // 1.71.0 (Daniel): Helligkeit, Schoner, Vollbild, Tastenlicht und Benachrichtigungs-LED unter „Display“
       _Item('Display', Icons.brightness_6_outlined, openDisplay),
       // 1.50.0: Sperrbildschirm (sperrt mit dem Schoner und beim Ausschalten des Displays)
@@ -528,8 +554,7 @@ class MiniShellState extends State<MiniShell> {
         }),
       _Item('Volle Ansicht', Icons.open_in_full, () => widget.onFullView('settings')),
       // 1.66.0: Ohne Übersicht der letzten Apps (YM-258, Vollbild) ließ sich der Client sonst nicht schließen
-      if (app.canQuit)
-        _Item(app.homeDefault ? 'Beenden (nur trennen)' : 'Beenden', Icons.exit_to_app, _quit, color: N8Colors.red),
+      if (app.canQuit) _Item(app.homeDefault ? 'Beenden (nur trennen)' : 'Beenden', Icons.exit_to_app, _quit, color: N8Colors.red),
       _Item('Schließen', Icons.close, () => setState(() => menu = null)),
     ];
   }
@@ -624,7 +649,7 @@ class MiniShellState extends State<MiniShell> {
   }
 
   /// Untermenüs, aus denen ◀ bzw. Zurück ins Hauptmenü führt.
-  bool get _sub => const {'apps', 'konto', 'wlan', 'perm', 'system', 'aprs', 'display'}.contains(menu);
+  bool get _sub => const {'apps', 'konto', 'wlan', 'perm', 'system', 'aprs', 'display', 'btptt'}.contains(menu);
 
   // ------------------------------------------------------------ 1.49.0: Berechtigungen
   void openPerm() {
@@ -662,10 +687,18 @@ class MiniShellState extends State<MiniShell> {
     if (sel == 0) {
       final bad = app.permissions.any((p) => !p.ok && !p.info);
       _say(bad ? 'Behebe …' : 'Prüfe …');
-      unawaited((bad ? app.fixPermissions() : app.checkPermissions()).then((_) {
-        if (!mounted) return;
-        setState(() => _say(app.permMessages.isNotEmpty ? app.permMessages.first : (app.permProblems.isEmpty ? 'Alles in Ordnung' : '${app.permProblems.length} offen')));
-      }));
+      unawaited(
+        (bad ? app.fixPermissions() : app.checkPermissions()).then((_) {
+          if (!mounted) return;
+          setState(
+            () => _say(
+              app.permMessages.isNotEmpty
+                  ? app.permMessages.first
+                  : (app.permProblems.isEmpty ? 'Alles in Ordnung' : '${app.permProblems.length} offen'),
+            ),
+          );
+        }),
+      );
       return;
     }
     final i = sel - 1;
@@ -675,9 +708,11 @@ class MiniShellState extends State<MiniShell> {
       _say('${p.label}: ${p.detail}');
     } else if (p.fixable) {
       _say('Behebe ${p.label} …');
-      unawaited(app.fixPermission(p.key).then((_) {
-        if (mounted) setState(() => _say(app.permMessages.isNotEmpty ? app.permMessages.first : p.label));
-      }));
+      unawaited(
+        app.fixPermission(p.key).then((_) {
+          if (mounted) setState(() => _say(app.permMessages.isNotEmpty ? app.permMessages.first : p.label));
+        }),
+      );
     } else {
       _say(p.detail);
     }
@@ -704,9 +739,21 @@ class MiniShellState extends State<MiniShell> {
       _Row('Raum senden', s.aprsRoom ? 'an' : 'aus', dimLeft: true),
       _Row('Ortung', s.aprsLocMode == 'gps' ? 'nur GPS' : 'GPS+WLAN+BT', dimLeft: true),
       if (s.aprsOn && a.locationOff) _Row('Standort einschalten', '', icon: Icons.location_on_outlined, color: N8Colors.amber),
-      _Row('Rufzeichen', a.source.isNotEmpty ? a.source : (a.call.isEmpty ? 'fehlt im FRN-Konto' : 'nur N8-Server'),
-          dimLeft: true, color: a.source.isEmpty ? N8Colors.amber : null),
-      if (s.aprsOn) _Row(a.fixSource.isEmpty ? 'Ortung' : a.fixSource, !(a.wanted || app.demo) ? 'wartet auf FRN' : (a.gpsOk && f != null ? 'ok ±${f.accuracyM.round()} m ${f.speedKmh.round()} km/h' : a.gpsState), dimLeft: true, color: a.gpsOk ? null : N8Colors.amber),
+      _Row(
+        'Rufzeichen',
+        a.source.isNotEmpty ? a.source : (a.call.isEmpty ? 'fehlt im FRN-Konto' : 'nur N8-Server'),
+        dimLeft: true,
+        color: a.source.isEmpty ? N8Colors.amber : null,
+      ),
+      if (s.aprsOn)
+        _Row(
+          a.fixSource.isEmpty ? 'Ortung' : a.fixSource,
+          !(a.wanted || app.demo)
+              ? 'wartet auf FRN'
+              : (a.gpsOk && f != null ? 'ok ±${f.accuracyM.round()} m ${f.speedKmh.round()} km/h' : a.gpsState),
+          dimLeft: true,
+          color: a.gpsOk ? null : N8Colors.amber,
+        ),
       if (s.aprsOn && f != null) _Row('Position', '${aprsLat(f.lat).trim()} ${aprsLon(f.lon).trim()}', dimLeft: true, mono: true),
       if (s.aprsOn) _Row('Server', a.linkState, dimLeft: true, color: a.linkOk && a.verified ? null : l.textDim),
       if (s.aprsOn) _Row('Gemeldet', a.lastSentAt == null ? ago : '$ago · ${a.sent}×', dimLeft: true),
@@ -732,9 +779,11 @@ class MiniShellState extends State<MiniShell> {
         if (app.demo) return _say('Position gemeldet');
         if (!s.aprsOn) return _say('Erst APRS einschalten');
         _say('Melde …');
-        unawaited(app.aprs.sendNow().then((ok) {
-          if (mounted) setState(() => _say(ok ? 'Position gemeldet' : 'Nicht gemeldet'));
-        }));
+        unawaited(
+          app.aprs.sendNow().then((ok) {
+            if (mounted) setState(() => _say(ok ? 'Position gemeldet' : 'Nicht gemeldet'));
+          }),
+        );
       case 2:
         s.aprsAmbiguity = (s.aprsAmbiguity + 1) % 5;
         app.aprsSettingsChanged();
@@ -749,9 +798,140 @@ class MiniShellState extends State<MiniShell> {
         _say(s.aprsLocMode == 'gps' ? 'Ortung nur GPS' : 'Ortung GPS, WLAN und Bluetooth');
       case 5 when s.aprsOn && app.aprs.locationOff:
         _say('Standort wird eingeschaltet …');
-        unawaited(app.aprs.switchLocationOn().then((_) {
-          if (mounted) setState(() => _say(app.aprs.locationOff ? 'Standort bitte am Gerät einschalten' : 'Standort an'));
-        }));
+        unawaited(
+          app.aprs.switchLocationOn().then((_) {
+            if (mounted) setState(() => _say(app.aprs.locationOff ? 'Standort bitte am Gerät einschalten' : 'Standort an'));
+          }),
+        );
+    }
+  }
+
+  // ------------------------------------------------------------ 1.82.0: Bluetooth-PTT (Hytera P50, Tester Torsten DGN)
+  List<BleFound> btFound = [];
+  bool btScanning = false;
+  String btLearning = '';
+
+  /// Kurzer Zustand für Menü und Kopfzeile.
+  String _btState() {
+    if (app.demo) return 'verbunden';
+    final s = app.settings;
+    if (s.blePtt && s.bleDeviceId.isNotEmpty) return app.ble.connected ? 'verbunden' : app.ble.status;
+    if (app.pocExtraKeys.isNotEmpty) return 'Taste ${app.settings.pocKeys}';
+    return 'aus';
+  }
+
+  void openBtPtt() {
+    setState(() {
+      menu = 'btptt';
+      sel = 0;
+      top = 0;
+    });
+    if (btFound.isEmpty && !app.demo) unawaited(_btScan());
+  }
+
+  Future<void> _btScan() async {
+    if (btScanning) return;
+    setState(() {
+      btScanning = true;
+      _say('Suche Bluetooth-Knöpfe …');
+    });
+    final r = await app.ble.scan(
+      seconds: 8,
+      onUpdate: (l) {
+        if (mounted) setState(() => btFound = l);
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      btScanning = false;
+      btFound = r;
+      _say(r.isEmpty ? 'Nichts gefunden – Knopf drücken, dann suchen' : '${r.length} gefunden – Knopf wählen, OK');
+    });
+  }
+
+  static const _btFixed = 6;
+
+  List<_Row> _btRows(N8Look l) {
+    final s = app.settings;
+    final learned = s.bleDeviceId.isNotEmpty || app.demo;
+    final rows = [
+      _Row(
+        'Benutzen',
+        s.blePtt || app.demo ? _btState() : 'aus',
+        icon: Icons.bluetooth,
+        color: app.blePttReady || app.demo ? _green : (s.blePtt ? N8Colors.amber : null),
+      ),
+      _Row('Suchen', btScanning ? 'sucht …' : (btFound.isEmpty ? '' : '${btFound.length} gefunden'), icon: Icons.search),
+      _Row('Taste lernen', app.pocLearning ? 'drücken …' : '', icon: Icons.fiber_manual_record),
+      _Row('Verhalten', s.blePttMode == PttMode.toggle ? 'Umschalten' : 'Halten', dimLeft: true),
+      _Row(
+        'Angelernt',
+        learned ? (app.demo ? 'PTT-Z' : s.bleDeviceName) : (app.pocExtraKeys.isEmpty ? '–' : 'Taste ${s.pocKeys}'),
+        dimLeft: true,
+      ),
+      _Row('Zuletzt', app.lastPocAction.isEmpty ? '–' : app.lastPocAction, dimLeft: true),
+    ];
+    assert(rows.length == _btFixed);
+    for (final d in btFound) {
+      rows.add(
+        _Row(
+          d.name,
+          btLearning == d.id ? 'lerne …' : (d.paired ? 'gekoppelt' : '${d.rssi} dBm'),
+          mark: '›',
+          markColor: btLearning == d.id ? N8Colors.amber : null,
+        ),
+      );
+    }
+    return rows;
+  }
+
+  void _btOk() {
+    final s = app.settings;
+    switch (sel) {
+      case 0:
+        if (s.bleDeviceId.isEmpty && !app.demo) return _say('Erst suchen und einen Knopf anlernen');
+        unawaited(
+          app.setBleEnabled(!s.blePtt).then((_) {
+            if (mounted) setState(() => _say(s.blePtt ? 'Bluetooth-PTT an' : 'Bluetooth-PTT aus'));
+          }),
+        );
+      case 1:
+        if (!app.demo) unawaited(_btScan());
+      case 2:
+        if (app.pocLearning) return;
+        _say('PTT-Knopf jetzt drücken …');
+        unawaited(app.startPocLearn());
+      case 3:
+        s.blePttMode = s.blePttMode == PttMode.toggle ? PttMode.hold : PttMode.toggle;
+        unawaited(s.save());
+        _say(s.blePttMode == PttMode.toggle ? 'Druck: Senden an/aus' : 'Halten zum Senden');
+      case 4 || 5:
+        _say(_btRows(N8Scope.of(context))[sel].right);
+      default:
+        final i = sel - _btFixed;
+        if (i < 0 || i >= btFound.length || btLearning.isNotEmpty) return;
+        final d = btFound[i];
+        setState(() {
+          btLearning = d.id;
+          _say('Verbinde mit ${d.name} …');
+        });
+        unawaited(
+          app
+              .learnBluetoothButton(
+                d.id,
+                d.name,
+                progress: (p) {
+                  if (mounted) setState(() => _say(p));
+                },
+              )
+              .then((r) {
+                if (!mounted) return;
+                setState(() {
+                  btLearning = '';
+                  _say(r);
+                });
+              }),
+        );
     }
   }
 
@@ -768,7 +948,9 @@ class MiniShellState extends State<MiniShell> {
     final o = _opt;
     final kl = app.keyLight;
     final keyOn = o['keyLight'] != false;
-    final charge = kl['charging'] == true ? (kl['full'] == true ? 'voll · leuchtet' : 'lädt · ${o['keyStyle'] == 'pulse' ? 'pulsiert' : 'glimmt'}') : '';
+    final charge = kl['charging'] == true
+        ? (kl['full'] == true ? 'voll · leuchtet' : 'lädt · ${o['keyStyle'] == 'pulse' ? 'pulsiert' : 'glimmt'}')
+        : '';
     return [
       _Row('Helligkeit', miniBrightLabel((o['bright'] as int?) ?? 0), icon: Icons.brightness_6_outlined),
       _Row('Display aus', _screenOffText, icon: Icons.mobile_off_outlined),
@@ -785,8 +967,12 @@ class MiniShellState extends State<MiniShell> {
       if (keyOn) _Row('Licht-Art', miniKeyStyles[o['keyStyle']] ?? 'Glimmen', dimLeft: true),
       if (keyOn) _Row('Nachleuchten', '${o['keyAfter'] ?? 5} s', dimLeft: true),
       if (keyOn && charge.isNotEmpty) _Row('Laden', charge, dimLeft: true),
-      _Row('Hinweis-LED', o['ledNotify'] != false ? (app.ownHints > 0 ? 'blinkt (${app.ownHints})' : 'gelb blinkt') : 'aus', icon: Icons.notifications_outlined,
-          color: o['ledNotify'] != false ? N8Colors.amber : null),
+      _Row(
+        'Hinweis-LED',
+        o['ledNotify'] != false ? (app.ownHints > 0 ? 'blinkt (${app.ownHints})' : 'gelb blinkt') : 'aus',
+        icon: Icons.notifications_outlined,
+        color: o['ledNotify'] != false ? N8Colors.amber : null,
+      ),
       // 1.75.0: LED-Tests – je 4 s, über alle Wege (Firmware-Dienst, LED-Dateien, ELINK-Nachrichten)
       const _Row('Test: Senden', 'rot', icon: Icons.play_arrow_rounded, color: N8Colors.red),
       _Row('Test: Empfang', 'grün', icon: Icons.play_arrow_rounded, color: _green),
@@ -831,12 +1017,16 @@ class MiniShellState extends State<MiniShell> {
       case 'Display aus':
         o['screenOff'] = miniNextStep(miniScreenOffSteps, (o['screenOff'] as int?) ?? 0);
         save();
-        unawaited(app.applyScreenOff().then((_) {
-          if (mounted) setState(() {});
-        }));
-        _say(o['screenOff'] == 0
-            ? 'Display aus wie im System'
-            : (o['screenOff'] == -1 ? 'Display geht nie aus' : 'Display aus nach ${miniScreenOffLabel(o['screenOff'] as int)}'));
+        unawaited(
+          app.applyScreenOff().then((_) {
+            if (mounted) setState(() {});
+          }),
+        );
+        _say(
+          o['screenOff'] == 0
+              ? 'Display aus wie im System'
+              : (o['screenOff'] == -1 ? 'Display geht nie aus' : 'Display aus nach ${miniScreenOffLabel(o['screenOff'] as int)}'),
+        );
       case 'Schoner':
         _cycleSaver();
       case 'Schoner-Stil':
@@ -925,12 +1115,18 @@ class MiniShellState extends State<MiniShell> {
       if (d['silentInstall'] == true) const _Row('Updates', 'ohne Rückfrage', dimLeft: true), // 1.51.0
       if (d['systemCopy'] == 'outdated') // 1.55.0: System-Kopie vor 1.51.0 → Android fragt bei jedem Update
         const _Row('Updates', 'mit Rückfrage – System-Kopie alt (CPS › Rechte)', dimLeft: true, color: N8Colors.amber),
-      if (app.display != null) _Row('Display', '${app.display!.widthPx}×${app.display!.heightPx} ${app.display!.densityDpi}dpi', dimLeft: true),
+      if (app.display != null)
+        _Row('Display', '${app.display!.widthPx}×${app.display!.heightPx} ${app.display!.densityDpi}dpi', dimLeft: true),
       if (app.poc.isPoc) _Row('PoC', app.poc.label.isEmpty ? 'erkannt' : app.poc.label, dimLeft: true),
       if (app.battery >= 0) _Row('Akku', '${app.battery} %${app.charging ? ' lädt' : ''}', dimLeft: true),
       if (app.battery >= 0 && app.batterySource.isNotEmpty) // 1.73.1: zur Kontrolle, ob live gelesen wird
         _Row('Akku-Quelle', BatteryReading(app.battery, app.charging, app.batterySource).label, dimLeft: true),
-      _Row('Berechtigungen', app.permBanner.isEmpty ? 'OK' : '${app.permBanner.length} offen', dimLeft: true, color: app.permBanner.isEmpty ? null : N8Colors.amber),
+      _Row(
+        'Berechtigungen',
+        app.permBanner.isEmpty ? 'OK' : '${app.permBanner.length} offen',
+        dimLeft: true,
+        color: app.permBanner.isEmpty ? null : N8Colors.amber,
+      ),
     ];
   }
 
@@ -949,14 +1145,18 @@ class MiniShellState extends State<MiniShell> {
       unawaited(app.installUpdate());
     } else if (app.updateAvailable) {
       _say('Lade ${r!.version} …');
-      unawaited(app.downloadUpdate(force: true).then((_) {
-        if (mounted) setState(() => _say(app.updater.readyPath != null ? 'Geladen – OK installiert' : app.updateStatus));
-      }));
+      unawaited(
+        app.downloadUpdate(force: true).then((_) {
+          if (mounted) setState(() => _say(app.updater.readyPath != null ? 'Geladen – OK installiert' : app.updateStatus));
+        }),
+      );
     } else {
       _say('Prüfe …');
-      unawaited(app.checkUpdate(manual: true).then((_) {
-        if (mounted) setState(() => _say(app.updateStatus));
-      }));
+      unawaited(
+        app.checkUpdate(manual: true).then((_) {
+          if (mounted) setState(() => _say(app.updateStatus));
+        }),
+      );
     }
   }
 
@@ -1095,6 +1295,7 @@ class MiniShellState extends State<MiniShell> {
     if (menu == 'system') return _systemRows(N8Scope.of(context)).length;
     if (menu == 'aprs') return _aprsRows(N8Scope.of(context)).length;
     if (menu == 'display') return _displayRows(N8Scope.of(context)).length;
+    if (menu == 'btptt') return _btRows(N8Scope.of(context)).length;
     return switch (page) {
       1 => _heard().length,
       2 => _chs.length,
@@ -1241,6 +1442,10 @@ class MiniShellState extends State<MiniShell> {
       _displayOk();
       return;
     }
+    if (menu == 'btptt') {
+      _btOk();
+      return;
+    }
     if (menu == 'apps') {
       if (sel < apps.length) {
         final a = apps[sel];
@@ -1382,38 +1587,39 @@ class MiniShellState extends State<MiniShell> {
                   ),
                 )
               : DefaultTextStyle(
-            style: TextStyle(color: l.text, fontFamily: l.family, fontSize: 10 * k, height: 1.15),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _header(l, k, tx),
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onHorizontalDragEnd: (d) => key((d.primaryVelocity ?? 0) < 0 ? 'right' : 'left'),
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(3 * k, 2 * k, 3 * k, 2 * k),
-                      child: edit != null
-                          ? _editor(l, k)
-                          : (menu != null
-                                ? _list(l, k, switch (menu) {
-                                    'apps' => 'Apps',
-                                    'konto' => 'FRN-Konto',
-                                    'wlan' => 'WLAN${wifi.band5 ? '' : ' · 2,4 GHz'}',
-                                    'perm' => 'Berechtigungen',
-                                    'system' => 'System & Update',
-                                    'aprs' => 'APRS-Position',
-                                    'display' => 'Display',
-                                    _ => 'Menü',
-                                  })
-                                : _page(l, k, tx)),
-                    ),
+                  style: TextStyle(color: l.text, fontFamily: l.family, fontSize: 10 * k, height: 1.15),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _header(l, k, tx),
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onHorizontalDragEnd: (d) => key((d.primaryVelocity ?? 0) < 0 ? 'right' : 'left'),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(3 * k, 2 * k, 3 * k, 2 * k),
+                            child: edit != null
+                                ? _editor(l, k)
+                                : (menu != null
+                                      ? _list(l, k, switch (menu) {
+                                          'apps' => 'Apps',
+                                          'konto' => 'FRN-Konto',
+                                          'wlan' => 'WLAN${wifi.band5 ? '' : ' · 2,4 GHz'}',
+                                          'perm' => 'Berechtigungen',
+                                          'system' => 'System & Update',
+                                          'aprs' => 'APRS-Position',
+                                          'display' => 'Display',
+                                          'btptt' => 'Bluetooth-PTT',
+                                          _ => 'Menü',
+                                        })
+                                      : _page(l, k, tx)),
+                          ),
+                        ),
+                      ),
+                      _footer(l, k),
+                    ],
                   ),
                 ),
-                _footer(l, k),
-              ],
-            ),
-          ),
         ),
       ),
     );
@@ -1514,13 +1720,13 @@ class MiniShellState extends State<MiniShell> {
       sp = MiniSpeaker(
         big: s.account.callsign.isEmpty ? 'SENDEN' : s.account.callsign,
         detail: '→ ${app.currentRoom}',
-        badges: [
-          MiniBadge('${app.stations.length} ●'),
-        ],
+        badges: [MiniBadge('${app.stations.length} ●')],
         state: 'SPRICHT',
         stateColor: GdColors.red,
         time: _mmss(dur),
-        sub: limit > 0 ? '${_mmss(Duration(seconds: math.max(0, limit - dur.inSeconds)))} übrig von ${_mmss(Duration(seconds: limit))}' : '',
+        sub: limit > 0
+            ? '${_mmss(Duration(seconds: math.max(0, limit - dur.inSeconds)))} übrig von ${_mmss(Duration(seconds: limit))}'
+            : '',
       );
     } else if ((!s.account.complete && !app.demo) || demoState == 'noaccount') {
       sp = const MiniSpeaker(
@@ -1564,9 +1770,7 @@ class MiniShellState extends State<MiniShell> {
         big: app.currentRoom,
         detail: '${app.stations.length} ${app.stations.length == 1 ? 'Station' : 'Stationen'} im Kanal',
         // 1.57.0: QRV- und VOL-Kästchen entfallen (Betriebsart steht in der Statuszeile)
-        badges: [
-          if (app.keys.locked) const MiniBadge('SPERRE', fg: GdColors.amber),
-        ],
+        badges: [if (app.keys.locked) const MiniBadge('SPERRE', fg: GdColors.amber)],
         // 1.71.0: Mitte nicht mehr leer – Zustand in Worten (QRL/QRT erklärt)
         state: switch (s.status) {
           1 => 'QRL · nur hören',
@@ -1632,7 +1836,8 @@ class MiniShellState extends State<MiniShell> {
       _Row('Kanal', _chIndex >= 0 ? 'CH${_ch(_chIndex)} ${app.currentRoom}' : app.currentRoom, dimLeft: true),
       _Row('Heute', '${t.count}× · ${_mmss(t.airtime)}', dimLeft: true),
       _Row('Eigene TX', _mmss(t.txTime), dimLeft: true),
-      if (wifi.supported) _Row('WLAN', wifi.connected ? '${wifi.ssid} ${wifi.ip}' : (wifi.enabled ? 'nicht verbunden' : 'aus'), dimLeft: true),
+      if (wifi.supported)
+        _Row('WLAN', wifi.connected ? '${wifi.ssid} ${wifi.ip}' : (wifi.enabled ? 'nicht verbunden' : 'aus'), dimLeft: true),
       if (app.battery >= 0) _Row('Akku', '${app.battery} %${app.charging ? ' lädt' : ''}', dimLeft: true),
       _Row('Betrieb', app.qCode, dimLeft: true),
       _Row('Version', 'v${app.version}', dimLeft: true),
@@ -1698,12 +1903,19 @@ class MiniShellState extends State<MiniShell> {
       rows.addAll(_aprsRows(l));
     } else if (menu == 'display') {
       rows.addAll(_displayRows(l));
+    } else if (menu == 'btptt') {
+      rows.addAll(_btRows(l));
     } else if (menu == 'konto') {
       for (final f in _fields) {
         final v = _get(f.$1);
         final need = v.isEmpty && f.$1 != 'city' && f.$1 != 'country';
         rows.add(
-          _Row(f.$2, f.$1 == 'password' ? (v.isEmpty ? '–' : '••••') : (v.isEmpty ? '–' : v), color: need ? N8Colors.amber : null, dimLeft: true),
+          _Row(
+            f.$2,
+            f.$1 == 'password' ? (v.isEmpty ? '–' : '••••') : (v.isEmpty ? '–' : v),
+            color: need ? N8Colors.amber : null,
+            dimLeft: true,
+          ),
         );
       }
       rows.add(
@@ -1716,7 +1928,9 @@ class MiniShellState extends State<MiniShell> {
       );
     } else if (page == 1) {
       for (final r in _heard()) {
-        rows.add(_Row(r.callsign, '${_mmss(r.duration)} ${_hhmm(r.start)}', mark: r.tx ? '▲' : '▼', markColor: r.tx ? _tx : _rx, mono: true));
+        rows.add(
+          _Row(r.callsign, '${_mmss(r.duration)} ${_hhmm(r.start)}', mark: r.tx ? '▲' : '▼', markColor: r.tx ? _tx : _rx, mono: true),
+        );
       }
     } else if (page == 2) {
       final cur = _chIndex;
@@ -1778,7 +1992,8 @@ class MiniShellState extends State<MiniShell> {
                         Expanded(
                           child: Text(title.toUpperCase(), maxLines: 1, overflow: TextOverflow.clip, style: cap),
                         ),
-                        if (more && selectable) Text('${sel + 1}/${rows.length}', style: cap.copyWith(fontFamily: n8Mono, letterSpacing: 0)),
+                        if (more && selectable)
+                          Text('${sel + 1}/${rows.length}', style: cap.copyWith(fontFamily: n8Mono, letterSpacing: 0)),
                       ],
                     ),
                   ),
