@@ -59,13 +59,10 @@ class PermissionInfo {
   final String key, label, detail;
   final bool ok;
   final bool fixable;
-
   /// nötig (ohne geht etwas Wichtiges nicht) oder nur für eine Zusatzfunktion
   final bool need;
-
   /// Beschriftung des Knopfs zum Beheben (sonst „Beheben“)
   final String? action;
-
   /// Hinweis ohne Fehler (gelb statt rot, z. B. Stromsparmodus)
   final bool info;
   const PermissionInfo(this.key, this.label, this.detail, this.ok, {this.fixable = true, this.need = true, this.action, this.info = false});
@@ -87,7 +84,6 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   final SleepGuard sleepGuard = SleepGuard();
   final SelfUpdater updater = SelfUpdater();
   UpdateProgress? updateProgress;
-
   /// Vorführung/Screenshots: Update-Anzeige zeigen (N8_DEMO_UPDATE)
   bool demoUpdate = false;
   bool _foreground = true;
@@ -95,13 +91,11 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   Timer? _installWait;
   AppLifecycleListener? _life;
   String lastPocAction = '';
-
   /// 1.81.0: Medientasten von Bluetooth-Headsets (Umschalten bzw. Halten) und zuletzt gesehene Fremd-Taste.
   final mediaPtt = MediaPttLogic();
   int _extKeyLast = -1;
   DateTime _extKeyAt = DateTime(2000);
   final _pocLearned = StreamController<int>.broadcast();
-
   /// Jede angelernte PoC-/Bluetooth-Taste (für das Anlernen einer Bluetooth-PTT, die sich als Tastatur meldet).
   Stream<int> get pocLearned => _pocLearned.stream;
 
@@ -185,10 +179,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   Map<String, StationExtra> extrasById = {}, extrasByCall = {};
   Timer? _txTimeout;
   Timer? _updateTimer;
-
   /// Zuletzt erkannte Internetverbindung (WLAN, LAN, Mobilfunk …) – für „Updates nur über WLAN oder LAN“.
   NetInfo net = NetInfo.unknown;
-
   /// Neue Version gefunden, aber gerade nur Mobilfunk/getaktete Verbindung: Laden wartet auf WLAN oder LAN.
   bool updateWaitsForWlan = false;
   Timer? _netWait;
@@ -196,11 +188,11 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   Timer? _tick;
 
   N8Look get look => N8Look(
-    presetByKey(settings.preset),
-    n8Fonts.firstWhere((f) => f.key == settings.font, orElse: () => n8Fonts.first),
-    scale: settings.uiScale,
-    effects: !settings.reduceEffects && !pocActive, // PoC-Geräte: schwache Grafik, Akku schonen
-  );
+        presetByKey(settings.preset),
+        n8Fonts.firstWhere((f) => f.key == settings.font, orElse: () => n8Fonts.first),
+        scale: settings.uiScale,
+        effects: !settings.reduceEffects && !pocActive, // PoC-Geräte: schwache Grafik, Akku schonen
+      );
 
   // ------------------------------------------------------------ Start
   Future<void> init() async {
@@ -293,12 +285,10 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     if (Platform.isAndroid && !demo) background.listenQuit(() => unawaited(quit())); // 1.66.0: „Beenden“ in der Benachrichtigung
     if (demo) unawaited(refreshPttState());
     if (Platform.isAndroid) {
-      unawaited(
-        updater.apkCheck('').then((c) {
-          ownSigning = c;
-          notifyListeners();
-        }),
-      );
+      unawaited(updater.apkCheck('').then((c) {
+        ownSigning = c;
+        notifyListeners();
+      }));
     }
     _applyAudioSettings();
     ready = true;
@@ -306,39 +296,32 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     unawaited(_initAudio());
     if (settings.blePtt) unawaited(_startBle());
     busylight.start();
-    _life = AppLifecycleListener(
-      onDetach: () {
-        // App wird beendet: Funkgerät auf keinen Fall getastet lassen (CM108-GPIO bliebe sonst gesetzt)
-        unawaited(gateway.stop());
-        busylight.shutdown();
-      },
-      onStateChange: (st) {
-        final back = !_foreground && st == AppLifecycleState.resumed;
-        _foreground = st == AppLifecycleState.resumed;
-        if (_foreground) _maybeInstall();
-        if (back) unawaited(refreshHome()); // z. B. nach der Auswahl der Home-App in den Android-Einstellungen
-        if (back) _reFullscreen(); // 1.46.0: nach Home/anderen Apps Leisten wieder ausblenden
-        if (back && Platform.isAndroid && !demo) unawaited(refreshPttState()); // z. B. nach den Bedienungshilfen
-        // zurück aus den Systemeinstellungen: Freigaben neu prüfen, ggf. Mikrofon neu öffnen
-        if (back && !demo && BackgroundService.supported) {
-          // zurück im Vordergrund: Vordergrunddienst prüfen – nur jetzt darf Android ihn mit Mikrofon neu starten
-          unawaited(
-            background.isRunning.then((ok) async {
-              if (ok || frn.state == FrnState.offline) return;
-              background.running = false;
-              await _updateBackground();
-            }),
-          );
-        }
-        if (back && !demo) {
-          unawaited(
-            checkPermissions().then((_) async {
-              if (!audio.inputReady && permissions.any((p) => p.key == 'mic' && p.ok)) await _initInput();
-            }),
-          );
-        }
-      },
-    );
+    _life = AppLifecycleListener(onDetach: () {
+      // App wird beendet: Funkgerät auf keinen Fall getastet lassen (CM108-GPIO bliebe sonst gesetzt)
+      unawaited(gateway.stop());
+      busylight.shutdown();
+    }, onStateChange: (st) {
+      final back = !_foreground && st == AppLifecycleState.resumed;
+      _foreground = st == AppLifecycleState.resumed;
+      if (_foreground) _maybeInstall();
+      if (back) unawaited(refreshHome()); // z. B. nach der Auswahl der Home-App in den Android-Einstellungen
+      if (back) _reFullscreen(); // 1.46.0: nach Home/anderen Apps Leisten wieder ausblenden
+      if (back && Platform.isAndroid && !demo) unawaited(refreshPttState()); // z. B. nach den Bedienungshilfen
+      // zurück aus den Systemeinstellungen: Freigaben neu prüfen, ggf. Mikrofon neu öffnen
+      if (back && !demo && BackgroundService.supported) {
+        // zurück im Vordergrund: Vordergrunddienst prüfen – nur jetzt darf Android ihn mit Mikrofon neu starten
+        unawaited(background.isRunning.then((ok) async {
+          if (ok || frn.state == FrnState.offline) return;
+          background.running = false;
+          await _updateBackground();
+        }));
+      }
+      if (back && !demo) {
+        unawaited(checkPermissions().then((_) async {
+          if (!audio.inputReady && permissions.any((p) => p.key == 'mic' && p.ok)) await _initInput();
+        }));
+      }
+    });
     final resume = settings.resumeAfterUpdate;
     if (resume) {
       settings.resumeAfterUpdate = false;
@@ -347,16 +330,14 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     }
     if ((settings.autoConnect || resume) && settings.account.complete) unawaited(connect());
     // Paketquelle erkennen (apt, dnf, pacman, Flatpak, Snap, Homebrew, winget, Store …) – dann kein Selbst-Update
-    unawaited(
-      SelfUpdater.detectSource().then((s) {
-        if (s != null) log.info('Installiert über ${s.label} – Selbst-Update aus, Updates über ${s.hint.name}');
-        notifyListeners();
-        // Startmenü-Verknüpfung mit Icon prüfen und – außer bei Paketinstallationen – selbst reparieren
-        if (s == null && !kDebugMode && Platform.environment['N8_DEMO'] != '1') {
-          Future<void>.delayed(const Duration(seconds: 4), () => checkShortcut(repair: settings.autoShortcut));
-        }
-      }),
-    );
+    unawaited(SelfUpdater.detectSource().then((s) {
+      if (s != null) log.info('Installiert über ${s.label} – Selbst-Update aus, Updates über ${s.hint.name}');
+      notifyListeners();
+      // Startmenü-Verknüpfung mit Icon prüfen und – außer bei Paketinstallationen – selbst reparieren
+      if (s == null && !kDebugMode && Platform.environment['N8_DEMO'] != '1') {
+        Future<void>.delayed(const Duration(seconds: 4), () => checkShortcut(repair: settings.autoShortcut));
+      }
+    }));
     _scheduleUpdateCheck();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       _freezeCheck();
@@ -378,7 +359,10 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         await n8System.invokeMethod('configureSession'); // Recorder setzt die Sitzung neu – BT/Hintergrund wieder erlauben
       } catch (_) {}
     }
-    await btAudio.start(desktopNames: [...audio.outputDevices().map((d) => d.name), ...audio.inputDevices().map((d) => d.name)]);
+    await btAudio.start(desktopNames: [
+      ...audio.outputDevices().map((d) => d.name),
+      ...audio.inputDevices().map((d) => d.name),
+    ]);
     if (settings.btAudioRoute || settings.btMedia) await _applyBtRoute();
     if (settings.sppAddress.isNotEmpty) await btAudio.sppStart(settings.sppAddress);
     await detectPocDevice();
@@ -401,12 +385,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   /// PoC-Modus: automatisch erkannt oder in den Einstellungen fest ein-/ausgeschaltet.
   /// 1.80.0: PoC-Ansicht mit flacher PTT-Leiste (Gerät mit Touchscreen, große Schaltfläche ausgeblendet)
   bool get pocPttBar =>
-      pocActive &&
-      settings.hidePttOnPoc &&
-      settings.pocPttBar &&
-      poc.touch &&
-      !blePttReady &&
-      !(demo && Platform.environment['N8_POC_BAR'] == '0');
+      pocActive && settings.hidePttOnPoc && settings.pocPttBar && poc.touch && !blePttReady && !(demo && Platform.environment['N8_POC_BAR'] == '0');
   bool get pocActive => settings.pocMode == 'on' || (settings.pocMode == 'auto' && poc.isPoc);
 
   /// Tastencodes, die als PTT gelten (im Vordergrund): bei PoC-Geräten Hersteller- und allgemeine Codes,
@@ -424,13 +403,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       if (m != null) {
         final dpi = int.tryParse(m[3] ?? '') ?? 160;
         display = DisplayInfo(
-          widthPx: int.parse(m[1]!),
-          heightPx: int.parse(m[2]!),
-          density: dpi / 160,
-          densityDpi: dpi,
-          xdpi: dpi.toDouble(),
-          ydpi: dpi.toDouble(),
-        );
+            widthPx: int.parse(m[1]!), heightPx: int.parse(m[2]!), density: dpi / 160, densityDpi: dpi, xdpi: dpi.toDouble(), ydpi: dpi.toDouble());
       }
       return;
     }
@@ -471,11 +444,9 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         final m = Map<String, dynamic>.from(await n8System.invokeMethod<Map>('pocInfo') ?? {});
         deviceInfo = m;
         poc = detectPoc(m);
-        log.info(
-          poc.isPoc
-              ? 'PoC-Funkgerät erkannt: ${poc.label.isEmpty ? 'unbekannt' : poc.label} (${poc.reasons.join(', ')})'
-              : 'Kein PoC-Funkgerät erkannt (${m['manufacturer']} ${m['model']})',
-        );
+        log.info(poc.isPoc
+            ? 'PoC-Funkgerät erkannt: ${poc.label.isEmpty ? 'unbekannt' : poc.label} (${poc.reasons.join(', ')})'
+            : 'Kein PoC-Funkgerät erkannt (${m['manufacturer']} ${m['model']})');
       } catch (e) {
         log.warn('PoC-Erkennung: $e');
       }
@@ -559,8 +530,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
 
   Future<void> applyPttBehaviour() async {
     try {
-      pttNative =
-          await n8System.invokeMapMethod<String, dynamic>('pttBehaviour', {
+      pttNative = await n8System.invokeMapMethod<String, dynamic>('pttBehaviour', {
             'front': settings.pttFront,
             'wake': settings.pttWake,
             'boot': settings.bootStart,
@@ -623,7 +593,6 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     if (DateTime.now().difference(since) > const Duration(seconds: 30)) return;
     _startTx(src);
   }
-
   bool _miniKeys = false;
 
   /// Akku (Statusleiste der Mini-Ansicht): Prozent, -1 = unbekannt.
@@ -734,7 +703,10 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     if (!Platform.isAndroid) return const [];
     try {
       final l = await n8System.invokeListMethod<dynamic>('launcherApps') ?? const [];
-      return [('Android-Einstellungen', 'settings'), for (final e in l.whereType<Map>()) ('${e['label']}', '${e['package']}')];
+      return [
+        ('Android-Einstellungen', 'settings'),
+        for (final e in l.whereType<Map>()) ('${e['label']}', '${e['package']}'),
+      ];
     } catch (_) {
       return const [];
     }
@@ -756,7 +728,6 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
 
   /// Programmier-Dienst für den Desktop-Client („Gerät programmieren“), nur Android.
   late final CpsService cps = CpsService(this);
-
   /// 1.43.0: WLAN einrichten (Provisioning) – am Gerät, über „Programmieren“ und in der Mini-Ansicht
   final Wifi wifi = Wifi();
 
@@ -797,7 +768,6 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     }
     notifyListeners();
   }
-
   bool torchOn = false;
 
   /// Tastenbelegung und Drehknopf an Android übergeben (nur Codes mit Funktion; PTT-Tasten zusätzlich als PoC-PTT).
@@ -896,20 +866,18 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     if (!Platform.isAndroid) return;
     final o = settings.miniLayout.options;
     try {
-      keyLight = Map<String, dynamic>.from(
-        await n8System.invokeMethod<Map>('keyLight', {
-              'enabled': o['keyLight'] != false,
-              'style': '${o['keyStyle'] ?? 'glow'}',
-              'afterMs': ((o['keyAfter'] as int?) ?? 5) * 1000,
-              'notify': o['ledNotify'] != false,
-              'radio': ?radio,
-              'dim': ?dim,
-              'test': ?test,
-              'testMs': ?testMs,
-              'hints': ?hints,
-            }) ??
-            {},
-      );
+      keyLight = Map<String, dynamic>.from(await n8System.invokeMethod<Map>('keyLight', {
+            'enabled': o['keyLight'] != false,
+            'style': '${o['keyStyle'] ?? 'glow'}',
+            'afterMs': ((o['keyAfter'] as int?) ?? 5) * 1000,
+            'notify': o['ledNotify'] != false,
+            'radio': ?radio,
+            'dim': ?dim,
+            'test': ?test,
+            'testMs': ?testMs,
+            'hints': ?hints,
+          }) ??
+          {});
     } catch (_) {}
   }
 
@@ -936,9 +904,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   Future<void> ledTest(String kind, {int seconds = 4}) async {
     await applyKeyLight(test: kind, testMs: seconds * 1000);
     if (kind == 'tx' || kind == 'rx') {
-      unawaited(
-        led.test(LedSpec.parse(kind == 'tx' ? 'red:on' : 'green:on'), seconds: seconds, label: kind == 'tx' ? 'Senden' : 'Empfang'),
-      );
+      unawaited(led.test(LedSpec.parse(kind == 'tx' ? 'red:on' : 'green:on'), seconds: seconds, label: kind == 'tx' ? 'Senden' : 'Empfang'));
     }
   }
 
@@ -1103,8 +1069,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     _extKeyLast = code;
     _extKeyAt = now;
     final media = mediaKeyName(code);
-    lastPocAction =
-        'Taste ${keyCodeLabel(code)}${media == null ? '' : ' ($media)'}${device.isEmpty ? '' : ' von „$device“'}'
+    lastPocAction = 'Taste ${keyCodeLabel(code)}${media == null ? '' : ' ($media)'}${device.isEmpty ? '' : ' von „$device“'}'
         ' – nicht als PTT belegt, „Taste anlernen“';
     log.info('Externe Taste ${keyCodeLabel(code)}${device.isEmpty ? '' : ' ($device)'} – nicht belegt');
     notifyListeners();
@@ -1236,33 +1201,31 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     currentRoom = r.isEmpty ? 'Test' : r;
     frn.backupHost = '';
     frn.backupPort = 0;
-    unawaited(
-      frn.connect(
-        FrnLogin(
-          host: s.host.trim(),
-          port: s.port,
-          email: a.email.trim(),
-          password: a.password,
-          on: a.onField,
-          band: switch (settings.opMode) {
-            'gateway' => settings.gatewayBand,
-            'crosslink' => 'Crosslink',
-            _ => a.band.trim().isEmpty ? 'PC Only' : a.band.trim(),
-          },
-          clientType: switch (settings.opMode) {
-            'gateway' => 1,
-            'crosslink' => 0,
-            _ => 2,
-          },
-          description: a.description.trim(),
-          country: a.country.trim(),
-          city: a.city.trim(),
-          room: currentRoom,
-        ),
-        fallbackHost: settings.useBackup ? s.backupHost.trim() : '',
-        fallbackPort: s.backupPort,
+    unawaited(frn.connect(
+      FrnLogin(
+        host: s.host.trim(),
+        port: s.port,
+        email: a.email.trim(),
+        password: a.password,
+        on: a.onField,
+        band: switch (settings.opMode) {
+          'gateway' => settings.gatewayBand,
+          'crosslink' => 'Crosslink',
+          _ => a.band.trim().isEmpty ? 'PC Only' : a.band.trim(),
+        },
+        clientType: switch (settings.opMode) {
+          'gateway' => 1,
+          'crosslink' => 0,
+          _ => 2,
+        },
+        description: a.description.trim(),
+        country: a.country.trim(),
+        city: a.city.trim(),
+        room: currentRoom,
       ),
-    );
+      fallbackHost: settings.useBackup ? s.backupHost.trim() : '',
+      fallbackPort: s.backupPort,
+    ));
     _startRoomInfo();
     unawaited(_keepAwake(true));
     unawaited(_updateBackground()); // Dienst jetzt starten (App im Vordergrund) – Android erlaubt Mikrofon-Dienste nur so
@@ -1319,14 +1282,14 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   /// Anmeldung und für andere nur das Portal, das seinerseits nur die AL der Anmeldung kannte – nach AA/DA, nach einem
   /// Neustart des Portals oder bei einem abgelehnten Befehl passten die Abzeichen nicht mehr zum Raum.
   String roleOf(FrnStation s, {bool confirmedOnly = false}) => resolveRole(
-    own: isOwn(s),
-    ownAccess: frn.access,
-    portal: extraOf(s),
-    portalAt: helloAt,
-    inAdminList: inAdminList(s),
-    adminListAt: frn.listsAt['admins'],
-    confirmedOnly: confirmedOnly,
-  );
+        own: isOwn(s),
+        ownAccess: frn.access,
+        portal: extraOf(s),
+        portalAt: helloAt,
+        inAdminList: inAdminList(s),
+        adminListAt: frn.listsAt['admins'],
+        confirmedOnly: confirmedOnly,
+      );
 
   /// Wartet die Rolle der Station noch auf Bestätigung (eigene Vergabe oder Vermutung des Portals nach AA/DA)?
   bool rolePending(FrnStation s) => adminPendingOf(s) != null || (extraOf(s)?.pending ?? false);
@@ -1400,14 +1363,14 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   static String get platformKey => Platform.isAndroid
       ? 'android'
       : Platform.isIOS
-      ? 'ios'
-      : Platform.isMacOS
-      ? 'macos'
-      : Platform.isWindows
-      ? 'windows'
-      : Platform.isLinux
-      ? 'linux'
-      : 'other';
+          ? 'ios'
+          : Platform.isMacOS
+              ? 'macos'
+              : Platform.isWindows
+                  ? 'windows'
+                  : Platform.isLinux
+                      ? 'linux'
+                      : 'other';
 
   /// Einstellung „Am Server als N8-Client erkennbar sein“ umgeschaltet.
   void n8HelloChanged() {
@@ -1487,22 +1450,15 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
           _helloState(false, 'Warte, bis das Portal (${a.base}) die Anmeldung sieht …');
         } else {
           next = const Duration(seconds: 60);
-          if (_helloTries == 7)
-            log.warn('N8-Kennung: ${a.base} findet ${settings.account.callsign} (ID ${frn.ownId}) nicht im Raum $currentRoom');
-          _helloState(
-            false,
-            'Das Portal ${a.base} findet diese Station nicht (Rufzeichen ${settings.account.callsign}, ID ${frn.ownId}, Raum $currentRoom) – neuer Versuch jede Minute',
-          );
+          if (_helloTries == 7) log.warn('N8-Kennung: ${a.base} findet ${settings.account.callsign} (ID ${frn.ownId}) nicht im Raum $currentRoom');
+          _helloState(false, 'Das Portal ${a.base} findet diese Station nicht (Rufzeichen ${settings.account.callsign}, ID ${frn.ownId}, Raum $currentRoom) – neuer Versuch jede Minute');
         }
       case 429:
         next = const Duration(seconds: 90);
         _helloState(false, 'Zu viele Anfragen an ${a.base} – neuer Versuch in 90 s');
       case 426: // das Portal hat die Anfrage nicht als HTTPS erkannt (z. B. falsch eingerichteter Proxy davor)
         log.warn('N8-Kennung: ${a.base} verlangt HTTPS und hat die Anfrage nicht als verschlüsselt erkannt');
-        _helloState(
-          false,
-          'Das Portal ${a.base} nimmt die Meldung nur verschlüsselt an – Proxy/HTTPS des Portals prüfen. Neuer Versuch in 5 min',
-        );
+        _helloState(false, 'Das Portal ${a.base} nimmt die Meldung nur verschlüsselt an – Proxy/HTTPS des Portals prüfen. Neuer Versuch in 5 min');
         next = const Duration(minutes: 5);
       case 403:
         log.warn('N8-Kennung: ${a.base} ordnet die Anfrage keiner Verbindung zu (andere Adresse)');
@@ -1510,10 +1466,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         next = const Duration(minutes: 5);
       default: // kein Portal erreichbar – seltener erneut versuchen (Portal kann später dazukommen)
         log.warn('N8-Kennung: kein N8-Portal erreichbar – ${a.error}');
-        _helloState(
-          false,
-          'Kein N8-Portal über HTTPS erreichbar (${bases.join(', ')}). Portal-Adresse unten eintragen, z. B. https://www.example.org',
-        );
+        _helloState(false, 'Kein N8-Portal über HTTPS erreichbar (${bases.join(', ')}). Portal-Adresse unten eintragen, z. B. https://www.example.org');
         next = const Duration(minutes: 5);
     }
     _helloTimer = Timer(next, _hello);
@@ -1551,10 +1504,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       // Demo/Screenshots: Portal-Antwort nachstellen
       final key = s.id.isNotEmpty ? s.id : s.callsign.toUpperCase();
       final old = extraOf(s) ?? const StationExtra();
-      extrasById = {
-        ...extrasById,
-        key: StationExtra(role: add ? 'admin' : '', n8Version: old.n8Version, n8Os: old.n8Os, n8Mode: old.n8Mode),
-      };
+      extrasById = {...extrasById, key: StationExtra(role: add ? 'admin' : '', n8Version: old.n8Version, n8Os: old.n8Os, n8Mode: old.n8Mode)};
       final list = [...?frn.lists['admins']]..removeWhere((e) => normId(e.id) == normId(s.modId) || e.callsign == s.callsign.toUpperCase());
       if (add) list.add(FrnListEntry(parseTags('<ON>${s.callsign}, ${s.name}</ON><ID>${s.modId}</ID>'), ''));
       frn.lists['admins'] = list;
@@ -1571,31 +1521,18 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       _helloTimer?.cancel();
       _helloTimer = Timer(const Duration(seconds: 2), _hello);
     } else {
-      notice(
-        '$what gesendet. Ohne „Am Server als N8-Client erkennbar sein“ kann der Client die Vergabe nicht bestätigen – '
-        'sichtbar wird sie bei der nächsten Anmeldung von ${s.callsign}.',
-      );
+      notice('$what gesendet. Ohne „Am Server als N8-Client erkennbar sein“ kann der Client die Vergabe nicht bestätigen – '
+          'sichtbar wird sie bei der nächsten Anmeldung von ${s.callsign}.');
     }
     notifyListeners();
   }
 
   /// 1.35.0: Eintrag der Admin-Liste entfernen – ist die Station im Raum, mit Bestätigung wie an der Station.
   void removeAdminEntry(FrnListEntry e) {
-    final st = stations
-        .where(
-          (s) => (e.id.isNotEmpty && normId(s.modId) == normId(e.id)) || (e.callsign.isNotEmpty && s.callsign.toUpperCase() == e.callsign),
-        )
-        .firstOrNull;
+    final st = stations.where((s) => (e.id.isNotEmpty && normId(s.modId) == normId(e.id)) || (e.callsign.isNotEmpty && s.callsign.toUpperCase() == e.callsign)).firstOrNull;
     if (st != null) return requestAdmin(st, add: false);
     if (!frn.canGrantAdmin || !frn.online || e.id.isEmpty) {
-      notice(
-        'Admin ${e.title} nicht entfernt – ${!frn.online
-            ? 'keine Verbindung'
-            : e.id.isEmpty
-            ? 'keine Kennung'
-            : 'dein Zugang darf das nicht'}.',
-        warn: true,
-      );
+      notice('Admin ${e.title} nicht entfernt – ${!frn.online ? 'keine Verbindung' : e.id.isEmpty ? 'keine Kennung' : 'dein Zugang darf das nicht'}.', warn: true);
       return;
     }
     frn.removeAdmin(e.id);
@@ -1663,7 +1600,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     final why = !helloOk
         ? 'Das N8-Portal ist nicht erreichbar, deshalb kann der Client sie nicht prüfen – sichtbar wird sie bei der nächsten Anmeldung von ${p.callsign}.'
         : 'Der FRN-Server hat den Befehl offenbar nicht angenommen (Zugang ${frn.access}). Je nach Server darf nur der '
-              'Server-Owner Admins ernennen. Details: Ereignisprotokoll und im N8-Portal /api/admin/moderation.';
+            'Server-Owner Admins ernennen. Details: Ereignisprotokoll und im N8-Portal /api/admin/moderation.';
     log.warn('$what nach ${adminConfirmWindow.inSeconds} s nicht bestätigt. $why');
     notice('$what nicht bestätigt. $why', warn: true);
     notifyListeners();
@@ -1723,16 +1660,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         talker = Talker(st, e.index, DateTime.now());
         heard.insert(0, HeardEntry(talker!.callsign, talker!.name, st?.city ?? '', talker!.start, Duration.zero));
         if (heard.length > 50) heard.removeLast();
-        rxCall = LiveCall(
-          CallRecord(
-            callsign: talker!.callsign,
-            name: talker!.name,
-            city: st?.city ?? '',
-            band: st?.band ?? '',
-            tx: false,
-            start: talker!.start,
-          ),
-        );
+        rxCall = LiveCall(CallRecord(
+            callsign: talker!.callsign, name: talker!.name, city: st?.city ?? '', band: st?.band ?? '', tx: false, start: talker!.start));
         audio.rxStart();
         gateway.rx(true);
         busylight.event('rx');
@@ -1900,9 +1829,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   // ------------------------------------------------------------ PTT
   void pttDown(String source) {
     if (loopPhase.isNotEmpty) stopLoopTest(); // Senden hat Vorrang vor dem Schnelltest
-    final mode = source == 'ble'
-        ? settings.blePttMode
-        : (source == 'poc' || source == 'media' || source == 'gateway' || source == 'vox' ? PttMode.hold : settings.pttMode);
+    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' || source == 'media' || source == 'gateway' || source == 'vox' ? PttMode.hold : settings.pttMode);
     if (mode == PttMode.toggle) {
       if (pttActive) {
         pttUp(source, force: true);
@@ -1919,9 +1846,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       _pttWait = null;
       notifyListeners();
     }
-    final mode = source == 'ble'
-        ? settings.blePttMode
-        : (source == 'poc' || source == 'media' || source == 'gateway' || source == 'vox' ? PttMode.hold : settings.pttMode);
+    final mode = source == 'ble' ? settings.blePttMode : (source == 'poc' || source == 'media' || source == 'gateway' || source == 'vox' ? PttMode.hold : settings.pttMode);
     if (!pttActive) return;
     if (!force && mode == PttMode.toggle) return;
     if (!force && pttSource != source) return;
@@ -1963,34 +1888,28 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     _beginTxStats();
     frn.txBegin();
     void capture() => audio.startCapture((Int16List pcm) {
-      gateway.level = audio.lastMicRawDb;
-      frn.txAudio(pcm);
-      _txStats(pcm);
-    });
+          gateway.level = audio.lastMicRawDb;
+          frn.txAudio(pcm);
+          _txStats(pcm);
+        });
     if (btOnDemandActive && !_btLinkOn) {
       // Bluetooth-Mikrofon erst verbinden, dann aufnehmen – die Freigabe des Servers dauert ohnehin länger
       _btHang?.cancel();
       _btHang = null;
       // _btLink wartet, bis das Headset-Mikrofon wirklich aktiv ist, und öffnet dann die Aufnahme neu
-      unawaited(
-        _btLink(true).then((_) {
-          if (pttActive) capture();
-        }),
-      );
+      unawaited(_btLink(true).then((_) {
+        if (pttActive) capture();
+      }));
     } else if (btOnDemandActive && _linkOp != null) {
       // Sprachverbindung wird gerade aufgebaut (z. B. durch Empfang oder _syncBt): erst abwarten
-      unawaited(
-        _linkOp!.then((_) {
-          if (pttActive) capture();
-        }),
-      );
+      unawaited(_linkOp!.then((_) {
+        if (pttActive) capture();
+      }));
     } else if (settings.btAudioRoute && nativeBridge && Platform.isAndroid && !btAudio.micOverBt && btAudio.voice.isNotEmpty) {
       // Headset-Modus ohne Bedarfs-Schaltung, aber Route verloren: wiederherstellen, dann aufnehmen
-      unawaited(
-        _applyBtRoute().then((_) => audio.restartInput('Bluetooth-Route wiederhergestellt')).then((_) {
-          if (pttActive) capture();
-        }),
-      );
+      unawaited(_applyBtRoute().then((_) => audio.restartInput('Bluetooth-Route wiederhergestellt')).then((_) {
+        if (pttActive) capture();
+      }));
     } else {
       capture();
     }
@@ -2017,16 +1936,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   void _beginTxStats() {
     _txLevelBuf.clear();
     final a = settings.account;
-    txCall = LiveCall(
-      CallRecord(
-        callsign: a.callsign.trim().isEmpty ? 'Ich' : a.callsign.trim(),
-        name: a.opName,
-        city: a.city,
-        band: a.band,
-        tx: true,
-        start: DateTime.now(),
-      ),
-    );
+    txCall = LiveCall(CallRecord(callsign: a.callsign.trim().isEmpty ? 'Ich' : a.callsign.trim(), name: a.opName, city: a.city, band: a.band, tx: true, start: DateTime.now()));
   }
 
   void _txStats(Int16List pcm) {
@@ -2148,8 +2058,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       return;
     }
     // nicht auslösen, solange (oder kurz nachdem) jemand spricht – der Lautsprecher würde die VOX sonst selbst auslösen
-    final blocked =
-        talker != null ||
+    final blocked = talker != null ||
         now.difference(_rxEndAt) < const Duration(milliseconds: 800) ||
         pttLocked ||
         micTestRunning ||
@@ -2260,21 +2169,18 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     _btLinkOn = on;
     final prev = _linkOp ?? Future.value();
     late final Future<void> op;
-    op = prev
-        .then((_) async {
-          final (ok, name, ms) = await btAudio.setLink(on, address: settings.btVoiceAddress);
-          if (on) {
-            ok
-                ? log.info('Bluetooth-Sprachverbindung steht${name.isEmpty ? '' : ' ($name)'} nach $ms ms')
-                : log.warn('Bluetooth-Sprachverbindung nicht aufgebaut${name.isEmpty ? '' : ': $name'} – Mikrofon am Gerät');
-          }
-          await btAudio.refresh();
-          if (_btLinkOn == on)
-            await audio.restartInput(on ? 'Bluetooth-Sprachverbindung aufgebaut' : 'Bluetooth-Sprachverbindung getrennt');
-        })
-        .whenComplete(() {
-          if (identical(_linkOp, op)) _linkOp = null;
-        });
+    op = prev.then((_) async {
+      final (ok, name, ms) = await btAudio.setLink(on, address: settings.btVoiceAddress);
+      if (on) {
+        ok
+            ? log.info('Bluetooth-Sprachverbindung steht${name.isEmpty ? '' : ' ($name)'} nach $ms ms')
+            : log.warn('Bluetooth-Sprachverbindung nicht aufgebaut${name.isEmpty ? '' : ': $name'} – Mikrofon am Gerät');
+      }
+      await btAudio.refresh();
+      if (_btLinkOn == on) await audio.restartInput(on ? 'Bluetooth-Sprachverbindung aufgebaut' : 'Bluetooth-Sprachverbindung getrennt');
+    }).whenComplete(() {
+      if (identical(_linkOp, op)) _linkOp = null;
+    });
     _linkOp = op;
     return op;
   }
@@ -2295,8 +2201,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     btHint = active || name.isEmpty
         ? ''
         : (opened == 'output'
-              ? 'Android spielt Medien über das dort gewählte Gerät: im Ausgabe-Fenster „$name“ antippen.'
-              : 'Android spielt Medien über das zuletzt aktive Gerät: in den Bluetooth-Einstellungen „$name“ antippen bzw. als Medien-Gerät wählen.');
+            ? 'Android spielt Medien über das dort gewählte Gerät: im Ausgabe-Fenster „$name“ antippen.'
+            : 'Android spielt Medien über das zuletzt aktive Gerät: in den Bluetooth-Einstellungen „$name“ antippen bzw. als Medien-Gerät wählen.');
     log.info('Bluetooth-Ton (Medien): $name${active ? ' – aktiv' : ' – Umschalten in Android angefragt'}');
     await btAudio.refresh();
     notifyListeners();
@@ -2352,8 +2258,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       final l = jsonDecode(settings.layoutSaved.isEmpty ? '[]' : settings.layoutSaved) as List;
       return [
         for (final e in l)
-          if (e is Map && FunkLayout.decode('${e['layout']}') != null)
-            ('${e['name']}', '${e['cls']}', FunkLayout.decode('${e['layout']}')!),
+          if (e is Map && FunkLayout.decode('${e['layout']}') != null) ('${e['name']}', '${e['cls']}', FunkLayout.decode('${e['layout']}')!)
       ];
     } catch (_) {
       return [];
@@ -2362,7 +2267,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
 
   Future<void> _storeSaved(List<(String, String, FunkLayout)> l) async {
     settings.layoutSaved = jsonEncode([
-      for (final (n, c, f) in l) {'name': n, 'cls': c, 'layout': f.encode()},
+      for (final (n, c, f) in l) {'name': n, 'cls': c, 'layout': f.encode()}
     ]);
     notifyListeners();
     await saveSettings();
@@ -2373,8 +2278,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     await _storeSaved(l);
   }
 
-  Future<void> deleteSavedLayout(String name, String cls) =>
-      _storeSaved(savedLayouts.where((e) => !(e.$1 == name && e.$2 == cls)).toList());
+  Future<void> deleteSavedLayout(String name, String cls) => _storeSaved(savedLayouts.where((e) => !(e.$1 == name && e.$2 == cls)).toList());
 
   String sppStatus = 'aus';
   String sppLast = '';
@@ -2605,8 +2509,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     loopNote = db < -40
         ? 'Sehr leise aufgenommen (Spitze ${db.toStringAsFixed(0)} dBFS) – Verstärkung erhöhen oder näher ans Mikrofon.'
         : db > -1
-        ? 'Übersteuert (Spitze ${db.toStringAsFixed(0)} dBFS) – Verstärkung verringern.'
-        : 'Aufnahme in Ordnung (Spitze ${db.toStringAsFixed(0)} dBFS). Wiedergabe läuft …';
+            ? 'Übersteuert (Spitze ${db.toStringAsFixed(0)} dBFS) – Verstärkung verringern.'
+            : 'Aufnahme in Ordnung (Spitze ${db.toStringAsFixed(0)} dBFS). Wiedergabe läuft …';
     loopPhase = 'play';
     loopProgress = 0;
     audio.rxStart();
@@ -2698,20 +2602,16 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     _lastTick = now;
     if (demo || !BackgroundService.supported || frn.state == FrnState.offline) return;
     if (gap > const Duration(seconds: 10)) {
-      log.warn(
-        'Android hat den N8 Client ${gap.inSeconds} s angehalten (Energiesparen bei Display aus) – '
-        'Hintergrundbetrieb und Akku-Optimierung in den Einstellungen prüfen',
-      );
+      log.warn('Android hat den N8 Client ${gap.inSeconds} s angehalten (Energiesparen bei Display aus) – '
+          'Hintergrundbetrieb und Akku-Optimierung in den Einstellungen prüfen');
     }
     if (!settings.backgroundMode || ++_bgCheck % 15 != 0) return;
-    unawaited(
-      background.isRunning.then((ok) async {
-        if (ok || !settings.backgroundMode || frn.state == FrnState.offline) return;
-        if (background.running) log.warn('Hintergrunddienst wurde von Android beendet – wird neu gestartet');
-        background.running = false;
-        await _updateBackground();
-      }),
-    );
+    unawaited(background.isRunning.then((ok) async {
+      if (ok || !settings.backgroundMode || frn.state == FrnState.offline) return;
+      if (background.running) log.warn('Hintergrunddienst wurde von Android beendet – wird neu gestartet');
+      background.running = false;
+      await _updateBackground();
+    }));
   }
 
   Future<void> _updateBackground() async {
@@ -2743,7 +2643,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   }
 
   // ------------------------------------------------------------ Passwort anfordern
-  Future<SysmanResult> requestFrnPassword() => requestPassword(settings.account, host: settings.sysmanHost, port: settings.sysmanPort);
+  Future<SysmanResult> requestFrnPassword() =>
+      requestPassword(settings.account, host: settings.sysmanHost, port: settings.sysmanPort);
 
   // ------------------------------------------------------------ System: Berechtigungen & Updates
   late final PermissionChecker permChecker = PermissionChecker(this);
@@ -2810,8 +2711,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       permBusy = false;
       await checkPermissions();
     }
-    if (permMessages.isEmpty)
-      permMessages = [permProblems.isEmpty ? 'Alles in Ordnung.' : 'Die übrigen Punkte bitte einzeln mit ihrem Knopf beheben.'];
+    if (permMessages.isEmpty) permMessages = [permProblems.isEmpty ? 'Alles in Ordnung.' : 'Die übrigen Punkte bitte einzeln mit ihrem Knopf beheben.'];
     log.info('Berechtigungen geprüft und Audio neu gestartet');
     notifyListeners();
   }
@@ -2961,7 +2861,6 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   /// Bluetooth-PTT-Taste verbunden und einsatzbereit – dann blendet die Handy-Ansicht die PTT-Taste aus und zeigt
   /// stattdessen Leistungswerte und Grafen.
   bool get blePttReady => demo ? demoBlePtt : (settings.blePtt && ble.connected);
-
   /// PTT-Schaltfläche ausblenden: Bluetooth-Taste verbunden oder PoC-Funkgerät mit eigener PTT-Taste.
   bool get hidePttButton => (settings.hidePttWithBle && blePttReady) || (pocActive && settings.hidePttOnPoc);
 
@@ -3025,13 +2924,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       final list = <FridEntry>[
         for (final x in (j['results'] as List? ?? const []))
           if (x is Map && '${x['callsign'] ?? ''}'.trim().isNotEmpty)
-            FridEntry(
-              '${x['callsign']}'.trim(),
-              (x['id'] as num?)?.toInt() ?? 0,
-              '${x['fname'] ?? ''}',
-              '${x['city'] ?? ''}',
-              '${x['country'] ?? ''}',
-            ),
+            FridEntry('${x['callsign']}'.trim(), (x['id'] as num?)?.toInt() ?? 0, '${x['fname'] ?? ''}', '${x['city'] ?? ''}', '${x['country'] ?? ''}'),
       ];
       db.putFrid(list);
       db.setMeta('frid_loaded', '${DateTime.now().millisecondsSinceEpoch}');
@@ -3079,20 +2972,16 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     while (_avatarActive < 3 && _avatarQueue.isNotEmpty) {
       final c = _avatarQueue.removeAt(0);
       _avatarActive++;
-      unawaited(
-        _fetchAvatar(c).whenComplete(() {
-          _avatarActive--;
-          _avatarLoading.remove(c);
-          _pumpAvatars();
-        }),
-      );
+      unawaited(_fetchAvatar(c).whenComplete(() {
+        _avatarActive--;
+        _avatarLoading.remove(c);
+        _pumpAvatars();
+      }));
     }
   }
 
   Future<Uint8List?> _getImage(int id) async {
-    final r = await http
-        .get(Uri.parse(fridAvatarUrl.replaceAll('{id}', '$id')), headers: {'User-Agent': 'N8-Client/$version'})
-        .timeout(const Duration(seconds: 15));
+    final r = await http.get(Uri.parse(fridAvatarUrl.replaceAll('{id}', '$id')), headers: {'User-Agent': 'N8-Client/$version'}).timeout(const Duration(seconds: 15));
     final b = r.bodyBytes;
     final isPng = b.length > 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47;
     final isJpg = b.length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF;
@@ -3147,10 +3036,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     if (!m.ok) {
       log.warn('Cache-Wartung fehlgeschlagen: ${db.error}');
     } else if (m.removed > 0 || m.saved > 0 || m.vacuumed) {
-      log.info(
-        'Cache gewartet: ${m.removed} alte Einträge entfernt, ${(m.saved / 1024).round()} kB frei'
-        '${m.vacuumed ? ' (neu geschrieben)' : ''}',
-      );
+      log.info('Cache gewartet: ${m.removed} alte Einträge entfernt, ${(m.saved / 1024).round()} kB frei'
+          '${m.vacuumed ? ' (neu geschrieben)' : ''}');
     }
     return m;
   }
@@ -3200,13 +3087,11 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   /// Rückmeldung des Android-Installers.
   void _onInstallStatus(String status, String msg) {
     final text = switch (status) {
-      'confirm' =>
-        deviceInfo['systemCopy'] == 'outdated'
-            ? 'Bitte die Installation bestätigen … (ohne Rückfrage geht es nach „Programmieren › Fernwartung › Rechte-Check › Updates ohne Rückfrage“)'
-            : 'Bitte die Installation im Android-Dialog bestätigen …',
+      'confirm' => deviceInfo['systemCopy'] == 'outdated'
+          ? 'Bitte die Installation bestätigen … (ohne Rückfrage geht es nach „Programmieren › Fernwartung › Rechte-Check › Updates ohne Rückfrage“)'
+          : 'Bitte die Installation im Android-Dialog bestätigen …',
       'success' => 'Update installiert.',
-      'aborted' =>
-        'Installation abgebrochen – über „Jetzt installieren“ erneut starten (automatisch erst wieder bei der nächsten Version).',
+      'aborted' => 'Installation abgebrochen – über „Jetzt installieren“ erneut starten (automatisch erst wieder bei der nächsten Version).',
       'conflict' => 'Android lehnt das Update ab: anderer Signierschlüssel als die installierte App (siehe unten).',
       'storage' => 'Zu wenig Speicher für das Update.',
       'incompatible' => 'Diese Version passt nicht zu diesem Gerät.',
@@ -3223,19 +3108,18 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     updateProgress = UpdateProgress(status == 'confirm' || status == 'success' ? 'installieren' : 'fehler', 1, text);
     log.info('Android-Installer: $status $msg');
     if (status == 'conflict') {
-      unawaited(
-        updater.apkCheck().then((c) async {
-          if (c != null) keyMismatch = c;
-          keyMismatchSaved = await updater.saveApkToDownloads();
-          notifyListeners();
-        }),
-      );
+      unawaited(updater.apkCheck().then((c) async {
+        if (c != null) keyMismatch = c;
+        keyMismatchSaved = await updater.saveApkToDownloads();
+        notifyListeners();
+      }));
     }
     notifyListeners();
   }
 
   /// Ruhiger Moment: nicht senden, niemand spricht, 2 Minuten keine Aktivität (oder gar nicht verbunden).
-  bool get _quiet => !pttActive && talker == null && (!frn.online || DateTime.now().difference(_lastActivity) > const Duration(minutes: 2));
+  bool get _quiet =>
+      !pttActive && talker == null && (!frn.online || DateTime.now().difference(_lastActivity) > const Duration(minutes: 2));
 
   /// 1.73.0: Android – wann der Installer zuletzt gestartet wurde. Solange sein Dialog offen ist oder die Installation
   /// läuft, darf das Zurückkehren in die App (Lebenszyklus „resumed“) keinen zweiten Versuch auslösen: der verwarf die
@@ -3247,7 +3131,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   String? _installDeclined;
 
   /// Läuft gerade ein Android-Installationsvorgang (Dialog offen / Installation läuft)?
-  bool get _installBusy => _installStarted != null && DateTime.now().difference(_installStarted!) < const Duration(minutes: 3);
+  bool get _installBusy =>
+      _installStarted != null && DateTime.now().difference(_installStarted!) < const Duration(minutes: 3);
 
   void _maybeInstall() {
     if (updater.readyPath == null || !settings.autoUpdate || keyMismatch != null) return;
@@ -3291,11 +3176,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         _installStarted = null;
         keyMismatch = k.check;
         keyMismatchSaved = await updater.saveApkToDownloads();
-        updateProgress = UpdateProgress(
-          'fehler',
-          1,
-          'Version ${updater.readyVersion} ist mit einem anderen Schlüssel signiert – Android erlaubt dafür kein Update, nur eine Neuinstallation.',
-        );
+        updateProgress = UpdateProgress('fehler', 1,
+            'Version ${updater.readyVersion} ist mit einem anderen Schlüssel signiert – Android erlaubt dafür kein Update, nur eine Neuinstallation.');
         log.warn('Update: anderer Signierschlüssel (installiert: ${k.check.ownSubject}, neu: ${k.check.apkSubject})');
         notifyListeners();
         return;
@@ -3474,9 +3356,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     frn
       ..state = FrnState.online
       ..stateDetail = 'Nachtschicht · ${Platform.environment['N8_ACCESS'] ?? 'ADMIN'}'
-      ..access =
-          Platform.environment['N8_ACCESS'] ??
-          'ADMIN' // Screenshots „Verwalten“ als Owner: N8_ACCESS=OWNER
+      ..access = Platform.environment['N8_ACCESS'] ?? 'ADMIN' // Screenshots „Verwalten“ als Owner: N8_ACCESS=OWNER
       ..serverVersion = '4.15.0'
       ..connectedHost = 'frn.auf-der-nachtschicht.de'
       ..connectedPort = 10024
@@ -3523,13 +3403,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         HeardEntry('DL2XYZ', 'Anke', 'Bielefeld - Mitte', now.subtract(const Duration(seconds: 14)), Duration.zero),
         HeardEntry('DG9ABC', 'Jürgen', 'Herford - Elverdissen', now.subtract(const Duration(minutes: 1)), const Duration(seconds: 38)),
         HeardEntry('DO1ADN', 'Daniel', 'Minden - JO42', now.subtract(const Duration(minutes: 2)), const Duration(seconds: 22)),
-        HeardEntry(
-          'DB0NS',
-          'Relais Nachtschicht',
-          'Porta Westfalica',
-          now.subtract(const Duration(minutes: 6)),
-          const Duration(seconds: 9),
-        ),
+        HeardEntry('DB0NS', 'Relais Nachtschicht', 'Porta Westfalica', now.subtract(const Duration(minutes: 6)), const Duration(seconds: 9)),
         HeardEntry('13DE123', 'Mike', 'Hannover - Linden', now.subtract(const Duration(minutes: 11)), const Duration(seconds: 51)),
       ]);
     // Statistik des Tages und laufender Durchgang für die Funkgerät-Anzeige
@@ -3542,37 +3416,29 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       ('13DE123', 'Mike', 'Hannover - Linden', 'PC Only'),
       ('DM5QRP', 'Sabine', 'Lübbecke - Nord', 'PC Only'),
     ];
-    List<double> curve(int n, double base) => [
-      for (var i = 0; i < n; i++) (base + 7 * math.sin(i / 2.3) + rnd.nextDouble() * 6 - 3).clamp(-58.0, -3.0),
-    ];
+    List<double> curve(int n, double base) => [for (var i = 0; i < n; i++) (base + 7 * math.sin(i / 2.3) + rnd.nextDouble() * 6 - 3).clamp(-58.0, -3.0)];
     for (var i = 0; i < 34; i++) {
       final tx = i % 5 == 2;
       final w = who[rnd.nextInt(who.length)];
       final n = 25 + rnd.nextInt(150);
-      final loss = tx
-          ? 0.0
-          : (rnd.nextDouble() < .8
-                ? rnd.nextDouble() * 1.6
-                : (rnd.nextDouble() < .7 ? 2 + rnd.nextDouble() * 4 : 8 + rnd.nextDouble() * 5));
-      today.calls.add(
-        CallRecord(
-          callsign: tx ? 'DO1ADN' : w.$1,
-          name: tx ? 'Daniel' : w.$2,
-          city: tx ? 'Minden - JO42' : w.$3,
-          band: tx ? 'PC Only' : w.$4,
-          tx: tx,
-          start: now.subtract(Duration(minutes: 200 - i * 6)),
-          duration: Duration(milliseconds: n * 200),
-          packets: (n * (1 - loss / 100)).round(),
-          expected: n,
-          lossPct: loss,
-          jitterMs: tx ? 0 : 18 + rnd.nextDouble() * (loss > 5 ? 220 : 70),
-          avgDb: -24 + rnd.nextDouble() * 10,
-          peakDb: -4 - rnd.nextDouble() * 6,
-          clipPct: tx ? rnd.nextDouble() * .6 : 0,
-          curve: curve(n.clamp(0, 150), -24),
-        ),
-      );
+      final loss = tx ? 0.0 : (rnd.nextDouble() < .8 ? rnd.nextDouble() * 1.6 : (rnd.nextDouble() < .7 ? 2 + rnd.nextDouble() * 4 : 8 + rnd.nextDouble() * 5));
+      today.calls.add(CallRecord(
+        callsign: tx ? 'DO1ADN' : w.$1,
+        name: tx ? 'Daniel' : w.$2,
+        city: tx ? 'Minden - JO42' : w.$3,
+        band: tx ? 'PC Only' : w.$4,
+        tx: tx,
+        start: now.subtract(Duration(minutes: 200 - i * 6)),
+        duration: Duration(milliseconds: n * 200),
+        packets: (n * (1 - loss / 100)).round(),
+        expected: n,
+        lossPct: loss,
+        jitterMs: tx ? 0 : 18 + rnd.nextDouble() * (loss > 5 ? 220 : 70),
+        avgDb: -24 + rnd.nextDouble() * 10,
+        peakDb: -4 - rnd.nextDouble() * 6,
+        clipPct: tx ? rnd.nextDouble() * .6 : 0,
+        curve: curve(n.clamp(0, 150), -24),
+      ));
     }
     lastCall = today.calls.last;
     frn.rttHistory
@@ -3584,50 +3450,15 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     frn.bytesOut = 3 * 1048576 + 400000;
     frn.bytesIn = 41 * 1048576;
     if (transmitting) {
-      txCall = LiveCall(
-        CallRecord(
-          callsign: 'DO1ADN',
-          name: 'Daniel',
-          city: 'Minden - JO42',
-          band: 'PC Only',
-          tx: true,
-          start: txStart!,
-          duration: const Duration(seconds: 7),
-          packets: 35,
-          expected: 35,
-          avgDb: -16,
-          peakDb: -3.2,
-          curve: curve(35, -17),
-        ),
-      );
+      txCall = LiveCall(CallRecord(callsign: 'DO1ADN', name: 'Daniel', city: 'Minden - JO42', band: 'PC Only', tx: true,
+          start: txStart!, duration: const Duration(seconds: 7), packets: 35, expected: 35, avgDb: -16, peakDb: -3.2, curve: curve(35, -17)));
     } else {
-      rxCall = LiveCall(
-        CallRecord(
-          callsign: 'DL2XYZ',
-          name: 'Anke',
-          city: 'Bielefeld - Mitte',
-          band: 'PC Only',
-          tx: false,
-          start: talker!.start,
-          duration: const Duration(seconds: 14),
-          packets: 69,
-          expected: 70,
-          lossPct: 1.4,
-          jitterMs: 34,
-          avgDb: -19,
-          peakDb: -4.1,
-          curve: curve(70, -19),
-        ),
-      );
+      rxCall = LiveCall(CallRecord(callsign: 'DL2XYZ', name: 'Anke', city: 'Bielefeld - Mitte', band: 'PC Only', tx: false,
+          start: talker!.start, duration: const Duration(seconds: 14), packets: 69, expected: 70, lossPct: 1.4, jitterMs: 34,
+          avgDb: -19, peakDb: -4.1, curve: curve(70, -19)));
     }
     ChatMessage m(String from, String id, String t, int minAgo, ChatKind k) => ChatMessage(
-      time: now.subtract(Duration(minutes: minAgo)),
-      room: 'Nachtschicht',
-      fromId: id,
-      from: from,
-      text: t,
-      kind: k,
-    );
+        time: now.subtract(Duration(minutes: minAgo)), room: 'Nachtschicht', fromId: id, from: from, text: t, kind: k);
     chat['Nachtschicht'] = [
       m('Server', 'system', 'Willkommen auf der NachtSchicht – Runde jeden Abend ab 21 Uhr.', 25, ChatKind.system),
       m('DG9ABC · Jürgen', 'c4', 'n\'Abend in die Runde! Wer ist heute alles dabei?', 12, ChatKind.public),
@@ -3665,35 +3496,16 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       PermissionInfo('nearby', 'Geräte in der Nähe', 'freigegeben (Bluetooth-Tasten, Headsets)', true),
       PermissionInfo('btOn', 'Bluetooth', 'eingeschaltet', true),
       PermissionInfo('notify', 'Benachrichtigungen', 'erlaubt', true),
-      PermissionInfo(
-        'bg',
-        'Akku-Optimierung',
-        'an – Android kann die Verbindung im Hintergrund drosseln oder trennen',
-        false,
-        need: false,
-        action: 'Abschalten',
-      ),
+      PermissionInfo('bg', 'Akku-Optimierung', 'an – Android kann die Verbindung im Hintergrund drosseln oder trennen', false,
+          need: false, action: 'Abschalten'),
       PermissionInfo('storage', 'Datenordner', 'beschreibbar · Datenbank geöffnet', true),
       PermissionInfo('in', 'Audio-Eingang', 'bereit', true),
       PermissionInfo('out', 'Audio-Ausgang', 'bereit', true),
       PermissionInfo('net', 'Netzwerk', 'Server frn.auf-der-nachtschicht.de:10024 erreichbar (38 ms)', true, fixable: false),
-      PermissionInfo(
-        'install',
-        'Updates installieren',
-        'nicht erlaubt – für automatische Updates „Apps aus dieser Quelle zulassen“',
-        false,
-        need: false,
-        action: 'Zulassen',
-      ),
-      PermissionInfo(
-        'powerSave',
-        'Energiesparmodus',
-        'eingeschaltet – Android kann Hintergrund-Apps stärker drosseln',
-        true,
-        fixable: false,
-        info: true,
-        need: false,
-      ),
+      PermissionInfo('install', 'Updates installieren', 'nicht erlaubt – für automatische Updates „Apps aus dieser Quelle zulassen“', false,
+          need: false, action: 'Zulassen'),
+      PermissionInfo('powerSave', 'Energiesparmodus', 'eingeschaltet – Android kann Hintergrund-Apps stärker drosseln', true,
+          fixable: false, info: true, need: false),
     ];
     ready = true;
     notifyListeners();

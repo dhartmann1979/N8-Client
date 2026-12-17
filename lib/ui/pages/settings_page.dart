@@ -42,10 +42,14 @@ import '../../audio/bt_audio.dart';
 
 const List<TreeGroup> _allSettings = [
   TreeGroup('user', 'Benutzer & Zugang', Icons.badge_outlined, [TreeLeaf('account', 'Konto & Server', Icons.manage_accounts_outlined)]),
-  TreeGroup('mode', 'Betriebsart', Icons.swap_calls_rounded, [TreeLeaf('mode', 'Betriebsart', Icons.swap_calls_rounded)]),
+  TreeGroup('mode', 'Betriebsart', Icons.swap_calls_rounded, [
+    TreeLeaf('mode', 'Betriebsart', Icons.swap_calls_rounded),
+  ]),
   TreeGroup('audio', 'Audio', Icons.graphic_eq, [TreeLeaf('audio', 'Audio', Icons.graphic_eq)]),
   TreeGroup('ptt', 'PTT & Tasten', Icons.radio_button_checked, [TreeLeaf('ptt', 'PTT & Tasten', Icons.radio_button_checked)]),
-  TreeGroup('gateway', 'Gateway', Icons.cell_tower_rounded, [TreeLeaf('gateway', 'Gateway', Icons.cell_tower_rounded)]),
+  TreeGroup('gateway', 'Gateway', Icons.cell_tower_rounded, [
+    TreeLeaf('gateway', 'Gateway', Icons.cell_tower_rounded),
+  ]),
   TreeGroup('look', 'Darstellung', Icons.palette_outlined, [TreeLeaf('look', 'Darstellung', Icons.palette_outlined)]),
   TreeGroup('system', 'System', Icons.settings_suggest_outlined, [
     TreeLeaf('update', 'Update & Version', Icons.system_update_alt),
@@ -59,9 +63,9 @@ const List<TreeGroup> _allSettings = [
 
 /// Menü nach Betriebsart: Gateway-Einstellungen nur bei Gateway und Crosslink.
 List<TreeGroup> settingsTreeFor(String opMode) => [
-  for (final g in _allSettings)
-    if (g.key != 'gateway' || opMode != 'client') g,
-];
+      for (final g in _allSettings)
+        if (g.key != 'gateway' || opMode != 'client') g,
+    ];
 
 /// Frühere Einzelseiten → neue Sammelseiten (Sprünge, Screenshots, gespeicherte Verweise).
 String settingsPageFor(String key) => switch (key) {
@@ -135,13 +139,10 @@ int _resetGen = 0;
 /// Fragt nach und setzt [keys] auf den Standard zurück.
 Future<void> confirmReset(BuildContext context, AppController app, List<String> keys, String what) async {
   if (keys.isEmpty) return;
-  final ok = await confirmN8(
-    context,
-    '„$what“ zurücksetzen?',
-    'Alle Einstellungen in „$what“ bekommen wieder ihre Standardwerte. Konto, Passwort, Server-Profile, angelernte Tasten '
-        'und gekoppelte Geräte bleiben erhalten.',
-    yes: 'Zurücksetzen',
-  );
+  final ok = await confirmN8(context, '„$what“ zurücksetzen?',
+      'Alle Einstellungen in „$what“ bekommen wieder ihre Standardwerte. Konto, Passwort, Server-Profile, angelernte Tasten '
+      'und gekoppelte Geräte bleiben erhalten.',
+      yes: 'Zurücksetzen');
   if (!ok) return;
   _resetGen++;
   await app.resetSettings(keys, what);
@@ -170,19 +171,13 @@ class ResetButton extends StatelessWidget {
               border: Border.all(color: l.glassBorder),
               color: l.light ? Colors.black.withValues(alpha: .03) : Colors.white.withValues(alpha: .04),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.restart_alt_rounded, size: 16, color: l.textDim),
-                if (!compact) ...[
-                  const SizedBox(width: 5),
-                  Text(
-                    'Standard',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: l.textDim),
-                  ),
-                ],
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.restart_alt_rounded, size: 16, color: l.textDim),
+              if (!compact) ...[
+                const SizedBox(width: 5),
+                Text('Standard', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: l.textDim)),
               ],
-            ),
+            ]),
           ),
         ),
       ),
@@ -246,9 +241,7 @@ class _SettingsPageState extends State<SettingsPage> {
     // Vorführung/Screenshots: Impressum bzw. Datenschutz gleich öffnen (N8_LEGAL=impressum|datenschutz, nur im Vorführmodus)
     final legal = Platform.environment['N8_LEGAL'];
     if (widget.app.demo && (legal == 'impressum' || legal == 'datenschutz')) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) showLegal(context, legal == 'datenschutz');
-      });
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) showLegal(context, legal == 'datenschutz'); });
     }
   }
 
@@ -309,12 +302,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   if (resetPage(active).isNotEmpty)
-                    N8Button(
-                      'Seite auf Standard',
-                      small: true,
-                      icon: Icons.restart_alt_rounded,
-                      onPressed: () => confirmReset(context, app, resetPage(active), leaf.label),
-                    ),
+                    N8Button('Seite auf Standard', small: true, icon: Icons.restart_alt_rounded,
+                        onPressed: () => confirmReset(context, app, resetPage(active), leaf.label)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -408,27 +397,18 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _mobileHome(N8Look l) {
     final q = query.trim().toLowerCase();
     String note(String k) => switch (k) {
-      'update' =>
-        app.updateAvailable ? 'Neue Version ${app.latest?.version ?? ''} verfügbar' : 'Version ${app.version} · ${settingsNotes[k]}',
-      'perm' =>
-        app.permBanner.isEmpty
-            ? 'Alles in Ordnung'
-            : '${app.permBanner.length} ${app.permBanner.length == 1 ? 'Punkt' : 'Punkte'} offen – antippen',
-      'account' =>
-        s.account.callsign.isEmpty
-            ? 'Noch nicht eingerichtet'
-            : '${s.account.callsign}${s.account.opName.isEmpty ? '' : ' · ${s.account.opName}'}',
+      'update' => app.updateAvailable ? 'Neue Version ${app.latest?.version ?? ''} verfügbar' : 'Version ${app.version} · ${settingsNotes[k]}',
+      'perm' => app.permBanner.isEmpty ? 'Alles in Ordnung' : '${app.permBanner.length} ${app.permBanner.length == 1 ? 'Punkt' : 'Punkte'} offen – antippen',
+      'account' => s.account.callsign.isEmpty ? 'Noch nicht eingerichtet' : '${s.account.callsign}${s.account.opName.isEmpty ? '' : ' · ${s.account.opName}'}',
       'mode' => switch (s.opMode) {
-        'gateway' => 'Gateway · ${s.gatewayBand}',
-        'crosslink' => 'Crosslink',
-        _ => 'Client (PC/Handy)',
-      },
-      'gateway' =>
-        s.opMode == 'client'
-            ? 'aus – Betriebsart ist Client'
-            : (app.gateway.ready || app.demo ? '${app.gateway.ifName} bereit' : 'Interface fehlt – antippen'),
-      'audio' =>
-        '${app.audio.outputReady ? 'Wiedergabe bereit' : 'Wiedergabe fehlt'} · ${app.audio.inputReady ? 'Mikrofon bereit' : 'Mikrofon fehlt'} · Test',
+          'gateway' => 'Gateway · ${s.gatewayBand}',
+          'crosslink' => 'Crosslink',
+          _ => 'Client (PC/Handy)',
+        },
+      'gateway' => s.opMode == 'client'
+          ? 'aus – Betriebsart ist Client'
+          : (app.gateway.ready || app.demo ? '${app.gateway.ifName} bereit' : 'Interface fehlt – antippen'),
+      'audio' => '${app.audio.outputReady ? 'Wiedergabe bereit' : 'Wiedergabe fehlt'} · ${app.audio.inputReady ? 'Mikrofon bereit' : 'Mikrofon fehlt'} · Test',
       _ => settingsNotes[k] ?? '',
     };
     Widget row(TreeGroup g, TreeLeaf i, {bool last = false}) {
@@ -466,10 +446,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ],
                   ),
                 ),
-                if (badge != null) ...[
-                  const SizedBox(width: 8),
-                  N8Chip(badge, small: true, tone: badge == '!' ? N8Tone.warn : N8Tone.info),
-                ],
+                if (badge != null) ...[const SizedBox(width: 8), N8Chip(badge, small: true, tone: badge == '!' ? N8Tone.warn : N8Tone.info)],
                 const SizedBox(width: 6),
                 Icon(Icons.chevron_right_rounded, color: l.textDim),
               ],
@@ -509,9 +486,7 @@ class _SettingsPageState extends State<SettingsPage> {
           padding: EdgeInsets.zero,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: Column(
-              children: [for (var n = 0; n < singles.length; n++) row(singles[n], singles[n].items.first, last: n == singles.length - 1)],
-            ),
+            child: Column(children: [for (var n = 0; n < singles.length; n++) row(singles[n], singles[n].items.first, last: n == singles.length - 1)]),
           ),
         ),
       );
@@ -667,22 +642,8 @@ class _SettingsPageState extends State<SettingsPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SettingsSection(
-              'test',
-              'Schnelltest',
-              Icons.play_circle_outline,
-              'Kurz aufnehmen und abspielen, Testton',
-              open: true,
-              child: AudioLoopTest(app),
-            ),
-            SettingsSection(
-              'output',
-              'Wiedergabe',
-              Icons.volume_up_outlined,
-              'Ausgabegerät, Lautstärke, Töne',
-              open: true,
-              child: _part(context, l, 'output'),
-            ),
+            SettingsSection('test', 'Schnelltest', Icons.play_circle_outline, 'Kurz aufnehmen und abspielen, Testton', open: true, child: AudioLoopTest(app)),
+            SettingsSection('output', 'Wiedergabe', Icons.volume_up_outlined, 'Ausgabegerät, Lautstärke, Töne', open: true, child: _part(context, l, 'output')),
             SettingsSection(
               'input',
               'Mikrofon',
@@ -780,13 +741,10 @@ class _SettingsPageState extends State<SettingsPage> {
       case 'mode':
         return ModeSettings(app);
       case 'gateway':
-        return GatewaySettings(
-          app,
-          onJump: () => setState(() {
-            active = settingsPageFor(settingsJump ?? 'audio');
-            settingsJump = null;
-          }),
-        );
+        return GatewaySettings(app, onJump: () => setState(() {
+              active = settingsPageFor(settingsJump ?? 'audio');
+              settingsJump = null;
+            }));
       default:
         return _part(context, l, active);
     }
@@ -979,8 +937,7 @@ class _SettingsPageState extends State<SettingsPage> {
           children: [
             N8Switch(
               label: 'VOX verwenden',
-              help:
-                  'Der Client sendet, sobald am Mikrofon gesprochen wird – ohne Taste. Standard: aus. Nur in der Betriebsart '
+              help: 'Der Client sendet, sobald am Mikrofon gesprochen wird – ohne Taste. Standard: aus. Nur in der Betriebsart '
                   'Client (das Gateway hat eine eigene VOX). Während jemand anderes spricht und kurz danach löst die VOX nicht aus; '
                   'in QRL/QRT wird nicht gesendet. Am besten mit Headset, sonst kann Umgebungslärm auslösen.',
               value: s.vox,
@@ -992,29 +949,17 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             if (s.vox) ...[
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  GwLed(
-                    app.voxReady ? 'VOX bereit' : (s.opMode == 'client' ? 'VOX wartet auf Verbindung' : 'nur im Client-Betrieb'),
-                    app.voxReady,
-                    N8Colors.green,
-                  ),
-                  GwLed('Stimme erkannt', app.voxOpen, N8Colors.blue),
-                  GwLed('Sendet per VOX', app.pttActive && app.pttSource == 'vox', N8Colors.red),
-                ],
-              ),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                GwLed(app.voxReady ? 'VOX bereit' : (s.opMode == 'client' ? 'VOX wartet auf Verbindung' : 'nur im Client-Betrieb'),
+                    app.voxReady, N8Colors.green),
+                GwLed('Stimme erkannt', app.voxOpen, N8Colors.blue),
+                GwLed('Sendet per VOX', app.pttActive && app.pttSource == 'vox', N8Colors.red),
+              ]),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  SizedBox(
-                    width: 120,
-                    child: Text('Mikrofon-Pegel', style: TextStyle(fontSize: 12, color: l.textDim)),
-                  ),
-                  Expanded(child: LevelMeter(read: () => app.audio.lastMicRawDb, height: 12, segments: 36, showDb: true)),
-                ],
-              ),
+              Row(children: [
+                SizedBox(width: 120, child: Text('Mikrofon-Pegel', style: TextStyle(fontSize: 12, color: l.textDim))),
+                Expanded(child: LevelMeter(read: () => app.audio.lastMicRawDb, height: 12, segments: 36, showDb: true)),
+              ]),
               const SizedBox(height: 12),
               N8Slider(
                 label: 'Schwelle',
@@ -1073,11 +1018,7 @@ class _SettingsPageState extends State<SettingsPage> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text('Taste:', style: TextStyle(color: l.textDim)),
-                N8Chip(
-                  app.learningKey ? 'Taste drücken …' : s.keyLabel,
-                  tone: app.learningKey ? N8Tone.warn : N8Tone.info,
-                  icon: Icons.keyboard,
-                ),
+                N8Chip(app.learningKey ? 'Taste drücken …' : s.keyLabel, tone: app.learningKey ? N8Tone.warn : N8Tone.info, icon: Icons.keyboard),
                 N8Button('Anlernen', icon: Icons.fiber_manual_record, onPressed: app.learningKey ? null : app.startKeyLearn),
               ],
             ),
@@ -1164,19 +1105,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  N8Button(
-                    'Übernehmen',
-                    icon: Icons.check,
-                    onPressed: () {
-                      unawaited(app.applyPocActions());
-                      unawaited(app.applyPocKeys());
-                    },
-                  ),
-                  N8Button(
-                    app.pocLearning ? 'PTT drücken …' : 'Taste anlernen',
-                    icon: Icons.fiber_manual_record,
-                    onPressed: app.pocLearning ? null : app.startPocLearn,
-                  ),
+                  N8Button('Übernehmen', icon: Icons.check, onPressed: () {
+                    unawaited(app.applyPocActions());
+                    unawaited(app.applyPocKeys());
+                  }),
+                  N8Button(app.pocLearning ? 'PTT drücken …' : 'Taste anlernen',
+                      icon: Icons.fiber_manual_record, onPressed: app.pocLearning ? null : app.startPocLearn),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 420),
                     child: Text(
@@ -1217,9 +1151,7 @@ class _SettingsPageState extends State<SettingsPage> {
             const SizedBox(height: 14),
             N8Switch(
               label: 'Im Hintergrund verbunden bleiben',
-              help: app.background.running
-                  ? 'Hintergrunddienst läuft'
-                  : (app.frn.online ? 'Hintergrunddienst nicht aktiv' : 'startet beim Verbinden'),
+              help: app.background.running ? 'Hintergrunddienst läuft' : (app.frn.online ? 'Hintergrunddienst nicht aktiv' : 'startet beim Verbinden'),
               value: s.backgroundMode,
               onChanged: (v) async {
                 await app.setBackgroundMode(v);
@@ -1392,11 +1324,8 @@ class _PasswordRequestState extends State<_PasswordRequest> {
                         this.context,
                         title: r.title,
                         subtitle: r.message,
-                        body: (_) => Icon(
-                          r.ok ? Icons.mark_email_read_outlined : Icons.error_outline,
-                          size: 40,
-                          color: r.ok ? N8Colors.green : N8Colors.orange,
-                        ),
+                        body: (_) =>
+                            Icon(r.ok ? Icons.mark_email_read_outlined : Icons.error_outline, size: 40, color: r.ok ? N8Colors.green : N8Colors.orange),
                       );
                     },
             ),
@@ -1590,8 +1519,7 @@ class _ServerSettingsState extends State<_ServerSettings> {
         ),
         N8Switch(
           label: 'Am Server als N8-Client erkennbar sein',
-          help:
-              'Meldet Rufzeichen, App-Version, System und Betriebsart beim N8-Portal des Servers (https://<server>/api/n8/hello). '
+          help: 'Meldet Rufzeichen, App-Version, System und Betriebsart beim N8-Portal des Servers (https://<server>/api/n8/hello). '
               'Dafür zeigt die Stationsliste, wer Owner oder Admin ist und wer ebenfalls den N8-Client nutzt. Die FRN-Anmeldung bleibt unverändert. '
               '🔒 Nur verschlüsselt: HTTPS mit geprüftem Zertifikat, nie Klartext.',
           value: s.n8Hello,
@@ -1610,28 +1538,22 @@ class _ServerSettingsState extends State<_ServerSettings> {
               final info = !app.frn.online && !app.demo
                   ? 'Wird nach dem Verbinden gemeldet.'
                   : app.helloInfo.isEmpty
-                  ? 'Noch nicht gemeldet.'
-                  : '${app.helloInfo}${t == null ? '' : ' · ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}'}';
+                      ? 'Noch nicht gemeldet.'
+                      : '${app.helloInfo}${t == null ? '' : ' · ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}'}';
               return Padding(
                 padding: const EdgeInsets.only(left: 4, top: 2, bottom: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(app.helloOk ? Icons.check_circle : Icons.info_outline, size: 16, color: app.helloOk ? N8Colors.green : l.textDim),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(info, softWrap: true, style: TextStyle(fontSize: 12.5, color: app.helloOk ? l.text : l.textDim)),
-                    ),
-                  ],
-                ),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(app.helloOk ? Icons.check_circle : Icons.info_outline, size: 16, color: app.helloOk ? N8Colors.green : l.textDim),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(info, softWrap: true, style: TextStyle(fontSize: 12.5, color: app.helloOk ? l.text : l.textDim))),
+                ]),
               );
             },
           ),
           N8Field(
             label: 'N8-Portal-Adresse (leer = automatisch)',
             hint: 'https://www.example.org',
-            help:
-                'Nur nötig, wenn das Portal unter einer anderen Adresse als der FRN-Server läuft. Leer: https://<server>. '
+            help: 'Nur nötig, wenn das Portal unter einer anderen Adresse als der FRN-Server läuft. Leer: https://<server>. '
                 'Immer verschlüsselt – eine Adresse mit http:// wird auf https:// umgestellt.',
             icon: Icons.language,
             value: s.n8Portal,
@@ -1822,8 +1744,7 @@ class _AudioInState extends State<_AudioIn> {
         if (Platform.isAndroid || widget.app.demo)
           N8Switch(
             label: 'Robuster Aufnahmemodus (Android)',
-            help:
-                'Nimmt über OpenSL mit Sprach-Voreinstellung auf statt über AAudio. Hilft, wenn das Mikrofon ab und zu '
+            help: 'Nimmt über OpenSL mit Sprach-Voreinstellung auf statt über AAudio. Hilft, wenn das Mikrofon ab und zu '
                 'stumm bleibt (z. B. bei Google Pixel). Schaltet sich selbst ein, wenn das Mikrofon zweimal kurz hintereinander '
                 'nicht startet.',
             value: s.micCompat,
@@ -1862,10 +1783,7 @@ class _AudioInState extends State<_AudioIn> {
               const SizedBox(height: 10),
               LevelMeter(read: a.mic.current, height: 14, segments: 40, showDb: true),
               const SizedBox(height: 6),
-              Text(
-                'Gut: Sprache zwischen −24 und −12 dBFS, nicht dauerhaft im roten Bereich.',
-                style: TextStyle(fontSize: 11.5, color: l.textDim),
-              ),
+              Text('Gut: Sprache zwischen −24 und −12 dBFS, nicht dauerhaft im roten Bereich.', style: TextStyle(fontSize: 11.5, color: l.textDim)),
             ],
           ),
         ),
@@ -2100,13 +2018,8 @@ class _ThemeSettings extends StatelessWidget {
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
-                    border: Border.all(
-                      color: s.preset == p.key ? l.accent : Colors.grey.withValues(alpha: .35),
-                      width: s.preset == p.key ? 2 : 1,
-                    ),
-                    boxShadow: s.preset == p.key
-                        ? [BoxShadow(color: l.accent.withValues(alpha: .35), blurRadius: 18, offset: const Offset(0, 6))]
-                        : null,
+                    border: Border.all(color: s.preset == p.key ? l.accent : Colors.grey.withValues(alpha: .35), width: s.preset == p.key ? 2 : 1),
+                    boxShadow: s.preset == p.key ? [BoxShadow(color: l.accent.withValues(alpha: .35), blurRadius: 18, offset: const Offset(0, 6))] : null,
                   ),
                   child: Stack(
                     children: [
@@ -2166,21 +2079,11 @@ class _ThemeSettings extends StatelessWidget {
                     children: [
                       Text(
                         f.name,
-                        style: TextStyle(
-                          fontFamily: f.family.isEmpty ? null : f.family,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: l.text,
-                        ),
+                        style: TextStyle(fontFamily: f.family.isEmpty ? null : f.family, fontSize: 15, fontWeight: FontWeight.w700, color: l.text),
                       ),
                       Text(
                         'DO1ABC · Raum Nachtschicht',
-                        style: TextStyle(
-                          fontFamily: f.family.isEmpty ? null : f.family,
-                          fontSize: 13.5,
-                          color: l.accent,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: TextStyle(fontFamily: f.family.isEmpty ? null : f.family, fontSize: 13.5, color: l.accent, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 2),
                       Text(f.note, style: TextStyle(fontSize: 11, color: l.textDim)),
@@ -2200,14 +2103,12 @@ String _shortcutHelp(AppController app, InstallSource? pkg) {
   if (pkg != null) return 'Aus – Menü-Eintrag und Icon gehören zum ${InstallSource.labelFor(pkg.kind)}, ${pkg.hint.name} pflegt sie.';
   final what = Platform.isWindows
       ? 'Legt beim Start die Verknüpfung „N8 Client“ im Startmenü (mit Icon) neu an, wenn sie fehlt oder ins Leere zeigt; '
-            'eine kaputte Desktop-Verknüpfung wird mit repariert.'
+          'eine kaputte Desktop-Verknüpfung wird mit repariert.'
       : Platform.isMacOS
-      ? 'Meldet, wenn die App nicht unter „Programme“ liegt und deshalb im Launchpad fehlt.'
-      : 'Prüft beim Start Menü-Eintrag (GNOME, KDE, XFCE …) und das komplette Icon-Set und legt fehlende Teile neu an.';
+          ? 'Meldet, wenn die App nicht unter „Programme“ liegt und deshalb im Launchpad fehlt.'
+          : 'Prüft beim Start Menü-Eintrag (GNOME, KDE, XFCE …) und das komplette Icon-Set und legt fehlende Teile neu an.';
   final st = app.shortcut;
-  final now = st == null
-      ? ''
-      : ' Zuletzt: ${st.ok ? st.text : st.toString()}${app.shortcutRepaired.isNotEmpty && st.ok ? ' – repariert' : ''}.';
+  final now = st == null ? '' : ' Zuletzt: ${st.ok ? st.text : st.toString()}${app.shortcutRepaired.isNotEmpty && st.ok ? ' – repariert' : ''}.';
   return '$what$now';
 }
 
@@ -2227,19 +2128,15 @@ class _UpdateSettings extends StatelessWidget {
           spacing: 10,
           runSpacing: 10,
           children: [
-            N8Chip(
-              'Installiert: ${app.version}${app.build.isNotEmpty ? ' (${app.build})' : ''}',
-              tone: N8Tone.info,
-              icon: Icons.inventory_2_outlined,
-            ),
+            N8Chip('Installiert: ${app.version}${app.build.isNotEmpty ? ' (${app.build})' : ''}', tone: N8Tone.info, icon: Icons.inventory_2_outlined),
             N8Chip(
               app.updateStatus.isEmpty ? 'noch nicht geprüft' : app.updateStatus,
               tone: app.updateAvailable ? N8Tone.warn : N8Tone.ok,
               icon: app.updateWaitsForWlan
                   ? Icons.signal_cellular_alt
                   : app.updateAvailable
-                  ? Icons.new_releases_outlined
-                  : Icons.check_circle_outline,
+                      ? Icons.new_releases_outlined
+                      : Icons.check_circle_outline,
             ),
             if (app.settings.updateWifiOnly && app.net.kind != NetKind.unknown)
               N8Chip(
@@ -2270,7 +2167,7 @@ class _UpdateSettings extends StatelessWidget {
           help: pkg != null
               ? 'Aus – über ${InstallSource.labelFor(pkg.kind)} installiert, die Updates bringt ${pkg.hint.name}.'
               : 'Lädt neue Versionen selbst und installiert sie in einem ruhigen Moment (niemand spricht, 2 Minuten Pause). '
-                    'Danach startet der Client neu und verbindet sich wieder. Android fragt einmal zur Bestätigung; iOS nur über den Link.',
+                  'Danach startet der Client neu und verbindet sich wieder. Android fragt einmal zur Bestätigung; iOS nur über den Link.',
           value: pkg == null && app.settings.autoUpdate,
           onChanged: pkg != null
               ? null
@@ -2281,8 +2178,7 @@ class _UpdateSettings extends StatelessWidget {
         ),
         N8Switch(
           label: 'Updates nur über WLAN oder LAN laden',
-          help:
-              'Über Mobilfunk und getaktete Verbindungen (z. B. Handy-Hotspot, als „getaktet“ markiertes Netz) lädt der '
+          help: 'Über Mobilfunk und getaktete Verbindungen (z. B. Handy-Hotspot, als „getaktet“ markiertes Netz) lädt der '
               'Client keine Updates, sondern wartet, bis wieder WLAN oder LAN da ist. Die Suche nach neuen Versionen braucht '
               'nur wenige Kilobyte und läuft weiter. „Jetzt aktualisieren“ fragt über Mobilfunk vorher nach.',
           value: app.settings.updateWifiOnly,
@@ -2293,7 +2189,9 @@ class _UpdateSettings extends StatelessWidget {
             label: Platform.isMacOS ? 'Launchpad-Eintrag prüfen' : 'Startmenü-Verknüpfung mit Icon reparieren',
             help: _shortcutHelp(app, pkg),
             value: pkg == null && app.settings.autoShortcut,
-            onChanged: pkg != null ? null : (v) => unawaited(app.setAutoShortcut(v)),
+            onChanged: pkg != null
+                ? null
+                : (v) => unawaited(app.setAutoShortcut(v)),
           ),
         if (app.updateProgress != null) ...[
           const SizedBox(height: 10),
@@ -2362,12 +2260,7 @@ class _UpdateSettings extends StatelessWidget {
             if (app.keyMismatch != null)
               const SizedBox.shrink()
             else if (app.updateAvailable && app.updater.readyPath != null)
-              N8Button(
-                'Jetzt installieren und neu starten',
-                icon: Icons.system_update_alt,
-                kind: N8BtnKind.primary,
-                onPressed: app.installUpdate,
-              )
+              N8Button('Jetzt installieren und neu starten', icon: Icons.system_update_alt, kind: N8BtnKind.primary, onPressed: app.installUpdate)
             else if (app.updateAvailable && SelfUpdater.supported && asset != null)
               N8Button(
                 app.updater.busy ? 'Lädt …' : 'Jetzt aktualisieren',
@@ -2456,12 +2349,7 @@ class _PermSettings extends StatelessWidget {
             ),
             if (!p.ok && p.fixable && !p.info) ...[
               const SizedBox(width: 8),
-              N8Button(
-                p.action ?? 'Beheben',
-                small: true,
-                icon: Icons.build_outlined,
-                onPressed: app.permBusy ? null : () => app.fixPermission(p.key),
-              ),
+              N8Button(p.action ?? 'Beheben', small: true, icon: Icons.build_outlined, onPressed: app.permBusy ? null : () => app.fixPermission(p.key)),
             ],
           ],
         ),
@@ -2589,10 +2477,7 @@ class _About extends StatelessWidget {
                     gradient: l.titleGradient,
                     style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
                   ),
-                  Text(
-                    'FRN-Client für Windows, macOS, Linux, Android und iOS · Version ${app.version}',
-                    style: TextStyle(color: l.textDim),
-                  ),
+                  Text('FRN-Client für Windows, macOS, Linux, Android und iOS · Version ${app.version}', style: TextStyle(color: l.textDim)),
                 ],
               ),
             ),
@@ -2651,25 +2536,22 @@ Future<bool?> _confirmMobileUpdate(BuildContext context, AppController app) {
 }
 
 Future<void> showLegal(BuildContext context, bool privacy) => showN8Dialog<void>(
-  context,
-  title: privacy ? 'Datenschutz' : 'Impressum',
-  width: 620,
-  body: (_) => ReleaseNotes((privacy ? clientDatenschutz : legalImpressum('N8 Client')).replaceFirst(RegExp(r'^# .*\n+'), '')),
-);
+      context,
+      title: privacy ? 'Datenschutz' : 'Impressum',
+      width: 620,
+      body: (_) => ReleaseNotes((privacy ? clientDatenschutz : legalImpressum('N8 Client')).replaceFirst(RegExp(r'^# .*\n+'), '')),
+    );
 
-final String clientDatenschutz = legalDatenschutz(
-  'N8 Client',
-  extra: const [
-    '## Zwischenspeicher und Anmeldedaten\nFRN-Zugangsdaten, Profile und Einstellungen liegen in den App-Einstellungen; Avatare, Talkgroup-Namen und Statistiken in einer '
-        'lokalen SQLite-Datenbank, die verschlüsselt werden kann (System → Daten & Cache). Aufbewahrung und Löschen stellst du dort selbst ein.',
-    '## Profilbilder (FreeRadioID.net)\nProfilbilder und DMR-ID-Daten lädt die App von FreeRadioID.net; dabei erhält FreeRadioID.net deine IP-Adresse.',
-    '## Erkennung im N8-Portal\nNach der Anmeldung meldet sich die App beim Portal desselben Servers (falls vorhanden) mit Rufzeichen, Raum, App-Version, '
-        'Betriebssystem und Betriebsart, damit andere dort sehen, wer den N8 Client nutzt.',
-    '## FRN-Passwort anfordern\nNur wenn du „Passwort anfordern“ benutzt: Rufzeichen, Name, E-Mail-Adresse und Ort gehen an den FRN System Manager '
-        '(freeradionetwork), der das Passwort per E-Mail schickt.',
-    '## Updates\nDie App fragt bei GitHub (GitHub Inc., USA) nach neuen Versionen und lädt Updates von dort; dabei erhält GitHub deine IP-Adresse.',
-  ],
-);
+final String clientDatenschutz = legalDatenschutz('N8 Client', extra: const [
+  '## Zwischenspeicher und Anmeldedaten\nFRN-Zugangsdaten, Profile und Einstellungen liegen in den App-Einstellungen; Avatare, Talkgroup-Namen und Statistiken in einer '
+      'lokalen SQLite-Datenbank, die verschlüsselt werden kann (System → Daten & Cache). Aufbewahrung und Löschen stellst du dort selbst ein.',
+  '## Profilbilder (FreeRadioID.net)\nProfilbilder und DMR-ID-Daten lädt die App von FreeRadioID.net; dabei erhält FreeRadioID.net deine IP-Adresse.',
+  '## Erkennung im N8-Portal\nNach der Anmeldung meldet sich die App beim Portal desselben Servers (falls vorhanden) mit Rufzeichen, Raum, App-Version, '
+      'Betriebssystem und Betriebsart, damit andere dort sehen, wer den N8 Client nutzt.',
+  '## FRN-Passwort anfordern\nNur wenn du „Passwort anfordern“ benutzt: Rufzeichen, Name, E-Mail-Adresse und Ort gehen an den FRN System Manager '
+      '(freeradionetwork), der das Passwort per E-Mail schickt.',
+  '## Updates\nDie App fragt bei GitHub (GitHub Inc., USA) nach neuen Versionen und lädt Updates von dort; dabei erhält GitHub deine IP-Adresse.',
+]);
 
 /// Karte eines verbundenen Bluetooth-Audio-Geräts: Name, Akku, Profile, was gerade darüber läuft, und Knöpfe
 /// „Ton hier“ (Medien) bzw. „Ton + Mikrofon hier“ (Freisprechen).
@@ -2683,8 +2565,7 @@ class _BtDeviceCard extends StatelessWidget {
     final s = app.settings;
     final mobile = Platform.isAndroid || Platform.isIOS || app.demo;
     final pickedVoice = s.btAudioRoute && (s.btVoiceAddress.isNotEmpty ? s.btVoiceAddress.toUpperCase() == d.address : d.voice);
-    final pickedMedia =
-        !s.btAudioRoute && s.btMedia && (s.btMediaAddress.isNotEmpty ? s.btMediaAddress.toUpperCase() == d.address : d.media);
+    final pickedMedia = !s.btAudioRoute && s.btMedia && (s.btMediaAddress.isNotEmpty ? s.btMediaAddress.toUpperCase() == d.address : d.media);
     final status = [if (d.voice) 'Ton + Mikrofon aktiv', if (d.media && !d.voice) 'Ton aktiv'];
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -2702,11 +2583,7 @@ class _BtDeviceCard extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Icon(
-                  d.canVoice ? Icons.headset_mic_outlined : Icons.headphones_outlined,
-                  size: 20,
-                  color: d.voice || d.media ? l.accent : l.textDim,
-                ),
+                child: Icon(d.canVoice ? Icons.headset_mic_outlined : Icons.headphones_outlined, size: 20, color: d.voice || d.media ? l.accent : l.textDim),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -2838,11 +2715,7 @@ class _BtAudioBlock extends StatelessWidget {
             const SizedBox(height: 6),
             Row(
               children: [
-                Icon(
-                  bt.micOverBt ? Icons.check_circle : Icons.error_outline,
-                  size: 16,
-                  color: bt.micOverBt ? N8Colors.green : N8Colors.amber,
-                ),
+                Icon(bt.micOverBt ? Icons.check_circle : Icons.error_outline, size: 16, color: bt.micOverBt ? N8Colors.green : N8Colors.amber),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -2958,9 +2831,7 @@ List<BtChoice> btChoices(AppController app, {required bool output}) {
   return out;
 }
 
-List<(int, String)> btDevItems(AppController app, {required bool output}) => [
-  for (final c in btChoices(app, output: output)) (c.id, c.label),
-];
+List<(int, String)> btDevItems(AppController app, {required bool output}) => [for (final c in btChoices(app, output: output)) (c.id, c.label)];
 
 /// Wert der Gerätelisten passend zur Bluetooth-Wahl.
 int btDropdownValue(AppController app, {required bool output, required int fallback}) {
@@ -2969,15 +2840,13 @@ int btDropdownValue(AppController app, {required bool output, required int fallb
   final s = app.settings;
   if (s.btAudioRoute) {
     final want = s.btVoiceAddress.isNotEmpty ? s.btVoiceAddress : app.btAudio.commAddress;
-    final c =
-        ch.where((c) => c.kind == 'voice' && c.address == want.toUpperCase()).firstOrNull ?? ch.where((c) => c.kind == 'voice').firstOrNull;
+    final c = ch.where((c) => c.kind == 'voice' && c.address == want.toUpperCase()).firstOrNull ?? ch.where((c) => c.kind == 'voice').firstOrNull;
     if (c != null) return c.id;
   }
   if (output && s.btMedia) {
     final active = btDevicesFor(app).where((d) => d.media).firstOrNull?.address ?? '';
     final want = s.btMediaAddress.isNotEmpty ? s.btMediaAddress : active;
-    final c =
-        ch.where((c) => c.kind == 'media' && c.address == want.toUpperCase()).firstOrNull ?? ch.where((c) => c.kind == 'media').firstOrNull;
+    final c = ch.where((c) => c.kind == 'media' && c.address == want.toUpperCase()).firstOrNull ?? ch.where((c) => c.kind == 'media').firstOrNull;
     if (c != null) return c.id;
   }
   return fallback;
@@ -3204,9 +3073,7 @@ class _SettingsSectionState extends State<SettingsSection> {
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
-            child: open
-                ? Padding(padding: const EdgeInsets.fromLTRB(14, 2, 14, 16), child: widget.child)
-                : const SizedBox(width: double.infinity),
+            child: open ? Padding(padding: const EdgeInsets.fromLTRB(14, 2, 14, 16), child: widget.child) : const SizedBox(width: double.infinity),
           ),
         ],
       ),
@@ -3226,11 +3093,7 @@ class _IconTile extends StatelessWidget {
     height: size,
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(size * .3),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [color.withValues(alpha: .32), color.withValues(alpha: .14)],
-      ),
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color.withValues(alpha: .32), color.withValues(alpha: .14)]),
       border: Border.all(color: color.withValues(alpha: .55)),
     ),
     child: Icon(icon, size: size * .52, color: color),
@@ -3308,10 +3171,7 @@ class _SppBlockState extends State<_SppBlock> {
     final app = widget.app;
     final s = app.settings;
     final list = app.demo
-        ? const [
-            BtBonded('TIDRADIO Q2L', 'demo2', 'dual', true, true, 0x0400),
-            BtBonded('Jabra Talk 65', 'demo1', 'classic', true, false, 0x0400),
-          ]
+        ? const [BtBonded('TIDRADIO Q2L', 'demo2', 'dual', true, true, 0x0400), BtBonded('Jabra Talk 65', 'demo1', 'classic', true, false, 0x0400)]
         : devs;
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3561,12 +3421,7 @@ class _CacheSettingsState extends State<_CacheSettings> {
     final st = app.db.stats();
     String mb(int b) => b > 1048576 ? '${(b / 1048576).toStringAsFixed(1)} MB' : '${(b / 1024).toStringAsFixed(0)} kB';
     Future<void> purge(String what, String label) async {
-      if (!await confirmN8(
-        context,
-        '$label löschen?',
-        'Das lässt sich nicht rückgängig machen. Auf dem Server bleibt alles erhalten.',
-        yes: 'Löschen',
-      )) {
+      if (!await confirmN8(context, '$label löschen?', 'Das lässt sich nicht rückgängig machen. Auf dem Server bleibt alles erhalten.', yes: 'Löschen')) {
         return;
       }
       app.purgeCache(what);
@@ -3582,10 +3437,7 @@ class _CacheSettingsState extends State<_CacheSettings> {
 
     Widget head(String t) => Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        t,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim),
-      ),
+      child: Text(t, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim)),
     );
 
     Future<void> crypt(bool on) async {
@@ -3596,15 +3448,10 @@ class _CacheSettingsState extends State<_CacheSettings> {
         if (!mounted) return;
         setState(() {});
         if (!context.mounted) return;
-        ScaffoldMessenger.maybeOf(context)
-            ?.showSnackBar(SnackBar(content: Text(err.isEmpty ? 'Cache ist jetzt verschlüsselt.' : 'Verschlüsseln fehlgeschlagen: $err')));
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(err.isEmpty ? 'Cache ist jetzt verschlüsselt.' : 'Verschlüsseln fehlgeschlagen: $err')));
       } else {
-        if (!await confirmN8(
-          context,
-          'Verschlüsselung ausschalten?',
-          'Der Cache wird entschlüsselt und bleibt erhalten. Der Schlüssel wird gelöscht.',
-          yes: 'Ausschalten',
-        )) {
+        if (!await confirmN8(context, 'Verschlüsselung ausschalten?',
+            'Der Cache wird entschlüsselt und bleibt erhalten. Der Schlüssel wird gelöscht.', yes: 'Ausschalten')) {
           return;
         }
         final err = await app.setCacheEncryption('');
@@ -3691,7 +3538,8 @@ class _CacheSettingsState extends State<_CacheSettings> {
                       '${last.vacuumed ? ', Datei neu geschrieben' : ''}.',
             style: TextStyle(fontSize: 12, color: last != null && !last.ok ? N8Colors.orange : l.text),
           ),
-          if (st.freeBytes > 0) Text('Ungenutzt in der Datei: ${mb(st.freeBytes)}', style: TextStyle(fontSize: 12, color: l.textDim)),
+          if (st.freeBytes > 0)
+            Text('Ungenutzt in der Datei: ${mb(st.freeBytes)}', style: TextStyle(fontSize: 12, color: l.textDim)),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
@@ -3704,15 +3552,11 @@ class _CacheSettingsState extends State<_CacheSettings> {
                 if (!mounted) return;
                 setState(() {});
                 if (m != null) {
-                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        m.ok
-                            ? 'Cache optimiert: ${mb(m.bytesBefore)} → ${mb(m.bytesAfter)}, ${m.removed} alte Einträge entfernt.'
-                            : 'Wartung fehlgeschlagen: ${app.db.error}',
-                      ),
-                    ),
-                  );
+                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+                    content: Text(m.ok
+                        ? 'Cache optimiert: ${mb(m.bytesBefore)} → ${mb(m.bytesAfter)}, ${m.removed} alte Einträge entfernt.'
+                        : 'Wartung fehlgeschlagen: ${app.db.error}'),
+                  ));
                 }
               },
             ),
@@ -3770,8 +3614,7 @@ class _CacheSettingsState extends State<_CacheSettings> {
         const SizedBox(height: 14),
         N8Switch(
           label: 'Profilbilder von FreeRadioID.net',
-          help:
-              'Für Rufzeichen, die bei FreeRadioID.net registriert sind, wird das Profilbild ihrer DMR-ID geladen '
+          help: 'Für Rufzeichen, die bei FreeRadioID.net registriert sind, wird das Profilbild ihrer DMR-ID geladen '
               '(freeradioid.net/api/idimg-<DMR-ID>.png), auf 192 px verkleinert und im Cache gehalten – mit Bild 7 Tage, '
               'ohne eigenes Bild 1 Tag bis zur nächsten Nachfrage. Nicht registrierte Rufzeichen werden nie angefragt; '
               'ohne Bild erscheinen farbige Initialen. Die Adresse ist fest vorgegeben.',
@@ -3779,16 +3622,14 @@ class _CacheSettingsState extends State<_CacheSettings> {
           onChanged: !s.fridLookup
               ? null
               : (v) => setState(() {
-                  s.fridAvatars = v;
-                  if (!v) app.purgeCache('avatars');
-                  unawaited(app.saveSettings());
-                }),
+                    s.fridAvatars = v;
+                    if (!v) app.purgeCache('avatars');
+                    unawaited(app.saveSettings());
+                  }),
         ),
         if (!s.fridLookup)
-          Text(
-            'Braucht die FreeRadioID-Liste (Schalter darüber) – nur so ist die DMR-ID bekannt.',
-            style: TextStyle(fontSize: 12, color: l.textDim),
-          ),
+          Text('Braucht die FreeRadioID-Liste (Schalter darüber) – nur so ist die DMR-ID bekannt.',
+              style: TextStyle(fontSize: 12, color: l.textDim)),
         if (app.db.ready) ...[
           const SizedBox(height: 18),
           head('VERSCHLÜSSELUNG (OPTIONAL)'),
@@ -3803,7 +3644,8 @@ class _CacheSettingsState extends State<_CacheSettings> {
             value: app.db.encrypted,
             onChanged: app.db.cipherAvailable ? (v) => unawaited(crypt(v)) : null,
           ),
-          if (app.db.recovered.isNotEmpty) Text(app.db.recovered, style: const TextStyle(fontSize: 12, color: N8Colors.orange)),
+          if (app.db.recovered.isNotEmpty)
+            Text(app.db.recovered, style: const TextStyle(fontSize: 12, color: N8Colors.orange)),
         ],
         const SizedBox(height: 18),
         Text(
@@ -3820,12 +3662,7 @@ class _CacheSettingsState extends State<_CacheSettings> {
             N8Button('Chat-Verlauf', icon: Icons.forum_outlined, onPressed: () => purge('chat', 'Chat-Verlauf')),
             N8Button('Stationen', icon: Icons.people_alt_outlined, onPressed: () => purge('stations', 'Gehörte Stationen')),
             N8Button('FreeRadioID-Daten', icon: Icons.verified_outlined, onPressed: () => purge('frid', 'FreeRadioID-Daten')),
-            N8Button(
-              'Alles löschen (Purge)',
-              icon: Icons.delete_forever_outlined,
-              kind: N8BtnKind.danger,
-              onPressed: () => purge('all', 'Den gesamten Cache'),
-            ),
+            N8Button('Alles löschen (Purge)', icon: Icons.delete_forever_outlined, kind: N8BtnKind.danger, onPressed: () => purge('all', 'Den gesamten Cache')),
           ],
         ),
       ],
@@ -3876,87 +3713,66 @@ class _CacheCryptWizardState extends State<_CacheCryptWizard> {
     );
     TextStyle t([Color? c]) => TextStyle(fontSize: 13, color: c ?? l.text, height: 1.45);
     final pages = <Widget>[
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('1 · Was passiert', style: t().copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          Text(
-            'Stationen, Durchgänge, Chat-Verlauf und Avatare werden auf diesem Gerät verschlüsselt gespeichert. '
-            'Der Schlüssel wird aus einem Salz abgeleitet und liegt ${CacheKey.where}. '
-            'Geht der Schlüssel verloren, legt der Client den Cache einfach neu an – auf dem Server bleibt alles erhalten.',
-            style: t(l.textDim),
-          ),
-        ],
-      ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('2 · Salz', style: t().copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          N8Switch(
-            label: 'Eigenes Salz verwenden',
-            help: own
-                ? 'Mindestens 16 Zeichen. Nur nötig, wenn du die Datei auch woanders öffnen willst.'
-                : 'Empfohlen: zufällig erzeugt (32 Byte).',
-            value: own,
-            onChanged: (v) => setState(() => own = v),
-          ),
-          if (own)
-            N8Field(label: 'Salz', value: ownSalt, password: true, mono: true, onChanged: (v) => setState(() => ownSalt = v))
-          else
-            Row(
-              children: [
-                Expanded(
-                  child: SelectableText(
-                    '${salt.substring(0, 16)}…${salt.substring(salt.length - 8)}',
-                    style: TextStyle(fontFamily: n8Mono, fontSize: 12, color: l.text),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Neu würfeln',
-                  icon: Icon(Icons.casino_outlined, color: l.textDim),
-                  onPressed: () => setState(() => salt = CacheKey.random()),
-                ),
-              ],
-            ),
-        ],
-      ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('3 · Verschlüsseln', style: t().copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          Text(
-            'Der vorhandene Cache wird jetzt verschlüsselt neu geschrieben – das dauert nur einen Augenblick. '
-            'Ausschalten geht jederzeit über denselben Schalter.',
-            style: t(l.textDim),
-          ),
-        ],
-      ),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        dots(),
-        const SizedBox(height: 14),
-        pages[step],
-        const SizedBox(height: 16),
-        Wrap(
-          alignment: WrapAlignment.end,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            N8Button(step == 0 ? 'Abbrechen' : 'Zurück', onPressed: () => step == 0 ? Navigator.pop(context) : setState(() => step--)),
-            if (step < 2)
-              N8Button('Weiter', kind: N8BtnKind.primary, onPressed: step == 1 && !valid ? null : () => setState(() => step++))
-            else
-              N8Button('Verschlüsseln', icon: Icons.lock_outline, kind: N8BtnKind.primary, onPressed: () => Navigator.pop(context, value)),
-          ],
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('1 · Was passiert', style: t().copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(
+          'Stationen, Durchgänge, Chat-Verlauf und Avatare werden auf diesem Gerät verschlüsselt gespeichert. '
+          'Der Schlüssel wird aus einem Salz abgeleitet und liegt ${CacheKey.where}. '
+          'Geht der Schlüssel verloren, legt der Client den Cache einfach neu an – auf dem Server bleibt alles erhalten.',
+          style: t(l.textDim),
         ),
-      ],
-    );
+      ]),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('2 · Salz', style: t().copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        N8Switch(
+          label: 'Eigenes Salz verwenden',
+          help: own ? 'Mindestens 16 Zeichen. Nur nötig, wenn du die Datei auch woanders öffnen willst.' : 'Empfohlen: zufällig erzeugt (32 Byte).',
+          value: own,
+          onChanged: (v) => setState(() => own = v),
+        ),
+        if (own)
+          N8Field(label: 'Salz', value: ownSalt, password: true, mono: true, onChanged: (v) => setState(() => ownSalt = v))
+        else
+          Row(children: [
+            Expanded(
+              child: SelectableText(
+                '${salt.substring(0, 16)}…${salt.substring(salt.length - 8)}',
+                style: TextStyle(fontFamily: n8Mono, fontSize: 12, color: l.text),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Neu würfeln',
+              icon: Icon(Icons.casino_outlined, color: l.textDim),
+              onPressed: () => setState(() => salt = CacheKey.random()),
+            ),
+          ]),
+      ]),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('3 · Verschlüsseln', style: t().copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(
+          'Der vorhandene Cache wird jetzt verschlüsselt neu geschrieben – das dauert nur einen Augenblick. '
+          'Ausschalten geht jederzeit über denselben Schalter.',
+          style: t(l.textDim),
+        ),
+      ]),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      dots(),
+      const SizedBox(height: 14),
+      pages[step],
+      const SizedBox(height: 16),
+      Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
+        N8Button(step == 0 ? 'Abbrechen' : 'Zurück',
+            onPressed: () => step == 0 ? Navigator.pop(context) : setState(() => step--)),
+        if (step < 2)
+          N8Button('Weiter', kind: N8BtnKind.primary, onPressed: step == 1 && !valid ? null : () => setState(() => step++))
+        else
+          N8Button('Verschlüsseln', icon: Icons.lock_outline, kind: N8BtnKind.primary, onPressed: () => Navigator.pop(context, value)),
+      ]),
+    ]);
   }
 }
 
@@ -4075,11 +3891,7 @@ class AudioLoopTest extends StatelessWidget {
           runSpacing: 8,
           children: [
             N8Button('Testton', icon: Icons.music_note_outlined, onPressed: () => a.beep(freq: 880, ms: 400, level: .3)),
-            N8Button(
-              'Roger-Piep anhören',
-              icon: Icons.notifications_none_rounded,
-              onPressed: () => a.beep(freq: 1000, ms: 90, level: .25, freq2: 1400),
-            ),
+            N8Button('Roger-Piep anhören', icon: Icons.notifications_none_rounded, onPressed: () => a.beep(freq: 1000, ms: 90, level: .25, freq2: 1400)),
           ],
         ),
       ],
@@ -4163,14 +3975,7 @@ class _LookSettingsState extends State<LookSettings> {
           'Block antippen oder lange drücken: tauschen, Design und Anzeige wählen',
           child: _arrange(l, app),
         ),
-        SettingsSection(
-          'colors',
-          'Farbprofil & Schrift',
-          Icons.palette_outlined,
-          'Einzeln anpassen',
-          open: false,
-          child: _ThemeSettings(app),
-        ),
+        SettingsSection('colors', 'Farbprofil & Schrift', Icons.palette_outlined, 'Einzeln anpassen', open: false, child: _ThemeSettings(app)),
         SettingsSection(
           'radiocontent',
           'Inhalt des Funkgeräts',
@@ -4179,14 +3984,7 @@ class _LookSettingsState extends State<LookSettings> {
           open: false,
           child: RadioContentEditor(app),
         ),
-        SettingsSection(
-          'display',
-          'Oberfläche',
-          Icons.aspect_ratio_rounded,
-          'Größe, Effekte, Bildschirm, Chat-Hinweis',
-          open: false,
-          child: _DisplayPart(app),
-        ),
+        SettingsSection('display', 'Oberfläche', Icons.aspect_ratio_rounded, 'Größe, Effekte, Bildschirm, Chat-Hinweis', open: false, child: _DisplayPart(app)),
       ],
     );
   }
@@ -4205,12 +4003,7 @@ class _LookSettingsState extends State<LookSettings> {
               separatorBuilder: (_, _) => const SizedBox(width: gap),
               itemBuilder: (_, n) => SizedBox(
                 width: 172,
-                child: _StyleCard(
-                  lookStyles[n],
-                  selected: _is(lookStyles[n]),
-                  compact: true,
-                  onTap: () => unawaited(_apply(lookStyles[n])),
-                ),
+                child: _StyleCard(lookStyles[n], selected: _is(lookStyles[n]), compact: true, onTap: () => unawaited(_apply(lookStyles[n]))),
               ),
             ),
           );
@@ -4381,13 +4174,7 @@ class _StyleCard extends StatelessWidget {
                       st.name,
                       maxLines: compact ? 1 : 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: f.family.isEmpty ? null : f.family,
-                        color: p.text,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
-                        height: 1.2,
-                      ),
+                      style: TextStyle(fontFamily: f.family.isEmpty ? null : f.family, color: p.text, fontWeight: FontWeight.w800, fontSize: 13.5, height: 1.2),
                     ),
                   ),
                   if (selected) Icon(Icons.check_circle, size: 17, color: p.accent),
@@ -4448,8 +4235,7 @@ class _DisplayPartState extends State<_DisplayPart> {
         if (Platform.isAndroid || Platform.isIOS || widget.app.demo)
           N8Switch(
             label: 'Reiter „Programmieren“ zeigen',
-            help:
-                'PoC-Funkgeräte mit dem N8 Client im selben WLAN finden und einrichten – wie am Rechner, nur ohne USB. '
+            help: 'PoC-Funkgeräte mit dem N8 Client im selben WLAN finden und einrichten – wie am Rechner, nur ohne USB. '
                 'Am Rechner ist der Reiter immer da.',
             value: s.cpsTab,
             onChanged: (v) => setState(() {
@@ -4461,39 +4247,23 @@ class _DisplayPartState extends State<_DisplayPart> {
         if (widget.app.display case final d?) ...[
           Container(
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: l.glassBorder),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.aspect_ratio_rounded, size: 20, color: l.accent),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: 'Display: ${d.label}\n',
-                          style: TextStyle(fontWeight: FontWeight.w600, color: l.text),
-                        ),
-                        TextSpan(
-                          text: 'Vom System gelesen → ${d.classLabel}. Danach wählt der Client die Ansicht (bei „Automatisch“).',
-                          style: TextStyle(fontSize: 12, color: l.textDim),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: l.glassBorder)),
+            child: Row(children: [
+              Icon(Icons.aspect_ratio_rounded, size: 20, color: l.accent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: 'Display: ${d.label}\n', style: TextStyle(fontWeight: FontWeight.w600, color: l.text)),
+                  TextSpan(
+                      text: 'Vom System gelesen → ${d.classLabel}. Danach wählt der Client die Ansicht (bei „Automatisch“).',
+                      style: TextStyle(fontSize: 12, color: l.textDim)),
+                ])),
+              ),
+            ]),
           ),
           const SizedBox(height: 8),
         ],
-        Text(
-          'Informationsgrad kleiner Displays',
-          style: TextStyle(fontWeight: FontWeight.w600, color: l.text),
-        ),
+        Text('Informationsgrad kleiner Displays', style: TextStyle(fontWeight: FontWeight.w600, color: l.text)),
         const SizedBox(height: 6),
         N8Seg<String>(
           items: const [('auto', 'Automatisch'), ('low', 'Knapp'), ('mid', 'Mittel'), ('high', 'Ausführlich')],
@@ -4510,10 +4280,7 @@ class _DisplayPartState extends State<_DisplayPart> {
           style: TextStyle(fontSize: 12, color: l.textDim),
         ),
         const SizedBox(height: 8),
-        Text(
-          'Mini-Ansicht (160×128, Tastenbedienung)',
-          style: TextStyle(fontWeight: FontWeight.w600, color: l.text),
-        ),
+        Text('Mini-Ansicht (160×128, Tastenbedienung)', style: TextStyle(fontWeight: FontWeight.w600, color: l.text)),
         const SizedBox(height: 6),
         N8Seg<String>(
           items: const [('auto', 'Automatisch'), ('on', 'Immer'), ('off', 'Nie')],
@@ -4531,10 +4298,7 @@ class _DisplayPartState extends State<_DisplayPart> {
           style: TextStyle(fontSize: 12, color: l.textDim),
         ),
         const SizedBox(height: 8),
-        Text(
-          'Vollbild (Android-Leisten ausblenden)',
-          style: TextStyle(fontWeight: FontWeight.w600, color: l.text),
-        ),
+        Text('Vollbild (Android-Leisten ausblenden)', style: TextStyle(fontWeight: FontWeight.w600, color: l.text)),
         const SizedBox(height: 6),
         N8Seg<String>(
           items: const [('auto', 'Automatisch'), ('on', 'Immer'), ('off', 'Nie')],
@@ -4695,6 +4459,7 @@ class _HardwareCardState extends State<_HardwareCard> {
   }
 }
 
+
 /// PoC-Funkgerät: Erkennung, Übersteuerung (automatisch/ein/aus), PTT-Schaltfläche ausblenden, Hinweise je Hersteller.
 class _PocDeviceBox extends StatelessWidget {
   final AppController app;
@@ -4712,35 +4477,23 @@ class _PocDeviceBox extends StatelessWidget {
     void set(VoidCallback f) {
       f();
       onChanged();
-      unawaited(
-        app.saveSettings().then((_) async {
-          await app.applyPocKeys();
-          await app.applyPocActions();
-        }),
-      );
+      unawaited(app.saveSettings().then((_) async {
+        await app.applyPocKeys();
+        await app.applyPocActions();
+      }));
     }
-
     // 1.46.0: Zustand der PTT-Bedienungshilfe (Vorführung: alles eingerichtet)
     final pn = app.demo ? const {'service': true, 'canFront': true, 'overlay': true} : app.pttNative;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            N8Chip(
-              app.pocActive ? 'PoC-Modus aktiv' : 'PoC-Modus aus',
-              tone: app.pocActive ? N8Tone.ok : N8Tone.idle,
-              icon: Icons.settings_remote_outlined,
-            ),
-            if (p.hytera) const N8Chip('Hytera-Profil', tone: N8Tone.info, icon: Icons.verified_outlined),
-            if (p.mini) const N8Chip('Mini-Display 160×128', tone: N8Tone.info, icon: Icons.smartphone_outlined),
-            if (app.homeDefault) const N8Chip('Startbildschirm', tone: N8Tone.ok, icon: Icons.home_outlined),
-          ],
-        ),
+        Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          N8Chip(app.pocActive ? 'PoC-Modus aktiv' : 'PoC-Modus aus', tone: app.pocActive ? N8Tone.ok : N8Tone.idle, icon: Icons.settings_remote_outlined),
+          if (p.hytera) const N8Chip('Hytera-Profil', tone: N8Tone.info, icon: Icons.verified_outlined),
+          if (p.mini) const N8Chip('Mini-Display 160×128', tone: N8Tone.info, icon: Icons.smartphone_outlined),
+          if (app.homeDefault) const N8Chip('Startbildschirm', tone: N8Tone.ok, icon: Icons.home_outlined),
+        ]),
         const SizedBox(height: 6),
         Text(detected, style: TextStyle(fontSize: 12.5, color: l.textDim)),
         const SizedBox(height: 10),
@@ -4774,7 +4527,7 @@ class _PocDeviceBox extends StatelessWidget {
             help: app.homeDefault
                 ? 'Der N8 Client ist der Startbildschirm. Andere Apps öffnet die Mini-Ansicht über Menü → Apps.'
                 : 'Für reine Funkgeräte wie das ELINK YM-258: Nach dem Einschalten fragt Android, welche App der '
-                      'Startbildschirm sein soll – dort „N8 Client“ und „Immer“ wählen.',
+                    'Startbildschirm sein soll – dort „N8 Client“ und „Immer“ wählen.',
             value: app.homeOffered || app.homeDefault,
             onChanged: (v) async {
               await app.setHomeApp(v);
@@ -4788,28 +4541,21 @@ class _PocDeviceBox extends StatelessWidget {
             ),
           // 1.46.0: PoC ohne Zello – PTT-Taste im Hintergrund
           const SizedBox(height: 10),
-          Text(
-            'PTT-Taste, wenn der Client nicht vorne ist',
-            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: l.text),
-          ),
+          Text('PTT-Taste, wenn der Client nicht vorne ist', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: l.text)),
           const SizedBox(height: 4),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              N8Chip(
-                pn['service'] == true ? 'Bedienungshilfe an' : 'Bedienungshilfe aus',
-                tone: pn['service'] == true ? N8Tone.ok : N8Tone.warn,
-                icon: Icons.accessibility_new,
-              ),
-              N8Chip(
-                pn['canFront'] == true ? 'Darf nach vorne kommen' : 'Kommt nicht von selbst nach vorne',
-                tone: pn['canFront'] == true ? N8Tone.ok : N8Tone.warn,
-                icon: Icons.open_in_new,
-              ),
-              if (app.pttWaiting) const N8Chip('PTT wartet auf Verbindung', tone: N8Tone.info, icon: Icons.hourglass_top),
-            ],
-          ),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            N8Chip(
+              pn['service'] == true ? 'Bedienungshilfe an' : 'Bedienungshilfe aus',
+              tone: pn['service'] == true ? N8Tone.ok : N8Tone.warn,
+              icon: Icons.accessibility_new,
+            ),
+            N8Chip(
+              pn['canFront'] == true ? 'Darf nach vorne kommen' : 'Kommt nicht von selbst nach vorne',
+              tone: pn['canFront'] == true ? N8Tone.ok : N8Tone.warn,
+              icon: Icons.open_in_new,
+            ),
+            if (app.pttWaiting) const N8Chip('PTT wartet auf Verbindung', tone: N8Tone.info, icon: Icons.hourglass_top),
+          ]),
           const SizedBox(height: 4),
           Text(
             'Die Seitentaste sendet über den N8 Client – auch wenn eine andere App vorne ist oder der Client geschlossen '
@@ -4818,25 +4564,11 @@ class _PocDeviceBox extends StatelessWidget {
             'Am Rechner richtet „Programmieren › Gerät einrichten“ das per USB in einem Schritt ein.',
             style: TextStyle(fontSize: 12.5, color: l.textDim),
           ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              N8Button(
-                'Bedienungshilfe öffnen',
-                icon: Icons.accessibility_new,
-                small: true,
-                onPressed: () => app.openPttSetting('accessibility'),
-              ),
-              if (pn['overlay'] != true)
-                N8Button(
-                  'Über anderen Apps erlauben',
-                  icon: Icons.layers_outlined,
-                  small: true,
-                  onPressed: () => app.openPttSetting('overlay'),
-                ),
-            ],
-          ),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            N8Button('Bedienungshilfe öffnen', icon: Icons.accessibility_new, small: true, onPressed: () => app.openPttSetting('accessibility')),
+            if (pn['overlay'] != true)
+              N8Button('Über anderen Apps erlauben', icon: Icons.layers_outlined, small: true, onPressed: () => app.openPttSetting('overlay')),
+          ]),
           N8Switch(
             label: 'Bei PTT nach vorne holen',
             help: 'Gesendet wird so oder so – an: der N8 Client erscheint dabei auf dem Display.',
@@ -4851,17 +4583,14 @@ class _PocDeviceBox extends StatelessWidget {
           ),
           N8Switch(
             label: 'Nach dem Einschalten starten (Autostart)',
-            help: app.homeDefault
-                ? 'Als Startbildschirm startet der Client ohnehin mit dem Gerät.'
-                : 'Startet den Client, sobald das Gerät hochgefahren ist.',
+            help: app.homeDefault ? 'Als Startbildschirm startet der Client ohnehin mit dem Gerät.' : 'Startet den Client, sobald das Gerät hochgefahren ist.',
             value: s.bootStart,
             onChanged: (v) => set(() => s.bootStart = v),
           ),
           // 1.41.0: Gerät programmieren (N8 CPS) über WLAN – USB geht immer
           N8Switch(
             label: 'Programmieren über WLAN erlauben',
-            help:
-                'Der N8 Client am Rechner (Programmieren) darf dieses Gerät über WLAN einrichten – nur nach Bestätigung hier '
+            help: 'Der N8 Client am Rechner (Programmieren) darf dieses Gerät über WLAN einrichten – nur nach Bestätigung hier '
                 'und mit PIN. USB geht immer; das Kennwort geht nie über WLAN.',
             value: s.cpsWlan,
             onChanged: (v) {
@@ -4872,16 +4601,15 @@ class _PocDeviceBox extends StatelessWidget {
           if (app.cps.pinShown.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'PIN für den Rechner: ${app.cps.pinShown}',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, fontFamily: n8Mono),
-              ),
+              child: Text('PIN für den Rechner: ${app.cps.pinShown}',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, fontFamily: n8Mono)),
             ),
         ],
       ],
     );
   }
 }
+
 
 /// Status-LED des Geräts (1.44.0): Weg, Farben je Zustand, Prüfung des Geräts und „LED testen“.
 class DeviceLedBox extends StatelessWidget {
@@ -4917,159 +4645,105 @@ class DeviceLedBox extends StatelessWidget {
         }
 
         Object? get(String k) => switch (k) {
-          'ledMode' => s.ledMode,
-          'ledOnlyPoc' => s.ledOnlyPoc,
-          'ledIntents' => s.ledIntents,
-          _ => s.ledSpec(k),
-        };
+              'ledMode' => s.ledMode,
+              'ledOnlyPoc' => s.ledOnlyPoc,
+              'ledIntents' => s.ledIntents,
+              _ => s.ledSpec(k),
+            };
         final res = led.results.entries.toList();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                LedDot(on ? led.shown : LedSpec.off, size: 18),
-                N8Chip(
-                  !on
-                      ? (s.ledMode == 'off' ? 'LED aus' : 'nur auf PoC-Geräten')
-                      : led.testing != null
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            LedDot(on ? led.shown : LedSpec.off, size: 18),
+            N8Chip(
+              !on
+                  ? (s.ledMode == 'off' ? 'LED aus' : 'nur auf PoC-Geräten')
+                  : led.testing != null
                       ? 'Test: ${led.shown.label}'
                       : '${ledStates.firstWhere((e) => e.$1 == led.state, orElse: () => ledStates.last).$2} → ${led.shown.label}',
-                  tone: on ? N8Tone.ok : N8Tone.idle,
-                  icon: Icons.emoji_objects_outlined,
-                ),
-                if (on && led.backends.isNotEmpty) N8Chip('über ${led.backends.map(ledModeLabel).join(' + ')}', tone: N8Tone.info),
-                if (on && led.probed && led.backends.isEmpty) const N8Chip('kein Weg gefunden', tone: N8Tone.warn),
-              ],
+              tone: on ? N8Tone.ok : N8Tone.idle,
+              icon: Icons.emoji_objects_outlined,
             ),
-            const SizedBox(height: 10),
-            LedEditor(
-              get: get,
-              set: set,
-              current: on ? led.state : null,
-              compact: narrow,
-              onTest: (spec, mode) => led.test(spec, mode: mode == 'auto' || mode == 'off' ? null : mode),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                N8Button(
-                  'LED testen (alle Farben)',
-                  icon: Icons.play_arrow_rounded,
-                  small: true,
-                  kind: N8BtnKind.primary,
-                  onPressed: led.testing != null ? null : () => led.cycle(),
-                ),
-                for (final m in [if (led.probe.firmware.isNotEmpty) 'firmware', 'sysfs', 'input', 'notify', 'broadcast'])
-                  N8Button(
-                    'nur ${ledModeLabel(m)}',
-                    icon: Icons.science_outlined,
-                    small: true,
-                    onPressed: led.testing != null ? null : () => led.test(const LedSpec('red', 'blink'), mode: m, seconds: 4),
+            if (on && led.backends.isNotEmpty) N8Chip('über ${led.backends.map(ledModeLabel).join(' + ')}', tone: N8Tone.info),
+            if (on && led.probed && led.backends.isEmpty) const N8Chip('kein Weg gefunden', tone: N8Tone.warn),
+          ]),
+          const SizedBox(height: 10),
+          LedEditor(
+            get: get,
+            set: set,
+            current: on ? led.state : null,
+            compact: narrow,
+            onTest: (spec, mode) => led.test(spec, mode: mode == 'auto' || mode == 'off' ? null : mode),
+          ),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            N8Button('LED testen (alle Farben)', icon: Icons.play_arrow_rounded, small: true, kind: N8BtnKind.primary, onPressed: led.testing != null ? null : () => led.cycle()),
+            for (final m in [if (led.probe.firmware.isNotEmpty) 'firmware', 'sysfs', 'input', 'notify', 'broadcast'])
+              N8Button('nur ${ledModeLabel(m)}', icon: Icons.science_outlined, small: true, onPressed: led.testing != null ? null : () => led.test(const LedSpec('red', 'blink'), mode: m, seconds: 4)),
+            N8Button('Gerät neu prüfen', icon: Icons.refresh, small: true, onPressed: led.runProbe),
+          ]),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: l.glassBorder)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('DIAGNOSE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim)),
+              const SizedBox(height: 4),
+              SelectableText(led.probed ? led.describe() : 'Noch nicht geprüft – „Gerät neu prüfen“.', style: TextStyle(fontSize: 12.5, color: l.text, height: 1.35)),
+              if (led.probe.nodes.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                for (final n in led.probe.nodes)
+                  LedNodeRow(
+                    n,
+                    assigned: parseLedMap(s.ledMap)[n.name] ?? '',
+                    lit: led.testing == n.name,
+                    onAssign: (v) {
+                      final m = parseLedMap(s.ledMap);
+                      v.isEmpty ? m.remove(n.name) : m[n.name] = v;
+                      set('ledMap', formatLedMap(m));
+                    },
+                    onTest: led.testing != null ? null : () => led.testNode(n),
                   ),
-                N8Button('Gerät neu prüfen', icon: Icons.refresh, small: true, onPressed: led.runProbe),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: l.glassBorder),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'DIAGNOSE',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: l.textDim),
-                  ),
+                if (led.probe.nodes.any((n) => n.assignable)) ...[
                   const SizedBox(height: 4),
-                  SelectableText(
-                    led.probed ? led.describe() : 'Noch nicht geprüft – „Gerät neu prüfen“.',
-                    style: TextStyle(fontSize: 12.5, color: l.text, height: 1.35),
-                  ),
-                  if (led.probe.nodes.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    for (final n in led.probe.nodes)
-                      LedNodeRow(
-                        n,
-                        assigned: parseLedMap(s.ledMap)[n.name] ?? '',
-                        lit: led.testing == n.name,
-                        onAssign: (v) {
-                          final m = parseLedMap(s.ledMap);
-                          v.isEmpty ? m.remove(n.name) : m[n.name] = v;
-                          set('ledMap', formatLedMap(m));
-                        },
-                        onTest: led.testing != null ? null : () => led.testNode(n),
-                      ),
-                    if (led.probe.nodes.any((n) => n.assignable)) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Passt eine Farbe nicht (z. B. Rot statt Grün): mit 🔦 jede LED einzeln einschalten und ihr die Farbe zuordnen, die sie wirklich hat.',
-                        style: TextStyle(fontSize: 12, color: l.textDim),
-                      ),
-                    ],
-                  ],
-                  if (led.lastWrite != null && led.lastDesc.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    SelectableText(
-                      'Zuletzt geschrieben: ${led.lastDesc}',
-                      style: TextStyle(fontSize: 11.5, fontFamily: n8Mono, color: l.textDim),
-                    ),
-                  ],
-                  if (res.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      'Letzte Rückmeldung: ${res.map((e) => '${ledModeLabel(e.key)}: ${e.value}').join(' · ')}',
-                      style: TextStyle(fontSize: 12, color: l.textDim),
-                    ),
-                  ],
-                  // 1.69.0: warum eine andere Farbe leuchten kann (Kernel-Trigger, Laden, Display an)
-                  if (led.probed)
-                    for (final h in led.hints)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(Icons.info_outline, size: 15, color: Color(0xFFFFB020)),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(h, style: TextStyle(fontSize: 12, color: l.text, height: 1.3)),
-                            ),
-                          ],
-                        ),
-                      ),
-                  const SizedBox(height: 8),
-                  N8Button(
-                    'Diagnose kopieren',
-                    icon: Icons.copy_rounded,
-                    small: true,
-                    onPressed: !led.probed
-                        ? null
-                        : () {
-                            Clipboard.setData(ClipboardData(text: led.diagnoseText()));
-                            ScaffoldMessenger.maybeOf(context)
-                                ?.showSnackBar(const SnackBar(content: Text('LED-Diagnose kopiert – z. B. in eine Nachricht einfügen.')));
-                          },
-                  ),
+                  Text('Passt eine Farbe nicht (z. B. Rot statt Grün): mit 🔦 jede LED einzeln einschalten und ihr die Farbe zuordnen, die sie wirklich hat.',
+                      style: TextStyle(fontSize: 12, color: l.textDim)),
                 ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Android lässt Apps nicht offiziell an die Geräte-LED. Ob ein Weg geht, entscheidet die Firmware: Leuchtet beim Test nichts, '
-              'mit „Gerät programmieren“ am Rechner per USB „LED-Schnittstellen suchen“ – das liest die LED-Nachrichten der Firmware aus.',
-              style: TextStyle(fontSize: 12, color: l.textDim, height: 1.35),
-            ),
-          ],
-        );
+              ],
+              if (led.lastWrite != null && led.lastDesc.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                SelectableText('Zuletzt geschrieben: ${led.lastDesc}', style: TextStyle(fontSize: 11.5, fontFamily: n8Mono, color: l.textDim)),
+              ],
+              if (res.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text('Letzte Rückmeldung: ${res.map((e) => '${ledModeLabel(e.key)}: ${e.value}').join(' · ')}', style: TextStyle(fontSize: 12, color: l.textDim)),
+              ],
+              // 1.69.0: warum eine andere Farbe leuchten kann (Kernel-Trigger, Laden, Display an)
+              if (led.probed)
+                for (final h in led.hints)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Icon(Icons.info_outline, size: 15, color: Color(0xFFFFB020)),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text(h, style: TextStyle(fontSize: 12, color: l.text, height: 1.3))),
+                    ]),
+                  ),
+              const SizedBox(height: 8),
+              N8Button('Diagnose kopieren', icon: Icons.copy_rounded, small: true, onPressed: !led.probed
+                  ? null
+                  : () {
+                      Clipboard.setData(ClipboardData(text: led.diagnoseText()));
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('LED-Diagnose kopiert – z. B. in eine Nachricht einfügen.')));
+                    }),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Android lässt Apps nicht offiziell an die Geräte-LED. Ob ein Weg geht, entscheidet die Firmware: Leuchtet beim Test nichts, '
+            'mit „Gerät programmieren“ am Rechner per USB „LED-Schnittstellen suchen“ – das liest die LED-Nachrichten der Firmware aus.',
+            style: TextStyle(fontSize: 12, color: l.textDim, height: 1.35),
+          ),
+        ]);
       },
     );
   }

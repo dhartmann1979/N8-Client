@@ -20,14 +20,12 @@ void main() {
     final app = AppController()..loadDemo();
     final key = GlobalKey<MiniShellState>();
     var full = '';
-    await t.pumpWidget(
-      N8Scope(
-        look: app.look,
-        child: MaterialApp(
-          home: MiniShell(app, key: key, onFullView: (tab) => full = tab),
-        ),
+    await t.pumpWidget(N8Scope(
+      look: app.look,
+      child: MaterialApp(
+        home: MiniShell(app, key: key, onFullView: (tab) => full = tab),
       ),
-    );
+    ));
     await t.pump(const Duration(milliseconds: 50));
     expect(full, '');
     return (app, key);
@@ -142,21 +140,15 @@ void main() {
     app.wifi.call = (m, a) async {
       calls.add('$m ${a['ssid'] ?? ''}'.trim());
       return switch (m) {
-        'wifiState' => {
-          'enabled': true,
-          'ssid': 'Shack',
-          'ip': '192.168.1.9',
-          'freq': 2437,
-          'saved': ['Shack'],
-        },
+        'wifiState' => {'enabled': true, 'ssid': 'Shack', 'ip': '192.168.1.9', 'freq': 2437, 'saved': ['Shack']},
         'wifiScan' => {
-          'nets': [
-            {'ssid': 'Shack', 'freq': 2437, 'rssi': -50, 'level': 4, 'saved': true},
-            {'ssid': 'Nachbar', 'freq': 2412, 'rssi': -60, 'level': 3, 'security': 'wpa'},
-            {'ssid': 'Gast', 'freq': 2462, 'rssi': -70, 'level': 2, 'security': 'open'},
-            {'ssid': 'Nur5G', 'freq': 5180, 'rssi': -40, 'level': 4, 'security': 'wpa'},
-          ],
-        },
+            'nets': [
+              {'ssid': 'Shack', 'freq': 2437, 'rssi': -50, 'level': 4, 'saved': true},
+              {'ssid': 'Nachbar', 'freq': 2412, 'rssi': -60, 'level': 3, 'security': 'wpa'},
+              {'ssid': 'Gast', 'freq': 2462, 'rssi': -70, 'level': 2, 'security': 'open'},
+              {'ssid': 'Nur5G', 'freq': 5180, 'rssi': -40, 'level': 4, 'security': 'wpa'},
+            ],
+          },
         'wifiConnect' => {'ok': true, 'way': 'config'},
         _ => null,
       };
@@ -165,9 +157,7 @@ void main() {
     st.key('menu');
     await t.pump();
     for (var i = 0; i < 10; i++) {
-      st.key(
-        'up',
-      ); // Eintrag „WLAN“ steht unten im Menü, vor Berechtigungen, APRS, System, Vollbild, Schoner, Sperre, Volle Ansicht und Schließen
+      st.key('up'); // Eintrag „WLAN“ steht unten im Menü, vor Berechtigungen, APRS, System, Vollbild, Schoner, Sperre, Volle Ansicht und Schließen
       await t.pump();
     }
     expect(find.text('WLAN'), findsOneWidget);
@@ -349,7 +339,6 @@ void main() {
           expect(app.onLockedKey!('enc', n > 0 ? 'enc:-1' : 'enc:+1', 0), isTrue);
         }
       }
-
       enc(2);
       st.key('ok');
       enc(7);
@@ -401,7 +390,8 @@ void main() {
     expect(st.menu, 'btptt');
     expect(find.text('Benutzen'), findsOneWidget);
     st.btFound = const [BleFound('AA:01', 'PTT-Z', -58, paired: true), BleFound('AA:02', 'BT-PTT', -71)];
-    st.setState(() {});
+    st.key('down'); // neu zeichnen
+    st.key('up');
     await t.pump();
     expect(find.text('PTT-Z'), findsOneWidget);
     expect(app.settings.blePttMode, PttMode.hold);
