@@ -2,7 +2,7 @@ name: n8_client
 description: "N8 Client – FRN-Client (FreeRadioNetwork) im Die-N8schicht-Design für Windows, macOS, Linux, Android und iOS"
 publish_to: 'none'
 
-version: 1.81.0+96
+version: 1.82.0+97
 
 environment:
   sdk: ^3.14.0

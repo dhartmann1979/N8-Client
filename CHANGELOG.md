@@ -2,6 +2,32 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.82.0] – 2026-12-17
+
+### 🎧 Bluetooth-PTT direkt am PoC-Gerät einrichten (Hytera P50)
+
+**Die Rückmeldung (Daniel, Tester Torsten DGN, 17.12.2026):** „Auf dem P50 gibt es die Einstellung nicht, um eine BT-PTT zu
+binden – das muss mit rein.“
+
+**Die Ursache:** Der P50 läuft in der Mini-Ansicht (Tastenbedienung). Deren Menü hatte keinen Punkt für die Bluetooth-PTT.
+Die Einstellung gab es nur in der vollen Ansicht unter *Einstellungen → PTT & Tasten → Bluetooth-Taste*, und die ist ohne
+Touch kaum bedienbar.
+
+**Neu:**
+
+- **Menü → BT-PTT** in der Mini-Ansicht, mit dem Zustand im Menüpunkt (*aus*, *verbunden*, *nicht erreichbar* oder die
+  angelernte Taste).
+- Das Untermenü **sucht beim Öffnen** 8 s nach Bluetooth-Knöpfen. Schon gekoppelte und verbundene Knöpfe stehen oben mit
+  „gekoppelt“. **Suchen** sucht erneut.
+- **Knopf wählen → OK** lernt ihn an: Der Client verbindet sich und erkennt eine BLE-Meldung **oder** eine Tastatur-/Headset-
+  Taste (wie in 1.81.0), Zwischenstände stehen unten im Display.
+- **Benutzen** (an/aus), **Verhalten** (Halten/Umschalten), **Taste lernen** (Tastatur-/Headset-Taste ohne Suche), dazu
+  **Angelernt** und **Zuletzt** (was zuletzt ankam).
+- Das Anlernen ist jetzt eine gemeinsame Funktion für Einstellungen und Mini-Ansicht (`AppController.learnBluetoothButton`).
+
+Anleitung 13.1 (*Bluetooth-PTT-Knopf am Gerät anlernen*, Bild 13n), README und Screenshots `mini-ym258-btptt*` sind neu.
+Tests: 197.
+
 ## [1.81.0] – 2026-12-17
 
 ### 🎧 Bluetooth-PTT am Hytera P50 (und allen Android-Geräten) wird erkannt

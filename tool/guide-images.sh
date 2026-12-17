@@ -60,6 +60,8 @@ convert $S/mini-ym258-funk.png -filter point -resize 300% -bordercolor '#1a1f33'
   -quality 88 $B/13e-mini-display.webp
 montage $S/mini-ym258-display-eintrag.png $S/mini-ym258-display.png $S/mini-ym258-display-aus.png $S/mini-ym258-display-2.png -filter point -tile 4x1 -geometry 320x256+8+0 -background none $B/13l-mini-display.webp
 montage $S/mini-ym258-aprs-menue.png $S/mini-ym258-aprs.png -filter point -tile 2x1 -geometry 320x256+8+0 -background none $B/13k-mini-aprs.webp
+# 1.82.0: Bluetooth-PTT im Mini-Menü
+montage $S/mini-ym258-btptt-menue.png $S/mini-ym258-btptt.png $S/mini-ym258-btptt-knopf.png -filter point -tile 3x1 -geometry 320x256+8+0 -background none $B/13n-mini-btptt.webp
 montage $S/mini-ym258-kanal.png $S/mini-ym258-qrl.png $S/mini-ym258-module.png $S/mini-ym258-info.png -filter point -tile 4x1 -geometry 320x256+8+0 -background none $B/13i-mini-gd88.webp
 convert $S/tablet.png -resize 70% -quality 82 $B/13-tablet.webp
 for f in handy-funk handy-chat handy-stationen handy-statistik handy-quer handy-bt handy-quer-bt handy-vu handy-oszi-senden handy-bt-spektrum handy-menue handy-einstellung-seite handy-update-bereit handy-update-paket handy-update-wlan handy-audio handy-darstellung handy-ptt handy-gateway; do convert $S/$f.png -quality 82 $B/$f.webp; done

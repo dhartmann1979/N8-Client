@@ -1030,6 +1030,23 @@ setzt ihn beim ersten Einschalten als Standard – Schritte 1 und 2 entfallen. U
 Systemnachricht; die üblichen Namen kennt der Client. Geräte, deren PTT-Taste als normale Taste meldet, funktionieren auch mit
 *Anlernen* der Tastatur-PTT oben.
 
+#### Bluetooth-PTT-Knopf am Gerät anlernen (ab 1.82.0)
+
+![Bluetooth-PTT im Mini-Menü: Menüpunkt, Untermenü, gefundener Knopf](bilder/13n-mini-btptt.webp)
+
+PoC-Geräte ohne Touch (z. B. Hytera P50 in der Mini-Ansicht, ELINK YM-258) richten den Bluetooth-PTT-Knopf direkt im
+**Menü → BT-PTT** ein. Der Menüpunkt zeigt den Zustand (*aus*, *verbunden*, *nicht erreichbar* oder die angelernte Taste).
+
+1. Den Knopf einmal drücken, damit er aufwacht. Das Untermenü sucht beim Öffnen 8 s lang, **Suchen** sucht erneut.
+2. Den gefundenen Knopf (unten in der Liste) wählen und **OK** drücken, dann die PTT-Taste drücken, halten und loslassen.
+   Meldet sich der Knopf als BLE-Taste, verbindet sich der Client ab jetzt selbst mit ihm. Meldet er sich als Tastatur- oder
+   Headset-Taste, übernimmt der Client den Tastencode als PTT-Taste.
+3. **Benutzen** schaltet den Knopf an und aus, **Verhalten** wechselt zwischen *Halten* und *Umschalten*.
+4. **Taste lernen** lernt eine Tastatur- oder Headset-Taste ohne Suche an. **Angelernt** und **Zuletzt** zeigen, was der
+   Client kennt bzw. zuletzt empfangen hat.
+
+Findet die Suche nichts: Bluetooth einschalten, den Knopf von anderen Handys entkoppeln bzw. zurücksetzen und erneut suchen.
+
 ### 13.2 Status-LED des Funkgeräts (ab 1.44.0)
 
 ![Status-LED](bilder/13f-status-led.webp)
