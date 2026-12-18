@@ -43,6 +43,7 @@ const Map<String, List<String>> _resetPagesOnly = {
   'update': ['updateCheck', 'autoUpdate', 'updateWifiOnly', 'autoShortcut', 'resumeAfterUpdate'],
   'cache': ['cacheDays', 'cacheChat', 'fridLookup', 'fridAvatars'],
   'background': ['backgroundMode', 'preventSleep'],
+  'auto': ['carAuto'], // 1.83.0: Android Auto
 };
 
 const Map<String, List<String>> _pageSections = {

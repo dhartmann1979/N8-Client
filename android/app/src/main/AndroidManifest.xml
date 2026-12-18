@@ -179,6 +179,28 @@
             android:foregroundServiceType="mediaPlayback|microphone|connectedDevice|location"
             android:stopWithTask="true"
             android:exported="false" />
+        <!-- 1.83.0: Android Auto – der Client erscheint im Auto bei den Audio-Apps (Funkbild, Knöpfe, Kanal-Listen) -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <meta-data
+            android:name="com.google.android.gms.car.notification.SmallIcon"
+            android:resource="@drawable/ic_car_app" />
+        <service
+            android:name=".N8CarService"
+            android:label="N8 Client"
+            android:icon="@mipmap/ic_launcher"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <!-- 1.83.0: Funkbild fürs Auto (nur die eine PNG-Datei, nur lesend) -->
+        <provider
+            android:name=".N8CarArtProvider"
+            android:authorities="${applicationId}.carart"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

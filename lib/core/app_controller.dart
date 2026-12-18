@@ -36,6 +36,8 @@ import 'cache_key.dart';
 import 'install_source.dart';
 import 'key_actions.dart';
 import 'busylight_controller.dart';
+import 'car_auto.dart';
+import 'car_bridge.dart';
 import 'device_led.dart';
 import 'led_controller.dart';
 import 'codeplug.dart';
@@ -280,6 +282,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       }
       if (e is Map && e['type'] == 'install') _onInstallStatus('${e['status']}', '${e['message'] ?? ''}');
       if (e is Map && e['type'] == 'pttService') unawaited(refreshPttState());
+      if (e is Map && (e['type'] == 'car' || e['type'] == 'carConn')) car.onEvent(e); // 1.83.0: Android Auto
     };
     if (Platform.isAndroid && !demo) unawaited(applyPttBehaviour().then((_) => _takePendingPtt()));
     if (Platform.isAndroid && !demo) background.listenQuit(() => unawaited(quit())); // 1.66.0: „Beenden“ in der Benachrichtigung
@@ -296,6 +299,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     unawaited(_initAudio());
     if (settings.blePtt) unawaited(_startBle());
     busylight.start();
+    unawaited(car.start()); // 1.83.0: Android Auto
     _life = AppLifecycleListener(onDetach: () {
       // App wird beendet: Funkgerät auf keinen Fall getastet lassen (CM108-GPIO bliebe sonst gesetzt)
       unawaited(gateway.stop());
@@ -735,6 +739,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   late final LedController led = LedController(() => settings, demo: () => demo, onLog: log.info);
 
   /// 1.79.0: Kuando Busylight (USB, Linux/Windows) – Licht nach Zustand, Töne bei Ereignissen.
+  /// 1.83.0: Android Auto (Bild, Knöpfe und Listen im Auto-Display, Lenkradtasten).
+  late final CarBridge car = CarBridge(this);
   late final BusylightController busylight = BusylightController(() => settings, demo: () => demo, onLog: log.info);
   bool _keyMute = false;
 
@@ -3387,6 +3393,14 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       aprs.loadDemo(mode: aprsDemo);
     }
     busylight.start(); // 1.79.0: Vorführ-Busylight (N8_BUSYLIGHT=none|denied|<Zustand>)
+    // 1.83.0: Android Auto – N8_CAR=1 (Auto verbunden), N8_CAR_CFG='{"style":"gross",…}' (Einstellungen für Screenshots)
+    if (Platform.environment['N8_CAR'] == '1') car.connected = true;
+    final carCfg = Platform.environment['N8_CAR_CFG'] ?? '';
+    if (carCfg.isNotEmpty) {
+      try {
+        settings.carAuto = CarConfig.fromJson({...settings.carAuto.toJson(), ...(jsonDecode(carCfg) as Map).cast<String, dynamic>()});
+      } catch (_) {}
+    }
     helloOk = true;
     helloInfo = '🔒 Erkannt über https://frn.auf-der-nachtschicht.de (verschlüsselt) · 7 Stationen im Raum';
     helloAt = DateTime.now();

@@ -102,6 +102,7 @@ const _baseKeys = [
   'updateWifiOnly', 'pttFront', 'pttWake', 'bootStart',
   'ledMode', 'ledOnlyPoc', 'ledTx', 'ledRx', 'ledIdle', 'ledConnect', 'ledOffline', 'ledIntents', 'ledMap',
   'miniLayout', // 1.47.0: Seiten und Widgets der Mini-Ansicht (lib/core/mini_layout.dart)
+  'carAuto', // 1.83.0: Android Auto (lib/core/car_auto.dart)
 ];
 
 /// Was ein Codeplug enthält: die Geräte-Einstellungen oben plus (1.47.0) alle Einstellungen aus [settingsSchema].
@@ -185,6 +186,7 @@ class Codeplug {
     cmp('Anzeige', ['miniView', 'fullscreen', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias']);
     cmp('System', ['autoConnect', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep', 'pocMode', 'hidePttOnPoc', 'pocPttBar', 'pttFront', 'pttWake', 'bootStart', 'cpsWlan', 'updateWifiOnly']);
     cmp('Mini-Ansicht', ['miniLayout']);
+    cmp('Android Auto', ['carAuto']);
     // 1.47.0: übrige Einstellungen nach Gruppen der Seiten „Alle Einstellungen“
     const shown = {'useBackup', 'n8Hello', 'pocKeys', 'miniView', 'fullscreen', 'infoLevel', 'screenOn', 'reduceEffects', 'deviceAlias', //
       'autoConnect', 'status', 'txTimeoutSec', 'rxVolume', 'grantBeep', 'rogerBeep', 'pocMode', 'hidePttOnPoc', 'pocPttBar', 'pttFront', 'pttWake', 'bootStart', 'cpsWlan', 'updateWifiOnly'};

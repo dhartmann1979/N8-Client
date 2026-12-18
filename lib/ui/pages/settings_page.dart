@@ -36,6 +36,7 @@ import '../../core/hardware.dart';
 import 'live_panels.dart';
 import 'aprs_settings.dart';
 import 'busylight_settings.dart';
+import 'car_settings.dart';
 import '../../core/busylight.dart' show busylightSupported;
 import 'gateway_settings.dart';
 import '../../audio/bt_audio.dart';
@@ -51,6 +52,7 @@ const List<TreeGroup> _allSettings = [
     TreeLeaf('gateway', 'Gateway', Icons.cell_tower_rounded),
   ]),
   TreeGroup('look', 'Darstellung', Icons.palette_outlined, [TreeLeaf('look', 'Darstellung', Icons.palette_outlined)]),
+  TreeGroup('car', 'Android Auto', Icons.directions_car_outlined, [TreeLeaf('auto', 'Android Auto', Icons.directions_car_outlined)]),
   TreeGroup('system', 'System', Icons.settings_suggest_outlined, [
     TreeLeaf('update', 'Update & Version', Icons.system_update_alt),
     TreeLeaf('perm', 'Berechtigungen', Icons.verified_user_outlined),
@@ -64,7 +66,7 @@ const List<TreeGroup> _allSettings = [
 /// Menü nach Betriebsart: Gateway-Einstellungen nur bei Gateway und Crosslink.
 List<TreeGroup> settingsTreeFor(String opMode) => [
       for (final g in _allSettings)
-        if (g.key != 'gateway' || opMode != 'client') g,
+        if ((g.key != 'gateway' || opMode != 'client') && (g.key != 'car' || Platform.isAndroid || Platform.environment['N8_DEMO'] == '1')) g,
     ];
 
 /// Frühere Einzelseiten → neue Sammelseiten (Sprünge, Screenshots, gespeicherte Verweise).
@@ -73,6 +75,7 @@ String settingsPageFor(String key) => switch (key) {
   'output' || 'input' || 'audio' || 'test' || 'btaudio' => 'audio',
   'pttmode' || 'vox' || 'keys' || 'ble' || 'spp' || 'leds' || 'devled' || 'busylight' || 'ptt' => 'ptt',
   'radio' || 'layout' || 'theme' || 'display' || 'styles' || 'arrange' || 'colors' || 'radiocontent' || 'look' => 'look',
+  'autopreview' || 'autolook' || 'autokeys' || 'automenu' || 'autosetup' || 'auto' => 'auto',
   _ => key,
 };
 
@@ -103,6 +106,7 @@ const settingsKeywords = <String, String>{
   'ptt': 'sendetaste halten umschalten sendezeit timeout tastatur medientasten poc hytera pnc funkgerät tastencode bluetooth ble taste anlernen lautsprechermikrofon spp led vox sprachsteuerung stimme freihand',
   'look': 'design farbe farbprofil schrift skin funkgerät anzeige wellenform spektrum wasserfall vu oszilloskop layout anordnung blöcke vorlagen größe effekte bildschirm',
   'update': 'version hardware gerät cpu speicher ram system',
+  'auto': 'android auto auto fahrzeug autoradio lenkrad lenkradtasten infotainment display cover bild fahren',
 };
 
 const settingsNotes = <String, String>{
@@ -112,6 +116,7 @@ const settingsNotes = <String, String>{
   'audio': 'Wiedergabe, Mikrofon, Bluetooth-Audio, Test',
   'ptt': 'Sendetaste, VOX, Tastatur, Bluetooth-Taste, PoC',
   'look': 'Stilvorlagen, Funk-Ansicht, Farben, Schrift',
+  'auto': 'Funkbild, Knöpfe und Lenkradtasten im Auto',
   'update': 'Version, automatische Updates',
   'perm': 'Freigaben prüfen und korrigieren',
   'cache': 'Datenbank, Aufbewahrung, Löschen',
@@ -128,6 +133,7 @@ const _groupColors = <String, Color>{
   'audio': Color(0xFF30D158),
   'ptt': Color(0xFFFF2DD1),
   'look': Color(0xFFBF5AF2),
+  'car': Color(0xFF34C759),
   'system': Color(0xFFFF9F0A),
 };
 
@@ -1127,6 +1133,23 @@ class _SettingsPageState extends State<SettingsPage> {
         );
       case 'ble':
         return _BleSettings(app);
+      case 'auto':
+        final narrow = MediaQuery.sizeOf(context).width < 700;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsSection('autopreview', 'Vorschau', Icons.directions_car_rounded, 'So sieht der N8 Client im Auto aus – live oder als Beispiel',
+                child: CarPreviewBox(app)),
+            SettingsSection('autolook', 'Funkbild', Icons.image_outlined, 'Stil, Farbe, Hintergrund und Inhalt des großen Bildes',
+                child: CarLookBox(app)),
+            SettingsSection('autokeys', 'Knöpfe & Lenkrad', Icons.gamepad_outlined, 'Senden, Betriebsart, Heimkanal … und was die Lenkradtasten tun',
+                child: CarControlsBox(app)),
+            SettingsSection('automenu', 'Menü & Verbindung', Icons.list_alt_rounded, 'Reiter im Auto-Menü, automatisch verbinden',
+                open: !narrow, child: CarMenuBox(app)),
+            SettingsSection('autosetup', 'Einrichtung am Handy', Icons.build_circle_outlined, 'Einmalig: „Unbekannte Quellen“ in Android Auto erlauben',
+                open: false, child: const CarSetupBox()),
+          ],
+        );
       case 'update':
         return _UpdateSettings(app);
       case 'cache':

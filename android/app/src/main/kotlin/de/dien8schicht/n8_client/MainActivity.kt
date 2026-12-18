@@ -195,6 +195,10 @@ class MainActivity : FlutterActivity() {
                     }
                     // 1.46.0: PoC ohne Zello – PTT im Hintergrund, Bedienungshilfe, Autostart
                     "takePendingPtt" -> result.success(PttHub.takePending())
+                    // 1.83.0: Android Auto
+                    "carConfig" -> { CarHub.setConfig(this, call.arguments as? Map<*, *> ?: emptyMap<String, Any>()); result.success(true) }
+                    "carState" -> { CarHub.setState(this, call.arguments as? Map<*, *> ?: emptyMap<String, Any>()); result.success(true) }
+                    "carStatus" -> result.success(CarHub.status())
                     "pttBehaviour" -> {
                         PttHub.saveBehaviour(this, call.argument<Boolean>("front") ?: true, call.argument<Boolean>("wake") ?: true, call.argument<Boolean>("boot") ?: false)
                         result.success(pttState())
@@ -223,6 +227,7 @@ class MainActivity : FlutterActivity() {
         })
         PttHub.load(this)
         PttHub.sink = { m -> emit(m) }
+        CarHub.load(this)
         registerPtt()
         registerBt()
         registerScreen()
@@ -1722,6 +1727,7 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         PttHub.resumed = false
         PttHub.sink = null
+        CarHub.detach() // 1.83.0: Android Auto zeigt „N8 Client öffnen“
         runCatching { ledSet(mapOf("backends" to listOf("sysfs", "input", "notify"), "argb" to 0, "sysfs" to ledLastSysfs.associateWith { 0 })) }
         spp.stop()
         runCatching {

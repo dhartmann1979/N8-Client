@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'busylight.dart';
+import 'car_auto.dart';
 import 'codeplug.dart';
 import 'mini_layout.dart';
 
@@ -272,6 +273,9 @@ class AppSettings {
   Map<String, String> bl = Map.of(busylightDefaults);
   String blSpec(String key) => bl[key] ?? busylightDefaults[key] ?? 'off:on';
 
+  // Android Auto (1.83.0) – siehe core/car_auto.dart
+  CarConfig carAuto = CarConfig.defaults();
+
   // Gerät programmieren (N8 CPS, 1.40.0)
   List<Channel> channels = []; // Kanalliste (Server + Raum) für Drehknopf und Kanaltasten; leer = Räume des Servers
   int homeChannel = 0;
@@ -493,6 +497,7 @@ class AppSettings {
         'infoLevel': infoLevel,
         'miniView': miniView,
         'miniLayout': miniLayout.toJson(),
+        'carAuto': carAuto.toJson(),
         'fullscreen': fullscreen,
         'ledMode': ledMode,
         'ledOnlyPoc': ledOnlyPoc,
@@ -706,6 +711,7 @@ class AppSettings {
     fullscreen = v('fullscreen', 'auto');
     if (!const ['auto', 'on', 'off'].contains(fullscreen)) fullscreen = 'auto';
     miniLayout = MiniLayout.fromJson(j['miniLayout'] is Map ? (j['miniLayout'] as Map).cast<String, dynamic>() : null);
+    carAuto = CarConfig.fromJson(j['carAuto'] is Map ? (j['carAuto'] as Map).cast<String, dynamic>() : null);
     ledMode = v('ledMode', 'auto');
     ledOnlyPoc = v('ledOnlyPoc', true);
     ledTx = v('ledTx', 'red:on');
