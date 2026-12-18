@@ -23,6 +23,10 @@ convert $S/desktop-mikrofon.png -quality 82 $B/06b-mikrofon.webp
 ann $S/desktop-busylight.png $B/20-busylight.webp "28,259,262,299,1" "315,201,760,236,2" "315,248,1395,342,3" "315,378,1395,502,4" "315,538,1395,662,5"
 convert $S/desktop-busylight-farbe.png -crop 440x400+500+250 +repage -quality 82 $B/20b-busylight-farbe.webp
 convert $S/desktop-busylight-ton.png -crop 460x450+490+225 +repage -quality 82 $B/20c-busylight-ton.webp
+ann $S/desktop-auto.png $B/21-auto.webp "28,338,256,378,1" "318,250,1052,286,2" "509,357,838,686,3" "864,555,1295,622,4"
+ann $S/desktop-auto-funkbild.png $B/21b-auto-funkbild.webp "315,238,812,456,1" "315,495,985,532,2" "315,570,567,608,3" "315,645,1292,720,4"
+ann $S/desktop-auto-knoepfe.png $B/21c-auto-knoepfe.webp "315,245,842,507,1" "862,245,1390,495,2"
+for v in senden gross karte hell menue; do convert $S/desktop-auto-$v.png -crop 905x410+400+298 +repage -quality 82 $B/21-auto-$v.webp; done
 ann $S/desktop-tasten.png $B/07-tasten.webp "28,259,262,299,1" "305,378,1410,860,2"
 ann $S/desktop-bluetooth.png $B/08-bluetooth.webp "28,259,262,299,1" "305,160,1410,736,2"
 ann $S/desktop-verwalten.png $B/09-verwalten.webp "395,25,525,70,1" "20,180,1415,520,2"

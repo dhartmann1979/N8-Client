@@ -22,7 +22,7 @@ Tastatur-PTT wieder auf die Standard-Taste.) Nach dem Zurücksetzen gilt alles s
 [9 Verwalten](#9-verwalten-nur-admins) · [10 System & Updates](#10-system-berechtigungen-und-updates) ·
 [11 Funkgerät-Anzeige](#11-die-funkgerät-anzeige-lesen) · [12 Bluetooth-Audio](#12-bluetooth-audio-headsets) ·
 [13 PoC-Funkgeräte](#13-poc-funkgeräte-und-kleine-displays) · [14 Statistik](#14-statistik) ·
-[15 Funkgerät-Design](#15-funkgerät-design) · [16 Daten & Cache](#16-daten--cache) · [17 Eigene Anordnung](#17-eigene-anordnung) · [18 Betriebsart & Gateway](#18-betriebsart-und-gateway) · [19 Gerät programmieren](#19-gerät-programmieren-n8-cps) · [20 Busylight](#20-kuando-busylight) · [Handy & Tablet](#auf-dem-handy) ·
+[15 Funkgerät-Design](#15-funkgerät-design) · [16 Daten & Cache](#16-daten--cache) · [17 Eigene Anordnung](#17-eigene-anordnung) · [18 Betriebsart & Gateway](#18-betriebsart-und-gateway) · [19 Gerät programmieren](#19-gerät-programmieren-n8-cps) · [20 Busylight](#20-kuando-busylight) · [21 Android Auto](#21-android-auto) · [Handy & Tablet](#auf-dem-handy) ·
 [Fehlerbehebung](#fehlerbehebung)
 
 ---
@@ -1821,6 +1821,63 @@ geht es nach spätestens 15 s von selbst aus (das Busylight braucht regelmäßig
 kein Zugriff* mit dem Knopf **Freigeben** (Admin-Kennwort); dasselbe steht unter *System → Berechtigungen*. Danach das
 Busylight einmal ab- und anstecken. **Windows** braucht keinen Treiber. Unter macOS, Android und iOS gibt es den Abschnitt
 nicht.
+
+## 21. Android Auto
+
+![Android Auto](bilder/21-auto.webp)
+
+Ab 1.83.0 läuft der N8 Client im Auto unter **Android Auto** – er steht dort bei den Audio-Apps. Einstellen unter
+*Einstellungen → Android Auto* (nur am Android-Handy):
+
+① Gruppe **Android Auto** im Menü. ② **Vorschau:** oben, ob das Auto gerade verbunden ist; daneben der Zustand der Vorschau
+(*Live* zeigt, was gerade los ist, *Bereit*, *Empfang*, *Senden*, *Getrennt* zeigen Beispiele) und *Wiedergabe* bzw. *Menü*.
+③ Das **Funkbild** – genau dieses Bild geht ins Auto. ④ **Play/Pause, Kanal ⏮ ⏭ und die eigenen Knöpfe** (hier *Senden*,
+*QRV/QRL/QRT*, dahinter *…*). Knöpfe, Titel und Listen zeichnet im Auto das Fahrzeug selbst; Schrift und Form sehen dort
+etwas anders aus, das Funkbild ist 1:1.
+
+**Bedienen im Auto:**
+
+- **Senden:** Lenkradtaste Play/Pause (ein, nochmal = aus) oder der rote Mikrofon-Knopf. Das Bild bekommt einen roten
+  Rahmen, der Knopf wird zu *Senden beenden*. Nach spätestens 2 Minuten (einstellbar) hört der Client von selbst auf.
+- **Kanal wechseln:** Lenkrad Weiter/Zurück, ⏮ ⏭ auf dem Display oder im Menü (☰) unter *Kanäle* antippen.
+- **Ton aus/an:** Play/Pause auf dem Display.
+- **Menü:** Reiter *Kanäle*, *Räume*, *Stationen* (wer im Kanal ist), *Gehört* (letzte Durchgänge).
+
+![Senden](bilder/21-auto-senden.webp)
+![Menü](bilder/21-auto-menue.webp)
+
+**Funkbild gestalten:**
+
+![Funkbild](bilder/21b-auto-funkbild.webp)
+
+① **Stil:** *Funkdisplay* (wie ein Funkgerät), *Großes Rufzeichen* (nur das Wichtigste, riesig) oder *N8-Karte*.
+② **Akzentfarbe** – *wie Farbprofil* folgt der Darstellung des Clients. ③ **Hintergrund** Dunkel, Schwarz (OLED) oder Hell.
+④ **Was das Bild zeigt:** Kanal, Name und Ort, Zustand mit Zeit, Pegel, zuletzt gehört, Uhrzeit, Betriebsart, Stationen.
+Dazu *Rufzeichen extra groß* und *Roter Rahmen beim Senden*.
+
+![Großes Rufzeichen](bilder/21-auto-gross.webp)
+![N8-Karte](bilder/21-auto-karte.webp)
+![Hell](bilder/21-auto-hell.webp)
+
+**Knöpfe und Lenkrad:**
+
+![Knöpfe und Lenkrad](bilder/21c-auto-knoepfe.webp)
+
+① **Knöpfe neben Play/Pause** – ↑ schiebt nach vorne, ⊖ blendet aus, ⊕ blendet ein (höchstens 4): *Senden*,
+*QRV / QRL / QRT*, *Heimkanal*, *Verbinden / Trennen*, *APRS-Bake* (nur mit eingeschaltetem APRS). Mit ⏮ ⏭ für den Kanal
+passen meist 2 Knöpfe in die Leiste, der Rest liegt unter *…*. ② **Play/Pause am Lenkrad** (Senden ein/aus, Ton aus/an oder
+nichts), **Weiter/Zurück** (Kanal oder frei – dann passen bis zu 4 Knöpfe) und **Senden endet spätestens nach** 30 s bis 5 min.
+
+Unter **Menü & Verbindung:** *Android Auto verwenden*, *Beim Start von Android Auto verbinden* und die **Reiter im Menü**
+(Reihenfolge, höchstens 4). Alles steht auch im Codeplug (*Gerät programmieren → Alle Einstellungen*).
+
+**Einrichtung am Handy (einmalig):** Android Auto zeigt von sich aus nur Apps aus dem Play Store.
+1. *Einstellungen → Android Auto* öffnen, ganz unten zehnmal auf **Version** tippen (Entwicklermodus).
+2. Oben rechts ⋮ → **Entwicklereinstellungen** → **Unbekannte Quellen** einschalten.
+3. Handy mit dem Auto verbinden – der N8 Client steht bei den Apps (sonst unter *Launcher anpassen* einblenden).
+
+Gesprochen wird über das **Mikrofon des Handys** (Handy in der Halterung, nicht in der Tasche). Das Auto-Mikrofon gibt
+Android Auto nur an Telefonie-Apps.
 
 ## Auf dem Handy
 

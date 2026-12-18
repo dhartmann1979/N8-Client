@@ -2,6 +2,51 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.83.0] – 2026-12-18
+
+### 🚗 Android Auto
+
+**Der Wunsch (Daniel, 18.12.2026):** „Android Auto Unterstützung einbauen – optisch perfekt und anpassbar.“
+
+Der N8 Client erscheint im Auto bei den **Audio-Apps**. Android Auto baut die Oberfläche selbst (Vorlagen des Fahrzeugs,
+damit nichts vom Fahren ablenkt) – eigene Bedienelemente erlaubt es nicht. Ganz frei gestaltbar ist nur das **große Bild**
+der Wiedergabe-Seite: Das zeichnet der Client jetzt selbst im N8-Design und schickt es bei jeder Änderung neu.
+
+**Im Auto:**
+
+- **Funkbild** mit Kanal (Nummer, Name, 3/12), großem Rufzeichen des Sprechers, Name und Ort, Zustand *Bereit / Empfang /
+  Senden* mit Zeit, Pegel (Empfang bzw. Mikrofon), *zuletzt gehört*, Betriebsart und Stationen im Kanal. Beim Senden das
+  eigene Rufzeichen in Rot und ein **roter Rahmen**.
+- **Titel und Untertitel** wie am Funkgerät (Sprecher · Name · Kanal bzw. Kanal · QRV · Stationen).
+- **Play/Pause** auf dem Display schaltet den Ton, **⏮ ⏭** wechseln den Kanal.
+- **Eigene Knöpfe:** Senden (wird beim Senden zu *Senden beenden*), QRV/QRL/QRT, Heimkanal, Verbinden/Trennen, APRS-Bake.
+- **Lenkradtasten:** Play/Pause = **Senden ein/aus**, Weiter/Zurück = Kanal.
+- **Menü** mit Reitern *Kanäle* (Kanalliste aus der CPS bzw. alle Räume), *Räume*, *Stationen*, *Gehört* – ein Kanal
+  antippen schaltet um.
+- Senden per Knopf oder Lenkrad **endet spätestens nach 2 Minuten** (einstellbar), auch wenn Android Auto getrennt wird.
+- Beim Verbinden mit dem Auto baut der Client die FRN-Verbindung auf (abschaltbar). Läuft der Client nicht, startet er;
+  sonst zeigt das Auto *N8 Client öffnen*.
+
+**Anpassbar** unter *Einstellungen → Android Auto* – mit **Live-Vorschau** im Android-Auto-Stil (Live, Bereit, Empfang,
+Senden, Getrennt; Wiedergabe und Menü):
+
+- **Stil:** *Funkdisplay*, *Großes Rufzeichen* oder *N8-Karte* (Glas-Karte mit Logo)
+- **Akzentfarbe** (wie Farbprofil, N8-Blau, Cyan, Grün, Bernstein, Magenta) und **Hintergrund** (Dunkel, Schwarz/OLED, Hell)
+- **Was das Bild zeigt** (8 Inhalte einzeln), *Rufzeichen extra groß*, *Roter Rahmen beim Senden*
+- **Knöpfe** und **Reiter** in eigener Reihenfolge (je höchstens 4)
+- **Lenkrad** Play/Pause (Senden, Ton, nichts), Weiter/Zurück (Kanal oder frei für Knöpfe), höchste Sendedauer (30 s–5 min)
+
+Die Einstellungen stehen im **Codeplug** (CPS „Alle Einstellungen“) und haben *⟲ Standard*.
+
+**Wichtig:** Weil der Client nicht aus dem Play Store kommt, in Android Auto einmal **„Unbekannte Quellen“** einschalten
+(Android Auto → zehnmal auf *Version* tippen → ⋮ → *Entwicklereinstellungen*). Gesprochen wird über das **Handy-Mikrofon** –
+das Auto-Mikrofon gibt Android Auto nur an Telefonie-Apps, deren Vorlage bei Google noch im Beta-Test ist.
+
+**Technik:** `N8CarService` (MediaBrowserService, Mediensitzung, eigene Knöpfe, Listen), `CarHub` (Zustand und Befehle),
+`N8CarArtProvider` (liefert das Bild als Inhalts-Adresse), `automotive_app_desc.xml`; in Dart `core/car_auto.dart`
+(Einstellungen, Zuordnung der Tasten, testbar), `core/car_bridge.dart`, `ui/widgets/car_art.dart`, `ui/pages/car_settings.dart`.
+Anleitung Abschnitt 21 mit Bildern, README und Screenshots `desktop-auto*`/`handy-auto` sind neu. Tests: 209.
+
 ## [1.82.0] – 2026-12-17
 
 ### 🎧 Bluetooth-PTT direkt am PoC-Gerät einrichten (Hytera P50)

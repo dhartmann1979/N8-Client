@@ -61,6 +61,16 @@ shot desktop-vox         1440 900 N8_TAB=settings N8_SETTINGS=vox N8_VOX=1
 shot desktop-busylight   1440 900 N8_TAB=settings N8_SETTINGS=busylight N8_DEMO_IDLE=1
 SHOT_WAIT=12 shotclick desktop-busylight-farbe 1440 900 420 409 N8_TAB=settings N8_SETTINGS=busylight N8_DEMO_IDLE=1
 SHOT_WAIT=12 shotclick desktop-busylight-ton   1440 900 420 575 N8_TAB=settings N8_SETTINGS=busylight N8_DEMO_IDLE=1
+# 1.83.0: Android Auto (Vorschau, Stile, Einstellungen)
+shot desktop-auto            1440 900 N8_TAB=settings N8_SETTINGS=auto N8_CAR=1
+shot desktop-auto-senden     1440 900 N8_TAB=settings N8_SETTINGS=auto N8_CAR=1 N8_DEMO_TX=1
+shot desktop-auto-gross      1440 900 N8_TAB=settings N8_SETTINGS=auto N8_CAR=1 N8_CAR_CFG='{"style":"gross"}'
+shot desktop-auto-karte      1440 900 N8_TAB=settings N8_SETTINGS=auto N8_CAR=1 N8_CAR_CFG='{"style":"karte","accent":"cyan"}'
+shot desktop-auto-hell       1440 900 N8_TAB=settings N8_SETTINGS=auto N8_CAR=1 N8_CAR_CFG='{"background":"light","accent":"n8"}' N8_CAR_STATE=idle
+shot desktop-auto-menue      1440 900 N8_TAB=settings N8_SETTINGS=auto N8_CAR=1 N8_CAR_VIEW=list
+shot desktop-auto-funkbild   1440 900 N8_TAB=settings N8_SETTINGS=autolook N8_CAR=1
+shot desktop-auto-knoepfe    1440 900 N8_TAB=settings N8_SETTINGS=autokeys N8_CAR=1
+shot handy-auto               412 892 N8_TAB=settings N8_SETTINGS=auto N8_CAR=1
 shot desktop-darstellung 1440 900 N8_TAB=settings N8_SETTINGS=look
 shot desktop-farben      1440 900 N8_TAB=settings N8_SETTINGS=theme
 shot desktop-impressum   1440 900 N8_TAB=settings N8_SETTINGS=about N8_LEGAL=impressum
