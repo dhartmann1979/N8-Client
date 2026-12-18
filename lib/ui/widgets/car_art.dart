@@ -161,20 +161,24 @@ class CarArtPainter extends CustomPainter {
 
   void _bg(Canvas cv, {bool glow = false}) {
     const r = Rect.fromLTWH(0, 0, carArtSize, carArtSize);
-    // drei Stützstellen 0…1: mit nur zwei Stellen unter 1 zeichnete die Grafik eine harte Kante in die Ecke
-    cv.drawRect(r, Paint()..shader = ui.Gradient.linear(Offset.zero, const Offset(carArtSize, carArtSize), [t.bg2, t.bg, t.bg], [0, .75, 1]));
+    // Grund + weicher heller Schein oben links (Verläufe zeichnete die Grafik mit harter Kante)
+    cv.drawRect(r, Paint()..color = t.bg);
+    _glow(cv, Offset.zero, carArtSize * 1.1, t.bg2, 1);
     if (glow) {
       final g = s.radio == CarRadio.idle ? t.accent : t.stateColor(s.radio);
       _glow(cv, const Offset(carArtSize * .82, carArtSize * .12), carArtSize * .75, g, t.light ? .22 : .30);
     }
   }
 
-  /// Weicher Schein: über die ganze Fläche gemalt (ein Kreis hätte einen sichtbaren Rand).
+  /// Weicher Schein: weichgezeichneter Kreis. (Ein Verlauf ins Durchsichtige zeichnete in der Linux-/Android-Grafik
+  /// eine harte, dunkle Kante.)
   void _glow(Canvas cv, Offset c, double radius, Color col, double alpha) {
-    cv.drawRect(
-        const Rect.fromLTWH(0, 0, carArtSize, carArtSize),
+    cv.drawCircle(
+        c,
+        radius * .55,
         Paint()
-          ..shader = ui.Gradient.radial(c, radius, [col.withValues(alpha: alpha), col.withValues(alpha: alpha * .35), col.withValues(alpha: 0)], [0, .55, 1]));
+          ..color = col.withValues(alpha: alpha)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * .35));
   }
 
   void _chip(Canvas cv, Rect r, String txt, Color fill, Color fg, {double fs = 20}) {
@@ -234,7 +238,9 @@ class CarArtPainter extends CustomPainter {
       }
       final right = s.channelCount > 0 && s.channelNo > 0 ? '${s.channelNo}/${s.channelCount}' : '';
       final rw = right.isEmpty ? 0.0 : 80.0;
-      _text(cv, s.channelLabel.isEmpty ? s.server : s.channelLabel, Offset(cx, y + 6), 30, t.text, maxW: carArtSize - pad - cx - rw, w: FontWeight.w700);
+      // Bereit: der Kanal steht schon groß darunter – hier dann der Server
+      final row = s.radio == CarRadio.idle && s.channelLabel.isNotEmpty ? s.server : (s.channelLabel.isEmpty ? s.server : s.channelLabel);
+      _text(cv, row, Offset(cx, y + 6), 30, t.text, maxW: carArtSize - pad - cx - rw, w: FontWeight.w700);
       if (right.isNotEmpty) _text(cv, right, Offset(carArtSize - pad, y + 10), 24, t.dim, align: TextAlign.right);
       y += 64;
     }
@@ -248,7 +254,7 @@ class CarArtPainter extends CustomPainter {
     _text(cv, _bigText, Offset(pad, y), bigSize, bigCol, w: FontWeight.w700, maxW: w, minSize: 34);
     y += bigSize + 12;
     if (c.shows('name')) {
-      final sub = _active ? s.name : (s.radio == CarRadio.idle ? s.server : (s.radio == CarRadio.offline ? 'Kanal wählen oder Verbinden' : s.server));
+      final sub = _active ? s.name : (s.radio == CarRadio.idle ? s.own : (s.radio == CarRadio.offline ? 'Kanal wählen oder Verbinden' : s.server));
       _text(cv, sub, Offset(pad, y), 28, t.dim, maxW: w, w: FontWeight.w400);
       y += 44;
     }
@@ -317,7 +323,7 @@ class CarArtPainter extends CustomPainter {
     }
     if (c.shows('level')) _meter(cv, Rect.fromLTWH(pad, carArtSize - (c.shows('channel') ? 80.0 : 28.0) - 22, w, 16), segs: 32);
     if (c.shows('channel')) {
-      final ch = [if (s.channelNo > 0) '${s.channelNo}', s.channelLabel.isEmpty ? s.server : s.channelLabel].join(' · ');
+      final ch = s.radio == CarRadio.idle ? s.server : [if (s.channelNo > 0) '${s.channelNo}', s.channelLabel.isEmpty ? s.server : s.channelLabel].join(' · ');
       final cnt = c.shows('count') && s.stations > 0 ? '${s.stations} Stationen' : '';
       _text(cv, ch, const Offset(pad, carArtSize - 66), 30, t.text, maxW: w - (cnt.isEmpty ? 0 : 160), w: FontWeight.w700);
       if (cnt.isNotEmpty) _text(cv, cnt, const Offset(carArtSize - pad, carArtSize - 62), 24, t.dim, align: TextAlign.right, w: FontWeight.w400);
@@ -372,7 +378,7 @@ class CarArtPainter extends CustomPainter {
     _text(cv, _bigText, Offset(ix, y), size, bigCol, w: FontWeight.w700, maxW: iw, minSize: 30);
     y += size + 14;
     if (c.shows('name')) {
-      _text(cv, _active ? s.name : s.server, Offset(ix, y), 26, t.dim, maxW: iw, w: FontWeight.w400);
+      _text(cv, _active ? s.name : (s.radio == CarRadio.idle ? s.own : s.server), Offset(ix, y), 26, t.dim, maxW: iw, w: FontWeight.w400);
       y += 42;
     }
     if (c.shows('level')) _meter(cv, Rect.fromLTWH(ix, card.bottom - 44, iw, 18), segs: 28);
@@ -384,7 +390,7 @@ class CarArtPainter extends CustomPainter {
         _chip(cv, Rect.fromLTWH(fx, fy, 44, 40), '${s.channelNo}', t.accent, Colors.white, fs: 24);
         fx += 56;
       }
-      _text(cv, s.channelLabel.isEmpty ? s.server : s.channelLabel, Offset(fx, fy + 6), 28, t.text, maxW: carArtSize - pad - fx, w: FontWeight.w700);
+      _text(cv, s.radio == CarRadio.idle || s.channelLabel.isEmpty ? s.server : s.channelLabel, Offset(fx, fy + 6), 28, t.text, maxW: carArtSize - pad - fx, w: FontWeight.w700);
       fy += 52;
     }
     final chips = <(String, Color)>[

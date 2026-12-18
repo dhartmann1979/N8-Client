@@ -664,8 +664,8 @@ class CarControlsBox extends StatelessWidget {
       ),
       Text(
         c.skipKeys == 'channel'
-            ? 'Mit ⏮ ⏭ für den Kanal passen meist 2 Knöpfe in die Leiste, der Rest liegt unter „…“.'
-            : 'Ohne ⏮ ⏭ passen bis zu 4 Knöpfe in die Leiste.',
+            ? 'Mit Weiter/Zurück für den Kanal passen meist 2 Knöpfe in die Leiste, der Rest liegt unter „…“.'
+            : 'Ohne Weiter/Zurück passen bis zu 4 Knöpfe in die Leiste.',
         style: TextStyle(fontSize: 11.5, color: l.textDim),
       ),
     ]);
@@ -683,7 +683,7 @@ class CarControlsBox extends StatelessWidget {
       ),
       const SizedBox(height: 12),
       N8Select<String>(
-        label: 'Weiter/Zurück (Lenkrad und ⏮ ⏭)',
+        label: 'Weiter/Zurück (Lenkrad und Display)',
         value: c.skipKeys,
         items: [for (final e in carSkipKeys.entries) (e.key, e.value)],
         onChanged: (v) {

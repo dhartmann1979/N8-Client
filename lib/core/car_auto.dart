@@ -12,9 +12,9 @@
 
 /// Bildstile der Wiedergabe-Seite (ID → Bezeichnung, Erklärung).
 const carStyles = <String, (String, String)>{
-  'funk': ('Funkdisplay', 'Wie das Display eines Funkgeräts: Kanalzeile, großes Rufzeichen, Pegel'),
-  'gross': ('Großes Rufzeichen', 'Nur das Wichtigste, riesig – gut ablesbar auf kleinen Displays'),
-  'karte': ('N8-Karte', 'Glas-Karte im Stil des N8 Clients mit Farbverlauf'),
+  'funk': ('Funkdisplay', 'Wie ein Funkgerät: Kanal, Rufzeichen, Pegel'),
+  'gross': ('Großes Rufzeichen', 'Nur das Wichtigste, riesig und mittig'),
+  'karte': ('N8-Karte', 'Glas-Karte im N8-Stil mit Logo'),
 };
 
 /// Akzentfarben (ID → Bezeichnung, ARGB). 'auto' = Farbe des gewählten Farbprofils.
