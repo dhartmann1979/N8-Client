@@ -2,6 +2,22 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.84.0] – 2026-12-20
+
+### 📻 CPS für Embo Zero (T-Embed)
+
+**Der Wunsch (Daniel, 20.12.2026):** Eine FRN-App für Embo Zero im MiniPoC-Stil, deren FRN-Daten sich auch mit dem
+N8 Client im CPS-Modus einstellen lassen.
+
+Die neue FRN-App in **Embo Zero 2.8** (LilyGo T-Embed CC1101) bringt den N8-Programmierdienst gleich mit: gleiches
+Protokoll (Port 47800, Suche per UDP, Bestätigung am Gerät, PIN), gleiches Codeplug-Format. Der N8 Client findet den
+T-Embed deshalb ganz normal unter *CPS → Mit Gerät verbinden → WLAN*.
+
+- **Kennwort über WLAN:** Meldet ein Gerät `passwordOverWlan` (bei Embo Zero im FRN-Menü *Kennwort über WLAN annehmen*,
+  abschaltbar), schickt die CPS das FRN-Kennwort beim Schreiben mit. Der T-Embed hat kein USB-ADB, das Kennwort ginge
+  sonst gar nicht aufs Gerät. Für Android-Geräte bleibt alles wie bisher: Kennwort nur über USB.
+- Die Verbindungszeile zeigt jetzt die Gegenstelle, z. B. *Embo Zero FRN 1.0.0* statt immer *N8 Client*.
+
 ## [1.83.0] – 2026-12-18
 
 ### 🚗 Android Auto

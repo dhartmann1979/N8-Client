@@ -369,7 +369,7 @@ class _CpsPageState extends State<CpsPage> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(on ? link!.label : 'Kein Gerät verbunden', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: l.text)),
-            Text(on ? 'WLAN · N8 Client ${link!.info['version'] ?? ''}' : 'Geräte im selben WLAN werden automatisch gesucht.',
+            Text(on ? 'WLAN · ${link!.appText}' : 'Geräte im selben WLAN werden automatisch gesucht.',
                 style: TextStyle(fontSize: 12, color: l.textDim)),
           ]),
         ),
@@ -432,7 +432,7 @@ class _CpsPageState extends State<CpsPage> {
   Widget _statusBar(N8Look l) {
     final on = link != null;
     final txt = on
-        ? (narrow ? '${link!.usb ? 'USB' : 'WLAN'} · ${link!.label}' : 'Verbunden über ${link!.usb ? 'USB' : 'WLAN'} · ${link!.label} · N8 Client ${link!.info['version'] ?? ''}')
+        ? (narrow ? '${link!.usb ? 'USB' : 'WLAN'} · ${link!.label}' : 'Verbunden über ${link!.usb ? 'USB' : 'WLAN'} · ${link!.label} · ${link!.appText}')
         : 'Kein Gerät verbunden';
     return Row(children: [
       Icon(Icons.circle, size: 9, color: toneColor(on ? N8Tone.ok : N8Tone.idle)),
@@ -628,7 +628,7 @@ class _CpsPageState extends State<CpsPage> {
           value: cp.password ?? '',
           password: true,
           onChanged: (v) => edit(() => cp.password = v),
-          help: 'Leer lassen = Kennwort am Gerät bleibt unverändert. Geht nur über USB aufs Gerät.',
+          help: 'Leer lassen = Kennwort am Gerät bleibt unverändert. Geht nur über USB aufs Gerät (Embo Zero: auch über WLAN, wenn am T-Embed erlaubt).',
         ),
       ),
       _two(N8Field(label: 'Ort – Ortsteil', value: '${a['city'] ?? ''}', onChanged: (v) => set('city', v)),
@@ -1893,7 +1893,7 @@ class _CpsPageState extends State<CpsPage> {
     final ln = link;
     if (ln == null) return;
     final diff = cp.diff(onDevice ?? Codeplug());
-    if (!ln.usb && (cp.password ?? '').isNotEmpty) diff['FRN-Konto'] = '${diff['FRN-Konto'] ?? 'unverändert'} · Kennwort nur über USB';
+    if (!ln.sendsPassword && (cp.password ?? '').isNotEmpty) diff['FRN-Konto'] = '${diff['FRN-Konto'] ?? 'unverändert'} · Kennwort nur über USB';
     var writing = app.demo && env['N8_CPS_DIALOG'] == 'write';
     if (!mounted) return;
     await _dialog('Aufs Gerät schreiben', Icons.upload_outlined, (l, set) {

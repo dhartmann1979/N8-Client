@@ -134,6 +134,16 @@ class CpsLink {
 
   CpsLink(this.base, {required this.usb, required this.label});
 
+  /// 1.84.0: Embo Zero (T-Embed) und andere Geräte, die das FRN-Kennwort ausdrücklich auch über WLAN annehmen
+  /// (`passwordOverWlan` in /cps/info, am Gerät abschaltbar). Sonst geht das Kennwort nur über USB.
+  bool get passwordOverWlan => info['passwordOverWlan'] == true;
+
+  /// Kennwort darf mitgeschickt werden.
+  bool get sendsPassword => usb || passwordOverWlan;
+
+  /// Name der Gegenstelle für die Anzeige: „N8 Client 1.83.0“ oder z. B. „Embo Zero FRN 1.0.0“.
+  String get appText => '${info['app'] ?? 'N8 Client'} ${info['version'] ?? ''}'.trim();
+
   Map<String, String> get _hdr => {'Content-Type': 'application/json', if (token != null) 'Authorization': 'Bearer $token'};
 
   Future<Map<String, dynamic>> _req(String method, String path, {Object? body, Duration timeout = const Duration(seconds: 20)}) async {
@@ -192,7 +202,7 @@ class CpsLink {
 
   Future<Codeplug> read() async => Codeplug.decode(jsonEncode(await _req('GET', '/cps/codeplug')));
 
-  Future<Map<String, dynamic>> write(Codeplug cp) => _req('PUT', '/cps/codeplug', body: cp.toJson(withPassword: usb), timeout: const Duration(seconds: 40));
+  Future<Map<String, dynamic>> write(Codeplug cp) => _req('PUT', '/cps/codeplug', body: cp.toJson(withPassword: sendsPassword), timeout: const Duration(seconds: 40));
 
   Future<void> undo() => _req('POST', '/cps/undo', timeout: const Duration(seconds: 40));
 
