@@ -22,6 +22,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../audio/tx_tail.dart';
 import 'byte_reader.dart';
 import 'gsm610.dart';
 import 'models.dart';
@@ -621,6 +622,7 @@ class FrnClient {
   void txEnd() {
     if (tx == TxState.idle) return;
     if (_txBuf.isNotEmpty && _txEnc != null) {
+      fadeOutTail(_txBuf); // 1.86.0: kein Knacks, wo die Stille des letzten Pakets beginnt
       final chunk = Int16List(frnPacketSamples)..setRange(0, _txBuf.length, _txBuf);
       _txBuf.clear();
       final pkt = _txEnc!.encodePacket(chunk);

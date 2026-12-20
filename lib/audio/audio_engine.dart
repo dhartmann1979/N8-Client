@@ -10,6 +10,7 @@ import 'package:flutter_recorder/flutter_recorder.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 
 import 'level.dart';
+import 'tx_tail.dart';
 
 class AudioDevice {
   final int id;
@@ -147,15 +148,47 @@ class AudioEngine {
       );
       _rxStream = src;
       _rxHandle = SoLoud.instance.play(src, volume: _volume);
+      _rxEndHint = false;
+      _rxLastData = DateTime.now();
+      _rxGuard?.cancel();
+      _rxGuard = Timer.periodic(const Duration(milliseconds: 100), (_) => _rxDrainCheck());
     } catch (e) {
       outputError = '$e';
     }
+  }
+
+  // 1.86.0: leer gelaufenen Wiedergabepuffer nicht bis zum erkannten Ende festhalten (siehe tx_tail.dart)
+  Timer? _rxGuard;
+  DateTime _rxLastData = DateTime(2000);
+  bool _rxEndHint = false;
+
+  /// Anzahl der Fälle, in denen ein angehaltener Rest vorzeitig ausgespielt wurde (Statistik/Prüfbericht).
+  int rxDrains = 0;
+
+  /// Server meldet „niemand spricht“ – was noch im Puffer liegt, sofort ausspielen statt auf Nachschub zu warten.
+  void rxEnding() {
+    if (_rxStream == null) return;
+    _rxEndHint = true;
+    _rxDrainCheck();
+  }
+
+  void _rxDrainCheck() {
+    final h = _rxHandle;
+    if (h == null) return;
+    try {
+      final paused = SoLoud.instance.getPause(h);
+      if (RxDrain.shouldPlay(paused: paused, sinceData: DateTime.now().difference(_rxLastData), endHint: _rxEndHint)) {
+        SoLoud.instance.setPause(h, false);
+        rxDrains++;
+      }
+    } catch (_) {}
   }
 
   void rxAudio(Int16List pcm) {
     rx.pushDelayed(pcm, outputReady && !muted ? playDelay : Duration.zero);
     final s = _rxStream;
     if (s == null) return;
+    _rxLastData = DateTime.now();
     try {
       SoLoud.instance.addAudioDataStream(s, Uint8List.view(pcm.buffer, pcm.offsetInBytes, pcm.lengthInBytes));
     } catch (_) {}
@@ -165,6 +198,8 @@ class AudioEngine {
     final s = _rxStream;
     _rxStream = null;
     _rxHandle = null;
+    _rxGuard?.cancel();
+    _rxGuard = null;
     if (s == null) return;
     try {
       SoLoud.instance.setDataIsEnded(s);
@@ -359,6 +394,8 @@ class AudioEngine {
     await restartInput(reason);
   }
 
+  bool get capturing => _capturing;
+
   void stopCapture() {
     _onMic = null;
     _micWatch?.cancel();
@@ -439,6 +476,7 @@ class AudioEngine {
   }
 
   Future<void> dispose() async {
+    _rxGuard?.cancel();
     stopCapture();
     await _micSub?.cancel();
     try {

@@ -2,6 +2,29 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.86.0] – 2026-12-21
+
+### 🎙️ Kein Stottern mehr am Ende eines Durchgangs
+
+**Die Meldung (Dennis, über Daniel, 21.12.2026):** „Am Ende eines Durchganges, also wenn ich die PTT loslasse,
+stottert mein Ende“ – unter Android.
+
+Zwei Ursachen, beide im Client, beide unter Android am deutlichsten:
+
+- **Das letzte Wort wurde abgeschnitten.** Das Mikrofon liefert seine Daten in Blöcken von 256 ms. Beim Loslassen
+  der PTT stoppte der Client sofort – der angefangene Block und die Eingangsverzögerung des Geräts (unter Android
+  50–150 ms, im Headset-/robusten Modus mehr) gingen verloren, das Ende brach mitten in der Silbe ab. Jetzt läuft das
+  Mikrofon nach dem Loslassen kurz nach (0,15–0,45 s), bis der Block mit dem zuletzt Gesprochenen da ist; erst dann
+  gehen das letzte Paket und das Ende („RX0“) an den Server. Die Anzeige springt trotzdem sofort auf „Bereit“.
+  Wer in dieser kurzen Zeit wieder drückt, sendet einfach weiter – ohne neue Freigabe.
+- **Bei den Zuhörern hing das letzte Stück.** Lief der Wiedergabepuffer kurz vor Schluss leer (Mobilfunk,
+  ungleichmäßiger Takt), wartete er auf 250 ms Nachschub. Das letzte Paket hat aber nur 200 ms – es blieb liegen, bis
+  das Ende erkannt war (bis zu 0,9 s), und kam dann hinterher: „…Wor – – – t“. Jetzt spielt der Client einen
+  angehaltenen Rest sofort aus, sobald der Server „niemand spricht“ meldet oder 300 ms lang nichts mehr kam.
+- Das letzte Paket wird vor der Stille sanft ausgeblendet (kein Knacks).
+- Neue Tests (`test/tx_tail_test.dart`). Der Empfangsteil hilft allen Zuhörern mit N8 Client ab 1.86.0, egal womit
+  gesendet wird; der Sendeteil hilft allen, die mit 1.86.0 senden.
+
 ## [1.85.1] – 2026-12-20
 
 ### 🔌 T-Embed am USB: Verbinden robuster

@@ -237,6 +237,8 @@ In QRL/QRT zeigt die PTT-Taste das Ohr bzw. den durchgestrichenen Lautsprecher, 
 - **② PTT:** gedrückt halten und sprechen, loslassen zum Hören. Die Taste füllt den Platz unter dem Funkdisplay und wird beim
   Senden **magenta**; „Warte auf Freigabe“ heißt, der Server hat noch nicht freigegeben (z. B. weil gerade jemand spricht).
   Statt der Maus geht auch die **Leertaste** (nicht beim Tippen im Chat) oder eine Bluetooth-Taste.
+  Nach dem Loslassen nimmt das Mikrofon noch einen Wimpernschlag (0,15–0,45 s) auf, damit das letzte Wort vollständig
+  ankommt (ab 1.86.0); wer gleich wieder drückt, sendet ohne neue Freigabe weiter.
 - **③ Chat:** Nachricht an den Raum; private Unterhaltungen erscheinen als eigene Reiter mit Zähler. Das Besen-Symbol oben
   rechts im Chat leert den offenen Raum-Chat, schließt eine private Unterhaltung oder leert alle Chats (mit Rückfrage) –
   nur hier im Client, auf dem Server bleibt alles erhalten.

@@ -18,6 +18,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../audio/audio_engine.dart';
 import '../audio/bt_audio.dart';
+import '../audio/tx_tail.dart';
 import '../frn/dashboard.dart';
 import '../frn/frn_client.dart';
 import '../frn/models.dart';
@@ -1648,6 +1649,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         }
       case FrnClientsEvent():
         if (!demo) db.upsertStations(e.stations);
+        // 1.86.0: Server meldet „niemand spricht“ – Rest im Wiedergabepuffer gleich ausspielen (kein Stottern am Ende)
+        if (frn.rxActive && frn.talkerFromList == 0) audio.rxEnding();
         // neue Station im Raum: Rollen bald auffrischen statt erst nach einer Minute
         if (_helloTries < 0 && e.stations.any((st) => !extrasById.containsKey(st.id))) {
           _helloTimer?.cancel();
@@ -1680,7 +1683,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         _endRx();
       case FrnTxEvent():
         if (e.state == TxState.tx && settings.grantBeep) unawaited(audio.beep(freq: 1200, ms: 70, level: .18));
-        if (e.state == TxState.idle && pttActive) {
+        if (e.state == TxState.idle && (pttActive || _tail != null)) {
           // Server hat nicht freigegeben oder Verbindung weg
           _stopTxLocal();
         }
@@ -1874,6 +1877,19 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
       notifyListeners();
       return;
     }
+    if (_tail != null && frn.tx != TxState.idle) {
+      // gleich wieder gedrückt, während das Mikrofon noch nachläuft: derselbe Durchgang geht weiter (kein RX0/TX0)
+      _tailTimer?.cancel();
+      _tailTimer = null;
+      _tail = null;
+      pttActive = true;
+      pttSource = source;
+      txStart = DateTime.now();
+      _lastActivity = txStart!;
+      _armTxTimeout();
+      notifyListeners();
+      return;
+    }
     if (!frn.online) {
       if (_rememberPtt(source)) return;
       log.warn('Senden nicht möglich: nicht mit einem FRN-Server verbunden');
@@ -1897,6 +1913,8 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
           gateway.level = audio.lastMicRawDb;
           frn.txAudio(pcm);
           _txStats(pcm);
+          final t = _tail;
+          if (t != null && t.doneAfterChunk(DateTime.now())) _finishTx();
         });
     if (btOnDemandActive && !_btLinkOn) {
       // Bluetooth-Mikrofon erst verbinden, dann aufnehmen – die Freigabe des Servers dauert ohnehin länger
@@ -1919,6 +1937,11 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     } else {
       capture();
     }
+    _armTxTimeout();
+    notifyListeners();
+  }
+
+  void _armTxTimeout() {
     _txTimeout?.cancel();
     if (settings.txTimeoutSec > 0) {
       _txTimeout = Timer(Duration(seconds: settings.txTimeoutSec), () {
@@ -1926,17 +1949,44 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
         _stopTx();
       });
     }
-    notifyListeners();
   }
+
+  /// 1.86.0: Nachlauf nach dem Loslassen – das Mikrofon läuft weiter, bis der Block mit dem zuletzt Gesprochenen
+  /// da ist (siehe audio/tx_tail.dart). Die Anzeige springt sofort auf „nicht senden“.
+  TxTail? _tail;
+  Timer? _tailTimer;
 
   void _stopTx() {
     if (!pttActive) return;
-    _stopTxLocal();
-    if (!demo) {
-      frn.txEnd();
-      if (settings.rogerBeep) unawaited(audio.beep(freq: 1600, freq2: 1100, ms: 160, level: .15));
+    if (demo || frn.tx == TxState.idle || !audio.capturing) {
+      _stopTxLocal();
+      if (!demo) _sendTxEnd();
+      notifyListeners();
+      return;
     }
+    final now = DateTime.now();
+    pttActive = false;
+    pttSource = '';
+    txStart = null;
+    _lastActivity = now;
+    _txTimeout?.cancel();
+    _tail = TxTail(now);
+    _tailTimer?.cancel();
+    _tailTimer = Timer(TxTail.maxWait, _finishTx);
     notifyListeners();
+  }
+
+  /// Ende des Nachlaufs: Mikrofon zu, letztes Paket und „RX0“ senden.
+  void _finishTx() {
+    if (_tail == null) return;
+    _stopTxLocal();
+    _sendTxEnd();
+    notifyListeners();
+  }
+
+  void _sendTxEnd() {
+    frn.txEnd();
+    if (settings.rogerBeep) unawaited(audio.beep(freq: 1600, freq2: 1100, ms: 160, level: .15));
   }
 
   void _beginTxStats() {
@@ -1966,6 +2016,9 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
   }
 
   void _stopTxLocal() {
+    _tailTimer?.cancel();
+    _tailTimer = null;
+    _tail = null;
     _lastActivity = DateTime.now();
     _endTxStats();
     pttActive = false;
@@ -3268,6 +3321,7 @@ class AppController extends ChangeNotifier implements KeyHost, AprsHost {
     aprs.dispose();
     busylight.dispose();
     _txTimeout?.cancel();
+    _tailTimer?.cancel();
     _updateTimer?.cancel();
     _netWait?.cancel();
     _cacheTimer?.cancel();

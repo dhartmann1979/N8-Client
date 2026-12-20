@@ -254,6 +254,9 @@ test/          gsm610_test.dart, frn_client_test.dart (+ Referenzdaten aus tool/
 Anmeldung mit `CT:<VX>2014003</VX><EA>…</EA><PW>…</PW><ON>Rufzeichen, Name</ON><CL>2</CL><BC>PC Only</BC>…<NT>Raum</NT>`.
 Danach fragt der Client mit `P` ab; der Server antwortet mit einem Typ-Byte (0 nichts, 1 Sendefreigabe, 2 Sprache mit 325 Byte
 GSM, 3 Stationsliste, 4 Text, 5 Räume, 6–10 Moderationslisten, 11 Senderechte-Modus). Senden: `TX0` → Freigabe → je 200 ms `TX1` + 325 Byte → `RX0`.
+Ab 1.86.0 läuft das Mikrofon nach dem Loslassen nach, bis der Block mit dem letzten Gesprochenen da ist (das Mikrofon
+liefert 256-ms-Blöcke), erst dann folgt `RX0`; beim Empfang wird ein leer gelaufener Puffer ausgespielt, sobald die
+Stationsliste „niemand spricht“ meldet – das Ende eines Durchgangs stottert nicht mehr.
 Text: `TM:<ID>…</ID><MS>…</MS>`. Moderation: `MC`/`UM`, `BC`/`UC`, `AA`/`DA` (ab 1.32.0 für OWNER, NETOWNER und ADMIN, der Server entscheidet) mit der Client-ID aus der
 Stationsliste in `<IP>…</IP>` – so liest sie der Java-FRN-Server, mit nur `<ID>` wie im [Protokoll](https://freeradionetwork.eu/frnprotocol.htm)
 trennt er den Absender („clientId is null“) –, zusätzlich `<ID>…</ID>`, `MC`/`BC` mit `<CMNT></CMNT>`; Zugangsliste `AT:<EA>…</EA><NI>-1</NI>`/`DT`, Senderecht
