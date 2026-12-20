@@ -419,6 +419,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Werkzeuge für libserialport (Embo Zero am USB, wird aus dem Quelltext gebaut)
+        run: brew install automake libtool
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
