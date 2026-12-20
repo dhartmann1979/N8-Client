@@ -146,7 +146,12 @@ class CpsLink {
 
   Map<String, String> get _hdr => {'Content-Type': 'application/json', if (token != null) 'Authorization': 'Bearer $token'};
 
-  Future<Map<String, dynamic>> _req(String method, String path, {Object? body, Duration timeout = const Duration(seconds: 20)}) async {
+  Future<Map<String, dynamic>> _req(String method, String path, {Object? body, Duration timeout = const Duration(seconds: 20)}) =>
+      send(method, path, body: body, timeout: timeout);
+
+  /// Eine Anfrage an den Programmier-Dienst. 1.85.0: überschreibbar – das Embo Zero (T-Embed) am USB-Kabel spricht
+  /// statt HTTP das Flipper-RPC und bildet die /cps-Anfragen selbst nach (embo/embo_usb.dart).
+  Future<Map<String, dynamic>> send(String method, String path, {Object? body, Duration timeout = const Duration(seconds: 20)}) async {
     final rq = http.Request(method, Uri.parse('$base$path'))..headers.addAll(_hdr);
     if (body != null) rq.body = jsonEncode(body);
     final http.Response r;

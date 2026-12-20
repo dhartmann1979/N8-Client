@@ -2,7 +2,7 @@ name: n8_client
 description: "N8 Client – FRN-Client (FreeRadioNetwork) im Die-N8schicht-Design für Windows, macOS, Linux, Android und iOS"
 publish_to: 'none'
 
-version: 1.84.0+99
+version: 1.85.0+100
 
 environment:
   sdk: ^3.14.0
@@ -30,6 +30,12 @@ dependencies:
   crypto: ^3.0.6
   sqlite3: ^3.9.2
   geolocator: ^14.0.1 # APRS-Positionsmeldung (GPS) – MIT
+  # 1.85.0: Embo Zero (T-Embed) am USB – serielle Schnittstelle (nur Desktop, eingebettet ohne Android-Teil) und
+  # Flipper-Protobuf-RPC. Beide LGPL-3.0/BSD-3-Clause, siehe THIRD_PARTY_NOTICES.md.
+  flutter_libserialport:
+    path: third_party/flutter_libserialport
+  protobuf: ^6.1.0
+  fixnum: ^1.1.1
 
 # SQLite3 Multiple Ciphers statt der reinen SQLite-Bibliothek: kann den Cache auf Wunsch verschlüsseln (Standard aus).
 # Unverschlüsselte Dateien liest und schreibt sie wie gewohnt. Lizenz MIT.

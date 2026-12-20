@@ -2,6 +2,28 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.85.0] – 2026-12-20
+
+### 🔌 CPS: Embo Zero (T-Embed) am USB-Kabel
+
+**Der Wunsch (Daniel, 20.12.2026):** Der N8 Client soll den T-Embed erkennen.
+
+Bisher suchte die CPS am USB nur Android-Geräte über ADB. Der T-Embed hat kein ADB und tauchte dort deshalb nie auf,
+nur über WLAN, und auch das nur bei laufender FRN-App mit eingeschaltetem Programmier-Dienst.
+
+- Unter *CPS → Mit Gerät verbinden → USB* erscheint jetzt **Embo Zero (T-Embed)** (USB-Kennung 303a:1001 bzw.
+  0483:5740), ganz ohne ADB oder Platform-Tools. Der Client schaltet den T-Embed selbst in den Programmier-Modus
+  (wie das Embo Zero Studio) und spricht mit ihm über das Flipper-RPC.
+- Codeplug lesen, schreiben und *Rückgängig* gehen direkt auf der SD-Karte (`/ext/apps_data/frn/codeplug.n8cp`,
+  Sicherung daneben). Am Kabel ohne PIN und mit FRN-Kennwort. Werte, die nur der T-Embed kennt (Kanal-Auswahl,
+  Gateway, PMR), bleiben beim Schreiben erhalten. Die FRN-App muss dafür nicht laufen; ab Embo Zero 2.8.3 übernimmt
+  sie einen neuen Stand auch im laufenden Betrieb.
+- **WLAN** am T-Embed einrichten geht am Kabel ebenfalls: das Netz wird gespeichert, der T-Embed verbindet sich beim
+  nächsten WLAN-Start damit. Gespeicherte Netze lassen sich löschen.
+- Die Geräteseite zeigt beim T-Embed *Firmware* und *Embo Zero FRN* statt Android-Version und N8-Client-Version.
+- Nur Windows, macOS und Linux. Das Embo Zero Studio muss dabei geschlossen sein (es belegt die Schnittstelle).
+- Neue Tests gegen eine nachgebildete SD-Karte (`test/embo_usb_test.dart`).
+
 ## [1.84.0] – 2026-12-20
 
 ### 📻 CPS für Embo Zero (T-Embed)

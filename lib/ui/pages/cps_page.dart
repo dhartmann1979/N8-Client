@@ -20,6 +20,7 @@ import '../../core/codeplug.dart';
 import '../../core/cps_client.dart';
 import '../../core/poc_device.dart';
 import '../../core/cps_discovery.dart';
+import '../../core/embo/embo_usb.dart';
 import '../../core/device_led.dart';
 import '../../core/settings.dart';
 import '../../core/settings_schema.dart';
@@ -545,10 +546,16 @@ class _CpsPageState extends State<CpsPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const SectionHeader('Gerät', icon: Icons.developer_board),
               _info(l, 'Modell', [i['vendor'], i['model']].where((e) => '${e ?? ''}'.isNotEmpty).join(' ')),
-              _info(l, 'Android', '${i['android'] ?? ''}'),
-              _info(l, 'N8 Client', '${i['version'] ?? ''}'),
+              if (i['firmware'] != null) ...[
+                // 1.85.0: Embo Zero (T-Embed) – keine Android-Version, eigene FRN-App statt N8 Client
+                _info(l, 'Firmware', '${i['firmware']}'),
+                _info(l, '${i['app'] ?? 'App'}', '${i['version'] ?? ''}'),
+              ] else ...[
+                _info(l, 'Android', '${i['android'] ?? ''}'),
+                _info(l, 'N8 Client', '${i['version'] ?? ''}'),
+              ],
               _info(l, 'PoC-Funkgerät', i['poc'] == true ? 'ja' : (i.isEmpty ? '' : 'nein')),
-              _info(l, 'Mini-Display', i['mini'] == true ? 'ja (160 × 128, ohne Touch)' : (i.isEmpty ? '' : 'nein')),
+              _info(l, 'Mini-Display', i['mini'] == true ? (i['firmware'] != null ? 'ja (320 × 170, Drehrad)' : 'ja (160 × 128, ohne Touch)') : (i.isEmpty ? '' : 'nein')),
               if (i['display'] case final Map d) ...[
                 _info(l, 'Display', '${d['label'] ?? ''}'),
                 _info(l, 'Ansicht (automatisch)', switch ('${d['class']}') {
@@ -1613,6 +1620,7 @@ class _CpsPageState extends State<CpsPage> {
 
   Future<void> _connect() async {
     List<AdbDevice> usb = [];
+    List<EmboPort> embo = [];
     String? adb;
     String scanNote = '';
     String ip = '';
@@ -1631,10 +1639,14 @@ class _CpsPageState extends State<CpsPage> {
     Future<void> scan(void Function(VoidCallback) set) async {
       if (!desk) return;
       set(() => scanning = true);
+      // 1.85.0: Embo Zero (T-Embed) am USB – ohne ADB, über die serielle Schnittstelle
+      embo = findEmboPorts().take(1).toList();
       try {
         adb = await findAdb(custom: adbPath);
         usb = adb == null ? [] : await Adb(adb!).devices();
-        scanNote = adb == null ? 'ADB nicht gefunden' : (usb.isEmpty ? 'Kein Gerät am USB – Kabel und USB-Debugging prüfen' : '');
+        scanNote = adb == null
+            ? (embo.isEmpty ? 'ADB nicht gefunden' : '')
+            : (usb.isEmpty && embo.isEmpty ? 'Kein Gerät am USB – Kabel und USB-Debugging prüfen' : '');
       } catch (e) {
         scanNote = 'ADB: $e';
       }
@@ -1696,9 +1708,15 @@ class _CpsPageState extends State<CpsPage> {
                 Navigator.pop(context);
                 _openUsb(adb!, d);
               } : null),
+        for (final e in embo)
+          row('Embo Zero (T-Embed)', 'USB · ${e.path}', N8Tone.ok, e.stateText, () {
+            disc?.stop();
+            Navigator.pop(context);
+            _openEmbo(e);
+          }, icon: Icons.settings_input_antenna),
         if (scanNote.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(scanNote, style: TextStyle(fontSize: 12.5, color: N8Colors.amber))),
         if (adb == null && !scanning) ...[
-          Text('Für USB braucht der Client die „Android SDK Platform-Tools“ (ADB) von Google. Herunterladen, entpacken und hier den Pfad zu adb angeben:',
+          Text('Für Android-Geräte am USB braucht der Client die „Android SDK Platform-Tools“ (ADB) von Google. Ein Embo Zero (T-Embed) geht ohne. Herunterladen, entpacken und hier den Pfad zu adb angeben:',
               style: TextStyle(fontSize: 12.5, color: l.textDim)),
           const SizedBox(height: 6),
           Row(children: [
@@ -1789,6 +1807,28 @@ class _CpsPageState extends State<CpsPage> {
       await _session(ln);
     } catch (e) {
       if (port != null) await adb.unforward(d.serial, port);
+      _say('$e', warn: true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  /// 1.85.0: Embo Zero (T-Embed) am USB-Kabel: Codeplug direkt auf der SD-Karte über das Flipper-RPC.
+  Future<void> _openEmbo(EmboPort p) async {
+    if (app.demo) return;
+    setState(() {
+      busy = true;
+      status = 'Verbinde mit dem T-Embed …';
+    });
+    final ln = EmboUsbLink(p.path);
+    try {
+      await ln.connect(status: (s) {
+        if (mounted) setState(() => status = s);
+      });
+      await ln.readInfo();
+      await _session(ln);
+    } catch (e) {
+      await ln.close();
       _say('$e', warn: true);
     } finally {
       if (mounted) setState(() => busy = false);

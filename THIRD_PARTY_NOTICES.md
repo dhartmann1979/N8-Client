@@ -63,6 +63,8 @@ IBM Plex Sans, Inter, Barlow, Exo 2, Rajdhani, JetBrains Mono und DSEG7 (7-Segme
 | wakelock_plus | Bildschirm anlassen | BSD-3-Clause |
 | flutter_svg | Logo | MIT |
 | geolocator | GPS für die APRS-Positionsmeldung | MIT |
+| flutter_libserialport (mit libserialport, eingebettet in `third_party/`) | Embo Zero (T-Embed) am USB, nur Desktop | MIT / LGPL-3.0 |
+| protobuf, fixnum | Flipper-RPC zum T-Embed (`lib/core/embo/proto/`, erzeugt aus den Flipper-Protobuf-Dateien) | BSD-3-Clause |
 
 Die vollständigen Lizenztexte aller Pakete (inklusive libgsm und der Schriften) zeigt die App unter
 **Einstellungen → System → Über → Lizenzen**.

@@ -5,6 +5,7 @@
 import FlutterMacOS
 import Foundation
 
+import flutter_libserialport
 import flutter_recorder
 import flutter_secure_storage_darwin
 import flutter_soloud
@@ -16,6 +17,7 @@ import url_launcher_macos
 import wakelock_plus
 
 func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
+  FlutterLibserialportPlugin.register(with: registry.registrar(forPlugin: "FlutterLibserialportPlugin"))
   FlutterRecorderPlugin.register(with: registry.registrar(forPlugin: "FlutterRecorderPlugin"))
   FlutterSecureStorageDarwinPlugin.register(with: registry.registrar(forPlugin: "FlutterSecureStorageDarwinPlugin"))
   FlutterSoloudPlugin.register(with: registry.registrar(forPlugin: "FlutterSoloudPlugin"))
