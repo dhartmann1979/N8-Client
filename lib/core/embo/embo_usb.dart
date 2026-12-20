@@ -85,7 +85,7 @@ List<EmboPort> findEmboPorts() {
 Future<void> _wake(String path) async {
   final ch = await ByteChannel.open(path, dtr: true, rts: false);
   try {
-    ch.write(ascii.encode('\r\nqflipper\r\n'));
+    ch.write(ascii.encode('\r\nqflipper\r\n')); // ab Embo Zero 2.8.4 geht auch „qtembed“; „qflipper“ verstehen alle
     await Future<void>.delayed(const Duration(milliseconds: 300));
   } finally {
     await ch.close();
@@ -103,7 +103,26 @@ Future<RpcClient> _openRpc(String path, {Duration timeout = const Duration(secon
       await buf.readUntil(_prompt, const Duration(milliseconds: 1500));
     } on TimeoutException {
       ch.write([13]); // Prompt verpasst: neu anfordern
-      await buf.readUntil(_prompt, timeout);
+      try {
+        await buf.readUntil(_prompt, const Duration(milliseconds: 2500));
+      } on TimeoutException {
+        // Kein Prompt: Die Bridge steckt evtl. noch in der RPC-Sitzung eines früheren Programms (z. B. Studio; Firmware
+        // bis 2.8.3 verpasst dann das DTR-Ende). Direkt mit Protobuf versuchen (wie Studio 2.8.4).
+        final rpc = RpcClient(ch, initial: buf.take());
+        await buf.dispose();
+        for (var i = 0; i < 2; i++) {
+          try {
+            await rpc.call1(
+              (m) => m.systemPingRequest = sys.PingRequest(data: [1, 2, 3, 4]),
+              timeout: const Duration(milliseconds: 1500),
+              what: 'Ping',
+            );
+            return rpc;
+          } catch (_) {}
+        }
+        await rpc.close(sendStop: false);
+        throw TimeoutException('T-Embed antwortet nicht (weder Prompt noch RPC)');
+      }
     }
     buf.clear();
     ch.write(_rpcStart);
@@ -121,8 +140,9 @@ Future<RpcClient> _openRpc(String path, {Duration timeout = const Duration(secon
 
 /// Sucht den T-Embed, weckt ihn bei Bedarf in den RPC-Modus und verbindet.
 Future<RpcClient> connectEmbo({Duration wait = const Duration(seconds: 12), void Function(String)? status}) async {
-  final end = DateTime.now().add(wait);
+  var end = DateTime.now().add(wait);
   final woke = <String>{};
+  var bridgeReset = false;
   while (true) {
     final ports = findEmboPorts();
     final bridge = ports.where((p) => p.role == EmboPortRole.bridge).firstOrNull;
@@ -137,7 +157,24 @@ Future<RpcClient> connectEmbo({Duration wait = const Duration(seconds: 12), void
           await Future<void>.delayed(const Duration(milliseconds: 800)); // CDC braucht nach dem Umschalten etwas
         }
       }
-      throw CpsException('T-Embed gefunden, aber keine RPC-Sitzung: $last');
+      if (!bridgeReset) {
+        // Bridge antwortet gar nicht: DTR fallen lassen. Ohne Host verlässt die Firmware den qT-Embed-Modus nach 3 s,
+        // die Konsole erscheint wieder und wird neu geweckt.
+        bridgeReset = true;
+        status?.call('T-Embed antwortet nicht, setze die USB-Verbindung zurück …');
+        await _dropDtr(bridge.path);
+        final until = DateTime.now().add(const Duration(seconds: 10));
+        while (findEmboPorts().any((p) => p.role == EmboPortRole.bridge) && DateTime.now().isBefore(until)) {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        }
+        woke.clear();
+        end = DateTime.now().add(wait);
+        continue;
+      }
+      throw CpsException(
+        'T-Embed gefunden, aber keine RPC-Sitzung: $last. Am T-Embed im Schnellmenü „qT-Embed“ '
+        'aus- und wieder einschalten oder das Kabel kurz ziehen.',
+      );
     }
     final console = ports.where((p) => p.role == EmboPortRole.console).firstOrNull;
     if (console != null && !woke.contains(console.path)) {
@@ -158,6 +195,17 @@ Future<RpcClient> connectEmbo({Duration wait = const Duration(seconds: 12), void
     }
     await Future<void>.delayed(const Duration(milliseconds: 500));
   }
+}
+
+/// Bridge kurz öffnen und DTR fallen lassen (= Host weg).
+Future<void> _dropDtr(String path) async {
+  try {
+    final ch = await ByteChannel.open(path, baud: 230400, dtr: true, rts: false);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    ch.setSignals(dtr: false);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await ch.close();
+  } catch (_) {}
 }
 
 /// Codeplug beim Schreiben zusammenführen (öffentlich für Tests): Was der Client schickt, gewinnt; Schlüssel, die

@@ -2,6 +2,15 @@
 
 Alle Änderungen am N8 Client. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.85.1] – 2026-12-20
+
+### 🔌 T-Embed am USB: Verbinden robuster
+
+- Bekommt der Client vom T-Embed keine Eingabeaufforderung (die Schnittstelle steckt noch in der Sitzung eines
+  anderen Programms, z. B. des Embo Zero Studio), versucht er es direkt per RPC-Ping. Antwortet der T-Embed gar
+  nicht, setzt der Client die USB-Verbindung einmal selbst zurück und weckt ihn neu. Gleiches Vorgehen wie
+  Embo Zero Studio 2.8.4; der „qT-Embed“-Modus von Embo Zero 2.8.4 wird erkannt.
+
 ## [1.85.0] – 2026-12-20
 
 ### 🔌 CPS: Embo Zero (T-Embed) am USB-Kabel
